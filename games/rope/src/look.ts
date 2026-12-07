@@ -9,8 +9,8 @@ export const PLAYER_COLORS: [string, string][] = [
 ];
 
 export const ITEM_LOOK: Record<ItemKind, { color: string; icon: IconNode; fill: boolean }> = {
-  heart: { color: "#ff6b8a", icon: Heart, fill: true },
-  rope: { color: "#ffc94d", icon: MoveHorizontal, fill: false },
-  slow: { color: "#6fcfff", icon: Snowflake, fill: false },
-  shield: { color: "#5fe0b0", icon: Shield, fill: true },
+  heart: { color: "#ff7088", icon: Heart, fill: true },
+  rope: { color: "#f2b53a", icon: MoveHorizontal, fill: false },
+  slow: { color: "#5fb8ee", icon: Snowflake, fill: false },
+  shield: { color: "#36b386", icon: Shield, fill: true },
 };
