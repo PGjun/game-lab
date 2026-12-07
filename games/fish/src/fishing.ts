@@ -29,8 +29,8 @@ export type Fishing =
   | { k: "nibble"; fish: Hooked; left: number; t: number }
   /** 쑥! — 이때 누르면 걸림 */
   | { k: "bite"; fish: Hooked; t: number }
-  /** 원 맞추기: 남은 횟수, 빗나간 횟수 */
-  | { k: "ring"; fish: Hooked; left: number; misses: number; ring: Ring }
+  /** 원 맞추기: 남은 횟수, 빗나간 횟수, 낚싯대 */
+  | { k: "ring"; fish: Hooked; left: number; misses: number; rod: number; ring: Ring }
   /** 결과 잠깐 보여주기 */
   | { k: "done"; t: number };
 
@@ -45,14 +45,19 @@ export function startNibble(fish: Hooked): Fishing {
   return { k: "nibble", fish, left: randInt(0, 2), t: nibbleGap() };
 }
 
-/** 원 하나 만들기 (등급 + 크기로 어려움) */
-export function makeRing(fish: Hooked): Ring {
+/** 낚싯대 단계마다: 칸 넓게, 바늘 느리게, 원 없이 잡힐 확률 조금 더 */
+export const ROD_ZONE = 0.12;
+export const ROD_SLOW = 0.07;
+const ROD_LUCK = 0.05;
+
+/** 원 하나 만들기 (등급 + 크기로 어려움, 낚싯대가 좋으면 쉬움) */
+export function makeRing(fish: Hooked, rod = 0): Ring {
   const sp = SPECIES[fish.sp];
   const r = RARITY[sp.rarity];
-  const size = r.zone * rand(0.9, 1.1);
+  const size = r.zone * (1 + ROD_ZONE * rod) * rand(0.9, 1.1);
   return {
     needle: 0,
-    speed: r.speed * (1 + 0.2 * sizeRatio(fish.sp, fish.size)) * rand(0.92, 1.08),
+    speed: r.speed * (1 - ROD_SLOW * rod) * (1 + 0.2 * sizeRatio(fish.sp, fish.size)) * rand(0.92, 1.08),
     dir: 1,
     from: rand(100, 300 - size),
     size,
@@ -63,10 +68,10 @@ export function makeRing(fish: Hooked): Ring {
 }
 
 /** 걸었을 때: 운이 좋으면 원 없이 바로, 아니면 원 몇 번 (랜덤) */
-export function hook(fish: Hooked): Fishing | "caught" {
+export function hook(fish: Hooked, rod = 0): Fishing | "caught" {
   const r = RARITY[SPECIES[fish.sp].rarity];
-  if (Math.random() < r.noRing) return "caught";
-  return { k: "ring", fish, left: randInt(r.rings[0], r.rings[1]), misses: 0, ring: makeRing(fish) };
+  if (Math.random() < r.noRing + (r.noRing > 0 ? ROD_LUCK * rod : 0)) return "caught";
+  return { k: "ring", fish, left: randInt(r.rings[0], r.rings[1]), misses: 0, rod, ring: makeRing(fish, rod) };
 }
 
 const norm = (a: number) => ((a % 360) + 360) % 360;
@@ -98,9 +103,9 @@ export function pressRing(f: Extract<Fishing, { k: "ring" }>, miss = false): { n
   if (hit === "miss") {
     const misses = f.misses + 1;
     if (misses > RARITY[SPECIES[f.fish.sp].rarity].misses) return { next: "lost", hit };
-    return { next: { ...f, misses, ring: makeRing(f.fish) }, hit };
+    return { next: { ...f, misses, ring: makeRing(f.fish, f.rod) }, hit };
   }
   const left = f.left - (hit === "great" ? 2 : 1);
   if (left <= 0) return { next: "caught", hit };
-  return { next: { ...f, left, ring: makeRing(f.fish) }, hit };
+  return { next: { ...f, left, ring: makeRing(f.fish, f.rod) }, hit };
 }

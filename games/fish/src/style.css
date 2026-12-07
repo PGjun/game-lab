@@ -1,32 +1,90 @@
 /* 느긋한 낚시 전용 (공용 조각은 @party/ui theme.css) */
 
-/* 하루 (아이콘 + 해가 지는 막대) */
-.g-fish .daytime { gap: 8px; }
-.g-fish .day-icon { display: flex; color: var(--apricot-dark); }
-.g-fish .day-bar {
-  position: relative;
-  width: 80px;
-  height: 10px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--cream-dark);
-}
-.g-fish .day-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #ffc48a, #ffe48a, #ff9a5c, #6a6fb8);
-  background-size: 80px 100%;
-}
-.g-fish .count svg { color: var(--sky-dark); }
-.g-fish .dex-btn { pointer-events: auto; }
+/* ---------- 위: 시계 · 돈 · 미끼 ---------- */
+.g-fish .hud { justify-content: flex-start; flex-wrap: wrap; }
+.g-fish .hud .pill { padding: 5px 14px; font-size: 19px; font-variant-numeric: tabular-nums; }
+.g-fish .hud-right { display: flex; gap: 8px; }
+.g-fish .clock-icon { display: flex; color: var(--apricot-dark); }
+.g-fish .coins svg { color: var(--gold); }
+.g-fish .bait svg { color: #d9778f; }
+.g-fish .pill.small { padding: 4px 12px; font-size: 17px; }
 
-/* 잡은 물고기 카드 (위 가운데, 잠깐) */
-.g-fish .card {
+/* ---------- 오른쪽 아래: 도감 · 가방 · 행동 ---------- */
+.g-fish .side {
   position: fixed;
-  top: 76px;
+  right: 16px;
+  bottom: 22px;
+  z-index: 36;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.g-fish .side .icon-btn { position: relative; width: 50px; height: 50px; font-size: 22px; }
+.g-fish .bag-count {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--wood);
+  color: #fff;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.g-fish .bag-count.full { background: var(--danger); }
+.g-fish .act {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--c, var(--apricot));
+  color: #fff;
+  font-size: 34px;
+  box-shadow: 0 0 0 5px #fff inset, 0 6px 0 rgba(120, 80, 40, 0.3);
+  transition: background 0.15s;
+}
+.g-fish .act:active { transform: translateY(3px); box-shadow: 0 0 0 5px #fff inset, 0 3px 0 rgba(120, 80, 40, 0.3); }
+.g-fish .act-icon { display: flex; }
+.g-fish .act-label {
+  position: absolute;
+  bottom: -12px;
+  left: 50%;
+  padding: 1px 12px;
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--wood-dark);
+  font-size: 15px;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px var(--line) inset;
+  transform: translateX(-50%);
+}
+.g-fish .act.hot { --c: var(--danger); animation: act-pulse 0.4s ease-in-out infinite alternate; }
+.g-fish .act.stop { --c: var(--gold); }
+.g-fish .act.shop { --c: var(--mint); }
+.g-fish .act:disabled { --c: #c9b89a; cursor: default; }
+@keyframes act-pulse { to { transform: scale(1.1); } }
+
+/* ---------- 알림 카드 (잡은 것 · 상대 자랑) ---------- */
+.g-fish .toasts {
+  position: fixed;
+  top: 72px;
   left: 50%;
   z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.g-fish .card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -36,27 +94,125 @@
   border-radius: 24px;
   background: var(--cream);
   box-shadow: 0 0 0 4px var(--line) inset, 0 6px 0 var(--cream-dark), 0 14px 24px rgba(90, 70, 40, 0.25);
-  transform: translateX(-50%);
   animation: pop-in 0.2s ease-out;
+  pointer-events: auto;
 }
-.g-fish .card-name { font-weight: normal; font-size: 26px; color: var(--wood-dark); }
-.g-fish .card-size { font-size: 20px; color: var(--apricot-dark); }
-.g-fish .card-tags { display: flex; gap: 6px; margin-top: 4px; }
+.g-fish .card.out { opacity: 0; transform: translateY(-8px); transition: 0.25s; }
+.g-fish .card-who { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 16px; }
+.g-fish .card-who .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px #fff inset; }
+.g-fish .card-name { font-weight: normal; font-size: 24px; color: var(--wood-dark); }
+.g-fish .card-size { font-size: 19px; color: var(--apricot-dark); }
+.g-fish .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; }
 .g-fish .tag {
-  padding: 2px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 10px;
   border-radius: 999px;
   background: var(--c);
   color: #fff;
-  font-size: 14px;
+  font-size: 13px;
 }
+.g-fish .tag.price { background: var(--cream-dark); color: var(--wood-dark); }
+.g-fish .tag.price svg { color: var(--gold); }
+.g-fish .cheer { margin-top: 8px; }
+.g-fish .cheer svg { color: #fff; fill: #fff; }
+
+/* ---------- 창 (가방 · 상점 · 도감) ---------- */
+.g-fish .sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 96px);
+  padding: 20px 18px 18px;
+  box-sizing: border-box;
+}
+.g-fish .sheet .panel-title { margin-bottom: 12px; }
+.g-fish .panel-title small { color: var(--muted); font-size: 17px; }
+.g-fish .btn.small { padding: 8px 18px; font-size: 18px; box-shadow: 0 4px 0 var(--apricot-dark); }
+.g-fish .btn.mint.small { box-shadow: 0 4px 0 var(--mint-dark); }
+.g-fish .btn.ghost.small { box-shadow: 0 0 0 3px var(--line) inset, 0 4px 0 var(--line); }
+
+.g-fish .slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px;
+}
+.g-fish .slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  background: var(--cream-dark);
+  font-size: 13px;
+  color: var(--wood-dark);
+}
+.g-fish .slot.empty { background: none; box-shadow: 0 0 0 2px var(--line) inset; }
+.g-fish .slot.on { box-shadow: 0 0 0 3px var(--gold) inset; background: #ffefc4; }
+.g-fish .slot .dot-r { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.g-fish .slot small { color: var(--muted); font-size: 12px; }
+.g-fish .slots-empty { grid-column: 1 / -1; padding: 24px; color: var(--muted); text-align: center; }
+
+.g-fish .detail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--line) inset;
+}
+.g-fish .detail-info { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.g-fish .detail-info .tags { justify-content: flex-start; }
+.g-fish .detail-btns { display: flex; flex-direction: column; gap: 10px; }
+
+/* 상점 */
+.g-fish .shop-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.g-fish .shop-sell { display: flex; flex-direction: column; min-height: 0; }
+.g-fish .sell-bar { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.g-fish .sell-sum { display: flex; flex: 1; align-items: center; justify-content: center; gap: 4px; font-size: 18px; color: var(--muted); }
+.g-fish .sell-sum svg { color: var(--gold); }
+.g-fish .shop-buy { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.g-fish .buy-sub { margin: 6px 0 0; color: var(--mint-dark); font-size: 16px; font-weight: normal; }
+.g-fish .buy-row {
+  display: grid;
+  grid-template-columns: 46px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--line) inset;
+}
+.g-fish .buy-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--cream-dark);
+  color: var(--wood-dark);
+  font-size: 22px;
+}
+.g-fish .buy-text { display: flex; flex-direction: column; min-width: 0; }
+.g-fish .buy-text small { color: var(--muted); font-size: 13px; }
+.g-fish .buy-row .btn { min-width: 84px; padding: 6px 12px; font-size: 16px; }
+.g-fish .buy-row .btn svg { color: #fff8c4; }
 
 /* 도감 */
-.g-fish .dex-panel .panel { max-height: calc(100vh - 48px); overflow-y: auto; box-sizing: border-box; }
 .g-fish .dex-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 8px;
-  width: min(560px, calc(100vw - 104px));
+  overflow-y: auto;
 }
 .g-fish .dex-cell {
   display: flex;
@@ -70,23 +226,4 @@
 }
 .g-fish .dex-cell small { color: var(--muted); }
 .g-fish .dex-cell.none { color: var(--muted); }
-
-/* 결과: 상 목록 */
-.g-fish .awards { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 12px; }
-.g-fish .award {
-  display: grid;
-  grid-template-columns: 28px 1fr 74px 74px;
-  align-items: center;
-  gap: 8px;
-  font-size: 17px;
-}
-.g-fish .award-icon { display: flex; color: var(--gold); }
-.g-fish .award-val {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--cream-dark);
-  text-align: center;
-  font-size: 15px;
-  box-shadow: 0 0 0 2px var(--c) inset;
-}
-.g-fish .award-val.win { background: var(--gold); color: #fff; }
+.g-fish .slot small svg { width: 1em; height: 1em; margin-right: 1px; color: var(--gold); vertical-align: -2px; }

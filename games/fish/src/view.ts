@@ -1,57 +1,87 @@
-import { BookOpen, Fish, RotateCcw, Trophy, X } from "lucide";
+import { Backpack, BookOpen, Coins, Sun, Worm, X } from "lucide";
 import { mountIcons } from "@party/ui";
 import "./style.css";
 
-/** 게임 화면 DOM (캔버스, HUD, 잡은 물고기 카드, 도감, 결과 창) */
+/** 창 하나 (가방·상점·도감 같은 모양) */
+const sheet = (cls: string, title: string, body: string) => `
+  <section class="overlay under sheet-wrap ${cls}" hidden>
+    <div class="panel sheet">
+      <button class="icon-btn panel-close" data-t-label="shut"><i data-icon="x"></i></button>
+      <h2 class="panel-title">${title}</h2>
+      ${body}
+    </div>
+  </section>`;
+
+/** 게임 화면 DOM: 캔버스, 위 시계·돈·미끼, 오른쪽 아래 도감·가방·행동 버튼, 알림 카드, 창들 */
 export function buildView(root: HTMLElement) {
   root.classList.add("g-fish");
   root.innerHTML = `
     <canvas class="stage"></canvas>
     <div class="hud">
-      <div class="pill daytime"><span class="day-icon"></span><span class="day-bar"><span class="day-fill"></span></span></div>
-      <div class="pill count"><i data-icon="fish"></i><span class="count-num">0</span></div>
+      <div class="pill clock"><span class="clock-icon"><i data-icon="sun"></i></span><span class="clock-text"></span></div>
+      <div class="hud-right">
+        <div class="pill coins"><i data-icon="coins"></i><span class="coins-num">0</span></div>
+        <div class="pill bait" hidden><i data-icon="worm"></i><span class="bait-num">0</span></div>
+      </div>
+    </div>
+    <div class="toasts"></div>
+    <div class="side">
       <button class="icon-btn dex-btn" data-t-label="dex"><i data-icon="book-open"></i></button>
+      <button class="icon-btn bag-btn" data-t-label="bag"><i data-icon="backpack"></i><span class="bag-count"></span></button>
+      <button class="act"><span class="act-icon"></span><span class="act-label"></span></button>
     </div>
-    <div class="card" hidden>
-      <div class="card-fish"></div>
-      <b class="card-name"></b>
-      <span class="card-size"></span>
-      <div class="card-tags"></div>
-    </div>
-    <section class="overlay under dex-panel" hidden>
-      <div class="panel">
-        <button class="icon-btn panel-close dex-close"><i data-icon="x"></i></button>
-        <h2 class="panel-title" data-t="dex"></h2>
-        <div class="dex-grid"></div>
+    ${sheet("bag-panel", `<span data-t="bag"></span> <small class="bag-title-count"></small>`, `
+      <div class="slots bag-grid"></div>
+      <div class="detail bag-detail" hidden></div>`)}
+    ${sheet("shop-panel", `<span data-t="shop"></span>`, `
+      <div class="shop-top">
+        <div class="seg shop-tabs"><button class="on" data-tab="sell" data-t="sell"></button><button data-tab="buy" data-t="buy"></button></div>
+        <div class="pill coins small"><i data-icon="coins"></i><span class="shop-coins"></span></div>
       </div>
-    </section>
-    <section class="overlay under final" hidden>
-      <div class="panel result">
-        <div class="result-icon"><i data-icon="trophy"></i></div>
-        <h2 data-t="today"></h2>
-        <div class="awards"></div>
-        <button class="btn again"><i data-icon="rotate-ccw"></i><span data-t="again"></span></button>
+      <div class="shop-sell">
+        <div class="slots sell-grid"></div>
+        <div class="sell-bar">
+          <button class="btn ghost small sell-all" data-t="all"></button>
+          <span class="sell-sum"></span>
+          <button class="btn mint small sell-go" data-t="sell"></button>
+        </div>
       </div>
-    </section>`;
-  mountIcons(root, { BookOpen, Fish, RotateCcw, Trophy, X });
+      <div class="shop-buy" hidden></div>`)}
+    ${sheet("dex-panel", `<span data-t="dex"></span> <small class="dex-count"></small>`, `<div class="dex-grid"></div>`)}`;
+  mountIcons(root, { Backpack, BookOpen, Coins, Sun, Worm, X });
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   return {
+    root,
     canvas: q<HTMLCanvasElement>(".stage"),
-    dayIcon: q(".day-icon"),
-    dayFill: q(".day-fill"),
-    count: q(".count-num"),
+    clockIcon: q(".clock-icon"),
+    clockText: q(".clock-text"),
+    coins: q(".coins-num"),
+    coinsPill: q(".hud .coins"),
+    bait: q(".hud .bait"),
+    baitNum: q(".bait-num"),
+    toasts: q(".toasts"),
     dexBtn: q<HTMLButtonElement>(".dex-btn"),
-    card: q(".card"),
-    cardFish: q(".card-fish"),
-    cardName: q(".card-name"),
-    cardSize: q(".card-size"),
-    cardTags: q(".card-tags"),
+    bagBtn: q<HTMLButtonElement>(".bag-btn"),
+    bagCount: q(".bag-count"),
+    act: q<HTMLButtonElement>(".act"),
+    actIcon: q(".act-icon"),
+    actLabel: q(".act-label"),
+    bagPanel: q(".bag-panel"),
+    bagTitleCount: q(".bag-title-count"),
+    bagGrid: q(".bag-grid"),
+    bagDetail: q(".bag-detail"),
+    shopPanel: q(".shop-panel"),
+    shopTabs: q(".shop-tabs"),
+    shopCoins: q(".shop-coins"),
+    shopSell: q(".shop-sell"),
+    sellGrid: q(".sell-grid"),
+    sellAll: q<HTMLButtonElement>(".sell-all"),
+    sellSum: q(".sell-sum"),
+    sellGo: q<HTMLButtonElement>(".sell-go"),
+    shopBuy: q(".shop-buy"),
     dexPanel: q(".dex-panel"),
-    dexClose: q<HTMLButtonElement>(".dex-close"),
+    dexCount: q(".dex-count"),
     dexGrid: q(".dex-grid"),
-    final: q(".final"),
-    awards: q(".awards"),
-    again: q<HTMLButtonElement>(".again"),
   };
 }
 

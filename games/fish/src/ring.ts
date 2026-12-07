@@ -9,9 +9,9 @@ export function drawRing(ctx: CanvasRenderingContext2D, ring: Ring, left: number
   const cw = ctx.canvas.width / dpr;
   const ch = ctx.canvas.height / dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const R = Math.min(70, cw * 0.17);
+  const R = Math.min(78, cw * 0.2);
   const cx = cw / 2;
-  const cy = ch - R - 46;
+  const cy = ch - R - 74;
 
   ctx.fillStyle = "rgba(255,248,230,0.95)";
   ctx.beginPath();

@@ -1,0 +1,30 @@
+/** 창 열고 닫기 (한 번에 하나). 바깥·X·Esc 로 닫는다 */
+export function createPanels(sheets: HTMLElement[]) {
+  let open: HTMLElement | null = null;
+  const close = () => {
+    if (open) open.hidden = true;
+    open = null;
+  };
+  for (const s of sheets) {
+    s.querySelector<HTMLButtonElement>(".panel-close")!.onclick = close;
+    s.addEventListener("click", (e) => {
+      if (e.target === s) close();
+    });
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.code === "Escape" && open) close();
+  };
+  addEventListener("keydown", onKey);
+  return {
+    open(s: HTMLElement) {
+      close();
+      s.hidden = false;
+      open = s;
+    },
+    close,
+    /** 열린 창 (없으면 null) */
+    current: () => open,
+    destroy: () => removeEventListener("keydown", onKey),
+  };
+}
+export type Panels = ReturnType<typeof createPanels>;

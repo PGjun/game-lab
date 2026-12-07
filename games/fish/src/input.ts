@@ -7,10 +7,10 @@ const TAP_MOVE = 14;
 const TAP_TIME = 300;
 
 /**
- * 이동: 방향키·WASD, 폰·마우스는 끌기(조이스틱).
- * 톡 치기(또는 클릭): 그 자리로 던지기 / 챔질 / 원 멈추기. Space 도 같다.
+ * 이동: 화면 끌기(조이스틱) · 방향키 · WASD.
+ * 화면 톡: 챔질·원 멈추기 때만 쓴다 (행동 버튼과 같음). Space = 행동, B = 가방.
  */
-export function createInput(canvas: HTMLCanvasElement, on: { tap(clientX: number, clientY: number): void; key(): void }) {
+export function createInput(canvas: HTMLCanvasElement, on: { tap(): void; act(): void; bag(): void }) {
   const stick = createJoystick(canvas);
   let down: { id: number; x: number; y: number; at: number } | null = null;
 
@@ -22,13 +22,15 @@ export function createInput(canvas: HTMLCanvasElement, on: { tap(clientX: number
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     const quick = performance.now() - down.at < TAP_TIME;
     down = null;
-    if (moved < TAP_MOVE && quick) on.tap(e.clientX, e.clientY);
+    if (moved < TAP_MOVE && quick) on.tap();
   };
   const onCancel = () => (down = null);
   const onKey = (e: KeyboardEvent) => {
-    if (e.code !== "Space" || e.repeat) return;
-    e.preventDefault();
-    on.key();
+    if (e.repeat) return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      on.act();
+    } else if (e.code === "KeyB") on.bag();
   };
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("pointerup", onUp);
@@ -50,6 +52,8 @@ export function createInput(canvas: HTMLCanvasElement, on: { tap(clientX: number
       }
       return stick.dir();
     },
+    /** 창이 열리면 조이스틱을 놓는다 */
+    release: () => stick.reset(),
     destroy() {
       stick.destroy();
       canvas.removeEventListener("pointerdown", onDown);

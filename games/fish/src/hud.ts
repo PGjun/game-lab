@@ -1,136 +1,80 @@
-import { Award, Gem, Moon, Ruler, Sun, Sunrise, Sunset, BookOpen, type IconNode } from "lucide";
-import { getLang, iconEl } from "@party/ui";
-import { loadDex } from "./dex";
-import { fishCanvas } from "./fishart";
-import { RARITY, SPECIES } from "./fishes";
-import { AWARDS, awardValue, awardWinner, dayPart, type Award as AwardKind } from "./sim";
+import { Backpack, FishingRod, Moon, Store, Sun, Sunrise, Sunset, Undo2, Zap, CircleDot, type IconNode } from "lucide";
+import { bump, iconEl } from "@party/ui";
+import { dayPart } from "./sim";
+import type { Save } from "./save";
 import { t } from "./texts";
-import { DAY_TIME, type Catch, type State } from "./types";
+import { DAY_LEN } from "./types";
 import type { FishView } from "./view";
 
 const DAY_ICONS: IconNode[] = [Sunrise, Sun, Sunset, Moon];
-const AWARD_ICONS: Record<AwardKind, IconNode> = { count: Award, big: Ruler, rare: Gem, kinds: BookOpen };
-const CARD_TIME = 2.6;
 
-/** 위쪽 하루·마릿수·도감 버튼, 잡은 물고기 카드, 도감 창, 결과 창 */
+/** 행동 버튼 모양: 던지기 · 걷기 · 챔질 · 멈추기 · 가게 · 가방 꽉 · 물가 아님 · 잠깐 */
+export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "full" | "none" | "busy";
+const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: boolean }> = {
+  cast: { icon: FishingRod, label: "act_cast" },
+  reel: { icon: Undo2, label: "act_reel" },
+  hook: { icon: Zap, label: "act_hook", cls: "hot" },
+  stop: { icon: CircleDot, label: "act_stop", cls: "stop" },
+  shop: { icon: Store, label: "act_shop", cls: "shop" },
+  full: { icon: Backpack, label: "act_full" },
+  none: { icon: FishingRod, label: "act_none", off: true },
+  busy: { icon: FishingRod, label: "act_cast", off: true },
+};
+
+/** 시계 글자: 하루 0 = 아침 6시 */
+export function clockText(time: number): string {
+  const min = Math.floor(((time / DAY_LEN) * 24 * 60 + 6 * 60) / 10) * 10 % (24 * 60);
+  return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
+}
+
+/** 위 시계·돈·미끼, 가방 칸 수, 행동 버튼 */
 export function createHud(v: FishView) {
   let part = -1;
-  let count = -1;
-  let finalKey = "";
-  let cardLeft = 0;
-
-  const rarityLabel = (r: number) => t()[`r${r}` as "r0"];
-
-  const renderDex = () => {
-    const dex = loadDex();
-    const lang = getLang();
-    v.dexGrid.replaceChildren(
-      ...SPECIES.map((s, i) => {
-        const cell = document.createElement("div");
-        const got = dex[i] !== undefined;
-        cell.className = got ? "dex-cell" : "dex-cell none";
-        const name = document.createElement("span");
-        name.textContent = got ? s.name[lang] : "???";
-        const best = document.createElement("small");
-        best.textContent = got ? `${dex[i]}cm` : rarityLabel(s.rarity);
-        cell.append(fishCanvas(i, 80, 40, !got), name, best);
-        return cell;
-      }),
-    );
-  };
-  v.dexBtn.onclick = () => {
-    renderDex();
-    v.dexPanel.hidden = false;
-  };
-  v.dexClose.onclick = () => (v.dexPanel.hidden = true);
-  v.dexPanel.onclick = (e) => {
-    if (e.target === v.dexPanel) v.dexPanel.hidden = true;
-  };
-  v.card.onclick = () => (cardLeft = 0);
-
-  const tag = (text: string, color: string) => {
-    const el = document.createElement("span");
-    el.className = "tag";
-    el.style.setProperty("--c", color);
-    el.textContent = text;
-    return el;
-  };
-
-  const awardText = (basket: Catch[], a: AwardKind): string => {
-    const val = awardValue(basket, a);
-    if (!val) return "-";
-    if (a === "big") return `${val}cm`;
-    if (a === "rare") {
-      const best = basket.reduce((x, c) => (awardValue([c], "rare") > awardValue([x], "rare") ? c : x));
-      return SPECIES[best.sp].name[getLang()];
-    }
-    return String(val);
-  };
-
-  const renderFinal = (s: State) => {
-    const tx = t();
-    v.awards.replaceChildren(
-      ...AWARDS.map((a) => {
-        const row = document.createElement("div");
-        row.className = "award";
-        const icon = document.createElement("span");
-        icon.className = "award-icon";
-        icon.append(iconEl(AWARD_ICONS[a]));
-        const name = document.createElement("span");
-        name.textContent = tx[`aw_${a}`];
-        const w = awardWinner(s, a);
-        const vals = ([0, 1] as const).map((i) => {
-          const el = document.createElement("span");
-          el.className = w === i || w === -1 ? "award-val win" : "award-val";
-          el.style.setProperty("--c", i === 0 ? "var(--pink)" : "var(--sky)");
-          el.textContent = awardText(s.baskets[i], a);
-          return el;
-        });
-        row.append(icon, name, ...vals);
-        return row;
-      }),
-    );
-  };
+  let clock = "";
+  let coins = -1;
+  let bait = -1;
+  let bag = "";
+  let act = "";
 
   return {
-    /** 잡은 물고기 카드 */
-    showCard(c: Catch, isNew: boolean, isBest: boolean) {
-      const tx = t();
-      const s = SPECIES[c.sp];
-      v.cardFish.replaceChildren(fishCanvas(c.sp, 140, 70));
-      v.cardName.textContent = s.name[getLang()];
-      v.cardSize.textContent = `${c.size}cm`;
-      v.cardTags.replaceChildren(
-        tag(rarityLabel(s.rarity), RARITY[s.rarity].color),
-        ...(isNew ? [tag(tx.isNew, "var(--danger)")] : []),
-        ...(isBest ? [tag(tx.isBest, "var(--gold)")] : []),
-      );
-      v.card.hidden = false;
-      cardLeft = CARD_TIME;
+    /** 행동 버튼 바꾸기 (언어가 바뀌어도 다시) */
+    setAct(kind: ActKind, force = false) {
+      const key = `${kind}`;
+      if (key === act && !force) return;
+      act = key;
+      const a = ACT[kind];
+      v.act.className = `act ${a.cls ?? ""}`;
+      v.act.disabled = !!a.off;
+      v.actIcon.replaceChildren(iconEl(a.icon));
+      v.actLabel.textContent = t()[a.label as "act_cast"];
     },
-    update(s: State, me: 0 | 1, dt: number) {
-      cardLeft = Math.max(0, cardLeft - dt);
-      if (cardLeft <= 0) v.card.hidden = true;
-
-      const p = dayPart(s.time);
+    refreshLang() {
+      const k = act as ActKind;
+      act = "";
+      if (k) this.setAct(k);
+    },
+    update(time: number, save: Save) {
+      const p = dayPart(time);
       if (p !== part) {
         part = p;
-        v.dayIcon.replaceChildren(iconEl(DAY_ICONS[p]));
+        v.clockIcon.replaceChildren(iconEl(DAY_ICONS[p]));
       }
-      v.dayFill.style.width = `${Math.min(1, s.time / DAY_TIME) * 100}%`;
-      const n = s.baskets[me].length;
-      if (n !== count) {
-        count = n;
-        v.count.textContent = String(n);
+      const c = clockText(time);
+      if (c !== clock) v.clockText.textContent = clock = c;
+      if (save.coins !== coins) {
+        if (coins >= 0) bump(v.coinsPill, "bump");
+        v.coins.textContent = String((coins = save.coins));
       }
-
-      const fk = s.phase === "end" ? `${s.game}|${getLang()}` : "";
-      if (fk !== finalKey) {
-        finalKey = fk;
-        v.final.hidden = !fk;
-        if (fk) renderFinal(s);
+      if (save.bait !== bait) {
+        bait = save.bait;
+        v.bait.hidden = bait <= 0;
+        v.baitNum.textContent = String(bait);
       }
-      if (!v.dexPanel.hidden && fk) v.dexPanel.hidden = true;
+      const b = `${save.bag.length}/${save.bagMax}`;
+      if (b !== bag) {
+        v.bagCount.textContent = bag = b;
+        v.bagCount.classList.toggle("full", save.bag.length >= save.bagMax);
+      }
     },
   };
 }

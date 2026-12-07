@@ -1,7 +1,7 @@
 import type { Lang } from "@party/ui";
 
 /** 물고기가 사는 곳 */
-export type Zone = "river" | "pond" | "sea";
+export type Zone = "river" | "pond" | "sea" | "deep";
 /** 하루: 아침 · 낮 · 저녁 · 밤 */
 export type DayPart = 0 | 1 | 2 | 3;
 /** 등급: 흔함 · 보통 · 귀함 · 아주 귀함 · 전설 */
@@ -38,24 +38,28 @@ export const SPECIES: Species[] = [
   { name: { ko: "가물치", ja: "ライギョ" }, zone: "pond", rarity: 2, min: 50, max: 90, when: [2, 3], color: "#6b7558", fin: "#4a5240" },
   { name: { ko: "비단잉어", ja: "ニシキゴイ" }, zone: "pond", rarity: 3, min: 40, max: 90, color: "#fff4ec", fin: "#ff6a4d" },
   { name: { ko: "황금잉어", ja: "きんのコイ" }, zone: "pond", rarity: 4, min: 60, max: 100, when: [2], color: "#ffd04d", fin: "#f29a2e" },
-  // 바다
+  // 바다 (모래사장에서)
   { name: { ko: "전갱이", ja: "アジ" }, zone: "sea", rarity: 0, min: 15, max: 30, color: "#b6c8d6", fin: "#e8d36b" },
   { name: { ko: "고등어", ja: "サバ" }, zone: "sea", rarity: 0, min: 25, max: 45, color: "#7fa8c9", fin: "#4d7396" },
+  { name: { ko: "쥐치", ja: "カワハギ" }, zone: "sea", rarity: 1, min: 15, max: 30, color: "#d9c9a3", fin: "#a8956a", shape: "round" },
   { name: { ko: "복어", ja: "フグ" }, zone: "sea", rarity: 1, min: 15, max: 35, color: "#f2df9b", fin: "#9b8a5a", shape: "round" },
   { name: { ko: "도미", ja: "タイ" }, zone: "sea", rarity: 2, min: 30, max: 70, color: "#ff9fa8", fin: "#e8707d" },
   { name: { ko: "넙치", ja: "ヒラメ" }, zone: "sea", rarity: 2, min: 40, max: 80, when: [3, 0], color: "#a8957a", fin: "#7d6d55", shape: "flat" },
-  { name: { ko: "참치", ja: "マグロ" }, zone: "sea", rarity: 3, min: 100, max: 200, when: [1], color: "#4f6f99", fin: "#f2d36b" },
-  { name: { ko: "개복치", ja: "マンボウ" }, zone: "sea", rarity: 4, min: 150, max: 300, when: [1, 2], color: "#c9d3dc", fin: "#9aa6b2", shape: "round" },
-  { name: { ko: "달빛 물고기", ja: "つきのさかな" }, zone: "sea", rarity: 4, min: 40, max: 70, when: [3], color: "#d9e4ff", fin: "#a9b8ff" },
+  // 깊은 바다 (선착장 끝에서)
+  { name: { ko: "갈치", ja: "タチウオ" }, zone: "deep", rarity: 1, min: 60, max: 120, when: [2, 3], color: "#e6ecf2", fin: "#b9c6d2" },
+  { name: { ko: "가오리", ja: "エイ" }, zone: "deep", rarity: 2, min: 60, max: 150, color: "#9a8f84", fin: "#7a7066", shape: "flat" },
+  { name: { ko: "참치", ja: "マグロ" }, zone: "deep", rarity: 3, min: 100, max: 200, when: [0, 1], color: "#4f6f99", fin: "#f2d36b" },
+  { name: { ko: "개복치", ja: "マンボウ" }, zone: "deep", rarity: 4, min: 150, max: 300, when: [1, 2], color: "#c9d3dc", fin: "#9aa6b2", shape: "round" },
+  { name: { ko: "달빛 물고기", ja: "つきのさかな" }, zone: "deep", rarity: 4, min: 40, max: 70, when: [3], color: "#d9e4ff", fin: "#a9b8ff" },
 ];
 
-/** 등급별: 나오는 비율, 원이 안 나올 확률, 원 횟수 범위, 칸 크기(도), 바늘 빠르기(도/초), 봐주는 횟수 */
+/** 등급별: 값, 나오는 비율, 원이 안 나올 확률, 원 횟수 범위, 칸 크기(도), 바늘 빠르기(도/초), 봐주는 횟수 */
 export const RARITY = [
-  { weight: 50, noRing: 0.6, rings: [1, 1], zone: 110, speed: 200, misses: 2, color: "#a3865f" },
-  { weight: 28, noRing: 0.4, rings: [1, 2], zone: 90, speed: 230, misses: 1, color: "#4fae7e" },
-  { weight: 14, noRing: 0.2, rings: [1, 3], zone: 72, speed: 270, misses: 1, color: "#4a9be0" },
-  { weight: 6, noRing: 0.1, rings: [2, 3], zone: 58, speed: 300, misses: 1, color: "#b06ad9" },
-  { weight: 2.5, noRing: 0, rings: [2, 4], zone: 48, speed: 330, misses: 1, color: "#f2b53a" },
+  { price: 15, weight: 50, noRing: 0.6, rings: [1, 1], zone: 110, speed: 200, misses: 2, color: "#a3865f" },
+  { price: 40, weight: 28, noRing: 0.4, rings: [1, 2], zone: 90, speed: 230, misses: 1, color: "#4fae7e" },
+  { price: 110, weight: 14, noRing: 0.2, rings: [1, 3], zone: 72, speed: 270, misses: 1, color: "#4a9be0" },
+  { price: 280, weight: 6, noRing: 0.1, rings: [2, 3], zone: 58, speed: 300, misses: 1, color: "#b06ad9" },
+  { price: 900, weight: 2.5, noRing: 0, rings: [2, 4], zone: 48, speed: 330, misses: 1, color: "#f2b53a" },
 ] as const;
 
 /** 크기가 범위의 몇 % 쯤인가 (0~1) */
@@ -81,3 +85,7 @@ export function rollSpecies(zone: Zone, part: DayPart): number {
   }
   return pool[0].i;
 }
+
+/** 상점에 팔 때 값: 등급 값 × 크기 (큰 것일수록 비싸다) */
+export const priceOf = (sp: number, size: number) =>
+  Math.round(RARITY[SPECIES[sp].rarity].price * (0.8 + 0.5 * sizeRatio(sp, size)));

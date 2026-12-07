@@ -1,25 +1,31 @@
-import { Fx, PETALS, toWorld, updateLook } from "@party/art";
+import { Fx, PETALS, updateLook } from "@party/art";
 import { startLoop } from "@party/core";
 import { applyTexts, getLang, onLangChange, type GameContext } from "@party/ui";
-import { record } from "./dex";
-import { RARITY, SPECIES } from "./fishes";
-import {
-  BITE_WINDOW, hook, nibbleGap, pressRing, spinRing, startNibble, type Fishing, type Hooked,
-} from "./fishing";
+import { createBag } from "./bag";
+import { createCamera } from "./camera";
+import { bragCard, fishName } from "./cards";
+import { createDex } from "./dexui";
+import { createFisher } from "./fisher";
 import { createHud } from "./hud";
 import { createInput } from "./input";
-import { draw, fit, type Bubble } from "./render";
-import { landFish, loseFish, newState, step } from "./sim";
+import { createPanels } from "./panels";
+import { draw, type Bubble, type Held } from "./render";
+import { loadSave } from "./save";
+import { ROD_RANGE } from "./shop";
+import { createShop } from "./shopui";
+import { landFish, loseFish, newState, rarityColor, step } from "./sim";
 import { t } from "./texts";
-import { CAST_RANGE, SEND_HZ, WALK_SPEED, type GameEvent, type NetMsg, type Player, type State, type Vec } from "./types";
+import { CAST_RANGE, SEND_HZ, WALK_SPEED, type Catch, type GameEvent, type NetMsg, type Player, type State, type Vec } from "./types";
 import { buildView } from "./view";
-import { castForward, walk, zoneAt } from "./world";
+import { castTarget, nearShop, walk } from "./world";
 
 const BUBBLE_TIME = 2.6;
+const BRAG_GAP = 4;
 
 /**
- * 방장: 물고기 그림자(헤엄·알아채기·물기)와 바구니를 정하고 보낸다.
- * 각자: 내 캐릭터·찌는 내 화면에서 바로. 물면 입질·챔질·원 맞추기도 내 화면에서 하고 결과만 보낸다.
+ * 끝 없는 느긋한 낚시.
+ * 방장: 물고기 그림자(헤엄·알아채기·물기)와 하루 시각을 정하고 보낸다.
+ * 각자: 내 캐릭터·찌·입질·원 맞추기·가방·돈은 내 화면(이 기기)에서. 결과만 보낸다.
  */
 export function startFish(gc: GameContext): () => void {
   const v = buildView(gc.root);
@@ -28,201 +34,154 @@ export function startFish(gc: GameContext): () => void {
   const host = gc.isHost;
   const me: 0 | 1 = host ? 0 : 1;
   const other = (1 - me) as 0 | 1;
+  const save = loadSave();
 
   let state: State = newState();
-  let view = fit(v.canvas);
-  let myPos: Vec = { x: state.players[me].x, y: state.players[me].y };
-  let myBob: Vec | null = null;
-  let otherShown: Vec = { x: state.players[other].x, y: state.players[other].y };
-  let guest: Player = { ...state.players[1] }; // 방장: 손님이 보낸 위치·찌
-  let fishing: Fishing = { k: "idle" };
-  let lastDir: Vec = { x: 0, y: -1 };
+  const myPos: Vec = { x: state.players[me].x, y: state.players[me].y };
+  const otherShown: Vec = { x: state.players[other].x, y: state.players[other].y };
+  let guest: Player = { ...state.players[1] }; // 방장: 손님이 보낸 캐릭터
+  let lastDir: Vec = { x: 0, y: 1 };
+  let aim: Vec | null = null;
   let bubbles: Bubble[] = [];
-  let flash: { kind: string; t: number } | null = null;
-  let nibbleDip = 0;
-  let gameKey = -1;
+  /** 머리 위로 든 물고기: 내 자랑, 상대 (낚음·자랑) */
+  let myBrag: Held | null = null;
+  let otherHeld: Held | null = null;
   let pending: GameEvent[] = [];
   let sendIn = 0;
   let lastSent = "";
+  let bragWait = 0;
+  let thanksT = 0;
   let time = 0;
+  const camera = createCamera(myPos);
   const prev: [Vec, Vec] = [{ ...myPos }, { ...otherShown }];
-  const looks: [Vec, Vec] = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+  const looks: [Vec, Vec] = [{ x: 0, y: 1 }, { x: 0, y: 1 }];
 
   const posOf = (i: 0 | 1) => (i === me ? myPos : otherShown);
-  const say = (text: string, color = "#ffffff") => fx.float(myPos.x, myPos.y - 40, text, color);
-
-  const emit = (ev: GameEvent[]) => {
-    pending.push(...ev);
-    ev.forEach(onEvent);
-  };
-  function onEvent(e: GameEvent) {
-    if (e.e === "bite") {
-      if (e.who !== me) return;
-      if (fishing.k === "wait") fishing = startNibble({ id: e.id, sp: e.sp, size: e.size });
-      else reportLost(e.id); // 그새 찌를 걷었음
-    } else if (e.e === "caught") {
-      const s = SPECIES[e.sp];
-      bubbles.push({ who: e.who, text: `${s.name[getLang()]} ${e.size}cm`, color: RARITY[s.rarity].color, t: BUBBLE_TIME });
-      const p = posOf(e.who);
-      fx.burst(p.x, p.y - 20, [...PETALS, RARITY[s.rarity].color], 14);
-    }
-  }
-
-  const reportCatch = (id: number) => (host ? emit(landFish(state, 0, id)) : gc.send({ k: "catch", id } satisfies NetMsg));
-  function reportLost(id: number) {
-    if (host) emit(loseFish(state, 0, id));
-    else gc.send({ k: "lost", id } satisfies NetMsg);
-  }
-
-  const reelIn = () => {
-    myBob = null;
-    fishing = { k: "idle" };
-  };
-  const success = (fish: Hooked) => {
-    const { isNew, isBest } = record(fish.sp, fish.size);
-    hud.showCard({ sp: fish.sp, size: fish.size }, isNew, isBest);
-    reportCatch(fish.id);
-    myBob = null;
-    fishing = { k: "done", t: 0.6 };
-  };
-  const fled = (fish: Hooked, text: string) => {
-    say(text, "#ffd1e3");
-    reportLost(fish.id);
-    myBob = null;
-    fishing = { k: "done", t: 0.8 };
-  };
-
-  /** 누르기 하나: 지금 상태에 따라 던지기 · 걷기 · 챔질 · 원 멈추기 */
-  const action = (target?: Vec) => {
-    if (state.phase !== "play") return;
-    const f = fishing;
-    if (f.k === "idle") {
-      const to = target ?? castForward(myPos, lastDir, CAST_RANGE);
-      if (!to || !zoneAt(to) || Math.hypot(to.x - myPos.x, to.y - myPos.y) > CAST_RANGE) return;
-      myBob = { ...to };
-      fishing = { k: "wait" };
-      fx.burst(to.x, to.y, ["#ffffff", "#bfe6ff"], 8);
-    } else if (f.k === "wait") reelIn();
-    else if (f.k === "nibble") fled(f.fish, t().early);
-    else if (f.k === "bite") {
-      const r = hook(f.fish);
-      if (r === "caught") success(f.fish);
-      else fishing = r;
-    } else if (f.k === "ring") {
-      const { next, hit } = pressRing(f);
-      flash = { kind: hit, t: 0.4 };
-      if (hit === "great") say(t().perfect, "#f2b53a");
-      if (next === "caught") success(f.fish);
-      else if (next === "lost") fled(f.fish, t().fled);
-      else {
-        if (hit === "miss") say(t().close, "#ffd1e3");
-        fishing = next;
-      }
-    }
+  const bubble = (who: 0 | 1, text: string, color: string, time = BUBBLE_TIME) => {
+    bubbles = bubbles.filter((b) => b.who !== who);
+    bubbles.push({ who, text, color, t: time });
   };
 
   const hud = createHud(v);
+  const panels = createPanels([v.bagPanel, v.shopPanel, v.dexPanel]);
+  const refreshAll = () => hud.update(state.time, save);
+
+  const fisher = createFisher({
+    save,
+    fx,
+    toasts: v.toasts,
+    caught: (id) => (host ? emit(landFish(state, 0, id)) : gc.send({ k: "catch", id } satisfies NetMsg)),
+    lost: (id) => (host ? emit(loseFish(state, 0, id)) : gc.send({ k: "lost", id } satisfies NetMsg)),
+    say: (text, color) => fx.float(myPos.x, myPos.y - 40, text, color),
+  });
+
+  // 자랑: 내 머리 위 말풍선 + 상대 화면에 카드
+  const brag = (c: Catch) => {
+    if (bragWait > 0) return;
+    bragWait = BRAG_GAP;
+    gc.send({ k: "brag", sp: c.sp, size: c.size } satisfies NetMsg);
+    bubble(me, `${fishName(c.sp)} ${c.size}cm!`, rarityColor(c.sp), 4);
+    myBrag = { ...c, from: { ...myPos }, k: 1, t: 2.5 };
+  };
+  const bag = createBag(v, save, panels, { brag, change: refreshAll });
+  const shop = createShop(v, save, me, panels, {
+    change: refreshAll,
+    thanks: () => (thanksT = 1.6),
+  });
+  const dex = createDex(v, panels);
+
+  const act = () => {
+    if (panels.current()) return;
+    if (fisher.press(myPos, aim)) return;
+    if (nearShop(myPos)) shop.open();
+    else if (save.bag.length >= save.bagMax) bag.open();
+  };
+  v.act.onclick = act;
+  v.bagBtn.onclick = () => bag.open();
+  v.dexBtn.onclick = () => dex.open();
   const input = createInput(v.canvas, {
-    // 가만히 있을 때 톡: 물이면 그쪽으로 던지기. 나머지는 어디를 눌러도 같다
-    tap: (cx, cy) => {
-      if (fishing.k !== "idle") return action();
-      const w = toWorld(v.canvas, view, cx, cy);
-      if (zoneAt(w)) action(w);
-    },
-    key: () => action(),
+    tap: () => !panels.current() && fisher.tap(myPos),
+    act,
+    bag: () => (panels.current() === v.bagPanel ? panels.close() : bag.open()),
   });
 
   const texts = () => {
     applyTexts(gc.root, t());
     fx.font = getComputedStyle(document.documentElement).getPropertyValue("--font");
+    hud.refreshLang();
+    bag.refresh();
+    shop.refresh();
+    dex.refresh();
   };
   texts();
   const offLang = onLangChange(texts);
 
-  const restart = () => {
-    if (!host) return gc.send({ k: "restart" } satisfies NetMsg);
-    state = newState(state.game + 1);
-  };
-  v.again.onclick = restart;
+  function emit(ev: GameEvent[]) {
+    pending.push(...ev);
+    ev.forEach(onEvent);
+  }
+  function onEvent(e: GameEvent) {
+    if (e.e === "bite") {
+      if (e.who === me) fisher.bite({ id: e.id, sp: e.sp, size: e.size });
+    } else if (e.e === "caught") {
+      bubble(e.who, `${fishName(e.sp)} ${e.size}cm`, rarityColor(e.sp));
+      const p = posOf(e.who);
+      fx.burst(p.x, p.y - 30, [...PETALS, rarityColor(e.sp)], 14);
+      const ob = e.who === other ? state.players[other].bob : null;
+      if (e.who === other) otherHeld = { sp: e.sp, size: e.size, from: ob ?? { ...p }, k: 0, t: 2 };
+    }
+  }
 
   gc.onMessage((data) => {
     const m = data as NetMsg;
+    if (m.k === "brag") {
+      bubble(other, `${fishName(m.sp)} ${m.size}cm!`, rarityColor(m.sp), 4);
+      otherHeld = { sp: m.sp, size: m.size, from: { ...otherShown }, k: 1, t: 2.5 };
+      bragCard(v.toasts, other, { sp: m.sp, size: m.size }, () => gc.send({ k: "cheer" } satisfies NetMsg));
+      return;
+    }
+    if (m.k === "cheer") {
+      fx.burst(myPos.x, myPos.y - 20, ["#ff6b8a", "#ffd1e3", "#ffffff"], 22);
+      bubble(other, `♥ ${t().nice}!`, "#ff6b8a");
+      return;
+    }
     if (host) {
-      if (m.k === "me") guest = { x: m.x, y: m.y, bob: m.bob };
+      if (m.k === "me") guest = m.p;
       else if (m.k === "catch") emit(landFish(state, 1, m.id));
       else if (m.k === "lost") emit(loseFish(state, 1, m.id));
-      else if (m.k === "restart") restart();
     } else if (m.k === "st") {
       state = m.s;
       m.ev.forEach(onEvent);
     }
   });
 
-  /** 새 판이면 처음 자리로 */
-  const syncGame = () => {
-    if (state.game === gameKey) return;
-    gameKey = state.game;
-    myPos = { x: state.players[me].x, y: state.players[me].y };
-    otherShown = { x: state.players[other].x, y: state.players[other].y };
-    guest = { ...state.players[1] };
-    myBob = null;
-    fishing = { k: "idle" };
-    bubbles = [];
-    fx.clear();
-  };
-
   const stopLoop = startLoop((dt) => {
     time += dt;
-    view = fit(v.canvas);
-    syncGame();
+    bragWait = Math.max(0, bragWait - dt);
+    thanksT = Math.max(0, thanksT - dt);
 
-    // 내 낚시 진행
-    const f = fishing;
-    if (state.phase !== "play") {
-      myBob = null;
-      fishing = { k: "idle" };
-    } else if (f.k === "nibble") {
-      f.t -= dt;
-      if (f.t <= 0) {
-        if (f.left > 0) {
-          f.left--;
-          f.t = nibbleGap();
-          nibbleDip = 0.25;
-        } else fishing = { k: "bite", fish: f.fish, t: BITE_WINDOW };
-      }
-    } else if (f.k === "bite") {
-      f.t -= dt;
-      if (f.t <= 0) fled(f.fish, t().fled);
-    } else if (f.k === "ring") {
-      if (spinRing(f.ring, dt)) {
-        // 두 바퀴 동안 안 누르면 빗나간 것
-        const { next } = pressRing(f, true);
-        flash = { kind: "miss", t: 0.4 };
-        if (next === "lost") fled(f.fish, t().fled);
-        else if (next !== "caught") fishing = next;
-      }
-    } else if (f.k === "done") {
-      f.t -= dt;
-      if (f.t <= 0) fishing = { k: "idle" };
-    }
-    nibbleDip = Math.max(0, nibbleDip - dt);
-    if (flash) flash.t -= dt;
-
-    // 걷기 (낚시 중에 움직이면 찌를 걷는다)
-    const dir = input.readDir();
+    // 걷기 (창이 열려 있으면 멈춤)
+    const open = !!panels.current();
+    if (open) input.release();
+    const dir = open ? { x: 0, y: 0 } : input.readDir();
     const moving = Math.hypot(dir.x, dir.y) > 0.2;
-    if (moving) lastDir = { x: dir.x / Math.hypot(dir.x, dir.y), y: dir.y / Math.hypot(dir.x, dir.y) };
-    if (state.phase === "play") {
-      if (fishing.k === "idle") walk(myPos, dir, WALK_SPEED, dt);
-      else if (moving && fishing.k === "wait") reelIn();
-      else if (moving && fishing.k === "nibble") fled(fishing.fish, t().fled);
+    if (moving) {
+      const d = Math.hypot(dir.x, dir.y);
+      lastDir = { x: dir.x / d, y: dir.y / d };
     }
+    if (fisher.canWalk(moving)) walk(myPos, dir, WALK_SPEED, dt);
+    fisher.update(dt);
 
+    // 던질 자리 (가만히 있거나 걷는 중에도 보는 쪽 물)
+    const shopNear = nearShop(myPos);
+    aim = !fisher.busy() && !shopNear ? castTarget(myPos, lastDir, CAST_RANGE + ROD_RANGE * save.rod) : null;
+    hud.setAct(fisher.act(aim, shopNear));
+
+    const mine: Player = { x: myPos.x, y: myPos.y, bob: fisher.bob(), hat: save.hat, bait: save.bait > 0 };
     if (host) {
-      state.players[0] = { x: myPos.x, y: myPos.y, bob: myBob };
+      state.players[0] = mine;
       state.players[1] = guest;
       emit(step(state, dt));
-      syncGame();
     }
 
     sendIn -= dt;
@@ -232,10 +191,10 @@ export function startFish(gc: GameContext): () => void {
         gc.send({ k: "st", s: state, ev: pending } satisfies NetMsg);
         pending = [];
       } else {
-        const key = `${myPos.x.toFixed(1)},${myPos.y.toFixed(1)},${myBob ? `${myBob.x},${myBob.y}` : "-"}`;
+        const key = JSON.stringify(mine);
         if (key !== lastSent) {
           lastSent = key;
-          gc.send({ k: "me", x: myPos.x, y: myPos.y, bob: myBob } satisfies NetMsg);
+          gc.send({ k: "me", p: mine } satisfies NetMsg);
         }
       }
     }
@@ -245,34 +204,55 @@ export function startFish(gc: GameContext): () => void {
     otherShown.x += (op.x - otherShown.x) * k;
     otherShown.y += (op.y - otherShown.y) * k;
     const pos: [Vec, Vec] = me === 0 ? [myPos, otherShown] : [otherShown, myPos];
+    const bobs: [Vec | null, Vec | null] = me === 0 ? [fisher.shownBob(), op.bob] : [op.bob, fisher.shownBob()];
     pos.forEach((p, i) => {
-      looks[i] = updateLook(looks[i], prev[i], p);
+      // 낚는 중에는 찌를 본다
+      const b = bobs[i];
+      looks[i] = b ? updateLook(looks[i], p, b) : updateLook(looks[i], prev[i], p);
       prev[i] = { ...p };
     });
+    const tick = (h: Held | null) => {
+      if (!h) return null;
+      h.k += dt / 0.45;
+      h.t -= dt;
+      return h.t > 0 ? h : null;
+    };
+    myBrag = tick(myBrag);
+    otherHeld = tick(otherHeld);
+    const mineHeld = fisher.held() ?? myBrag;
+    const held: [Held | null, Held | null] = me === 0 ? [mineHeld, otherHeld] : [otherHeld, mineHeld];
     for (const b of bubbles) b.t -= dt;
     bubbles = bubbles.filter((b) => b.t > 0);
 
     fx.update(dt);
-    const fk = fishing.k;
-    draw(ctx, view, {
+    const focus = fisher.bob() ? { x: (myPos.x * 2 + fisher.bob()!.x) / 3, y: (myPos.y * 2 + fisher.bob()!.y) / 3 } : myPos;
+    const cam = camera(v.canvas, focus, dt);
+    draw(ctx, {
       s: state,
+      cam,
       pos,
-      bobs: me === 0 ? [myBob, op.bob] : [op.bob, myBob],
+      bobs,
+      hats: me === 0 ? [save.hat, op.hat] : [op.hat, save.hat],
       me,
       looks,
       t: time,
       fx,
-      dip: fk === "bite" || fk === "ring" ? 1 : nibbleDip > 0 ? 0.5 : 0,
-      alert: fk === "bite",
+      dip: fisher.dip(),
+      alert: fisher.alert(),
+      aim,
+      held,
       bubbles,
-      ring: fishing.k === "ring" ? { ring: fishing.ring, left: fishing.left, flash } : null,
+      greet: thanksT > 0 ? t().thanks : shopNear ? t().welcome : null,
+      ring: fisher.ring(),
     });
-    hud.update(state, me, dt);
+    hud.update(state.time, save);
   });
 
   return () => {
+    fisher.reset();
     stopLoop();
     input.destroy();
+    panels.destroy();
     offLang();
   };
 }

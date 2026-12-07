@@ -2,22 +2,22 @@ import type { Zone } from "./fishes";
 
 export type Vec = { x: number; y: number };
 
-/** 섬 크기 */
-export const W = 800;
-export const H = 600;
+/** 섬 크기 (세로로 긴 섬: 위 강·연못, 가운데 마을, 아래 바다) */
+export const W = 1200;
+export const H = 1820;
 export const SEND_HZ = 20;
 
-/** 한 판(해가 질 때까지) 초, 하루 네 부분 */
-export const DAY_TIME = 300;
-export const PART_TIME = DAY_TIME / 4;
+/** 하루 한 바퀴 (초). 끝나지 않고 계속 돈다 */
+export const DAY_LEN = 480;
+export const PART_TIME = DAY_LEN / 4;
 
-export const WALK_SPEED = 170;
-/** 찌를 던질 수 있는 거리, 물고기가 찌를 알아채는 거리 */
-export const CAST_RANGE = 230;
-export const NOTICE_R = 125;
+export const WALK_SPEED = 190;
+/** 찌를 던질 수 있는 거리 (낚싯대가 좋으면 더), 물고기가 찌를 알아채는 거리 */
+export const CAST_RANGE = 210;
+export const NOTICE_R = 140;
 
 /** 곳마다 물고기 그림자 수 */
-export const FISH_COUNT: Record<Zone, number> = { river: 4, pond: 4, sea: 6 };
+export const FISH_COUNT: Record<Zone, number> = { river: 7, pond: 7, sea: 8, deep: 5 };
 
 /** 물속 그림자 */
 export type Shadow = {
@@ -40,16 +40,14 @@ export type Shadow = {
 };
 
 export type Catch = { sp: number; size: number };
-export type Player = Vec & { bob: Vec | null };
+/** 캐릭터: 위치, 찌, 모자(-1 없음), 미끼 쓰는 중 */
+export type Player = Vec & { bob: Vec | null; hat: number; bait: boolean };
 
 export type State = {
-  game: number;
-  phase: "play" | "end";
-  /** 지난 시간 (초) */
+  /** 하루 시각 (0 ~ DAY_LEN) */
   time: number;
   fish: Shadow[];
   players: [Player, Player];
-  baskets: [Catch[], Catch[]];
   nextId: number;
 };
 
@@ -61,9 +59,11 @@ export type GameEvent =
 
 export type NetMsg =
   | { k: "st"; s: State; ev: GameEvent[] }
-  /** 손님: 내 위치·찌 */
-  | { k: "me"; x: number; y: number; bob: Vec | null }
+  /** 손님: 내 캐릭터 */
+  | { k: "me"; p: Player }
   /** 손님: 낚았다 / 놓쳤다 */
   | { k: "catch"; id: number }
   | { k: "lost"; id: number }
-  | { k: "restart" };
+  /** 둘 다: 물고기 자랑, 자랑에 하트 */
+  | { k: "brag"; sp: number; size: number }
+  | { k: "cheer" };
