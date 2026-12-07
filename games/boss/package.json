@@ -1,0 +1,17 @@
+{
+  "name": "@party/boss",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@party/art": "workspace:*",
+    "@party/core": "workspace:*",
+    "@party/ui": "workspace:*",
+    "lucide": "^1.88.0"
+  }
+}

@@ -1,5 +1,4 @@
-import { Heart } from "lucide";
-import { iconEl } from "@party/ui";
+import { bump, iconEl, renderHearts } from "@party/ui";
 import { ITEM_LOOK } from "./look";
 import { EFFECT_KINDS, EFFECT_TIME, HEARTS, type EffectKind, type State } from "./types";
 import type { RopeView } from "./view";
@@ -32,14 +31,7 @@ export function createHud(v: RopeView) {
       if (s.hearts !== shownHearts) {
         const lost = shownHearts > s.hearts;
         shownHearts = s.hearts;
-        v.hearts.replaceChildren(
-          ...Array.from({ length: Math.max(HEARTS, s.hearts) }, (_, i) => {
-            const full = i < s.hearts;
-            const el = iconEl(Heart, full ? { fill: "currentColor" } : {});
-            el.classList.add(full ? "heart" : "heart-empty");
-            return el;
-          }),
-        );
+        renderHearts(v.hearts, s.hearts, HEARTS);
         if (lost) bump(v.hearts, "shake");
       }
       if (s.score !== shownScore) {
@@ -55,10 +47,4 @@ export function createHud(v: RopeView) {
       }
     },
   };
-}
-
-function bump(el: HTMLElement, cls: string) {
-  el.classList.remove(cls);
-  void el.offsetWidth;
-  el.classList.add(cls);
 }

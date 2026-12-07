@@ -8,3 +8,4 @@ export { mountSettings } from "./settings";
 export { createJoystick, type Joystick, type JoystickOptions } from "./joystick";
 export type { GameContext, GameModule } from "./game";
 export { helpSection, helpIconList, type HelpIconRow } from "./help";
+export { bump, renderHearts, createBanner, type BannerEls } from "./hud";

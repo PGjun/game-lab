@@ -1,5 +1,5 @@
-import { Footprints, Heart, Nut, Split, Star, Sun, Target, Wind, type IconNode } from "lucide";
-import { getLang, iconEl } from "@party/ui";
+import { Footprints, Nut, Split, Star, Sun, Target, Wind, type IconNode } from "lucide";
+import { bump, createBanner, getLang, iconEl, renderHearts } from "@party/ui";
 import { ready, winner } from "./sim";
 import { t } from "./texts";
 import { BIG_CD, DASH_CD, FAN_CD, HEARTS, RELOAD, ROUND_TIME, dodgerOf, roundScore, type Move, type State } from "./types";
@@ -21,7 +21,6 @@ const BUTTONS: Record<Role, { a: Act; icon: IconNode; color: string }[]> = {
 export function createHud(v: DodgeView, onAct: (a: Act) => void) {
   let role: Role | null = null;
   let buttons: { a: Act; el: HTMLButtonElement; cool: HTMLElement }[] = [];
-  let shown = "";
 
   const setRole = (r: Role) => {
     if (r === role) return;
@@ -51,16 +50,7 @@ export function createHud(v: DodgeView, onAct: (a: Act) => void) {
     return s.ammo > 0 ? 0 : 1 - s.reload / RELOAD;
   };
 
-  const setBanner = (icon: IconNode | null, color: string, text: string, num: string) => {
-    v.banner.hidden = !icon;
-    const key = `${text}|${num}|${color}`;
-    if (!icon || key === shown) return;
-    shown = key;
-    v.bannerIcon.style.setProperty("--c", color);
-    v.bannerIcon.replaceChildren(iconEl(icon, icon === Star ? { fill: "currentColor" } : {}));
-    v.bannerText.textContent = text;
-    v.bannerNum.textContent = num;
-  };
+  const setBanner = createBanner(v);
 
   let hearts = -1;
   let score = -1;
@@ -76,14 +66,7 @@ export function createHud(v: DodgeView, onAct: (a: Act) => void) {
       if (s.hearts !== hearts) {
         const lost = s.hearts < hearts;
         hearts = s.hearts;
-        v.hearts.replaceChildren(
-          ...Array.from({ length: HEARTS }, (_, i) => {
-            const full = i < s.hearts;
-            const el = iconEl(Heart, full ? { fill: "currentColor" } : {});
-            el.classList.add(full ? "heart" : "heart-empty");
-            return el;
-          }),
-        );
+        renderHearts(v.hearts, s.hearts, HEARTS);
         if (lost) bump(v.hearts, "shake");
       }
       const sc = roundScore(s);
@@ -112,7 +95,7 @@ export function createHud(v: DodgeView, onAct: (a: Act) => void) {
           dodging ? tx.dodge : tx.throw, String(Math.ceil(s.timer)));
       } else if (s.phase === "end") {
         setBanner(Star, d === 0 ? "var(--pink)" : "var(--sky)", String(s.scores[d] ?? 0), "");
-      } else setBanner(null, "", "", "");
+      } else setBanner(null);
 
       const fk = s.phase === "final" ? `${s.game}|${getLang()}` : "";
       if (fk !== finalKey) {
@@ -129,10 +112,4 @@ export function createHud(v: DodgeView, onAct: (a: Act) => void) {
       }
     },
   };
-}
-
-function bump(el: HTMLElement, cls: string) {
-  el.classList.remove(cls);
-  void el.offsetWidth;
-  el.classList.add(cls);
 }

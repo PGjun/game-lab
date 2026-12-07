@@ -1,0 +1,63 @@
+import { makeTexts } from "@party/ui";
+
+const ko = {
+  hero: "용사!",
+  boss: "보스!",
+  win: "이겼다!",
+  lose: "졌다…",
+  draw: "비김",
+  again: "다시",
+  controls: "조작",
+  key_move: "이동: 방향키 · WASD",
+  key_hero: "용사: Space·클릭 베기 · Shift 구르기",
+  key_boss: "보스: Space·클릭 가시 · Q · E · R",
+  touch: "폰: 화면 끌어서 이동 · 오른쪽 아래 버튼",
+  rules: "규칙",
+  rule1: "한 판씩 번갈아 용사와 보스를 해요",
+  rule2: "용사: 90초 안에 보스를 쓰러뜨리기 (하트 5개)",
+  rule3: "보스 몸에 닿으면 아파요",
+  rule4: "점수 = 준 피해 + 쓰러뜨리면 남은 초",
+  rule5: "보스 체력이 반 아래면 화나서 빨라져요",
+  heroMoves: "용사 기술",
+  m_swing: "베기: 가까이서 보스를 때려요",
+  m_roll: "구르기: 잠깐 무적 (1.4초)",
+  m_apple: "사과: 하트 +1",
+  bossMoves: "보스 기술",
+  m_shot: "가시: 세 개를 쏴요 (1.2초)",
+  m_slam: "내려찍기: 잠깐 뒤 둘레를 쳐요 (4초)",
+  m_charge: "돌진: 모았다가 달려들어요 (5초)",
+  m_burst: "가시 폭발: 사방으로 (8초)",
+};
+
+type Texts = typeof ko;
+
+const ja: Texts = {
+  hero: "ゆうしゃ!",
+  boss: "ボス!",
+  win: "かち!",
+  lose: "まけ…",
+  draw: "ひきわけ",
+  again: "もう一回",
+  controls: "操作",
+  key_move: "移動: 矢印キー · WASD",
+  key_hero: "ゆうしゃ: Space·クリックで切る · Shift ころがる",
+  key_boss: "ボス: Space·クリックでトゲ · Q · E · R",
+  touch: "スマホ: 画面をひいて移動 · 右下のボタン",
+  rules: "ルール",
+  rule1: "1回ずつ交代でゆうしゃとボスをやる",
+  rule2: "ゆうしゃ: 90秒以内にボスをたおす (ハート5つ)",
+  rule3: "ボスの体にさわると痛い",
+  rule4: "点数 = あたえたダメージ + たおしたら残り秒",
+  rule5: "ボスの体力が半分以下だと怒って速くなる",
+  heroMoves: "ゆうしゃのわざ",
+  m_swing: "切る: 近くでボスをたたく",
+  m_roll: "ころがる: 少しの間むてき (1.4秒)",
+  m_apple: "りんご: ハート +1",
+  bossMoves: "ボスのわざ",
+  m_shot: "トゲ: 3つうつ (1.2秒)",
+  m_slam: "たたきつけ: 少しあとにまわりをたたく (4秒)",
+  m_charge: "とっしん: ためてからつっこむ (5秒)",
+  m_burst: "トゲばくはつ: 全方向に (8秒)",
+};
+
+export const t = makeTexts<Texts>({ ko, ja });

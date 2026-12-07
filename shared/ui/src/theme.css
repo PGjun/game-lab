@@ -284,3 +284,53 @@ canvas.stage {
   height: 100%;
   touch-action: none;
 }
+
+/* 시간 */
+.time { font-variant-numeric: tabular-nums; }
+.time svg { color: var(--mint-dark); }
+.time.low { color: var(--danger); }
+
+/* 가운데 알림판 (역할·카운트다운·판 점수) */
+.banner {
+  position: fixed;
+  left: 50%;
+  top: 30%;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 26px;
+  border-radius: 999px;
+  background: var(--cream);
+  box-shadow: 0 0 0 4px var(--line) inset, 0 6px 0 var(--cream-dark), 0 14px 24px rgba(90, 70, 40, 0.25);
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: pop-in 0.2s ease-out;
+}
+.banner-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  font-size: 24px;
+  box-shadow: 0 0 0 3px #fff inset;
+}
+.banner-text { font-weight: normal; font-size: 32px; color: var(--wood-dark); }
+.banner-num { min-width: 1ch; font-size: 32px; color: var(--apricot-dark); }
+
+/* 결과 창: 각자 점수 (색 점 + 별 + 숫자) */
+.final-scores { margin: 4px 0 10px; }
+.fs { gap: 8px; font-size: 28px; }
+.fs .dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 3px #fff inset;
+}
+.fs svg { color: var(--gold); fill: var(--gold); }
+.fs.win { box-shadow: 0 0 0 4px var(--gold) inset, 0 4px 0 rgba(120, 80, 40, 0.25); }
