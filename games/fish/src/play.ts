@@ -15,7 +15,7 @@ import { ROD_RANGE } from "./shop";
 import { createShop } from "./shopui";
 import { landFish, loseFish, newState, rarityColor, step } from "./sim";
 import { t } from "./texts";
-import { CAST_RANGE, SEND_HZ, WALK_SPEED, type Catch, type GameEvent, type NetMsg, type Player, type State, type Vec } from "./types";
+import { CAST_EXTRA, SEND_HZ, WALK_SPEED, type Catch, type GameEvent, type NetMsg, type Player, type State, type Vec } from "./types";
 import { buildView } from "./view";
 import { castTarget, nearShop, SPAWN, walk } from "./world";
 
@@ -174,7 +174,7 @@ export function startFish(gc: GameContext): () => void {
 
     // 던질 자리 (가만히 있거나 걷는 중에도 보는 쪽 물)
     const shopNear = nearShop(myPos);
-    aim = !fisher.busy() && !shopNear ? castTarget(myPos, lastDir, CAST_RANGE + ROD_RANGE * save.rod) : null;
+    aim = !fisher.busy() && !shopNear ? castTarget(myPos, lastDir, CAST_EXTRA + ROD_RANGE * save.rod) : null;
     hud.setAct(fisher.act(aim, shopNear));
 
     const mine: Player = { x: myPos.x, y: myPos.y, bob: fisher.bob(), hat: save.hat, bait: save.bait > 0 };

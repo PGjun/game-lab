@@ -12,8 +12,10 @@ export const DAY_LEN = 480;
 export const PART_TIME = DAY_LEN / 4;
 
 export const WALK_SPEED = 190;
-/** 찌를 던질 수 있는 거리 (낚싯대가 좋으면 더), 물고기가 찌를 알아채는 거리 */
-export const CAST_RANGE = 210;
+/** 던지기 (내 위치에서 잼): 물가가 이만큼 안에 있어야 하고, 물가에서 이만큼 더 들어간 곳에 찌 (낚싯대가 좋으면 더) */
+export const CAST_REACH = 110;
+export const CAST_EXTRA = 55;
+/** 물고기가 찌를 알아채는 거리 */
 export const NOTICE_R = 140;
 
 /** 곳마다 물고기 그림자 수 */

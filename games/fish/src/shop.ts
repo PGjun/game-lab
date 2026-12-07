@@ -12,7 +12,7 @@ export const RODS: Name[] = [
   { ko: "금빛 낚싯대", ja: "金のつりざお" },
 ];
 const ROD_PRICE = [400, 1500, 5000];
-/** 낚싯대 단계마다 더 멀리 */
+/** 낚싯대 단계마다 물가에서 더 멀리 */
 export const ROD_RANGE = 25;
 
 export const BAG_STEP = 10;

@@ -1,6 +1,6 @@
 import { BLOB_R } from "@party/art";
 import type { Zone } from "./fishes";
-import { H, W, type Vec } from "./types";
+import { CAST_REACH, H, W, type Vec } from "./types";
 
 /**
  * 섬 지도 (세로로 길다)
@@ -151,26 +151,34 @@ export function walk(p: Vec, dir: Vec, speed: number, dt: number): void {
   if (walkable(ny)) p.y = ny.y;
 }
 
-/** 던질 자리: 보는 쪽(안 되면 조금씩 옆)으로 처음 만나는 물에서 조금 더 안쪽 */
-export function castTarget(p: Vec, dir: Vec, range: number): Vec | null {
+/**
+ * 던질 자리 (내 위치에서 잼): 보는 쪽 ±60° 안에서 내게 가장 가까운 물가를 찾고
+ * (보는 쪽에 가까울수록 우선), 그 방향으로 물가에서 extra 만큼 더 들어간 곳. 같은 물 밖으로는 안 넘어간다.
+ */
+export function castTarget(p: Vec, dir: Vec, extra: number): Vec | null {
   const base = Math.atan2(dir.y, dir.x);
-  for (const da of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]) {
+  let best: { ux: number; uy: number; q: Vec; z: Zone; score: number } | null = null;
+  for (let k = -4; k <= 4; k++) {
+    const da = (k * Math.PI) / 12;
     const ux = Math.cos(base + da);
     const uy = Math.sin(base + da);
-    for (let d = 34; d <= range; d += 8) {
+    for (let d = 20; d <= CAST_REACH; d += 5) {
       const q = { x: p.x + ux * d, y: p.y + uy * d };
       const z = zoneAt(q);
       if (!z) continue;
-      let best = q;
-      for (let e = 8; e <= 48 && d + e <= range; e += 8) {
-        const r = { x: q.x + ux * e, y: q.y + uy * e };
-        if (zoneAt(r) !== z) break;
-        best = r;
-      }
-      return best;
+      const score = d * (1 + Math.abs(da) * 0.8);
+      if (!best || score < best.score) best = { ux, uy, q, z, score };
+      break;
     }
   }
-  return null;
+  if (!best) return null;
+  let land = best.q;
+  for (let e = 5; e <= extra; e += 5) {
+    const r = { x: best.q.x + best.ux * e, y: best.q.y + best.uy * e };
+    if (zoneAt(r) !== best.z) break;
+    land = r;
+  }
+  return land;
 }
 
 /** 상점 앞인가 */
