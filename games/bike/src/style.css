@@ -1,0 +1,50 @@
+/* 두 바퀴 전용 (공용 조각은 @party/ui theme.css) */
+.g-bike .dist svg { color: var(--mint-dark); }
+.g-bike .apples svg { color: var(--danger); }
+
+/* 빠르기 (HUD 아래 가운데) */
+.g-bike .speed {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  z-index: 30;
+  transform: translateX(-50%);
+  font-size: 18px;
+  pointer-events: none;
+}
+.g-bike .speed svg { color: var(--apricot-dark); }
+.g-bike .speed-bar {
+  position: relative;
+  width: 110px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--cream-dark);
+}
+.g-bike .speed-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: var(--apricot);
+}
+
+/* 페달 버튼: 왼발 · 점프 · 오른발 */
+.g-bike .pedals {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 18px;
+  z-index: 36;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 18px;
+  pointer-events: none;
+}
+.g-bike .pedals button { pointer-events: auto; touch-action: none; }
+.g-bike .pedal { width: 78px; height: 78px; font-size: 32px; }
+.g-bike .pedal-r svg { transform: scaleX(-1); }
+.g-bike .pedal:not(.next) { filter: grayscale(0.5); opacity: 0.75; }
+.g-bike .pedal.next { box-shadow: 0 0 0 4px #fff inset, 0 0 0 4px var(--gold), 0 5px 0 rgba(120, 80, 40, 0.3); }
+
+.g-bike .best-line { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }

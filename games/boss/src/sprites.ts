@@ -1,4 +1,4 @@
-import { drawBurr, PLAYER_COLORS } from "@party/art";
+import { drawAppleFruit, drawBurr, PLAYER_COLORS } from "@party/art";
 import { APPLE_R, BOSS_R, CHARGE_GO, SLAM_R, SLAM_WIND, SPIKE_R, type Apple, type Spike, type Vec } from "./types";
 
 const TAU = Math.PI * 2;
@@ -195,20 +195,5 @@ export function drawApple(ctx: CanvasRenderingContext2D, a: Apple, t: number): v
   ctx.fillStyle = "#ffffff";
   circle(ctx, a.x, y, r + 8 + Math.sin(t * 5) * 3);
   ctx.globalAlpha = 1;
-  const g = ctx.createRadialGradient(a.x - r * 0.4, y - r * 0.4, r * 0.1, a.x, y, r);
-  g.addColorStop(0, "#ffb3b8");
-  g.addColorStop(1, "#d9404f");
-  ctx.fillStyle = g;
-  circle(ctx, a.x, y, r);
-  ctx.strokeStyle = "#7a5230";
-  ctx.lineWidth = 3;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(a.x, y - r + 2);
-  ctx.lineTo(a.x + 2, y - r - 5);
-  ctx.stroke();
-  ctx.fillStyle = "#6fbf4f";
-  ctx.beginPath();
-  ctx.ellipse(a.x + 7, y - r - 3, 6, 3, -0.5, 0, TAU);
-  ctx.fill();
+  drawAppleFruit(ctx, a.x, y, r);
 }

@@ -16,6 +16,7 @@ shared/
   server/    @party/server 방 서버 (Cloudflare Worker + Durable Object)
 games/
   rope/      한 줄 — 둘이 줄로 밤송이를 자르는 협동 게임
+  bike/      두 바퀴 — 한 명은 핸들, 한 명은 페달 (협동)
   dodge/     도토리 피구 — 한 명은 던지고 한 명은 피하는 게임
   boss/      용사와 보스 — 한 명은 보스, 한 명은 용사
   example/   예전 예시 (사이트에는 안 들어감)
