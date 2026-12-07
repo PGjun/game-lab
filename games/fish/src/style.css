@@ -9,7 +9,7 @@
 .g-fish .bait svg { color: #d9778f; }
 .g-fish .pill.small { padding: 4px 12px; font-size: 17px; }
 
-/* ---------- 오른쪽 아래: 도감 · 가방 · 행동 ---------- */
+/* ---------- 오른쪽 아래: 감정 · 도감 · 가방 · 행동 ---------- */
 .g-fish .side {
   position: fixed;
   right: 16px;
@@ -35,6 +35,33 @@
   transform: translateX(-50%);
 }
 .g-fish .bag-count.full { background: var(--danger); }
+/* 감정 표현: 버튼 왼쪽에 뜨는 4×2 */
+.g-fish .emote-pop {
+  position: absolute;
+  top: 0;
+  right: 62px;
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  gap: 6px;
+  padding: 8px;
+  border-radius: 20px;
+  background: var(--cream);
+  box-shadow: 0 0 0 3px var(--line) inset, 0 6px 0 rgba(120, 80, 40, 0.25);
+}
+.g-fish .emote-pop[hidden] { display: none; }
+.g-fish .emote {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--c);
+  font-size: 24px;
+  box-shadow: 0 0 0 2px var(--line) inset;
+}
+.g-fish .emote:active { transform: scale(0.9); }
 .g-fish .act {
   position: relative;
   display: flex;
@@ -68,6 +95,7 @@
 .g-fish .act.hot { --c: var(--danger); animation: act-pulse 0.4s ease-in-out infinite alternate; }
 .g-fish .act.stop { --c: var(--gold); }
 .g-fish .act.shop { --c: var(--mint); }
+.g-fish .act.net { --c: #8fbf5a; }
 .g-fish .act:disabled { --c: #c9b89a; cursor: default; }
 @keyframes act-pulse { to { transform: scale(1.1); } }
 
@@ -208,6 +236,7 @@
 .g-fish .buy-row .btn svg { color: #fff8c4; }
 
 /* 도감 */
+.g-fish .dex-tabs { align-self: flex-start; margin-bottom: 10px; }
 .g-fish .dex-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));

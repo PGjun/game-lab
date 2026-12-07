@@ -2,6 +2,9 @@ import { makeTexts } from "@party/ui";
 
 const ko = {
   dex: "도감",
+  fishes: "물고기",
+  bugs: "곤충",
+  emote: "감정 표현",
   bag: "가방",
   shop: "냥이 상점",
   sell: "팔기",
@@ -13,7 +16,7 @@ const ko = {
   unwear: "벗기",
   max: "최고",
   empty: "비었어요",
-  pick: "팔 물고기를 골라요",
+  pick: "팔 것을 골라요",
   welcome: "어서 와냥!",
   thanks: "고맙다냥!",
   bragging: "자랑해요!",
@@ -25,6 +28,7 @@ const ko = {
   act_stop: "멈춰!",
   act_shop: "가게",
   act_full: "꽉 참",
+  act_net: "잡기",
   act_none: "물가로",
   // 상점 물건
   rod_fx: "원 칸 넓게 · 더 멀리",
@@ -49,23 +53,28 @@ const ko = {
   // 도움말
   controls: "조작",
   key_move: "이동: 화면 끌기 · 방향키 · WASD",
-  key_act: "오른쪽 아래 큰 버튼 · Space: 던지기 · 챔질 · 원 멈추기",
+  key_act: "오른쪽 아래 큰 버튼 · Space: 던지기 · 챔질 · 원 멈추기 · 잡기",
   key_hook: "찌가 툭툭은 참고, 쑥 잠기면 챔질",
   key_ring: "원: 바늘이 초록 칸에 오면 멈추기 (금색은 완벽)",
-  key_panel: "B: 가방 · Esc: 닫기",
+  key_panel: "B: 가방 · Esc: 닫기 · 1~8: 감정 표현",
   rules: "즐기는 법",
   rule1: "끝 없이 느긋하게 같이 낚시해요",
   rule2: "곳(연못·강·바다·깊은 바다)과 시간마다 물고기가 달라요",
   rule3: "깊은 바다는 선착장 끝에서 닿아요",
   rule4: "귀하고 클수록 원이 어려워요 (운 좋으면 없음)",
   rule5: "냥이 상점에서 팔고, 낚싯대·미끼·모자를 사요",
-  rule6: "가방에서 물고기를 골라 상대에게 자랑해요",
+  rule6: "가방에서 골라 모두에게 자랑해요",
+  rule7: "나비·잠자리 곁에서 잡기 (밤엔 반딧불이·나방)",
+  rule8: "귀한 곤충은 뛰어오면 달아나요: 천천히 다가가기",
 };
 
 type Texts = typeof ko;
 
 const ja: Texts = {
   dex: "ずかん",
+  fishes: "さかな",
+  bugs: "むし",
+  emote: "きもち",
   bag: "かばん",
   shop: "ネコのお店",
   sell: "売る",
@@ -77,7 +86,7 @@ const ja: Texts = {
   unwear: "ぬぐ",
   max: "さいこう",
   empty: "からっぽ",
-  pick: "売る魚をえらんでね",
+  pick: "売るものをえらんでね",
   welcome: "いらっしゃいニャ!",
   thanks: "ありがとニャ!",
   bragging: "じまん!",
@@ -88,6 +97,7 @@ const ja: Texts = {
   act_stop: "とめる!",
   act_shop: "お店",
   act_full: "いっぱい",
+  act_net: "とる",
   act_none: "水べへ",
   rod_fx: "円が広く・遠くまで",
   bagUp: "かばん +10マス",
@@ -109,17 +119,19 @@ const ja: Texts = {
   r4: "でんせつ",
   controls: "操作",
   key_move: "移動: 画面をひく · 矢印キー · WASD",
-  key_act: "右下の大きいボタン · Space: なげる · あわせ · 円をとめる",
+  key_act: "右下の大きいボタン · Space: なげる · あわせ · 円をとめる · つかまえる",
   key_hook: "うきがチョンチョンはがまん、ズボッとしずんだらあわせ",
   key_ring: "円: 針が緑に来たらとめる (金色はかんぺき)",
-  key_panel: "B: かばん · Esc: とじる",
+  key_panel: "B: かばん · Esc: とじる · 1~8: きもち",
   rules: "あそびかた",
   rule1: "おわりなし、のんびりいっしょにつり",
   rule2: "場所(池・川・海・深い海)と時間で魚がちがう",
   rule3: "深い海は桟橋の先からとどく",
   rule4: "めずらしく大きいほど円がむずかしい (運がよければなし)",
   rule5: "ネコのお店で売って、つりざお・えさ・ぼうしを買う",
-  rule6: "かばんの魚をえらんで、あいてにじまんしよう",
+  rule6: "かばんからえらんで、みんなにじまん",
+  rule7: "チョウ・トンボのそばでつかまえる (夜はホタル・ガ)",
+  rule8: "めずらしい虫は走るとにげる: そっと近づこう",
 };
 
 export const t = makeTexts<Texts>({ ko, ja });

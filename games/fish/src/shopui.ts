@@ -2,7 +2,7 @@ import { drawBlob } from "@party/art";
 import { Backpack, Coins, FishingRod, Worm, type IconNode } from "lucide";
 import { getLang, iconEl } from "@party/ui";
 import { slotEl } from "./bag";
-import { priceOf } from "./fishes";
+import { itemPrice } from "./catalog";
 import type { Panels } from "./panels";
 import { drawHat } from "./props";
 import { writeSave, type Save } from "./save";
@@ -11,7 +11,7 @@ import { t } from "./texts";
 import type { FishView } from "./view";
 
 /** 모자 쓴 내 캐릭터 작은 그림 */
-function hatPreview(i: 0 | 1, hat: number): HTMLCanvasElement {
+function hatPreview(i: number, hat: number): HTMLCanvasElement {
   const c = document.createElement("canvas");
   const dpr = devicePixelRatio || 1;
   c.width = c.height = 46 * dpr;
@@ -33,14 +33,14 @@ function coinBtn(price: number, cls = "btn mint"): HTMLButtonElement {
 }
 
 /** 냥이 상점 창: 팔기(골라서) · 사기(낚싯대 · 가방 · 미끼 · 모자) */
-export function createShop(v: FishView, save: Save, me: 0 | 1, panels: Panels, on: { change(): void; thanks(): void }) {
+export function createShop(v: FishView, save: Save, me: number, panels: Panels, on: { change(): void; thanks(): void }) {
   let tab: "sell" | "buy" = "sell";
   const picks = new Set<number>();
 
   const renderSell = () => {
     const tx = t();
     const cells = save.bag.map((c, i) => {
-      const s = slotEl(c, priceOf(c.sp, c.size));
+      const s = slotEl(c, itemPrice(c));
       if (picks.has(i)) s.classList.add("on");
       s.onclick = () => {
         if (picks.has(i)) picks.delete(i);
@@ -55,7 +55,7 @@ export function createShop(v: FishView, save: Save, me: 0 | 1, panels: Panels, o
       e.textContent = tx.empty;
       v.sellGrid.replaceChildren(e);
     } else v.sellGrid.replaceChildren(...cells);
-    const sum = [...picks].reduce((a, i) => a + priceOf(save.bag[i].sp, save.bag[i].size), 0);
+    const sum = [...picks].reduce((a, i) => a + itemPrice(save.bag[i]), 0);
     v.sellSum.replaceChildren(...(picks.size ? [iconEl(Coins), String(sum)] : [tx.pick]));
     v.sellGo.disabled = !picks.size;
     v.sellAll.disabled = !save.bag.length;

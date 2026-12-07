@@ -1,8 +1,7 @@
 import { Coins, Megaphone, Waves } from "lucide";
 import { iconEl } from "@party/ui";
-import { fishName, priceTag, rarityTag } from "./cards";
-import { fishCanvas } from "./fishart";
-import { RARITY, SPECIES } from "./fishes";
+import { itemCanvas, priceTag, rarityTag } from "./cards";
+import { itemColor, itemName } from "./catalog";
 import type { Panels } from "./panels";
 import { writeSave, type Save } from "./save";
 import { t } from "./texts";
@@ -20,11 +19,11 @@ export function slotEl(c: Catch | undefined, price?: number): HTMLButtonElement 
   b.className = "slot";
   const dot = document.createElement("span");
   dot.className = "dot-r";
-  dot.style.setProperty("--c", RARITY[SPECIES[c.sp].rarity].color);
+  dot.style.setProperty("--c", itemColor(c));
   const size = document.createElement("small");
   if (price === undefined) size.textContent = `${c.size}cm`;
   else size.append(iconEl(Coins), String(price));
-  b.append(dot, fishCanvas(c.sp, 58, 30), size);
+  b.append(dot, itemCanvas(c, 58, 30), size);
   return b;
 }
 
@@ -41,13 +40,13 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: { brag(c:
     info.className = "detail-info";
     const name = document.createElement("b");
     name.className = "card-name";
-    name.textContent = fishName(c.sp);
+    name.textContent = itemName(c);
     const size = document.createElement("span");
     size.className = "card-size";
     size.textContent = `${c.size}cm`;
     const tags = document.createElement("div");
     tags.className = "tags";
-    tags.append(rarityTag(c.sp), priceTag(c));
+    tags.append(rarityTag(c), priceTag(c));
     info.append(name, size, tags);
     const btns = document.createElement("div");
     btns.className = "detail-btns";
@@ -69,7 +68,7 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: { brag(c:
       render();
     };
     btns.append(brag, free);
-    v.bagDetail.replaceChildren(fishCanvas(c.sp, 110, 55), info, btns);
+    v.bagDetail.replaceChildren(itemCanvas(c, 110, 55), info, btns);
   };
 
   const render = () => {

@@ -1,7 +1,9 @@
+import { PLAYER_COLORS } from "@party/art";
 import { Coins, Heart } from "lucide";
-import { getLang, iconEl } from "@party/ui";
+import { iconEl } from "@party/ui";
+import { bugCanvas } from "./bugart";
+import { itemColor, itemName, itemPrice, itemRarity } from "./catalog";
 import { fishCanvas } from "./fishart";
-import { priceOf, RARITY, SPECIES } from "./fishes";
 import { t } from "./texts";
 import type { Catch } from "./types";
 
@@ -13,16 +15,16 @@ export function tag(text: string, color: string, cls = ""): HTMLElement {
   el.textContent = text;
   return el;
 }
-export const rarityTag = (sp: number) => {
-  const r = SPECIES[sp].rarity;
-  return tag(t()[`r${r}` as "r0"], RARITY[r].color);
-};
+export const rarityTag = (c: Catch) => tag(t()[`r${itemRarity(c)}` as "r0"], itemColor(c));
 export function priceTag(c: Catch): HTMLElement {
-  const el = tag(String(priceOf(c.sp, c.size)), "", "price");
+  const el = tag(String(itemPrice(c)), "", "price");
   el.prepend(iconEl(Coins));
   return el;
 }
-export const fishName = (sp: number) => SPECIES[sp].name[getLang()];
+
+/** 물고기·곤충 그림 (dark: 아직 못 잡음) */
+export const itemCanvas = (c: Pick<Catch, "sp" | "bug">, w: number, h: number, dark = false) =>
+  c.bug ? bugCanvas(c.sp, w, h, dark) : fishCanvas(c.sp, w, h, dark);
 
 function el<K extends keyof HTMLElementTagNameMap>(tagName: K, cls: string, text = ""): HTMLElementTagNameMap[K] {
   const e = document.createElement(tagName);
@@ -40,39 +42,39 @@ function show(box: HTMLElement, card: HTMLElement, time: number) {
   }, time * 1000);
 }
 
-/** 내가 잡은 물고기 카드 */
+/** 내가 잡은 물고기·곤충 카드 */
 export function catchCard(box: HTMLElement, c: Catch, isNew: boolean, isBest: boolean): void {
   const tx = t();
   const card = el("div", "card");
   const tags = el("div", "tags");
   tags.append(
-    rarityTag(c.sp),
+    rarityTag(c),
     ...(isNew ? [tag(tx.isNew, "var(--danger)")] : []),
     ...(isBest ? [tag(tx.isBest, "var(--gold)")] : []),
     priceTag(c),
   );
-  card.append(fishCanvas(c.sp, 140, 70), el("b", "card-name", fishName(c.sp)), el("span", "card-size", `${c.size}cm`), tags);
+  card.append(itemCanvas(c, 140, 70), el("b", "card-name", itemName(c)), el("span", "card-size", `${c.size}cm`), tags);
   card.onclick = () => card.remove();
   show(box, card, 2.8);
 }
 
-/** 상대가 자랑한 물고기 카드 (하트로 답하기) */
-export function bragCard(box: HTMLElement, who: 0 | 1, c: Catch, onCheer: () => void): void {
+/** 누가 자랑한 카드 (하트로 답하기). who: 자랑한 사람 자리 (점 색) */
+export function bragCard(box: HTMLElement, who: number, c: Catch, onCheer: () => void): void {
   const tx = t();
   box.querySelectorAll(".brag").forEach((c) => c.remove()); // 새 자랑이 앞 자랑을 바꾼다
   const card = el("div", "card brag");
   const head = el("div", "card-who");
   const dot = el("span", "dot");
-  dot.style.setProperty("--c", who === 0 ? "var(--pink)" : "var(--sky)");
+  dot.style.setProperty("--c", PLAYER_COLORS[who % PLAYER_COLORS.length][0]);
   head.append(dot, tx.bragging);
   const tags = el("div", "tags");
-  tags.append(rarityTag(c.sp));
+  tags.append(rarityTag(c));
   const btn = el("button", "btn small cheer");
   btn.append(iconEl(Heart), tx.nice);
   btn.onclick = () => {
     onCheer();
     btn.disabled = true;
   };
-  card.append(head, fishCanvas(c.sp, 120, 60), el("b", "card-name", fishName(c.sp)), el("span", "card-size", `${c.size}cm`), tags, btn);
+  card.append(head, itemCanvas(c, 120, 60), el("b", "card-name", itemName(c)), el("span", "card-size", `${c.size}cm`), tags, btn);
   show(box, card, 7);
 }

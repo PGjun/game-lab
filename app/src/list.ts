@@ -1,24 +1,30 @@
 import { Check, Copy, Users } from "lucide";
-import { getLang, iconEl } from "@party/ui";
+import { getLang, iconEl, type GameModule } from "@party/ui";
 import { GAMES } from "./games";
 import { ui } from "./ui";
 
-type ListState = { isHost: boolean; code: string; together: boolean; pick: (id: string) => void };
+export const minOf = (g: GameModule) => g.minPlayers ?? 2;
+export const maxOf = (g: GameModule) => g.maxPlayers ?? 2;
+/** 지금 인원(n)으로 시작할 수 있나 */
+export const fits = (g: GameModule, n: number) => n >= minOf(g) && n <= maxOf(g);
+
+/** count: 방에 있는 사람 수 (나 포함) */
+type ListState = { isHost: boolean; code: string; count: number; pick: (id: string) => void };
 let last: ListState | null = null;
 
-/** 게임 목록. 방장만 누를 수 있다. 혼자면 혼자 되는 게임만 (나머지는 "2" 표시) */
+/** 게임 목록. 방장만 누를 수 있다. 인원이 안 맞는 게임은 흐리게 + 몇 명 게임인지 표시 */
 export function renderList(st: ListState): void {
   last = st;
   const lang = getLang();
   ui.listCode.textContent = st.code;
   ui.listNote.hidden = st.isHost;
-  ui.listWait.hidden = st.together;
+  ui.listWait.hidden = st.count > 1;
   ui.games.replaceChildren(
     ...GAMES.map((g) => {
-      const needTwo = !st.together && (g.minPlayers ?? 2) > 1;
+      const off = !fits(g, st.count);
       const card = document.createElement("button");
-      card.className = needTwo ? "game-card need-two" : "game-card";
-      card.disabled = !st.isHost || needTwo;
+      card.className = off ? "game-card off" : "game-card";
+      card.disabled = !st.isHost || off;
       card.style.setProperty("--c", g.color);
       const icon = document.createElement("span");
       icon.className = "game-icon";
@@ -31,10 +37,10 @@ export function renderList(st: ListState): void {
       desc.textContent = g.desc[lang];
       text.append(name, desc);
       card.append(icon, text);
-      if (needTwo) {
+      if (off) {
         const need = document.createElement("span");
         need.className = "need";
-        need.append(iconEl(Users), "2");
+        need.append(iconEl(Users), minOf(g) === maxOf(g) ? `${minOf(g)}` : `${minOf(g)}-${maxOf(g)}`);
         card.append(need);
       }
       card.onclick = () => st.pick(g.id);

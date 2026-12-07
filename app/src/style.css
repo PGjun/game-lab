@@ -179,7 +179,7 @@
 }
 .game-card:not(:disabled):active { transform: translateY(4px); }
 .game-card:disabled { cursor: default; }
-.game-card.need-two { opacity: 0.55; }
+.game-card.off { opacity: 0.55; }
 .need {
   display: flex;
   align-items: center;

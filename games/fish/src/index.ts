@@ -6,14 +6,15 @@ import { t } from "./texts";
 export const fish: GameModule = {
   id: "fish",
   name: { ko: "느긋한 낚시", ja: "のんびりつり" },
-  desc: { ko: "같이 낚고, 팔고, 자랑해요", ja: "いっしょにつって、売って、じまん" },
+  desc: { ko: "같이 낚고, 잡고, 자랑해요", ja: "いっしょにつって、とって、じまん" },
   icon: Fish,
   color: "#4a9be0",
   minPlayers: 1,
+  maxPlayers: 8,
   start: startFish,
   help(el) {
     const tx = t();
     helpSection(el, Gamepad2, tx.controls, [tx.key_move, tx.key_act, tx.key_hook, tx.key_ring, tx.key_panel]);
-    helpSection(el, Leaf, tx.rules, [tx.rule1, tx.rule2, tx.rule3, tx.rule4, tx.rule5, tx.rule6]);
+    helpSection(el, Leaf, tx.rules, [tx.rule1, tx.rule2, tx.rule3, tx.rule4, tx.rule5, tx.rule6, tx.rule7, tx.rule8]);
   },
 };

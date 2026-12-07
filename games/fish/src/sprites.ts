@@ -1,5 +1,6 @@
+import { bugLen, drawBug } from "./bugart";
 import { drawFish } from "./fishart";
-import type { Shadow, Vec } from "./types";
+import type { Catch, Shadow, Vec } from "./types";
 
 const TAU = Math.PI * 2;
 
@@ -88,9 +89,9 @@ export function drawBubble(ctx: CanvasRenderingContext2D, p: Vec, text: string, 
   ctx.restore();
 }
 
-/** 낚은 물고기를 머리 위로 번쩍 (k: 0~1 날아오는 중 → 1 들고 있음) */
-export function drawHeld(ctx: CanvasRenderingContext2D, from: Vec, p: Vec, sp: number, size: number, k: number, t: number): void {
-  const len = Math.min(64, 18 + Math.sqrt(size) * 3.6);
+/** 낚은 물고기·잡은 곤충을 머리 위로 번쩍 (k: 0~1 날아오는 중 → 1 들고 있음) */
+export function drawHeld(ctx: CanvasRenderingContext2D, from: Vec, p: Vec, c: Catch, k: number, t: number): void {
+  const len = c.bug ? Math.max(30, bugLen(c.sp, c.size) * 1.3) : Math.min(64, 18 + Math.sqrt(c.size) * 3.6);
   const top = { x: p.x, y: p.y - 46 - len * 0.2 };
   const e = Math.min(1, k);
   const x = from.x + (top.x - from.x) * e;
@@ -104,6 +105,33 @@ export function drawHeld(ctx: CanvasRenderingContext2D, from: Vec, p: Vec, sp: n
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(e < 1 ? e * TAU : Math.sin(t * 9) * 0.12);
-  drawFish(ctx, sp, 0, 0, len);
+  if (c.bug) drawBug(ctx, c.sp, 0, 0, len, -Math.PI / 2, t);
+  else drawFish(ctx, c.sp, 0, 0, len);
+  ctx.restore();
+}
+
+/** 잠자리채 휘두르기 (k: 0 → 1). 보는 쪽으로 옆에서 앞으로 쓱 */
+export function drawNet(ctx: CanvasRenderingContext2D, p: Vec, dir: Vec, k: number): void {
+  const a = Math.atan2(dir.y, dir.x) + (0.5 - Math.min(1, k)) * 2.2;
+  const hx = p.x + Math.cos(a) * 34;
+  const hy = p.y - 6 + Math.sin(a) * 34;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#8f5f35";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(p.x + Math.cos(a) * 8, p.y - 6 + Math.sin(a) * 8);
+  ctx.lineTo(hx, hy);
+  ctx.stroke();
+  // 그물 (테두리 + 비치는 망)
+  const cx = p.x + Math.cos(a) * 46;
+  const cy = p.y - 6 + Math.sin(a) * 46;
+  ctx.fillStyle = "rgba(255,255,255,0.45)";
+  ctx.strokeStyle = "#f2f2f2";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 13, 10, a, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
   ctx.restore();
 }

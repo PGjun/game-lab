@@ -1,5 +1,5 @@
 import type { Lang } from "@party/ui";
-import { priceOf } from "./fishes";
+import { itemPrice } from "./catalog";
 import { BAG_START, type Save } from "./save";
 
 type Name = Record<Lang, string>;
@@ -61,7 +61,7 @@ export function sell(s: Save, picks: number[]): number {
   let gain = 0;
   s.bag = s.bag.filter((c, i) => {
     if (!set.has(i)) return true;
-    gain += priceOf(c.sp, c.size);
+    gain += itemPrice(c);
     return false;
   });
   s.coins += gain;

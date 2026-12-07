@@ -6,6 +6,8 @@ export type Vec = { x: number; y: number };
 export const W = 1200;
 export const H = 1820;
 export const SEND_HZ = 20;
+/** 한 섬에 최대 (방 자리 수와 같다) */
+export const MAX_PLAYERS = 8;
 
 /** 하루 한 바퀴 (초). 끝나지 않고 계속 돈다 */
 export const DAY_LEN = 480;
@@ -17,6 +19,11 @@ export const CAST_REACH = 30;
 export const CAST_THROW = 95;
 /** 물고기가 찌를 알아채는 거리 */
 export const NOTICE_R = 140;
+
+/** 잠자리채: 이만큼 안의 곤충을 잡는다 (방장이 볼 때는 조금 넉넉히), 휘두르는 시간 */
+export const NET_R = 52;
+export const NET_SLACK = 36;
+export const SWING_TIME = 0.4;
 
 /** 곳마다 물고기 그림자 수 */
 export const FISH_COUNT: Record<Zone, number> = { river: 7, pond: 7, sea: 8, deep: 5 };
@@ -32,8 +39,8 @@ export type Shadow = {
   /** 헤엄쳐 갈 곳 */
   tx: number;
   ty: number;
-  /** 노리는 찌 주인 (-1 없음), 찌 옆에서 망설이는 남은 시간, 물었나 */
-  target: -1 | 0 | 1;
+  /** 노리는 찌 주인 자리 (-1 없음), 찌 옆에서 망설이는 남은 시간, 물었나 */
+  target: number;
   hover: number;
   biting: boolean;
   /** 놀라서 도망 중 (찌를 무시) */
@@ -42,7 +49,25 @@ export type Shadow = {
   life: number;
 };
 
-export type Catch = { sp: number; size: number };
+/** 날아다니는 곤충 */
+export type Bug = {
+  id: number;
+  sp: number;
+  size: number;
+  x: number;
+  y: number;
+  /** 날아갈 곳, 앉아 쉬는 남은 시간 (잠자리), 놀라 달아나는 중 */
+  tx: number;
+  ty: number;
+  rest: number;
+  flee: number;
+  /** 남은 시간 (다 되면 날아가 버림), 나온 지 (스르륵 나타남) */
+  life: number;
+  age: number;
+};
+
+/** 가방에 든 것: 물고기 또는 곤충 (bug) */
+export type Catch = { sp: number; size: number; bug?: boolean };
 /** 캐릭터: 위치, 찌, 모자(-1 없음), 미끼 쓰는 중 */
 export type Player = Vec & { bob: Vec | null; hat: number; bait: boolean };
 
@@ -50,23 +75,30 @@ export type State = {
   /** 하루 시각 (0 ~ DAY_LEN) */
   time: number;
   fish: Shadow[];
-  players: [Player, Player];
+  bugs: Bug[];
+  /** 자리 번호마다 (없으면 null) */
+  players: (Player | null)[];
   nextId: number;
 };
 
 export type GameEvent =
   /** 물고기가 찌에 왔다 (그 사람 화면에서 입질 시작) */
-  | { e: "bite"; who: 0 | 1; id: number; sp: number; size: number }
-  | { e: "caught"; who: 0 | 1; sp: number; size: number }
-  | { e: "lost"; who: 0 | 1 };
+  | { e: "bite"; who: number; id: number; sp: number; size: number }
+  | { e: "caught"; who: number; sp: number; size: number }
+  | { e: "lost"; who: number }
+  /** 잠자리채 휘두름 (보는 쪽), 곤충을 잡음 */
+  | { e: "swing"; who: number; dx: number; dy: number }
+  | { e: "bugged"; who: number; sp: number; size: number };
 
 export type NetMsg =
   | { k: "st"; s: State; ev: GameEvent[] }
   /** 손님: 내 캐릭터 */
   | { k: "me"; p: Player }
-  /** 손님: 낚았다 / 놓쳤다 */
+  /** 손님: 낚았다 / 놓쳤다, 잠자리채 (id: 노린 곤충, -1 없음) */
   | { k: "catch"; id: number }
   | { k: "lost"; id: number }
-  /** 둘 다: 물고기 자랑, 자랑에 하트 */
-  | { k: "brag"; sp: number; size: number }
-  | { k: "cheer" };
+  | { k: "net"; id: number; dx: number; dy: number }
+  /** 모두: 자랑 (모두에게), 자랑에 하트 (자랑한 사람에게), 감정 표현 */
+  | { k: "brag"; c: Catch }
+  | { k: "cheer" }
+  | { k: "emote"; e: number };

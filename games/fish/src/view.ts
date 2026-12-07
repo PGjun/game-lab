@@ -1,4 +1,4 @@
-import { Backpack, BookOpen, Coins, Sun, Worm, X } from "lucide";
+import { Backpack, BookOpen, Coins, Smile, Sun, Worm, X } from "lucide";
 import { mountIcons } from "@party/ui";
 import "./style.css";
 
@@ -12,7 +12,7 @@ const sheet = (cls: string, title: string, body: string) => `
     </div>
   </section>`;
 
-/** 게임 화면 DOM: 캔버스, 위 시계·돈·미끼, 오른쪽 아래 도감·가방·행동 버튼, 알림 카드, 창들 */
+/** 게임 화면 DOM: 캔버스, 위 시계·돈·미끼, 오른쪽 아래 감정·도감·가방·행동 버튼, 알림 카드, 창들 */
 export function buildView(root: HTMLElement) {
   root.classList.add("g-fish");
   root.innerHTML = `
@@ -26,6 +26,8 @@ export function buildView(root: HTMLElement) {
     </div>
     <div class="toasts"></div>
     <div class="side">
+      <div class="emote-pop" hidden></div>
+      <button class="icon-btn emote-btn" data-t-label="emote"><i data-icon="smile"></i></button>
       <button class="icon-btn dex-btn" data-t-label="dex"><i data-icon="book-open"></i></button>
       <button class="icon-btn bag-btn" data-t-label="bag"><i data-icon="backpack"></i><span class="bag-count"></span></button>
       <button class="act"><span class="act-icon"></span><span class="act-label"></span></button>
@@ -47,8 +49,10 @@ export function buildView(root: HTMLElement) {
         </div>
       </div>
       <div class="shop-buy" hidden></div>`)}
-    ${sheet("dex-panel", `<span data-t="dex"></span> <small class="dex-count"></small>`, `<div class="dex-grid"></div>`)}`;
-  mountIcons(root, { Backpack, BookOpen, Coins, Sun, Worm, X });
+    ${sheet("dex-panel", `<span data-t="dex"></span> <small class="dex-count"></small>`, `
+      <div class="seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button></div>
+      <div class="dex-grid"></div>`)}`;
+  mountIcons(root, { Backpack, BookOpen, Coins, Smile, Sun, Worm, X });
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   return {
     root,
@@ -60,6 +64,8 @@ export function buildView(root: HTMLElement) {
     bait: q(".hud .bait"),
     baitNum: q(".bait-num"),
     toasts: q(".toasts"),
+    emoteBtn: q<HTMLButtonElement>(".emote-btn"),
+    emotePop: q(".emote-pop"),
     dexBtn: q<HTMLButtonElement>(".dex-btn"),
     bagBtn: q<HTMLButtonElement>(".bag-btn"),
     bagCount: q(".bag-count"),
@@ -81,6 +87,7 @@ export function buildView(root: HTMLElement) {
     shopBuy: q(".shop-buy"),
     dexPanel: q(".dex-panel"),
     dexCount: q(".dex-count"),
+    dexTabs: q(".dex-tabs"),
     dexGrid: q(".dex-grid"),
   };
 }

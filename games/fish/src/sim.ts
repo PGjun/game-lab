@@ -1,5 +1,5 @@
-import { RARITY, SPECIES, rollSize, rollSpecies, type DayPart, type Zone } from "./fishes";
-import { DAY_LEN, FISH_COUNT, NOTICE_R, PART_TIME, type GameEvent, type Player, type Shadow, type State } from "./types";
+import { SPECIES, rollSize, rollSpecies, type DayPart, type Zone } from "./fishes";
+import { DAY_LEN, FISH_COUNT, MAX_PLAYERS, NOTICE_R, PART_TIME, type GameEvent, type Player, type Shadow, type State } from "./types";
 import { insideZone, randomIn, SPAWN, zoneAt } from "./world";
 
 const ZONES: Zone[] = ["river", "pond", "sea", "deep"];
@@ -17,10 +17,11 @@ const BITE_TIMEOUT = 25;
 
 export const dayPart = (time: number): DayPart => (Math.floor(time / PART_TIME) % 4) as DayPart;
 
-const player = (i: 0 | 1): Player => ({ ...SPAWN[i], bob: null, hat: -1, bait: false });
+/** 막 들어온 사람 (처음 자리) */
+export const newPlayer = (seat: number): Player => ({ ...SPAWN[seat], bob: null, hat: -1, bait: false });
 
 export function newState(): State {
-  const s: State = { time: PART_TIME * 0.15, fish: [], nextId: 1, players: [player(0), player(1)] };
+  const s: State = { time: PART_TIME * 0.15, fish: [], bugs: [], nextId: 1, players: Array(MAX_PLAYERS).fill(null) };
   for (const z of ZONES) for (let i = 0; i < FISH_COUNT[z]; i++) spawn(s, z);
   return s;
 }
@@ -58,8 +59,8 @@ export function step(s: State, dt: number): GameEvent[] {
     f.scared = Math.max(0, f.scared - dt);
     const who = f.target;
     if (who !== -1) {
-      const bob = s.players[who].bob;
-      // 찌를 걷었으면 놓아준다
+      const bob = s.players[who]?.bob;
+      // 찌를 걷었으면 (나갔으면) 놓아준다
       if (!bob) {
         f.target = -1;
         f.biting = false;
@@ -106,8 +107,8 @@ export function step(s: State, dt: number): GameEvent[] {
 
   // 찌 근처 물고기가 가끔 알아챈다 (찌 하나에 한 마리). 미끼면 자주, 귀한 것이 먼저
   s.players.forEach((p, i) => {
-    const bob = p.bob;
-    if (!bob || s.fish.some((f) => f.target === i)) return;
+    const bob = p?.bob;
+    if (!p || !bob || s.fish.some((f) => f.target === i)) return;
     if (Math.random() > NOTICE_RATE * (p.bait ? BAIT_NOTICE : 1) * dt) return;
     const z = zoneAt(bob);
     const near = s.fish.filter(
@@ -117,7 +118,7 @@ export function step(s: State, dt: number): GameEvent[] {
     const w = near.map((f) => (p.bait ? 1 + SPECIES[f.sp].rarity : 1));
     let r = Math.random() * w.reduce((a, b) => a + b, 0);
     const pick = near.find((_, k) => (r -= w[k]) <= 0) ?? near[0];
-    pick.target = i as 0 | 1;
+    pick.target = i;
     pick.hover = HOVER[0] + Math.random() * (HOVER[1] - HOVER[0]);
   });
 
@@ -144,7 +145,7 @@ function release(f: Shadow): void {
 }
 
 /** 낚았다 (그 사람 화면이 정함) */
-export function landFish(s: State, who: 0 | 1, id: number): GameEvent[] {
+export function landFish(s: State, who: number, id: number): GameEvent[] {
   const f = s.fish.find((x) => x.id === id && x.target === who);
   if (!f) return [];
   s.fish = s.fish.filter((x) => x !== f);
@@ -152,12 +153,9 @@ export function landFish(s: State, who: 0 | 1, id: number): GameEvent[] {
 }
 
 /** 놓쳤다 */
-export function loseFish(s: State, who: 0 | 1, id: number): GameEvent[] {
+export function loseFish(s: State, who: number, id: number): GameEvent[] {
   const f = s.fish.find((x) => x.id === id && x.target === who);
   if (!f) return [];
   release(f);
   return [{ e: "lost", who }];
 }
-
-/** 등급 색 (말풍선·카드) */
-export const rarityColor = (sp: number) => RARITY[SPECIES[sp].rarity].color;

@@ -1,6 +1,7 @@
 import { BLOB_R } from "@party/art";
+import type { Habitat } from "./bugs";
 import type { Zone } from "./fishes";
-import { CAST_REACH, H, W, type Vec } from "./types";
+import { CAST_REACH, H, MAX_PLAYERS, W, type Vec } from "./types";
 
 /**
  * 섬 지도 (세로로 길다)
@@ -26,7 +27,8 @@ export const PIER = { x: 565, w: 70, top: 1310, end: { x: 525, y: 1605, w: 150, 
 /** 고양이 상점: 가판대(막힘)와 말 거는 자리 */
 export const SHOP = { x: 440, y: 1075, w: 160, h: 65, front: { x: 520, y: 1178 } };
 export const SHOP_R = 72;
-export const SPAWN: [Vec, Vec] = [{ x: 490, y: 1265 }, { x: 550, y: 1265 }];
+/** 처음 서는 자리 (자리 번호마다): 상점 아래 두 줄 */
+export const SPAWN: Vec[] = Array.from({ length: MAX_PLAYERS }, (_, i) => ({ x: 460 + (i % 4) * 40, y: 1255 + Math.floor(i / 4) * 34 }));
 
 export const TREES: Vec[] = [
   { x: 70, y: 80 }, { x: 190, y: 50 }, { x: 560, y: 90 }, { x: 680, y: 170 }, { x: 1080, y: 80 }, { x: 1150, y: 250 },
@@ -177,6 +179,44 @@ export function castTarget(p: Vec, dir: Vec, throw_: number): Vec | null {
   }
   return null;
 }
+
+// ---------- 곤충이 노는 곳 ----------
+const LAND_BOTTOM = BEACH_Y - 30;
+/** 뭍 위인가 (물·바다 밖, 섬 안쪽) */
+const onLand = (p: Vec) => p.x > 30 && p.x < W - 30 && p.y > 30 && p.y < LAND_BOTTOM && !zoneAt(p) && pondOf(p, 1.05) < 0;
+
+/** 곤충이 날 곳 하나 (near 가 있으면 그 둘레 160 안에서) */
+export function bugSpot(home: Habitat, near?: Vec): Vec {
+  for (let i = 0; i < 40; i++) {
+    let p: Vec;
+    if (near) {
+      const a = Math.random() * Math.PI * 2;
+      const d = 40 + Math.random() * 120;
+      p = { x: near.x + Math.cos(a) * d, y: near.y + Math.sin(a) * d };
+    } else if (home === "field") {
+      p = { x: 30 + Math.random() * (W - 60), y: 30 + Math.random() * (LAND_BOTTOM - 30) };
+    } else if (home === "water") {
+      // 연못 둘레나 강둑
+      if (Math.random() < 0.5) {
+        const e = PONDS[Math.random() < 0.6 ? 0 : 1];
+        const a = Math.random() * Math.PI * 2;
+        const k = 1.1 + Math.random() * 0.25;
+        p = { x: e.x + Math.cos(a) * e.rx * k, y: e.y + Math.sin(a) * e.ry * k };
+      } else p = riverAt(Math.random() * RIVER_LEN, (Math.random() < 0.5 ? -1 : 1) * (RIVER_HW + 10 + Math.random() * 40));
+    } else {
+      // 불빛: 상점 둘레, 나무 둘레
+      const c = Math.random() < 0.5 ? { x: SHOP.x + SHOP.w / 2, y: SHOP.y + 20 } : TREES[Math.floor(Math.random() * TREES.length)];
+      const a = Math.random() * Math.PI * 2;
+      const d = 30 + Math.random() * 70;
+      p = { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
+    }
+    if (onLand(p) && (home !== "water" || nearWater(p))) return p;
+  }
+  return near ? { ...near } : { x: SHOP.front.x, y: SHOP.front.y - 160 };
+}
+
+/** 물가 (90 안에 연못·강) */
+const nearWater = (p: Vec) => pondOf(p, 1.6) >= 0 || (p.y < SEA_Y && riverNear(p).d < RIVER_HW + 90);
 
 /** 상점 앞인가 */
 export const nearShop = (p: Vec) => Math.hypot(p.x - SHOP.front.x, p.y - SHOP.front.y) < SHOP_R;

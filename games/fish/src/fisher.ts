@@ -1,6 +1,4 @@
 import type { Fx } from "@party/art";
-import { catchCard } from "./cards";
-import { record } from "./dex";
 import {
   BITE_WINDOW, hook, nibbleGap, pressRing, spinRing, startNibble, type Fishing, type Hooked,
 } from "./fishing";
@@ -8,7 +6,7 @@ import type { ActKind } from "./hud";
 import type { Held } from "./render";
 import { writeSave, type Save } from "./save";
 import { t } from "./texts";
-import type { Vec } from "./types";
+import type { Catch, Vec } from "./types";
 
 const CAST_TIME = 0.35;
 const HOLD_TIME = 2;
@@ -17,7 +15,8 @@ const HOLD_TIME = 2;
 export function createFisher(o: {
   save: Save;
   fx: Fx;
-  toasts: HTMLElement;
+  /** 가방에 넣기 (카드·도감도) */
+  gain(c: Catch): void;
   /** 방장에게 알리기 */
   caught(id: number): void;
   lost(id: number): void;
@@ -38,10 +37,7 @@ export function createFisher(o: {
   };
   const success = (fish: Hooked) => {
     const c = { sp: fish.sp, size: fish.size };
-    o.save.bag.push(c);
-    writeSave(o.save);
-    const { isNew, isBest } = record(fish.sp, fish.size);
-    catchCard(o.toasts, c, isNew, isBest);
+    o.gain(c);
     o.caught(fish.id);
     held = { ...c, from: bob ?? { x: 0, y: 0 }, k: 0, t: HOLD_TIME };
     o.fx.burst(bob?.x ?? 0, bob?.y ?? 0, ["#ffffff", "#bfe6ff"], 14);
@@ -67,14 +63,15 @@ export function createFisher(o: {
   };
 
   return {
-    /** 지금 행동 버튼 모양 */
-    act(aim: Vec | null, shop: boolean): ActKind {
+    /** 지금 행동 버튼 모양 (bug: 둘레에 잡을 곤충이 있음) */
+    act(aim: Vec | null, shop: boolean, bug: boolean): ActKind {
       if (f.k === "wait" || f.k === "nibble") return "reel";
       if (f.k === "bite") return "hook";
       if (f.k === "ring") return "stop";
       if (f.k === "done" || cast) return "busy";
       if (shop) return "shop";
       if (o.save.bag.length >= o.save.bagMax) return "full";
+      if (bug) return "net";
       return aim ? "cast" : "none";
     },
     /** 낚시 행동 (던지기 · 걷기 · 챔질 · 원 멈추기). 처리했으면 true */

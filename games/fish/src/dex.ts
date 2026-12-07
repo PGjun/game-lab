@@ -1,25 +1,28 @@
-/** 도감: 잡아 본 물고기와 가장 큰 크기 (이 기기에 남는다) */
-const KEY = "fish.dex";
+import type { Catch } from "./types";
+
+/** 도감: 잡아 본 물고기·곤충과 가장 큰 크기 (이 기기에 남는다) */
+const key = (bug: boolean) => (bug ? "bug.dex" : "fish.dex");
 
 export type Dex = Record<number, number>;
 
-export function loadDex(): Dex {
+export function loadDex(bug = false): Dex {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Dex;
+    return JSON.parse(localStorage.getItem(key(bug)) ?? "{}") as Dex;
   } catch {
     return {};
   }
 }
 
 /** 기록하고, 처음인지·최고 기록인지 돌려준다 */
-export function record(sp: number, size: number): { isNew: boolean; isBest: boolean } {
-  const dex = loadDex();
-  const prev = dex[sp];
+export function record(c: Catch): { isNew: boolean; isBest: boolean } {
+  const bug = !!c.bug;
+  const dex = loadDex(bug);
+  const prev = dex[c.sp];
   const isNew = prev === undefined;
-  const isBest = !isNew && size > prev;
+  const isBest = !isNew && c.size > prev;
   if (isNew || isBest) {
-    dex[sp] = size;
-    localStorage.setItem(KEY, JSON.stringify(dex));
+    dex[c.sp] = c.size;
+    localStorage.setItem(key(bug), JSON.stringify(dex));
   }
   return { isNew, isBest };
 }

@@ -1,6 +1,6 @@
 # game-party
 
-둘이서 하는 웹 게임 모음. 한 사이트(`app/`)에서 방을 만들고, 친구가 들어오면 게임 목록에서 골라 한다.
+같이 하는 웹 게임 모음. 한 사이트(`app/`)에서 방(최대 8명)을 만들고, 친구가 들어오면 게임 목록에서 골라 한다.
 게임들은 기능·그림을 같이 쓴다.
 
 ## 구조
@@ -19,7 +19,7 @@ games/
   bike/      두 바퀴 — 한 명은 핸들, 한 명은 페달 (협동)
   dodge/     도토리 피구 — 한 명은 던지고 한 명은 피하는 게임
   boss/      용사와 보스 — 한 명은 보스, 한 명은 용사
-  fish/      느긋한 낚시 — 끝 없이 같이 낚고, 팔고, 자랑 (힐링)
+  fish/      느긋한 낚시 — 끝 없이 같이 낚고, 곤충 잡고, 팔고, 자랑 (힐링, 1~8명)
   example/   예전 예시 (사이트에는 안 들어감)
 ```
 
@@ -42,8 +42,8 @@ Cloudflare 자동 배포 설정: 빌드 `pnpm build:site`, 배포 `npx wrangler 
 2. `src/index.ts` 에서 `GameModule`(`@party/ui`)을 내보낸다:
    - `id`, `name`·`desc`(ko/ja), `icon`(lucide), `color`
    - `help(el)`: 도움말 창 내용
-   - `minPlayers`: 1 이면 혼자서도 시작 (기본 2). 상대가 있는지는 `ctx.peerHere()`
-   - `start(ctx)`: `ctx.root` 에 화면을 그리고, `ctx.send` / `ctx.onMessage` 로 상대와 주고받는다. 끝낼 때 부를 함수를 돌려준다.
+   - `minPlayers`·`maxPlayers`: 이 인원일 때만 시작 (기본 2~2). 최대가 2를 넘으면 게임 중에 들어올 수 있다.
+   - `start(ctx)`: `ctx.root` 에 화면을 그리고, `ctx.send(d, to?)` / `ctx.onMessage((d, from) => …)` 로 주고받는다. 내 자리는 `ctx.me` (방장 0), 방에 있는 다른 자리는 `ctx.peers()`. 끝낼 때 부를 함수를 돌려준다.
 3. `app/package.json` 의존성과 `app/src/games.ts` 목록에 넣고 `pnpm install`.
 
 화면 CSS는 게임 루트 클래스(예: `.g-dodge`) 아래로만 쓴다.

@@ -1,4 +1,4 @@
-import { DEV_PORT, type ClientMsg, type ServerMsg } from "./protocol";
+import { DEV_PORT, HOST_SEAT, type ClientMsg, type ServerMsg } from "./protocol";
 
 export type RoomErrorReason = "no-room" | "full" | "connect";
 
@@ -14,34 +14,46 @@ export function defaultServerUrl(): string {
   return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
 }
 
-/** 방 하나에 들어가 있는 연결. send 로 보낸 건 상대에게 그대로 간다. */
+/** 방 하나에 들어가 있는 연결. 자리(seat)로 서로를 구분한다 (방장 0). */
 export class Room {
-  onMessage: (data: unknown) => void = () => {};
-  onPeerJoin: () => void = () => {};
-  onPeerLeave: () => void = () => {};
+  /** from: 보낸 사람 자리 */
+  onMessage: (data: unknown, from: number) => void = () => {};
+  onPeerJoin: (seat: number) => void = () => {};
+  onPeerLeave: (seat: number) => void = () => {};
   /** 서버 연결이 끊김 (close() 로 직접 닫은 건 제외) */
   onDisconnect: () => void = () => {};
+  /** 나 말고 방에 있는 자리들 */
+  readonly peers: Set<number>;
   private closed = false;
 
   constructor(
     private ws: WebSocket,
     readonly code: string,
-    readonly isHost: boolean,
+    readonly seat: number,
+    peers: number[],
   ) {
+    this.peers = new Set(peers);
     ws.addEventListener("message", (e) => {
       const msg = JSON.parse(e.data) as ServerMsg;
-      if (msg.t === "relay") this.onMessage(msg.data);
-      else if (msg.t === "peer-join") this.onPeerJoin();
-      else if (msg.t === "peer-leave") this.onPeerLeave();
+      if (msg.t === "relay") this.onMessage(msg.data, msg.from);
+      else if (msg.t === "peer-join" && !this.peers.has(msg.seat)) {
+        this.peers.add(msg.seat);
+        this.onPeerJoin(msg.seat);
+      } else if (msg.t === "peer-leave" && this.peers.delete(msg.seat)) this.onPeerLeave(msg.seat);
     });
     ws.addEventListener("close", () => {
       if (!this.closed) this.onDisconnect();
     });
   }
 
-  send(data: unknown): void {
+  get isHost(): boolean {
+    return this.seat === HOST_SEAT;
+  }
+
+  /** to 가 있으면 그 자리에만, 없으면 모두에게 */
+  send(data: unknown, to?: number): void {
     if (this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify({ t: "relay", data } satisfies ClientMsg));
+      this.ws.send(JSON.stringify({ t: "relay", data, to } satisfies ClientMsg));
     }
   }
 
@@ -58,7 +70,7 @@ export async function createRoom(url = defaultServerUrl()): Promise<Room> {
     ws.close();
     throw new RoomError("connect");
   }
-  return new Room(ws, msg.code, true);
+  return new Room(ws, msg.code, msg.seat, []);
 }
 
 export async function joinRoom(code: string, url = defaultServerUrl()): Promise<Room> {
@@ -68,7 +80,7 @@ export async function joinRoom(code: string, url = defaultServerUrl()): Promise<
     ws.close();
     throw new RoomError(msg.t === "error" ? msg.reason : "connect");
   }
-  return new Room(ws, msg.code, false);
+  return new Room(ws, msg.code, msg.seat, msg.peers);
 }
 
 function connect(url: string): Promise<WebSocket> {

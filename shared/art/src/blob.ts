@@ -2,10 +2,16 @@ import type { Vec } from "./view";
 
 const TAU = Math.PI * 2;
 
-/** 플레이어 색: [몸, 테두리] — 0=방장(분홍), 1=손님(하늘) */
+/** 플레이어 색: [몸, 테두리] — 자리 번호 순 (0=방장 분홍, 1=하늘, 2~7=여럿이 하는 게임) */
 export const PLAYER_COLORS: [string, string][] = [
   ["#ff8fc7", "#c4588f"],
   ["#7cc8ff", "#3f8fcf"],
+  ["#ffd66e", "#c99a2e"],
+  ["#7fe0b5", "#3fa57a"],
+  ["#c3a6ff", "#8466d1"],
+  ["#ffb27d", "#d0763f"],
+  ["#b8e36a", "#7da332"],
+  ["#fff3dc", "#c4ab84"],
 ];
 export const BLOB_R = 16;
 
@@ -27,8 +33,8 @@ function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) 
 }
 
 /** 동글동글한 캐릭터 (눈은 움직이는 쪽을 본다) */
-export function drawBlob(ctx: CanvasRenderingContext2D, p: Vec, i: 0 | 1, t: number, o: BlobLook): void {
-  const [body, edge] = PLAYER_COLORS[i];
+export function drawBlob(ctx: CanvasRenderingContext2D, p: Vec, i: number, t: number, o: BlobLook): void {
+  const [body, edge] = PLAYER_COLORS[i % PLAYER_COLORS.length];
   const R = BLOB_R;
   const r = R * (1 + Math.sin(t * 7 + i) * 0.04);
 
