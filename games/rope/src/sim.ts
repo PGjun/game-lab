@@ -6,6 +6,9 @@ import {
   type GameEvent, type State, type Vec,
 } from "./types";
 
+/** 보스가 있을 때 일반 적이 나오는 간격 배율 (적게) */
+const BOSS_SPAWN_GAP = 2.5;
+
 /** 줄 길이 제한을 넘었을 때 끌려가는 속도 */
 const PULL = 400;
 const SLOW = 0.4;
@@ -25,7 +28,7 @@ export function newState(round = 0): State {
     effects: { rope: 0, slow: 0, shield: 0 },
     hearts: HEARTS,
     score: 0,
-    time: 0,
+    heat: 0,
     spawnIn: 1.2,
     itemIn: 6,
     nextId: 1,
@@ -54,7 +57,7 @@ export function moveSelf(p: Vec, dir: Vec, other: Vec, max: number, dt: number):
 export function step(s: State, hostDir: Vec, guestPos: Vec, dt: number): GameEvent[] {
   const ev: GameEvent[] = [];
   if (s.over) return ev;
-  s.time += dt;
+  if (!s.boss) s.heat += dt;
   tickEffects(s, dt);
   moveSelf(s.players[0], hostDir, s.players[1], ropeMax(s), dt);
   s.players[1] = {
@@ -70,14 +73,15 @@ export function step(s: State, hostDir: Vec, guestPos: Vec, dt: number): GameEve
   return ev;
 }
 
+/** 난이도: heat 에 따라 천천히 빨라진다. 보스 중에는 적게 나온다. */
 function spawnEnemies(s: State, dt: number) {
-  if (s.boss) return; // 보스가 있는 동안은 일반 적 없음
   s.spawnIn -= dt;
   if (s.spawnIn > 0) return;
-  s.spawnIn = Math.max(0.35, 1.25 - s.time * 0.012);
+  const gap = Math.max(0.45, 1.25 - s.heat * 0.009);
+  s.spawnIn = s.boss ? gap * BOSS_SPAWN_GAP : gap;
   const from = edgePoint();
   const target = s.players[Math.random() < 0.5 ? 0 : 1];
-  const speed = Math.min(230, 95 + s.time * 1.6);
+  const speed = Math.min(210, 95 + s.heat * 1.2);
   const dx = target.x - from.x;
   const dy = target.y - from.y;
   const d = Math.hypot(dx, dy) || 1;

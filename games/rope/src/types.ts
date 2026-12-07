@@ -58,7 +58,8 @@ export type State = {
   effects: Record<EffectKind, number>;
   hearts: number;
   score: number;
-  time: number;
+  /** 난이도 시계(초): 보스가 없을 때만 흐른다 */
+  heat: number;
   spawnIn: number;
   itemIn: number;
   nextId: number;
