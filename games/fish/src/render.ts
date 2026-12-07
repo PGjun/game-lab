@@ -3,7 +3,7 @@ import type { Cam } from "./camera";
 import type { Ring } from "./fishing";
 import { drawHat, drawMeMark, drawShop, drawTree } from "./props";
 import { drawRing } from "./ring";
-import { drawAim, drawBubble, drawHeld, drawLine, drawShadow } from "./sprites";
+import { drawBubble, drawHeld, drawLine, drawShadow } from "./sprites";
 import { drawGround } from "./terrain";
 import { PART_TIME, type State, type Vec } from "./types";
 import { SHOP, TREES } from "./world";
@@ -43,10 +43,9 @@ export type Scene = {
   looks: [Vec, Vec];
   t: number;
   fx: Fx;
-  /** 내 찌가 잠긴 정도, 머리 위 "!", 던질 자리 */
+  /** 내 찌가 잠긴 정도, 머리 위 "!" */
   dip: number;
   alert: boolean;
-  aim: Vec | null;
   held: [Held | null, Held | null];
   bubbles: Bubble[];
   /** 상점 앞이면 고양이 인사 */
@@ -63,7 +62,6 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
 
   drawGround(ctx, cam, t);
   for (const f of s.fish) if (seen(cam, f)) drawShadow(ctx, f, t);
-  if (sc.aim) drawAim(ctx, sc.aim, t);
 
   // 앞뒤 (y) 순서로: 나무 · 상점 · 캐릭터
   const items: { y: number; draw: () => void }[] = [];

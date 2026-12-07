@@ -242,7 +242,6 @@ export function startFish(gc: GameContext): () => void {
       fx,
       dip: fisher.dip(),
       alert: fisher.alert(),
-      aim,
       held,
       bubbles,
       greet: thanksT > 0 ? t().thanks : shopNear ? t().welcome : null,

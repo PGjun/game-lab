@@ -88,25 +88,6 @@ export function drawBubble(ctx: CanvasRenderingContext2D, p: Vec, text: string, 
   ctx.restore();
 }
 
-/** 던질 자리 표시 (물 위 점선 동그라미) */
-export function drawAim(ctx: CanvasRenderingContext2D, p: Vec, t: number): void {
-  const r = 11 + Math.sin(t * 4) * 2;
-  ctx.save();
-  ctx.strokeStyle = "rgba(255,255,255,0.9)";
-  ctx.lineWidth = 2.5;
-  ctx.setLineDash([5, 5]);
-  ctx.lineDashOffset = -t * 10;
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, r, 0, TAU);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.fillStyle = "rgba(255,255,255,0.9)";
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, 2.5, 0, TAU);
-  ctx.fill();
-  ctx.restore();
-}
-
 /** 낚은 물고기를 머리 위로 번쩍 (k: 0~1 날아오는 중 → 1 들고 있음) */
 export function drawHeld(ctx: CanvasRenderingContext2D, from: Vec, p: Vec, sp: number, size: number, k: number, t: number): void {
   const len = Math.min(64, 18 + Math.sqrt(size) * 3.6);
