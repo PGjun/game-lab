@@ -1,0 +1,15 @@
+{
+  // Cloudflare 배포 설정: 게임 파일(dist/) + 방 서버(/ws) 를 Worker 하나로
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "game-lab",
+  "main": "shared/server/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "run_worker_first": ["/ws"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}

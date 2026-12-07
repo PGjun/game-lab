@@ -1,0 +1,22 @@
+{
+  "name": "game-party",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r --filter \"./games/*\" build",
+    "build:site": "pnpm build && node scripts/build-site.mjs",
+    "dev:server": "wrangler dev --port 8787",
+    "deploy": "pnpm build:site && wrangler deploy"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vite": "^7.0.0",
+    "wrangler": "^4.171.1"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#1a1545" />
+    <title>한 줄 · ひとすじ</title>
+  </head>
+  <body>
+    <canvas id="game" hidden></canvas>
+
+    <div id="hud" hidden>
+      <div class="hud-left">
+        <div id="hearts" class="hearts"></div>
+        <div id="effects" class="effects"></div>
+      </div>
+      <div class="score"><i data-icon="star"></i><span id="score">0</span></div>
+    </div>
+
+    <div id="corner" class="corner">
+      <button id="help-btn" class="icon-btn" data-t-label="help"><i data-icon="circle-question-mark"></i></button>
+    </div>
+
+    <section id="lobby" class="screen">
+      <div class="logo" aria-hidden="true">
+        <span class="blob pink"></span>
+        <span class="logo-rope"></span>
+        <span class="blob sky"></span>
+      </div>
+      <h1 class="title" data-t="title"></h1>
+      <div class="panel lobby-panel">
+        <button id="create" class="btn wide"><i data-icon="plus"></i><span data-t="create"></span></button>
+        <div class="divider"><span data-t="or"></span></div>
+        <form id="join-form" class="join-row">
+          <input id="code" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" />
+          <button class="btn sky"><i data-icon="log-in"></i><span data-t="join"></span></button>
+        </form>
+        <p id="msg" class="msg"></p>
+      </div>
+    </section>
+
+    <section id="wait" class="screen" hidden>
+      <div class="panel wait-panel">
+        <p class="label" data-t="roomCode"></p>
+        <div class="code-row">
+          <div id="room-code" class="room-code"></div>
+          <button id="copy" class="icon-btn" data-t-label="copy"><i data-icon="copy"></i></button>
+        </div>
+        <p class="waiting"><i data-icon="users"></i><span data-t="waiting"></span><span class="dots"></span></p>
+        <button id="cancel" class="btn ghost"><i data-icon="x"></i><span data-t="cancel"></span></button>
+      </div>
+    </section>
+
+    <section id="over" class="overlay" hidden>
+      <div class="panel over-panel">
+        <div class="over-icon"><i data-icon="trophy"></i></div>
+        <h2 data-t="gameOver"></h2>
+        <div class="final"><i data-icon="star"></i><span id="final">0</span></div>
+        <p class="best">
+          <span data-t="best"></span> <span id="best">0</span>
+          <span id="new-best" class="badge" data-t="newBest" hidden></span>
+        </p>
+        <div class="row">
+          <button id="again" class="btn"><i data-icon="rotate-ccw"></i><span data-t="again"></span></button>
+          <button id="exit" class="btn ghost"><i data-icon="log-out"></i><span data-t="exit"></span></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="help" class="overlay" hidden>
+      <div class="panel help-panel">
+        <button id="help-close" class="icon-btn panel-close" data-t-label="close"><i data-icon="x"></i></button>
+        <h2 class="panel-title" data-t="help"></h2>
+        <h3><i data-icon="gamepad-2"></i><span data-t="controls"></span></h3>
+        <ul>
+          <li data-t="keys"></li>
+          <li data-t="touch"></li>
+        </ul>
+        <h3><i data-icon="swords"></i><span data-t="rules"></span></h3>
+        <ul>
+          <li data-t="rule1"></li>
+          <li data-t="rule2"></li>
+          <li data-t="rule3"></li>
+        </ul>
+        <h3><i data-icon="sparkles"></i><span data-t="items"></span></h3>
+        <ul id="help-items" class="item-list"></ul>
+      </div>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

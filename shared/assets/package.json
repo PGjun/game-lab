@@ -1,0 +1,7 @@
+{
+  "name": "@party/assets",
+  "private": true,
+  "exports": {
+    "./*": "./*"
+  }
+}
