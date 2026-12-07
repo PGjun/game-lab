@@ -39,6 +39,18 @@ export class Fx {
         this.float(ev.x, ev.y - 6, this.itemLabel(ev.kind), color);
         break;
       }
+      case "bossIn":
+        this.shake = 0.5;
+        break;
+      case "bossHit":
+        this.burst(ev.x, ev.y, ["#ff8ac0", "#ffd36e", "#ffffff"], 18);
+        this.shake = Math.max(this.shake, 0.15);
+        break;
+      case "bossDown":
+        this.burst(ev.x, ev.y, ["#ff8ac0", "#ffd36e", "#b98cff", "#7cc8ff", "#ffffff"], 60);
+        this.float(ev.x, ev.y - 20, "+10", "#ffd36e");
+        this.shake = 0.5;
+        break;
     }
   }
 

@@ -8,6 +8,9 @@ export const ROPE_LEN = 280;
 export const ROPE_LONG = 420;
 export const HEARTS = 3;
 export const MAX_HEARTS = 5;
+export const BOSS_R = 40;
+/** 이 점수마다 보스가 나온다 */
+export const BOSS_EVERY = 30;
 /** 방장이 상태를 보내는 횟수 (초당) */
 export const SEND_HZ = 30;
 
@@ -17,6 +20,26 @@ export type Enemy = Vec & { id: number; vx: number; vy: number };
 export type ItemKind = "heart" | "rope" | "slow" | "shield";
 export type EffectKind = Exclude<ItemKind, "heart">;
 export type Item = Vec & { id: number; kind: ItemKind; life: number };
+
+export type BossMode = "enter" | "chase" | "warn" | "dash";
+export type Boss = Vec & {
+  vx: number; // 밀려나는 속도
+  vy: number;
+  hp: number;
+  maxHp: number;
+  level: number;
+  /** 쫓는 사람 */
+  target: 0 | 1;
+  mode: BossMode;
+  modeT: number;
+  /** 돌진 방향 */
+  dirX: number;
+  dirY: number;
+  /** 맞은 뒤 무적 시간 */
+  inv: number;
+  /** 사람과 부딪힌 뒤 다시 부딪힐 수 있을 때까지 */
+  touchCd: number;
+};
 
 /** 아이템 효과 남은 시간(초) */
 export const EFFECT_TIME: Record<EffectKind, number> = { rope: 10, slow: 6, shield: 5 };
@@ -28,6 +51,10 @@ export type State = {
   players: [Vec, Vec];
   enemies: Enemy[];
   items: Item[];
+  boss: Boss | null;
+  /** 이 점수가 되면 다음 보스 */
+  bossNext: number;
+  bossLevel: number;
   effects: Record<EffectKind, number>;
   hearts: number;
   score: number;
@@ -43,7 +70,10 @@ export type GameEvent =
   | { e: "cut"; x: number; y: number }
   | { e: "hit"; x: number; y: number; who: 0 | 1 }
   | { e: "block"; x: number; y: number }
-  | { e: "item"; x: number; y: number; kind: ItemKind };
+  | { e: "item"; x: number; y: number; kind: ItemKind }
+  | { e: "bossIn" }
+  | { e: "bossHit"; x: number; y: number }
+  | { e: "bossDown"; x: number; y: number };
 
 /** 게임 안에서 둘이 주고받는 메시지 */
 export type NetMsg =

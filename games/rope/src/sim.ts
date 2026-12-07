@@ -1,6 +1,8 @@
+import { maybeSpawnBoss, updateBoss } from "./boss";
 import { updateItems, tickEffects } from "./items";
+import { clamp, hurtPlayer, ropeTouch } from "./rules";
 import {
-  ENEMY_R, H, HEARTS, PLAYER_R, ROPE_LEN, ROPE_LONG, SPEED, W,
+  BOSS_EVERY, ENEMY_R, H, HEARTS, PLAYER_R, ROPE_LEN, ROPE_LONG, SPEED, W,
   type GameEvent, type State, type Vec,
 } from "./types";
 
@@ -17,6 +19,9 @@ export function newState(round = 0): State {
     ],
     enemies: [],
     items: [],
+    boss: null,
+    bossNext: BOSS_EVERY,
+    bossLevel: 0,
     effects: { rope: 0, slow: 0, shield: 0 },
     hearts: HEARTS,
     score: 0,
@@ -30,8 +35,6 @@ export function newState(round = 0): State {
 
 export const ropeMax = (s: State) => (s.effects.rope > 0 ? ROPE_LONG : ROPE_LEN);
 export const enemySpeedScale = (s: State) => (s.effects.slow > 0 ? SLOW : 1);
-
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** 내 캐릭터 이동. 방장·손님이 각자 자기 것을 움직인다 (상대에게서 줄 길이 이상 못 감). */
 export function moveSelf(p: Vec, dir: Vec, other: Vec, max: number, dt: number): void {
@@ -58,14 +61,17 @@ export function step(s: State, hostDir: Vec, guestPos: Vec, dt: number): GameEve
     x: clamp(guestPos.x, PLAYER_R, W - PLAYER_R),
     y: clamp(guestPos.y, PLAYER_R, H - PLAYER_R),
   };
+  maybeSpawnBoss(s, ev);
   spawnEnemies(s, dt);
   moveEnemies(s, dt);
   collide(s, ev);
+  updateBoss(s, dt, ev, enemySpeedScale(s));
   updateItems(s, dt, ev);
   return ev;
 }
 
 function spawnEnemies(s: State, dt: number) {
+  if (s.boss) return; // 보스가 있는 동안은 일반 적 없음
   s.spawnIn -= dt;
   if (s.spawnIn > 0) return;
   s.spawnIn = Math.max(0.35, 1.25 - s.time * 0.012);
@@ -109,13 +115,10 @@ function collide(s: State, ev: GameEvent[]) {
         ev.push({ e: "block", x: e.x, y: e.y });
         return false;
       }
-      s.hearts--;
-      const p = s.players[who];
-      ev.push({ e: "hit", x: p.x, y: p.y, who: who as 0 | 1 });
-      if (s.hearts <= 0) s.over = true;
+      hurtPlayer(s, who as 0 | 1, ev);
       return false;
     }
-    if (onRope(e, a, b)) {
+    if (ropeTouch(e, ENEMY_R + 3, a, b, PLAYER_R + ENEMY_R)) {
       s.score++;
       ev.push({ e: "cut", x: e.x, y: e.y });
       return false;
@@ -124,15 +127,3 @@ function collide(s: State, ev: GameEvent[]) {
   });
 }
 
-/** 적이 줄에 닿았나. 사람 바로 옆 부분은 줄로 치지 않는다. */
-function onRope(e: Vec, a: Vec, b: Vec): boolean {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const len = Math.hypot(dx, dy);
-  const gap = PLAYER_R + ENEMY_R;
-  if (len < gap * 2) return false;
-  const t = ((e.x - a.x) * dx + (e.y - a.y) * dy) / (len * len);
-  const along = t * len;
-  if (along < gap || along > len - gap) return false;
-  return Math.hypot(e.x - (a.x + dx * t), e.y - (a.y + dy * t)) < ENEMY_R + 3;
-}

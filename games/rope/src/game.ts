@@ -29,6 +29,7 @@ export function startGame(room: Room, onEnd: (msgKey: TextKey | null) => void): 
   let guestPos: Vec = { ...state.players[1] }; // 방장: 손님이 보낸 위치
   let myPos: Vec = { ...state.players[1] }; // 손님: 내 위치
   let hostShown: Vec = { ...state.players[0] }; // 손님: 부드럽게 보이는 방장 위치
+  let bossShown: Vec | null = null; // 손님: 부드럽게 보이는 보스 위치
   let pending: GameEvent[] = [];
   let sendIn = 0;
   let lastSent = "";
@@ -104,7 +105,18 @@ export function startGame(room: Room, onEnd: (msgKey: TextKey | null) => void): 
       hostShown.x += (state.players[0].x - hostShown.x) * k;
       hostShown.y += (state.players[0].y - hostShown.y) * k;
       if (!state.over) moveEnemies(state, dt); // 다음 상태가 올 때까지 미리 움직임
-      shown = { ...state, players: [hostShown, myPos] };
+      const boss = state.boss;
+      if (!boss) bossShown = null;
+      else if (!bossShown) bossShown = { x: boss.x, y: boss.y };
+      else {
+        bossShown.x += (boss.x - bossShown.x) * k;
+        bossShown.y += (boss.y - bossShown.y) * k;
+      }
+      shown = {
+        ...state,
+        players: [hostShown, myPos],
+        boss: boss && bossShown ? { ...boss, x: bossShown.x, y: bossShown.y } : null,
+      };
     }
 
     // 눈이 움직이는 쪽을 보게

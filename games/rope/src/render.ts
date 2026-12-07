@@ -1,3 +1,4 @@
+import { drawBoss, drawBossHp } from "./boss-sprite";
 import type { Fx } from "./fx";
 import { drawEnemy, drawItem, drawPlayer, drawRope } from "./sprites";
 import { H, W, type State, type Vec } from "./types";
@@ -72,6 +73,7 @@ export function draw(ctx: CanvasRenderingContext2D, view: View, sc: Scene): void
   drawRope(ctx, a, b, s.effects.rope > 0, t);
   const slow = s.effects.slow > 0;
   for (const e of s.enemies) drawEnemy(ctx, e, t, slow);
+  if (s.boss) drawBoss(ctx, s.boss, t, slow);
   s.players.forEach((p, i) =>
     drawPlayer(ctx, p, i as 0 | 1, t, {
       look: sc.looks[i],
@@ -82,6 +84,7 @@ export function draw(ctx: CanvasRenderingContext2D, view: View, sc: Scene): void
   );
   fx.draw(ctx);
   ctx.restore();
+  if (s.boss && s.boss.mode !== "enter") drawBossHp(ctx, s.boss);
 
   // 맞았을 때 붉은 테두리
   if (fx.flash > 0) {
