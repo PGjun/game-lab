@@ -108,6 +108,23 @@ export function drawSwing(ctx: CanvasRenderingContext2D, p: Vec, dir: Vec, life:
   ctx.restore();
 }
 
+/** 회전 베기 (둥근 바람, life: 1 → 0) */
+export function drawSpin(ctx: CanvasRenderingContext2D, p: Vec, life: number, reach: number): void {
+  ctx.save();
+  ctx.globalAlpha = life;
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 10 * life + 2;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 16 + reach * (1.1 - life * 0.3), 0, TAU);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255,143,199,0.7)";
+  ctx.lineWidth = 4;
+  ctx.setLineDash([14, 10]);
+  ctx.lineDashOffset = life * 60;
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** 내려찍기 예고: 둘레가 점점 차오른다 */
 export function drawSlamWarn(ctx: CanvasRenderingContext2D, x: number, y: number, left: number): void {
   const k = 1 - Math.max(0, left) / SLAM_WIND;

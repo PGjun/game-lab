@@ -2,17 +2,17 @@ import { BLOB_R, Fx, toWorld, updateLook } from "@party/art";
 import { startLoop } from "@party/core";
 import { applyTexts, onLangChange, type GameContext } from "@party/ui";
 import { applyEvent } from "./fx";
-import { createHud, type Act } from "./hud";
+import { createHud, HERO_CD, isHeroAct, type Act, type HeroAct, type HeroCool } from "./hud";
 import { createInput } from "./input";
 import { draw, fit, type SwingMark } from "./render";
 import {
-  bossAct, findSpike, hurtHero, keepIn, moveBoss, moveHero, moveSpikes, newState, norm, skillReady, step, swing,
-  swingHits, touchingBoss,
+  bossAct, cutSpikes, findSpike, hurtHero, keepIn, moveBoss, moveHero, moveSpikes, newState, norm, raiseShield,
+  skillReady, spikesInReach, step, swing, swingHits, touchingBoss,
 } from "./sim";
 import { t } from "./texts";
 import {
-  CHARGE_GO, CHARGE_WIND, HURT_INV, KNOCKBACK, ROLL_CD, ROLL_TIME, SEND_HZ, SKILLS, SLAM_R, SLAM_WIND, SWING_CD,
-  SWING_REACH, heroOf, type GameEvent, type NetMsg, type Skill, type State, type Vec,
+  CHARGE_GO, CHARGE_WIND, HURT_INV, KNOCKBACK, ROLL_TIME, SEND_HZ, SHIELD_TIME, SKILLS, SLAM_R, SLAM_WIND,
+  SPIN_REACH, SWING_REACH, heroOf, type GameEvent, type NetMsg, type Skill, type State, type Vec,
 } from "./types";
 import { buildView } from "./view";
 
@@ -41,7 +41,8 @@ export function startBoss(gc: GameContext): () => void {
   let time = 0;
   let lastDir: Vec = { x: 0, y: -1 };
   // 용사 (내 화면에서만)
-  const hc = { swing: 0, roll: 0 };
+  const hc: HeroCool = { swing: 0, roll: 0, spin: 0, shield: 0 };
+  let shieldT = 0;
   let rollT = 0;
   let rollDir: Vec = { x: 0, y: -1 };
   let localInv = 0;
@@ -78,12 +79,29 @@ export function startBoss(gc: GameContext): () => void {
     keepIn(myPos, BLOB_R);
   };
 
+  /** 방패로 막음: 가시는 없애고, 몸은 밀려나기만 */
+  const block = (from: Vec, spikeId?: number) => {
+    fx.burst(myPos.x, myPos.y, ["#7cc8ff", "#ffffff"], 10);
+    if (spikeId !== undefined) {
+      spent.add(spikeId);
+      if (host) cutSpikes(state, [spikeId]);
+      else gc.send({ k: "cut", ids: [spikeId] } satisfies NetMsg);
+      return;
+    }
+    const d = norm({ x: myPos.x - from.x, y: myPos.y - from.y });
+    myPos.x += d.x * KNOCKBACK;
+    myPos.y += d.y * KNOCKBACK;
+    keepIn(myPos, BLOB_R);
+  };
+
   const onEvent = (e: GameEvent) => {
     applyEvent(fx, e);
     if (e.e === "swing" && !isHero()) swings.push({ x: e.x, y: e.y, dx: e.dx, dy: e.dy, life: 1 });
+    else if (e.e === "spin" && !isHero()) swings.push({ x: e.x, y: e.y, dx: 0, dy: 0, life: 1, spin: true });
     else if (e.e === "bossHit" || e.e === "bossDown") bossFlash = 0.12;
     else if (e.e === "slam" && canBeHurt() && Math.hypot(myPos.x - e.x, myPos.y - e.y) < SLAM_R + BLOB_R * 0.5) {
-      hurt(e);
+      if (shieldT > 0) block(e);
+      else hurt(e);
     }
   };
   function emit(ev: GameEvent[]) {
@@ -91,23 +109,36 @@ export function startBoss(gc: GameContext): () => void {
     ev.forEach(onEvent);
   }
 
+  /** 용사 기술 (맞혔는지·쳐낸 가시는 내 화면에서 정한다) */
+  const heroAct = (a: HeroAct) => {
+    hc[a] = HERO_CD[a];
+    if (a === "roll") {
+      rollDir = { ...lastDir };
+      rollT = ROLL_TIME;
+      fx.burst(myPos.x, myPos.y, ["#ffffff", "#86dbad"], 10);
+      return;
+    }
+    if (a === "shield") {
+      shieldT = SHIELD_TIME;
+      if (host) raiseShield(state);
+      else gc.send({ k: "shield" } satisfies NetMsg);
+      return;
+    }
+    const spin = a === "spin";
+    const dir = norm({ x: otherShown.x - myPos.x, y: otherShown.y - myPos.y });
+    const reach = spin ? SPIN_REACH : SWING_REACH;
+    const hit = swingHits(myPos, otherShown, reach);
+    const cut = spikesInReach(state.spikes, myPos, reach + 16, spin ? undefined : dir).filter((id) => !spent.has(id));
+    cut.forEach((id) => spent.add(id));
+    swings.push({ x: myPos.x, y: myPos.y, dx: dir.x, dy: dir.y, life: 1, spin });
+    if (host) emit(swing(state, a, hit, dir, cut));
+    else gc.send({ k: "swing", kind: a, hit, dx: dir.x, dy: dir.y, cut } satisfies NetMsg);
+  };
+
   const doAct = (a: Act, aimAt?: { clientX: number; clientY: number }) => {
     if (!playing()) return;
-    if (a === "swing" || a === "roll") {
-      if (!isHero() || hc[a] > 0) return;
-      if (a === "roll") {
-        rollDir = { ...lastDir };
-        rollT = ROLL_TIME;
-        hc.roll = ROLL_CD;
-        fx.burst(myPos.x, myPos.y, ["#ffffff", "#86dbad"], 10);
-        return;
-      }
-      hc.swing = SWING_CD;
-      const dir = norm({ x: otherShown.x - myPos.x, y: otherShown.y - myPos.y });
-      const hit = swingHits(myPos, otherShown, SWING_REACH);
-      swings.push({ x: myPos.x, y: myPos.y, dx: dir.x, dy: dir.y, life: 1 });
-      if (host) emit(swing(state, hit, dir));
-      else gc.send({ k: "swing", hit, dx: dir.x, dy: dir.y } satisfies NetMsg);
+    if (isHeroAct(a)) {
+      if (isHero() && hc[a] <= 0) heroAct(a);
       return;
     }
     // 보스 기술
@@ -149,7 +180,11 @@ export function startBoss(gc: GameContext): () => void {
       } else if (m.k === "act") {
         if (!guestHero) emit(bossAct(state, m.a, { x: m.dx, y: m.dy }));
       } else if (m.k === "swing") {
-        if (guestHero) emit(swing(state, m.hit, { x: m.dx, y: m.dy }));
+        if (guestHero) emit(swing(state, m.kind, m.hit, { x: m.dx, y: m.dy }, m.cut));
+      } else if (m.k === "shield") {
+        if (guestHero) raiseShield(state);
+      } else if (m.k === "cut") {
+        if (guestHero) cutSpikes(state, m.ids);
       } else if (m.k === "hurt") {
         if (guestHero) emit(hurtHero(state, m.id));
       } else if (m.k === "restart") restart();
@@ -167,7 +202,8 @@ export function startBoss(gc: GameContext): () => void {
     myPos = { ...state.players[me] };
     otherShown = { ...state.players[other] };
     guestPos = { ...state.players[1] };
-    hc.swing = hc.roll = rollT = localInv = lockT = chargeT = 0;
+    hc.swing = hc.roll = hc.spin = hc.shield = 0;
+    rollT = localInv = lockT = chargeT = shieldT = 0;
     for (const a of SKILLS) guard[a] = 0;
     spent.clear();
     swings = [];
@@ -180,8 +216,8 @@ export function startBoss(gc: GameContext): () => void {
     syncRound();
 
     // 타이머
-    hc.swing = Math.max(0, hc.swing - dt);
-    hc.roll = Math.max(0, hc.roll - dt);
+    for (const a of Object.keys(hc) as HeroAct[]) hc[a] = Math.max(0, hc[a] - dt);
+    shieldT = Math.max(0, shieldT - dt);
     rollT = Math.max(0, rollT - dt);
     localInv = Math.max(0, localInv - dt);
     lockT = Math.max(0, lockT - dt);
@@ -220,8 +256,9 @@ export function startBoss(gc: GameContext): () => void {
     // 용사: 내 화면에서 맞았는지
     if (canBeHurt()) {
       const sp = findSpike(state.spikes, myPos, spent);
-      if (sp) hurt(sp, sp.id);
-      else if (touchingBoss(myPos, otherShown)) hurt(otherShown);
+      const touch = !sp && touchingBoss(myPos, otherShown);
+      if (sp) (shieldT > 0 ? block : hurt)(sp, sp.id);
+      else if (touch) (shieldT > 0 ? block : hurt)(otherShown);
     }
 
     // 보내기
@@ -258,6 +295,7 @@ export function startBoss(gc: GameContext): () => void {
       look,
       face: norm({ x: boss.x - hero.x, y: boss.y - hero.y }),
       blink: Math.max(state.heroInv, isHero() ? localInv : 0),
+      shield: isHero() ? shieldT > 0 : state.shield > 0,
       bossFlash: bossFlash > 0,
       swings,
     });

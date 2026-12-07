@@ -3,16 +3,16 @@ import {
   type Fx, type View,
 } from "@party/art";
 import {
-  drawApple, drawBoss, drawChargeWarn, drawSlamWarn, drawSpike, drawSword, drawSwing,
+  drawApple, drawBoss, drawChargeWarn, drawSlamWarn, drawSpike, drawSpin, drawSword, drawSwing,
 } from "./sprites";
-import { H, SWING_REACH, W, heroOf, raging, type Spike, type State, type Vec } from "./types";
+import { H, SPIN_REACH, SWING_REACH, W, heroOf, raging, type Spike, type State, type Vec } from "./types";
 
 export const fit = (canvas: HTMLCanvasElement): View => fitView(canvas, W, H);
 
 const flowers = makeFlowers(0, 0, W, H);
 
 /** 화면에만 보이는 베기 궤적 */
-export type SwingMark = { x: number; y: number; dx: number; dy: number; life: number };
+export type SwingMark = { x: number; y: number; dx: number; dy: number; life: number; spin?: boolean };
 
 export type Scene = {
   s: State;
@@ -26,6 +26,8 @@ export type Scene = {
   face: Vec;
   /** 용사 깜빡임 (맞은 뒤) */
   blink: number;
+  /** 용사 방패 */
+  shield: boolean;
   /** 보스가 막 맞았나 (하얗게) */
   bossFlash: boolean;
   swings: SwingMark[];
@@ -52,7 +54,9 @@ export function draw(ctx: CanvasRenderingContext2D, view: View, sc: Scene): void
 
   // 위에 있는 쪽을 먼저 (겹칠 때 자연스럽게)
   const drawHero = () => {
-    drawBlob(ctx, hero, h, t, { look: sc.look, me: h === sc.me, blink: sc.blink });
+    drawBlob(ctx, hero, h, t, {
+      look: sc.look, me: h === sc.me, blink: sc.blink, ring: sc.shield ? "#4a9be0" : undefined,
+    });
     drawSword(ctx, hero, sc.face);
   };
   const drawBossNow = () => drawBoss(ctx, boss, b, t, { flash: sc.bossFlash, rage: raging(s), me: b === sc.me });
@@ -63,7 +67,10 @@ export function draw(ctx: CanvasRenderingContext2D, view: View, sc: Scene): void
     drawBossNow();
     drawHero();
   }
-  for (const w of sc.swings) drawSwing(ctx, w, { x: w.dx, y: w.dy }, w.life, SWING_REACH);
+  for (const w of sc.swings) {
+    if (w.spin) drawSpin(ctx, w, w.life, SPIN_REACH);
+    else drawSwing(ctx, w, { x: w.dx, y: w.dy }, w.life, SWING_REACH);
+  }
   for (const k of sc.spikes) drawSpike(ctx, k);
   fx.draw(ctx);
   ctx.restore();

@@ -1,9 +1,9 @@
 import { BLOB_R } from "@party/art";
 import {
   APPLE_EVERY, APPLE_LIFE, APPLE_R, BOSS_HP, BOSS_R, BOSS_SPEED, BURST_N, BURST_SPEED, CHARGE_GO, CHARGE_SPEED,
-  CHARGE_WIND, END_TIME, H, HERO_HP, HERO_SPEED, HURT_INV, RAGE_CD, READY_TIME, ROLL_SPEED, ROUND_TIME, SHOT_SPEED,
-  SHOT_SPREAD, SKILL_CD, SKILLS, SLAM_WIND, SPIKE_R, W, heroOf, heroScore, raging,
-  type GameEvent, type Skill, type Spike, type State, type Vec,
+  CHARGE_WIND, END_TIME, H, HERO_HP, HERO_SPEED, HURT_INV, RAGE_CD, RAGE_SPEED, READY_TIME, ROLL_SPEED, ROUND_TIME, SHOT_SPEED,
+  SHIELD_TIME, SHOT_SPREAD, SKILL_CD, SKILLS, SLAM_WIND, SPIKE_R, SPIN_DMG, W, heroOf, heroScore, raging,
+  type GameEvent, type HeroAttack, type Skill, type Spike, type State, type Vec,
 } from "./types";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -30,6 +30,7 @@ function resetRound(s: State, round: 0 | 1): void {
   s.players = startPositions(round);
   s.heroHp = HERO_HP;
   s.heroInv = 0;
+  s.shield = 0;
   s.bossHp = BOSS_HP;
   s.cd = { shot: 0, slam: 2, charge: 3, burst: 5 };
   s.slam = null;
@@ -83,7 +84,7 @@ export function findSpike(spikes: Spike[], p: Vec, skip?: Set<number>): Spike | 
 }
 
 /** 용사가 보스 몸에 부딪혔나 */
-export const touchingBoss = (hero: Vec, boss: Vec) => Math.hypot(hero.x - boss.x, hero.y - boss.y) < BOSS_R + BLOB_R - 8;
+export const touchingBoss = (hero: Vec, boss: Vec) => Math.hypot(hero.x - boss.x, hero.y - boss.y) < BOSS_R + BLOB_R - 12;
 
 function endRound(s: State): void {
   s.scores[heroOf(s.round)] = heroScore(s);
@@ -117,6 +118,7 @@ export function step(s: State, dt: number): GameEvent[] {
   if (s.phase !== "play") return ev;
 
   s.heroInv = Math.max(0, s.heroInv - dt);
+  s.shield = Math.max(0, s.shield - dt);
   for (const a of SKILLS) s.cd[a] = Math.max(0, s.cd[a] - dt);
 
   moveSpikes(s.spikes, dt);
@@ -175,7 +177,7 @@ export function bossAct(s: State, a: Skill, aim: Vec): GameEvent[] {
   s.cd[a] = SKILL_CD[a] * (rage ? RAGE_CD : 1);
   const boss = s.players[1 - heroOf(s.round)];
   const dir = norm(aim);
-  const fast = rage ? 1.15 : 1;
+  const fast = rage ? RAGE_SPEED : 1;
   if (a === "shot") {
     for (const r of [-SHOT_SPREAD, 0, SHOT_SPREAD]) shoot(s, boss, rotate(dir, r), SHOT_SPEED * fast);
   } else if (a === "slam") {
@@ -199,20 +201,46 @@ export function hurtHero(s: State, spikeId?: number): GameEvent[] {
   return [{ e: "hurt", x: p.x, y: p.y }];
 }
 
-/** 용사의 베기 (hit: 보스에 맞았나, 용사 화면이 정함) */
-export function swing(s: State, hit: boolean, dir: Vec): GameEvent[] {
+/** 용사의 베기·회전 베기 (hit: 보스에 맞았나, cut: 쳐낸 가시 — 용사 화면이 정함) */
+export function swing(s: State, kind: HeroAttack, hit: boolean, dir: Vec, cut: number[]): GameEvent[] {
   if (s.phase !== "play") return [];
+  cutSpikes(s, cut);
   const p = s.players[heroOf(s.round)];
-  const ev: GameEvent[] = [{ e: "swing", x: p.x, y: p.y, dx: dir.x, dy: dir.y }];
+  const ev: GameEvent[] =
+    kind === "spin" ? [{ e: "spin", x: p.x, y: p.y }] : [{ e: "swing", x: p.x, y: p.y, dx: dir.x, dy: dir.y }];
   if (!hit) return ev;
   const b = s.players[1 - heroOf(s.round)];
-  s.bossHp--;
-  s.dmg++;
+  const dmg = kind === "spin" ? SPIN_DMG : 1;
+  s.dmg += Math.min(dmg, s.bossHp);
+  s.bossHp = Math.max(0, s.bossHp - dmg);
   if (s.bossHp <= 0) {
     ev.push({ e: "bossDown", x: b.x, y: b.y });
     endRound(s);
   } else ev.push({ e: "bossHit", x: b.x + (p.x - b.x) * 0.5, y: b.y + (p.y - b.y) * 0.5 });
   return ev;
+}
+
+/** 쳐내거나 방패로 막은 가시를 없앤다 */
+export function cutSpikes(s: State, ids: number[]): void {
+  if (ids.length) s.spikes = s.spikes.filter((k) => !ids.includes(k.id));
+}
+
+/** 용사 방패 (보는 사람용 표시) */
+export function raiseShield(s: State): void {
+  if (s.phase === "play") s.shield = SHIELD_TIME;
+}
+
+/** 베기에 쳐내지는 가시: reach 안, front 면 앞쪽(dir)만 */
+export function spikesInReach(spikes: Spike[], p: Vec, reach: number, dir?: Vec): number[] {
+  return spikes
+    .filter((k) => {
+      const dx = k.x - p.x;
+      const dy = k.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d > reach) return false;
+      return !dir || d < BLOB_R || (dx * dir.x + dy * dir.y) / d > 0.35;
+    })
+    .map((k) => k.id);
 }
 
 /** 베기가 보스에 닿나 (보스 쪽으로 휘두른다) */

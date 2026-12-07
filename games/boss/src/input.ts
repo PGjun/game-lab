@@ -5,7 +5,7 @@ import type { Vec } from "./types";
 
 /**
  * 키보드: 방향키·WASD 이동.
- *  용사: Space·J·클릭 베기, Shift·K 구르기
+ *  용사: Space·J·클릭 베기, Shift·K 구르기, Q 회전 베기, E 방패
  *  보스: Space·J 가시(클릭하면 그쪽으로), Q 내려찍기, E 돌진, R 가시 폭발
  * 폰: 화면 어디나 누른 자리 조이스틱 + 오른쪽 아래 버튼
  */
@@ -23,8 +23,8 @@ export function createInput(
     let a: Act | null = null;
     if (c === "Space" || c === "KeyJ") a = hero ? "swing" : "shot";
     else if (hero && (c === "ShiftLeft" || c === "ShiftRight" || c === "KeyK")) a = "roll";
-    else if (!hero && c === "KeyQ") a = "slam";
-    else if (!hero && c === "KeyE") a = "charge";
+    else if (c === "KeyQ") a = hero ? "spin" : "slam";
+    else if (c === "KeyE") a = hero ? "shield" : "charge";
     else if (!hero && c === "KeyR") a = "burst";
     if (!a) return;
     e.preventDefault();

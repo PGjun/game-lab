@@ -1,19 +1,25 @@
-import { Asterisk, Crown, Hammer, MoveUpRight, Star, Sword, Wind, Zap, type IconNode } from "lucide";
+import { Asterisk, Crown, Hammer, MoveUpRight, RotateCw, Shield, Star, Sword, Wind, Zap, type IconNode } from "lucide";
 import { bump, createBanner, getLang, iconEl, renderHearts } from "@party/ui";
 import { skillReady, winner } from "./sim";
 import { t } from "./texts";
 import {
-  BOSS_HP, HERO_HP, RAGE_CD, ROLL_CD, ROUND_TIME, SKILL_CD, SWING_CD, heroOf, raging, type Skill, type State,
+  BOSS_HP, HERO_HP, RAGE_CD, ROLL_CD, ROUND_TIME, SHIELD_CD, SKILL_CD, SPIN_CD, SWING_CD, heroOf, raging, type Skill,
+  type State,
 } from "./types";
 import type { BossView } from "./view";
 
 export type Role = "hero" | "boss";
-export type Act = Skill | "swing" | "roll";
+export type HeroAct = "swing" | "roll" | "spin" | "shield";
+export type Act = Skill | HeroAct;
 /** 용사 쪽 남은 쿨타임 (내 화면에서만 셈) */
-export type HeroCool = { swing: number; roll: number };
+export type HeroCool = Record<HeroAct, number>;
+export const HERO_CD: HeroCool = { swing: SWING_CD, roll: ROLL_CD, spin: SPIN_CD, shield: SHIELD_CD };
+export const isHeroAct = (a: Act): a is HeroAct => a in HERO_CD;
 
 const BUTTONS: Record<Role, { a: Act; icon: IconNode; color: string }[]> = {
   hero: [
+    { a: "shield", icon: Shield, color: "var(--sky)" },
+    { a: "spin", icon: RotateCw, color: "var(--pink)" },
     { a: "roll", icon: Wind, color: "var(--mint)" },
     { a: "swing", icon: Sword, color: "var(--apricot)" },
   ],
@@ -53,8 +59,7 @@ export function createHud(v: BossView, onAct: (a: Act) => void) {
 
   /** 남은 쿨타임 비율 (0 이면 쓸 수 있음) */
   const coolOf = (s: State, a: Act, hc: HeroCool): number => {
-    if (a === "swing") return hc.swing / SWING_CD;
-    if (a === "roll") return hc.roll / ROLL_CD;
+    if (isHeroAct(a)) return hc[a] / HERO_CD[a];
     return s.cd[a] / (SKILL_CD[a] * (raging(s) ? RAGE_CD : 1));
   };
 
@@ -89,7 +94,7 @@ export function createHud(v: BossView, onAct: (a: Act) => void) {
 
       for (const b of buttons) {
         const usable =
-          s.phase === "play" && (b.a === "swing" || b.a === "roll" ? coolOf(s, b.a, hc) <= 0 : skillReady(s, b.a));
+          s.phase === "play" && (isHeroAct(b.a) ? hc[b.a] <= 0 : skillReady(s, b.a));
         b.cool.style.setProperty("--p", String(Math.max(0, Math.min(1, coolOf(s, b.a, hc)))));
         b.el.classList.toggle("off", !usable);
       }

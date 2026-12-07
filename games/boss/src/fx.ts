@@ -23,6 +23,12 @@ export function applyEvent(fx: Fx, ev: GameEvent): void {
       fx.burst(ev.x, ev.y, ["#e85d6a", "#8fd06a", "#ffffff"], 16);
       fx.float(ev.x, ev.y - 6, "+1", "#e85d6a");
       break;
+    case "spin":
+      fx.burst(ev.x, ev.y, ["#ffffff", "#ff8fc7", "#fff1a6"], 20);
+      break;
+    case "block":
+      fx.burst(ev.x, ev.y, ["#7cc8ff", "#ffffff"], 10);
+      break;
     case "skill":
     case "swing":
       break;

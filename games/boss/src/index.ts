@@ -1,4 +1,6 @@
-import { Apple, Asterisk, Crown, Gamepad2, Hammer, MoveUpRight, Sword, Swords, Wind, Zap } from "lucide";
+import {
+  Apple, Asterisk, Crown, Gamepad2, Hammer, MoveUpRight, RotateCw, Shield, Sword, Swords, Wind, Zap,
+} from "lucide";
 import { helpIconList, helpSection, type GameModule } from "@party/ui";
 import { startBoss } from "./play";
 import { t } from "./texts";
@@ -16,6 +18,8 @@ export const boss: GameModule = {
     helpSection(el, Swords, tx.rules, [tx.rule1, tx.rule2, tx.rule3, tx.rule4, tx.rule5]);
     helpIconList(el, Sword, tx.heroMoves, [
       { icon: Sword, color: "#ffb27d", text: tx.m_swing },
+      { icon: RotateCw, color: "#ff8fc7", text: tx.m_spin },
+      { icon: Shield, color: "#7cc8ff", text: tx.m_shield },
       { icon: Wind, color: "#86dbad", text: tx.m_roll },
       { icon: Apple, color: "#e85d6a", text: tx.m_apple },
     ]);
