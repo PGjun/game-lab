@@ -1,0 +1,92 @@
+/* 느긋한 낚시 전용 (공용 조각은 @party/ui theme.css) */
+
+/* 하루 (아이콘 + 해가 지는 막대) */
+.g-fish .daytime { gap: 8px; }
+.g-fish .day-icon { display: flex; color: var(--apricot-dark); }
+.g-fish .day-bar {
+  position: relative;
+  width: 80px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--cream-dark);
+}
+.g-fish .day-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffc48a, #ffe48a, #ff9a5c, #6a6fb8);
+  background-size: 80px 100%;
+}
+.g-fish .count svg { color: var(--sky-dark); }
+.g-fish .dex-btn { pointer-events: auto; }
+
+/* 잡은 물고기 카드 (위 가운데, 잠깐) */
+.g-fish .card {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 200px;
+  padding: 10px 22px 14px;
+  border-radius: 24px;
+  background: var(--cream);
+  box-shadow: 0 0 0 4px var(--line) inset, 0 6px 0 var(--cream-dark), 0 14px 24px rgba(90, 70, 40, 0.25);
+  transform: translateX(-50%);
+  animation: pop-in 0.2s ease-out;
+}
+.g-fish .card-name { font-weight: normal; font-size: 26px; color: var(--wood-dark); }
+.g-fish .card-size { font-size: 20px; color: var(--apricot-dark); }
+.g-fish .card-tags { display: flex; gap: 6px; margin-top: 4px; }
+.g-fish .tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--c);
+  color: #fff;
+  font-size: 14px;
+}
+
+/* 도감 */
+.g-fish .dex-panel .panel { max-height: calc(100vh - 48px); overflow-y: auto; box-sizing: border-box; }
+.g-fish .dex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  width: min(560px, calc(100vw - 104px));
+}
+.g-fish .dex-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 4px;
+  border-radius: 16px;
+  background: var(--cream-dark);
+  font-size: 14px;
+  text-align: center;
+}
+.g-fish .dex-cell small { color: var(--muted); }
+.g-fish .dex-cell.none { color: var(--muted); }
+
+/* 결과: 상 목록 */
+.g-fish .awards { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 12px; }
+.g-fish .award {
+  display: grid;
+  grid-template-columns: 28px 1fr 74px 74px;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+}
+.g-fish .award-icon { display: flex; color: var(--gold); }
+.g-fish .award-val {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cream-dark);
+  text-align: center;
+  font-size: 15px;
+  box-shadow: 0 0 0 2px var(--c) inset;
+}
+.g-fish .award-val.win { background: var(--gold); color: #fff; }

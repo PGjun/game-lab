@@ -1,0 +1,61 @@
+import { isDown } from "@party/core";
+import { createJoystick } from "@party/ui";
+import type { Vec } from "./types";
+
+/** 톡 친 것으로 보는 한계 (움직인 거리 px, 시간 ms) */
+const TAP_MOVE = 14;
+const TAP_TIME = 300;
+
+/**
+ * 이동: 방향키·WASD, 폰·마우스는 끌기(조이스틱).
+ * 톡 치기(또는 클릭): 그 자리로 던지기 / 챔질 / 원 멈추기. Space 도 같다.
+ */
+export function createInput(canvas: HTMLCanvasElement, on: { tap(clientX: number, clientY: number): void; key(): void }) {
+  const stick = createJoystick(canvas);
+  let down: { id: number; x: number; y: number; at: number } | null = null;
+
+  const onDown = (e: PointerEvent) => {
+    if (!down) down = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() };
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!down || e.pointerId !== down.id) return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    const quick = performance.now() - down.at < TAP_TIME;
+    down = null;
+    if (moved < TAP_MOVE && quick) on.tap(e.clientX, e.clientY);
+  };
+  const onCancel = () => (down = null);
+  const onKey = (e: KeyboardEvent) => {
+    if (e.code !== "Space" || e.repeat) return;
+    e.preventDefault();
+    on.key();
+  };
+  canvas.addEventListener("pointerdown", onDown);
+  canvas.addEventListener("pointerup", onUp);
+  canvas.addEventListener("pointercancel", onCancel);
+  addEventListener("keydown", onKey);
+
+  return {
+    /** 이동 방향 (길이 0~1). 키보드 우선 */
+    readDir(): Vec {
+      let x = 0;
+      let y = 0;
+      if (isDown("ArrowLeft") || isDown("KeyA")) x -= 1;
+      if (isDown("ArrowRight") || isDown("KeyD")) x += 1;
+      if (isDown("ArrowUp") || isDown("KeyW")) y -= 1;
+      if (isDown("ArrowDown") || isDown("KeyS")) y += 1;
+      if (x || y) {
+        const d = Math.hypot(x, y);
+        return { x: x / d, y: y / d };
+      }
+      return stick.dir();
+    },
+    destroy() {
+      stick.destroy();
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointercancel", onCancel);
+      removeEventListener("keydown", onKey);
+    },
+  };
+}

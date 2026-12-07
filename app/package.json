@@ -12,6 +12,7 @@
     "@party/bike": "workspace:*",
     "@party/boss": "workspace:*",
     "@party/dodge": "workspace:*",
+    "@party/fish": "workspace:*",
     "@party/net": "workspace:*",
     "@party/rope": "workspace:*",
     "@party/ui": "workspace:*",

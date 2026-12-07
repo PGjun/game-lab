@@ -29,6 +29,9 @@ importers:
       '@party/dodge':
         specifier: workspace:*
         version: link:../games/dodge
+      '@party/fish':
+        specifier: workspace:*
+        version: link:../games/fish
       '@party/net':
         specifier: workspace:*
         version: link:../shared/net
@@ -95,6 +98,21 @@ importers:
       '@party/core':
         specifier: workspace:*
         version: link:../../shared/core
+
+  games/fish:
+    dependencies:
+      '@party/art':
+        specifier: workspace:*
+        version: link:../../shared/art
+      '@party/core':
+        specifier: workspace:*
+        version: link:../../shared/core
+      '@party/ui':
+        specifier: workspace:*
+        version: link:../../shared/ui
+      lucide:
+        specifier: ^1.88.0
+        version: 1.88.0
 
   games/rope:
     dependencies:
