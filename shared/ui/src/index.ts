@@ -5,4 +5,6 @@ import "./theme.css";
 export * from "./lang";
 export * from "./icons";
 export { mountSettings } from "./settings";
-export { createJoystick, type Joystick } from "./joystick";
+export { createJoystick, type Joystick, type JoystickOptions } from "./joystick";
+export type { GameContext, GameModule } from "./game";
+export { helpSection, helpIconList, type HelpIconRow } from "./help";

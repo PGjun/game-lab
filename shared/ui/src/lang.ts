@@ -28,8 +28,10 @@ export function setLang(lang: Lang): void {
   listeners.forEach((f) => f(lang));
 }
 
-export function onLangChange(f: (lang: Lang) => void): void {
+/** 언어가 바뀔 때 부른다. 돌려준 함수를 부르면 그만 듣는다. */
+export function onLangChange(f: (lang: Lang) => void): () => void {
   listeners.add(f);
+  return () => listeners.delete(f);
 }
 
 /** 언어별 글자 묶음에서 지금 언어 것을 돌려주는 함수를 만든다 */

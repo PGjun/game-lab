@@ -7,11 +7,23 @@ export type Joystick = {
   dir(): { x: number; y: number };
   /** 손을 뗀 것처럼 되돌림 */
   reset(): void;
+  /** 화면에서 없애고 그만 듣는다 */
+  destroy(): void;
+};
+
+export type JoystickOptions = {
+  /** 받침 반지름(px) */
+  radius?: number;
+  /** 손가락·펜만 (마우스는 무시) */
+  touchOnly?: boolean;
+  /** 손을 뗄 때: 마지막 방향과 끈 정도(0~1) */
+  onEnd?: (dir: { x: number; y: number }, amount: number) => void;
 };
 
 const DEAD = 0.15;
 
-export function createJoystick(area: HTMLElement, radius = 50): Joystick {
+export function createJoystick(area: HTMLElement, opts: JoystickOptions = {}): Joystick {
+  const radius = opts.radius ?? 50;
   const base = document.createElement("div");
   base.className = "joystick";
   base.hidden = true;
@@ -26,14 +38,19 @@ export function createJoystick(area: HTMLElement, radius = 50): Joystick {
   let dx = 0;
   let dy = 0;
 
+  const dir = () => {
+    if (Math.hypot(dx, dy) / radius < DEAD) return { x: 0, y: 0 };
+    return { x: dx / radius, y: dy / radius };
+  };
   const reset = () => {
     id = null;
     dx = dy = 0;
     base.hidden = true;
   };
 
-  area.addEventListener("pointerdown", (e) => {
+  const down = (e: PointerEvent) => {
     if (id !== null) return; // 두 번째 손가락은 무시
+    if (opts.touchOnly && e.pointerType === "mouse") return;
     id = e.pointerId;
     area.setPointerCapture(id);
     ox = e.clientX;
@@ -43,8 +60,8 @@ export function createJoystick(area: HTMLElement, radius = 50): Joystick {
     base.style.top = `${oy}px`;
     knob.style.transform = "";
     base.hidden = false;
-  });
-  area.addEventListener("pointermove", (e) => {
+  };
+  const move = (e: PointerEvent) => {
     if (e.pointerId !== id) return;
     let x = e.clientX - ox;
     let y = e.clientY - oy;
@@ -56,18 +73,28 @@ export function createJoystick(area: HTMLElement, radius = 50): Joystick {
     dx = x;
     dy = y;
     knob.style.transform = `translate(${x}px, ${y}px)`;
-  });
-  const end = (e: PointerEvent) => {
-    if (e.pointerId === id) reset();
   };
+  const end = (e: PointerEvent) => {
+    if (e.pointerId !== id) return;
+    const amount = Math.hypot(dx, dy) / radius;
+    const last = { x: dx / radius, y: dy / radius };
+    reset();
+    if (e.type === "pointerup") opts.onEnd?.(last, amount);
+  };
+  area.addEventListener("pointerdown", down);
+  area.addEventListener("pointermove", move);
   area.addEventListener("pointerup", end);
   area.addEventListener("pointercancel", end);
 
   return {
-    dir() {
-      if (Math.hypot(dx, dy) / radius < DEAD) return { x: 0, y: 0 };
-      return { x: dx / radius, y: dy / radius };
-    },
+    dir,
     reset,
+    destroy() {
+      area.removeEventListener("pointerdown", down);
+      area.removeEventListener("pointermove", move);
+      area.removeEventListener("pointerup", end);
+      area.removeEventListener("pointercancel", end);
+      base.remove();
+    },
   };
 }

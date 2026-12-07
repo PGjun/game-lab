@@ -12,21 +12,28 @@ const ERROR_KEY: Record<RoomErrorReason, TextKey> = {
 
 let msgKey: TextKey | null = null;
 
-/** 로비 아래 알림 글자 (언어가 바뀌어도 다시 그릴 수 있게 키로 기억) */
+/** 첫 화면 아래 알림 글자 (언어가 바뀌어도 다시 그릴 수 있게 키로 기억) */
 export function setMsg(key: TextKey | null): void {
   msgKey = key;
   ui.msg.textContent = key ? t()[key] : "";
 }
 export const refreshMsg = () => setMsg(msgKey);
 
-/** 방 만들기·입장. 둘이 모이면 onReady(room) */
-export function setupLobby(onReady: (room: Room) => void): void {
-  let waiting: Room | null = null;
+/** 방장: 방 번호를 보여주고 상대를 기다린다 */
+export function waitForGuest(room: Room, onJoin: () => void, onCancel: () => void): void {
+  ui.roomCode.textContent = room.code;
+  show("wait");
+  room.onPeerJoin = onJoin;
+  ui.cancel.onclick = onCancel;
+}
+
+/** 방 만들기·입장. 둘이 모이면 onRoom(room) */
+export function setupHome(onRoom: (room: Room) => void): void {
   let busy = false;
 
   const fail = (err: unknown) => {
     setMsg(ERROR_KEY[err instanceof RoomError ? err.reason : "connect"]);
-    show("lobby");
+    show("home");
   };
 
   const run = async (job: () => Promise<void>) => {
@@ -47,21 +54,16 @@ export function setupLobby(onReady: (room: Room) => void): void {
   ui.create.onclick = () =>
     run(async () => {
       const room = await createRoom();
-      waiting = room;
-      ui.roomCode.textContent = room.code;
-      show("wait");
-      room.onPeerJoin = () => {
-        waiting = null;
-        onReady(room);
-      };
       room.onDisconnect = () => fail(new RoomError("connect"));
+      waitForGuest(
+        room,
+        () => onRoom(room),
+        () => {
+          room.close();
+          show("home");
+        },
+      );
     });
-
-  ui.cancel.onclick = () => {
-    waiting?.close();
-    waiting = null;
-    show("lobby");
-  };
 
   ui.copy.onclick = async () => {
     try {
@@ -80,6 +82,6 @@ export function setupLobby(onReady: (room: Room) => void): void {
   ui.joinForm.onsubmit = (e) => {
     e.preventDefault();
     if (ui.code.value.length !== 4) return;
-    run(async () => onReady(await joinRoom(ui.code.value)));
+    run(async () => onRoom(await joinRoom(ui.code.value)));
   };
 }

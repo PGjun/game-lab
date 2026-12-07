@@ -18,6 +18,39 @@ importers:
         specifier: ^4.171.1
         version: 4.171.1(@cloudflare/workers-types@5.20261203.1)(@types/node@20.19.43)
 
+  app:
+    dependencies:
+      '@party/dodge':
+        specifier: workspace:*
+        version: link:../games/dodge
+      '@party/net':
+        specifier: workspace:*
+        version: link:../shared/net
+      '@party/rope':
+        specifier: workspace:*
+        version: link:../games/rope
+      '@party/ui':
+        specifier: workspace:*
+        version: link:../shared/ui
+      lucide:
+        specifier: ^1.88.0
+        version: 1.88.0
+
+  games/dodge:
+    dependencies:
+      '@party/art':
+        specifier: workspace:*
+        version: link:../../shared/art
+      '@party/core':
+        specifier: workspace:*
+        version: link:../../shared/core
+      '@party/ui':
+        specifier: workspace:*
+        version: link:../../shared/ui
+      lucide:
+        specifier: ^1.88.0
+        version: 1.88.0
+
   games/example:
     dependencies:
       '@party/assets':
@@ -29,18 +62,20 @@ importers:
 
   games/rope:
     dependencies:
+      '@party/art':
+        specifier: workspace:*
+        version: link:../../shared/art
       '@party/core':
         specifier: workspace:*
         version: link:../../shared/core
-      '@party/net':
-        specifier: workspace:*
-        version: link:../../shared/net
       '@party/ui':
         specifier: workspace:*
         version: link:../../shared/ui
       lucide:
         specifier: ^1.88.0
         version: 1.88.0
+
+  shared/art: {}
 
   shared/assets: {}
 

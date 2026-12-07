@@ -1,6 +1,6 @@
 import { Crown } from "lucide";
+import { drawBurr } from "@party/art";
 import { iconImage } from "@party/ui";
-import { drawBurr } from "./sprites";
 import { BOSS_R, type Boss } from "./types";
 
 const TAU = Math.PI * 2;

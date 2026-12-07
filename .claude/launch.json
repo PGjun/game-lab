@@ -23,11 +23,11 @@
       "port": 8787
     },
     {
-      "name": "rope",
+      "name": "app",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [
         "--filter",
-        "@party/rope",
+        "@party/app",
         "dev",
         "--port",
         "5174",

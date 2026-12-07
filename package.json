@@ -4,8 +4,9 @@
   "type": "module",
   "scripts": {
     "typecheck": "pnpm -r typecheck",
-    "build": "pnpm -r --filter \"./games/*\" build",
-    "build:site": "pnpm build && node scripts/build-site.mjs",
+    "dev": "pnpm --filter @party/app dev",
+    "build": "pnpm --filter @party/app build",
+    "build:site": "pnpm build",
     "dev:server": "wrangler dev --port 8787",
     "deploy": "pnpm build:site && wrangler deploy"
   },

@@ -138,3 +138,149 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
   background: var(--apricot);
   box-shadow: 0 0 0 4px #fff inset, 0 4px 0 var(--apricot-dark);
 }
+
+/* ---------- 게임 화면 공용 조각 ---------- */
+/* 게임 안 창(게임 끝 등): 오른쪽 위 버튼(48)보다 아래, 도움말·설정(50)보다 아래 */
+.overlay.under { z-index: 45; }
+
+/* 위쪽 HUD 줄 (왼쪽은 뒤로 버튼, 오른쪽은 도움말·설정 자리를 비움) */
+.hud {
+  position: fixed;
+  top: 12px;
+  left: 68px;
+  right: 120px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--cream);
+  box-shadow: 0 0 0 3px var(--line) inset, 0 4px 0 rgba(120, 80, 40, 0.25);
+  font-size: 22px;
+}
+.hearts { display: flex; gap: 2px; padding: 6px 10px; font-size: 22px; }
+.hearts .heart { color: var(--danger); }
+.hearts .heart-empty { color: var(--cream-dark); }
+.bump { animation: bump 0.25s; }
+.shake { animation: shake 0.35s; }
+@keyframes bump { 50% { transform: scale(1.3); } }
+@keyframes shake {
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+/* 결과 창 */
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 280px;
+}
+.result h2 { margin: 0; font-size: 30px; font-weight: normal; color: var(--wood-dark); }
+.result-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  margin-top: -60px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #fff;
+  font-size: 34px;
+  border: 4px solid var(--cream);
+  box-shadow: 0 6px 0 #c9902a;
+}
+.result-big {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 56px;
+  color: var(--apricot-dark);
+}
+.result-big svg { fill: var(--gold); color: var(--gold); }
+.row { display: flex; gap: 10px; }
+.badge {
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 14px;
+}
+.label { margin: 0; color: var(--muted); font-size: 18px; }
+
+/* 도움말 내용 */
+.help-body h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 6px;
+  color: var(--mint-dark);
+  font-size: 18px;
+  font-weight: normal;
+}
+.help-body h3:first-child { margin-top: 0; }
+.help-body ul { margin: 0; padding-left: 0; list-style: none; }
+.help-body li { padding: 3px 0; }
+.help-body .icon-list li { display: flex; align-items: center; gap: 10px; }
+.icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 14px;
+  box-shadow: 0 0 0 2px #fff inset;
+}
+
+/* 오른쪽 아래 행동 버튼 (쿨타임 표시) */
+.actions {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 36;
+  display: flex;
+  gap: 12px;
+}
+.act-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 62px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--c, var(--apricot));
+  color: #fff;
+  font-size: 26px;
+  box-shadow: 0 0 0 4px #fff inset, 0 5px 0 rgba(120, 80, 40, 0.3);
+}
+.act-btn:active { transform: translateY(3px); }
+.act-btn .cool {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(rgba(60, 40, 20, 0.55) calc(var(--p, 0) * 1turn), transparent 0);
+  pointer-events: none;
+}
+.act-btn.off { filter: grayscale(0.6); }
+
+/* 게임 캔버스: 화면 전체 */
+canvas.stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
