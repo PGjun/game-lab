@@ -1,4 +1,7 @@
+import { BLOB_R } from "./size";
 import type { Vec } from "./view";
+
+export { BLOB_R };
 
 const TAU = Math.PI * 2;
 
@@ -13,7 +16,6 @@ export const PLAYER_COLORS: [string, string][] = [
   ["#b8e36a", "#7da332"],
   ["#fff3dc", "#c4ab84"],
 ];
-export const BLOB_R = 16;
 
 export type BlobLook = {
   /** 눈이 보는 방향 */

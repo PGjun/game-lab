@@ -13,7 +13,7 @@ shared/
   ui/        @party/ui     테마 CSS, 언어(한/日), 아이콘, 설정, 조이스틱, 도움말 조각, 게임 모듈 규격
   assets/    @party/assets 공용 에셋 (images/, sounds/ …)
   net/       @party/net    방 만들기·입장 (브라우저 쪽)
-  server/    @party/server 방 서버 (Cloudflare Worker + Durable Object)
+  server/    @party/server 방 서버 (Cloudflare Worker + Durable Object): 중계 + 마을 진행. 방장이 나가면 다음 사람이 물려받음
 games/
   rope/      한 줄 — 둘이 줄로 밤송이를 자르는 협동 게임
   bike/      두 바퀴 — 한 명은 핸들, 한 명은 페달 (협동)
@@ -43,6 +43,7 @@ Cloudflare 자동 배포 설정: 빌드 `pnpm build:site`, 배포 `npx wrangler 
    - `id`, `name`·`desc`(ko/ja), `icon`(lucide), `color`
    - `help(el)`: 도움말 창 내용
    - `minPlayers`·`maxPlayers`: 이 인원일 때만 시작 (기본 2~2). 최대가 2를 넘으면 게임 중에 들어올 수 있다.
+   - `onServer`: 진행을 방 서버가 맡는 게임 (지금은 낚시 마을, `games/fish/src/village.ts`). `ctx.world` 로 주고받고, 방장이 나가도 계속된다. 아니면 방장이 나갈 때 목록으로.
    - `start(ctx)`: `ctx.root` 에 화면을 그리고, `ctx.send(d, to?)` / `ctx.onMessage((d, from) => …)` 로 주고받는다. 내 자리는 `ctx.me` (방장 0), 방에 있는 다른 자리는 `ctx.peers()`. 끝낼 때 부를 함수를 돌려준다.
 3. `app/package.json` 의존성과 `app/src/games.ts` 목록에 넣고 `pnpm install`.
 

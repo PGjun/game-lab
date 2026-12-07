@@ -16,7 +16,6 @@ const ko = {
   err_noRoom: "없는 방이에요",
   err_full: "꽉 찬 방이에요",
   err_connect: "연결 실패",
-  hostLeft: "방장이 나갔어요",
   disconnected: "연결이 끊겼어요",
 };
 
@@ -39,7 +38,6 @@ const ja: Texts = {
   err_noRoom: "ルームがありません",
   err_full: "満員です",
   err_connect: "接続できません",
-  hostLeft: "ホストが退出しました",
   disconnected: "接続が切れました",
 };
 

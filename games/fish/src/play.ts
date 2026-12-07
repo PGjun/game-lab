@@ -2,7 +2,7 @@ import { Fx, PETALS } from "@party/art";
 import { startLoop } from "@party/core";
 import { applyTexts, getLang, onLangChange, type GameContext } from "@party/ui";
 import { createBag } from "./bag";
-import { bugNear, createBugSim, swingNet } from "./bugsim";
+import { bugNear } from "./bugsim";
 import { createCamera } from "./camera";
 import { bragCard, catchCard } from "./cards";
 import { itemColor, itemName } from "./catalog";
@@ -18,10 +18,11 @@ import { draw, type Bubble, type Held } from "./render";
 import { loadSave, writeSave } from "./save";
 import { ROD_RANGE } from "./shop";
 import { createShop } from "./shopui";
-import { landFish, loseFish, newPlayer, newState, step } from "./sim";
+import { newPlayer } from "./sim";
 import { t } from "./texts";
 import {
-  CAST_THROW, SEND_HZ, SWING_TIME, WALK_SPEED, type Catch, type GameEvent, type NetMsg, type Player, type State, type Vec,
+  CAST_THROW, MAX_PLAYERS, SEND_HZ, SWING_TIME, WALK_SPEED,
+  type Catch, type GameEvent, type NetMsg, type Player, type State, type Vec, type WorldIn, type WorldOut,
 } from "./types";
 import { buildView } from "./view";
 import { castTarget, nearShop, walk } from "./world";
@@ -31,22 +32,21 @@ const BRAG_GAP = 4;
 
 /**
  * 끝 없는 느긋한 낚시 · 곤충 잡기 (최대 8명, 중간에 들어오고 나갈 수 있다).
- * 방장: 물고기 그림자·곤충 움직임과 하루 시각을 정하고 보낸다. 곤충을 잡았는지도 방장이 정한다.
- * 각자: 내 캐릭터·찌·입질·원 맞추기·가방·돈은 내 화면(이 기기)에서. 결과만 보낸다.
+ * 방 서버(village.ts): 하루 시각, 물고기 그림자·곤충 움직임, 물었나·잡았나를 정하고 내 근처 것만 보내 준다.
+ * 각자: 내 캐릭터·찌·입질·원 맞추기·가방·돈은 내 화면(이 기기)에서. 결과만 서버에 보낸다.
+ * 자랑·하트·감정 표현은 사람끼리 바로 주고받는다.
  */
 export function startFish(gc: GameContext): () => void {
   const v = buildView(gc.root);
   const ctx = v.canvas.getContext("2d")!;
   const fx = new Fx();
-  const host = gc.isHost;
   const me = gc.me;
   const save = loadSave();
+  const toWorld = (m: WorldIn) => gc.world.send(m);
 
-  let state: State = newState();
+  /** 서버가 보내 준 마을 (첫 소식 전에는 빈 마을) */
+  let state: State = { time: 0, fish: [], bugs: [], players: Array(MAX_PLAYERS).fill(null), nextId: 0 };
   const myPos: Vec = newPlayer(me);
-  /** 방장: 손님들이 보낸 캐릭터 */
-  const guests = new Map<number, Player>();
-  const stepBugs = host ? createBugSim() : null;
   const crowd = createCrowd();
   let lastDir: Vec = { x: 0, y: 1 };
   let aim: Vec | null = null;
@@ -54,7 +54,6 @@ export function startFish(gc: GameContext): () => void {
   let bubbles: Bubble[] = [];
   /** 내가 머리 위로 든 것 (자랑 · 잡은 곤충) */
   let myHeld: Held | null = null;
-  let pending: GameEvent[] = [];
   let sendIn = 0;
   let lastSent = "";
   let bragWait = 0;
@@ -86,8 +85,8 @@ export function startFish(gc: GameContext): () => void {
     save,
     fx,
     gain,
-    caught: (id) => (host ? emit(landFish(state, me, id)) : gc.send({ k: "catch", id } satisfies NetMsg)),
-    lost: (id) => (host ? emit(loseFish(state, me, id)) : gc.send({ k: "lost", id } satisfies NetMsg)),
+    caught: (id) => toWorld({ k: "catch", id }),
+    lost: (id) => toWorld({ k: "lost", id }),
     say: (text, color) => fx.float(myPos.x, myPos.y - 40, text, color),
   });
 
@@ -110,7 +109,7 @@ export function startFish(gc: GameContext): () => void {
     gc.send({ k: "emote", e } satisfies NetMsg);
   });
 
-  /** 잠자리채: 가장 가까운 곤충 쪽으로 휘두른다 (잡혔는지는 방장이) */
+  /** 잠자리채: 가장 가까운 곤충 쪽으로 휘두른다 (잡혔는지는 서버가) */
   const swing = () => {
     const b = bugNear(state, myPos);
     if (!b) return;
@@ -119,8 +118,7 @@ export function startFish(gc: GameContext): () => void {
     lastDir = dir;
     netWait = SWING_TIME;
     crowd.swing(me, dir);
-    if (host) emit(swingNet(state, me, b.id, dir.x, dir.y));
-    else gc.send({ k: "net", id: b.id, dx: dir.x, dy: dir.y } satisfies NetMsg);
+    toWorld({ k: "net", id: b.id, dx: dir.x, dy: dir.y });
   };
 
   const act = () => {
@@ -150,10 +148,6 @@ export function startFish(gc: GameContext): () => void {
   texts();
   const offLang = onLangChange(texts);
 
-  function emit(ev: GameEvent[]) {
-    pending.push(...ev);
-    ev.forEach(onEvent);
-  }
   function onEvent(e: GameEvent) {
     if (e.e === "bite") {
       if (e.who === me) fisher.bite({ id: e.id, sp: e.sp, size: e.size });
@@ -188,17 +182,14 @@ export function startFish(gc: GameContext): () => void {
       bubble(from, `♥ ${t().nice}!`, "#ff6b8a");
       return;
     }
-    if (m.k === "emote") return crowd.emote(from, m.e);
-    if (host) {
-      if (m.k === "me") guests.set(from, m.p);
-      else if (m.k === "catch") emit(landFish(state, from, m.id));
-      else if (m.k === "lost") emit(loseFish(state, from, m.id));
-      else if (m.k === "net") emit(swingNet(state, from, m.id, m.dx, m.dy));
-    } else if (m.k === "st") {
-      state = m.s;
-      m.ev.forEach(onEvent);
-    }
+    if (m.k === "emote") crowd.emote(from, m.e);
   });
+  gc.world.onMessage((data) => {
+    const w = data as WorldOut;
+    state = w.s;
+    w.ev.forEach(onEvent);
+  });
+  toWorld({ k: "join" });
 
   const stopLoop = startLoop((dt) => {
     time += dt;
@@ -229,27 +220,13 @@ export function startFish(gc: GameContext): () => void {
     hud.setAct(kind);
 
     const mine: Player = { x: myPos.x, y: myPos.y, bob: fisher.bob(), hat: save.hat, bait: save.bait > 0 };
-    if (host) {
-      // 방에 있는 사람만 섬에 (아직 소식이 없으면 처음 자리)
-      const here = new Set(gc.peers());
-      for (const seat of guests.keys()) if (!here.has(seat)) guests.delete(seat);
-      state.players = state.players.map((_, i) => (i === me ? mine : here.has(i) ? (guests.get(i) ?? newPlayer(i)) : null));
-      emit(step(state, dt));
-      stepBugs!(state, dt);
-    }
-
     sendIn -= dt;
     if (sendIn <= 0) {
       sendIn = 1 / SEND_HZ;
-      if (host) {
-        gc.send({ k: "st", s: state, ev: pending } satisfies NetMsg);
-        pending = [];
-      } else {
-        const key = JSON.stringify(mine);
-        if (key !== lastSent) {
-          lastSent = key;
-          gc.send({ k: "me", p: mine } satisfies NetMsg);
-        }
+      const key = JSON.stringify(mine);
+      if (key !== lastSent) {
+        lastSent = key;
+        toWorld({ k: "me", p: mine });
       }
     }
 
@@ -283,6 +260,7 @@ export function startFish(gc: GameContext): () => void {
 
   return () => {
     fisher.reset();
+    toWorld({ k: "leave" });
     stopLoop();
     input.destroy();
     emotes.destroy();

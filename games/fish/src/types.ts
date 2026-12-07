@@ -90,15 +90,20 @@ export type GameEvent =
   | { e: "swing"; who: number; dx: number; dy: number }
   | { e: "bugged"; who: number; sp: number; size: number };
 
-export type NetMsg =
-  | { k: "st"; s: State; ev: GameEvent[] }
-  /** 손님: 내 캐릭터 */
+/** 내 화면 → 방 서버의 마을: 들어감·나감, 내 캐릭터, 낚음·놓침, 잠자리채 (id: 노린 곤충) */
+export type WorldIn =
+  | { k: "join" }
+  | { k: "leave" }
   | { k: "me"; p: Player }
-  /** 손님: 낚았다 / 놓쳤다, 잠자리채 (id: 노린 곤충, -1 없음) */
   | { k: "catch"; id: number }
   | { k: "lost"; id: number }
-  | { k: "net"; id: number; dx: number; dy: number }
-  /** 모두: 자랑 (모두에게), 자랑에 하트 (자랑한 사람에게), 감정 표현 */
+  | { k: "net"; id: number; dx: number; dy: number };
+
+/** 방 서버의 마을 → 내 화면: 내 근처 것만 담은 마을, 그동안 일어난 일 */
+export type WorldOut = { s: State; ev: GameEvent[] };
+
+/** 사람끼리 바로: 자랑 (모두에게), 자랑에 하트 (자랑한 사람에게), 감정 표현 */
+export type NetMsg =
   | { k: "brag"; c: Catch }
   | { k: "cheer" }
   | { k: "emote"; e: number };

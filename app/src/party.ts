@@ -1,4 +1,4 @@
-import { HOST_SEAT, type Room } from "@party/net";
+import type { Room } from "@party/net";
 import type { GameModule } from "@party/ui";
 import { GAMES } from "./games";
 import { fits, maxOf, minOf, renderList } from "./list";
@@ -21,7 +21,8 @@ export const currentGame = () => current;
 
 /**
  * 방에 들어간 뒤: 게임 목록 ↔ 게임. 방장은 혼자서도 목록에 있고, 인원이 맞는 게임만 할 수 있다.
- * 자리가 남는 게임이면 새로 들어온 사람도 하던 게임으로 바로 들어온다. 방장이 나가면 방이 끝난다.
+ * 자리가 남는 게임이면 새로 들어온 사람도 하던 게임으로 바로 들어온다.
+ * 방장이 나가면 가장 먼저 들어온 사람이 물려받는다 (서버가 돌리는 게임은 계속, 아니면 목록으로).
  * onLeave: 방을 떠나 첫 화면으로
  */
 export function enterRoom(room: Room, onLeave: (msgKey: TextKey | null) => void): void {
@@ -31,6 +32,7 @@ export function enterRoom(room: Room, onLeave: (msgKey: TextKey | null) => void)
   const count = () => room.peers.size + 1;
   let stopGame: (() => void) | null = null;
   let onGameMsg: GameMsgFn | null = null;
+  let onWorldMsg: ((d: unknown) => void) | null = null;
   /** 게임 중에는 기록을 하나 넣어 둬서, 폰 뒤로가기가 페이지를 떠나지 않게 */
   let historyPushed = false;
 
@@ -38,6 +40,7 @@ export function enterRoom(room: Room, onLeave: (msgKey: TextKey | null) => void)
     stopGame?.();
     stopGame = null;
     onGameMsg = null;
+    onWorldMsg = null;
     current = null;
     players.clear();
     ui.play.replaceChildren();
@@ -73,6 +76,12 @@ export function enterRoom(room: Room, onLeave: (msgKey: TextKey | null) => void)
         onGameMsg = fn;
       },
       peers: () => [...room.peers],
+      world: {
+        send: (d) => room.sendWorld(d),
+        onMessage: (fn) => {
+          onWorldMsg = fn;
+        },
+      },
     });
     history.pushState({ play: true }, "");
     historyPushed = true;
@@ -100,7 +109,7 @@ export function enterRoom(room: Room, onLeave: (msgKey: TextKey | null) => void)
     const m = raw as ShellMsg;
     if (m.s === "g") {
       if (m.sid === sid) onGameMsg?.(m.d, from);
-    } else if (from !== HOST_SEAT) return;
+    } else if (from !== room.host) return;
     else if (m.s === "start") startGame(m.game, m.sid);
     else if (m.s === "list") showList();
   };
@@ -120,9 +129,21 @@ export function enterRoom(room: Room, onLeave: (msgKey: TextKey | null) => void)
       room.send({ s: "start", game: current.id, sid } satisfies ShellMsg, seat);
     }
   };
-  room.onPeerLeave = (seat) => {
-    if (seat === HOST_SEAT) return leave("hostLeft");
+  room.onWorld = (d) => onWorldMsg?.(d);
+
+  room.onPeerLeave = (seat, wasHost) => {
     if (!current) return showList();
+    if (wasHost) {
+      // 방장이 하던 게임은 못 이어 가니 모두 목록으로. 서버가 돌리는 게임은 계속 (새 방장이 사람을 센다)
+      if (!current.onServer) return showList();
+      if (room.isHost) {
+        players.clear();
+        players.add(room.seat);
+        room.peers.forEach((p) => players.add(p));
+        ui.back.hidden = false; // 목록 버튼은 방장만
+      }
+      return;
+    }
     // 같이 하던 사람이 빠져 인원이 모자라면 모두 목록으로
     if (room.isHost && players.delete(seat) && players.size < minOf(current)) {
       room.send({ s: "list" } satisfies ShellMsg);

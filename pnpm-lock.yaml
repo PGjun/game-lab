@@ -139,6 +139,9 @@ importers:
 
   shared/server:
     dependencies:
+      '@party/fish':
+        specifier: workspace:*
+        version: link:../../games/fish
       '@party/net':
         specifier: workspace:*
         version: link:../net

@@ -1,4 +1,3 @@
-import type { Lang } from "@party/ui";
 
 /** 물고기가 사는 곳 */
 export type Zone = "river" | "pond" | "sea" | "deep";
@@ -8,7 +7,8 @@ export type DayPart = 0 | 1 | 2 | 3;
 export type Rarity = 0 | 1 | 2 | 3 | 4;
 
 export type Species = {
-  name: Record<Lang, string>;
+  /** 이름 (한국어·일본어) */
+  name: { ko: string; ja: string };
   zone: Zone;
   rarity: Rarity;
   /** 크기 범위 (cm) */

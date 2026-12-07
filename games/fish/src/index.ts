@@ -11,6 +11,7 @@ export const fish: GameModule = {
   color: "#4a9be0",
   minPlayers: 1,
   maxPlayers: 8,
+  onServer: true,
   start: startFish,
   help(el) {
     const tx = t();

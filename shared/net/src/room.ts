@@ -1,4 +1,4 @@
-import { DEV_PORT, HOST_SEAT, type ClientMsg, type ServerMsg } from "./protocol";
+import { DEV_PORT, type ClientMsg, type ServerMsg } from "./protocol";
 
 export type RoomErrorReason = "no-room" | "full" | "connect";
 
@@ -14,12 +14,15 @@ export function defaultServerUrl(): string {
   return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
 }
 
-/** 방 하나에 들어가 있는 연결. 자리(seat)로 서로를 구분한다 (방장 0). */
+/** 방 하나에 들어가 있는 연결. 자리(seat)로 서로를 구분한다. */
 export class Room {
   /** from: 보낸 사람 자리 */
   onMessage: (data: unknown, from: number) => void = () => {};
+  /** 서버가 돌리는 마을에서 온 것 */
+  onWorld: (data: unknown) => void = () => {};
   onPeerJoin: (seat: number) => void = () => {};
-  onPeerLeave: (seat: number) => void = () => {};
+  /** wasHost: 나간 사람이 방장이었나 (그러면 host 가 바뀌었다) */
+  onPeerLeave: (seat: number, wasHost: boolean) => void = () => {};
   /** 서버 연결이 끊김 (close() 로 직접 닫은 건 제외) */
   onDisconnect: () => void = () => {};
   /** 나 말고 방에 있는 자리들 */
@@ -31,15 +34,22 @@ export class Room {
     readonly code: string,
     readonly seat: number,
     peers: number[],
+    /** 방장 자리 (방장이 나가면 바뀐다) */
+    public host: number,
   ) {
     this.peers = new Set(peers);
     ws.addEventListener("message", (e) => {
       const msg = JSON.parse(e.data) as ServerMsg;
-      if (msg.t === "relay") this.onMessage(msg.data, msg.from);
+      if (msg.t === "world") this.onWorld(msg.data);
+      else if (msg.t === "relay") this.onMessage(msg.data, msg.from);
       else if (msg.t === "peer-join" && !this.peers.has(msg.seat)) {
         this.peers.add(msg.seat);
         this.onPeerJoin(msg.seat);
-      } else if (msg.t === "peer-leave" && this.peers.delete(msg.seat)) this.onPeerLeave(msg.seat);
+      } else if (msg.t === "peer-leave" && this.peers.delete(msg.seat)) {
+        const wasHost = msg.seat === this.host;
+        this.host = msg.host;
+        this.onPeerLeave(msg.seat, wasHost);
+      }
     });
     ws.addEventListener("close", () => {
       if (!this.closed) this.onDisconnect();
@@ -47,7 +57,7 @@ export class Room {
   }
 
   get isHost(): boolean {
-    return this.seat === HOST_SEAT;
+    return this.seat === this.host;
   }
 
   /** to 가 있으면 그 자리에만, 없으면 모두에게 */
@@ -55,6 +65,11 @@ export class Room {
     if (this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify({ t: "relay", data, to } satisfies ClientMsg));
     }
+  }
+
+  /** 서버가 돌리는 마을에게 */
+  sendWorld(data: unknown): void {
+    if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: "world", data } satisfies ClientMsg));
   }
 
   close(): void {
@@ -70,7 +85,7 @@ export async function createRoom(url = defaultServerUrl()): Promise<Room> {
     ws.close();
     throw new RoomError("connect");
   }
-  return new Room(ws, msg.code, msg.seat, []);
+  return new Room(ws, msg.code, msg.seat, [], msg.seat);
 }
 
 export async function joinRoom(code: string, url = defaultServerUrl()): Promise<Room> {
@@ -80,7 +95,7 @@ export async function joinRoom(code: string, url = defaultServerUrl()): Promise<
     ws.close();
     throw new RoomError(msg.t === "error" ? msg.reason : "connect");
   }
-  return new Room(ws, msg.code, msg.seat, msg.peers);
+  return new Room(ws, msg.code, msg.seat, msg.peers, msg.host);
 }
 
 function connect(url: string): Promise<WebSocket> {

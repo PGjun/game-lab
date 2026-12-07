@@ -1,4 +1,4 @@
-import { BLOB_R } from "@party/art";
+import { BLOB_R } from "@party/art/size";
 import type { Habitat } from "./bugs";
 import type { Zone } from "./fishes";
 import { CAST_REACH, H, MAX_PLAYERS, W, type Vec } from "./types";

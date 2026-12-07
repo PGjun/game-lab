@@ -1,21 +1,25 @@
 /**
  * 브라우저 ↔ 방 서버 메시지. 서버와 클라이언트가 같이 쓴다.
  * 방 만들기/입장은 접속 주소로 정한다: /ws (만들기), /ws?join=1234 (입장)
- * 자리(seat): 방장 0, 손님은 비어 있는 가장 작은 번호 (1~7).
+ * 자리(seat): 비어 있는 가장 작은 번호 (0~7). 방장(host): 만든 사람, 나가면 가장 먼저 들어온 사람이 물려받는다.
  */
-/** to 가 있으면 그 자리에만, 없으면 나 빼고 모두에게 */
-export type ClientMsg = { t: "relay"; data: unknown; to?: number };
+export type ClientMsg =
+  /** 다른 사람에게: to 가 있으면 그 자리에만, 없으면 나 빼고 모두에게 */
+  | { t: "relay"; data: unknown; to?: number }
+  /** 서버가 돌리는 마을에게 */
+  | { t: "world"; data: unknown };
 
 export type ServerMsg =
   | { t: "created"; code: string; seat: number }
-  | { t: "joined"; code: string; seat: number; peers: number[] }
+  | { t: "joined"; code: string; seat: number; peers: number[]; host: number }
   | { t: "error"; reason: "no-room" | "full" }
   | { t: "peer-join"; seat: number }
-  | { t: "peer-leave"; seat: number }
-  | { t: "relay"; from: number; data: unknown };
+  /** host: 나간 뒤의 방장 (바뀌었을 수도) */
+  | { t: "peer-leave"; seat: number; host: number }
+  | { t: "relay"; from: number; data: unknown }
+  /** 마을 (내 근처만) */
+  | { t: "world"; data: unknown };
 
 export const ROOM_SIZE = 8;
-/** 방장 자리 */
-export const HOST_SEAT = 0;
 /** 로컬 개발 때 방 서버(wrangler dev) 포트 */
 export const DEV_PORT = 8787;

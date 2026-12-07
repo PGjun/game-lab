@@ -1,4 +1,3 @@
-import type { Lang } from "@party/ui";
 import { RARITY, type DayPart, type Rarity } from "./fishes";
 
 /** 곤충 모양 (날갯짓·움직임이 다르다) */
@@ -7,7 +6,8 @@ export type BugKind = "butterfly" | "dragonfly" | "firefly" | "moth";
 export type Habitat = "field" | "water" | "light";
 
 export type BugSpecies = {
-  name: Record<Lang, string>;
+  /** 이름 (한국어·일본어) */
+  name: { ko: string; ja: string };
   kind: BugKind;
   home: Habitat;
   rarity: Rarity;
