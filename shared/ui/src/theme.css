@@ -114,3 +114,27 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
 .seg { display: flex; padding: 4px; border-radius: 999px; background: var(--cream-dark); }
 .seg button { padding: 8px 14px; border-radius: 999px; background: none; color: var(--muted); font-size: 17px; }
 .seg button.on { background: var(--apricot); color: #fff; }
+
+/* 화면 조이스틱 (joystick.ts) */
+.joystick {
+  position: fixed;
+  z-index: 35;
+  width: 110px;
+  height: 110px;
+  margin: -55px 0 0 -55px;
+  border-radius: 50%;
+  background: rgba(255, 248, 230, 0.45);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.8) inset, 0 4px 0 rgba(120, 80, 40, 0.2);
+  pointer-events: none;
+}
+.joy-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 50px;
+  height: 50px;
+  margin: -25px 0 0 -25px;
+  border-radius: 50%;
+  background: var(--apricot);
+  box-shadow: 0 0 0 4px #fff inset, 0 4px 0 var(--apricot-dark);
+}

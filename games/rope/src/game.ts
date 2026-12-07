@@ -2,7 +2,7 @@ import { startLoop } from "@party/core";
 import type { Room } from "@party/net";
 import { Fx } from "./fx";
 import { resetHud, updateHud } from "./hud";
-import { bindPointer, readDir } from "./input";
+import { readDir, resetInput } from "./input";
 import { draw, fit } from "./render";
 import { moveEnemies, moveSelf, newState, ropeMax, step } from "./sim";
 import { t, type TextKey } from "./texts";
@@ -10,8 +10,6 @@ import { ui } from "./ui";
 import { SEND_HZ, type GameEvent, type NetMsg, type State, type Vec } from "./types";
 
 const ctx = ui.canvas.getContext("2d")!;
-let view = fit(ui.canvas);
-bindPointer(ui.canvas, () => view);
 
 export const fx = new Fx((kind) => t()[`item_${kind}`]);
 
@@ -40,6 +38,7 @@ export function startGame(room: Room, onEnd: (msgKey: TextKey | null) => void): 
 
   fx.clear();
   resetHud();
+  resetInput();
 
   const restart = () => {
     if (!host) return room.send({ k: "restart" } satisfies NetMsg);
@@ -66,6 +65,7 @@ export function startGame(room: Room, onEnd: (msgKey: TextKey | null) => void): 
 
   const stop = (msgKey: TextKey | null) => {
     stopLoop();
+    resetInput();
     room.close();
     ui.again.onclick = ui.exit.onclick = null;
     onEnd(msgKey);
@@ -77,12 +77,12 @@ export function startGame(room: Room, onEnd: (msgKey: TextKey | null) => void): 
 
   const stopLoop = startLoop((dt) => {
     time += dt;
-    view = fit(ui.canvas);
+    const view = fit(ui.canvas);
     sendIn -= dt;
     let shown: State;
 
     if (host) {
-      const ev = step(state, readDir(state.players[0]), guestPos, dt);
+      const ev = step(state, readDir(), guestPos, dt);
       ev.forEach((e) => fx.apply(e));
       pending.push(...ev);
       if (sendIn <= 0) {
@@ -92,7 +92,7 @@ export function startGame(room: Room, onEnd: (msgKey: TextKey | null) => void): 
       }
       shown = state;
     } else {
-      if (!state.over) moveSelf(myPos, readDir(myPos), hostShown, ropeMax(state), dt);
+      if (!state.over) moveSelf(myPos, readDir(), hostShown, ropeMax(state), dt);
       if (sendIn <= 0) {
         sendIn = 1 / SEND_HZ;
         const key = `${myPos.x.toFixed(1)},${myPos.y.toFixed(1)}`;
