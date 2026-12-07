@@ -42,6 +42,7 @@ Cloudflare 자동 배포 설정: 빌드 `pnpm build:site`, 배포 `npx wrangler 
 2. `src/index.ts` 에서 `GameModule`(`@party/ui`)을 내보낸다:
    - `id`, `name`·`desc`(ko/ja), `icon`(lucide), `color`
    - `help(el)`: 도움말 창 내용
+   - `minPlayers`: 1 이면 혼자서도 시작 (기본 2). 상대가 있는지는 `ctx.peerHere()`
    - `start(ctx)`: `ctx.root` 에 화면을 그리고, `ctx.send` / `ctx.onMessage` 로 상대와 주고받는다. 끝낼 때 부를 함수를 돌려준다.
 3. `app/package.json` 의존성과 `app/src/games.ts` 목록에 넣고 `pnpm install`.
 

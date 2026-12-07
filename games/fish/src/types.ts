@@ -30,8 +30,9 @@ export type Shadow = {
   /** 헤엄쳐 갈 곳 */
   tx: number;
   ty: number;
-  /** 노리는 찌 주인 (-1 없음), 물었나 */
+  /** 노리는 찌 주인 (-1 없음), 찌 옆에서 망설이는 남은 시간, 물었나 */
   target: -1 | 0 | 1;
+  hover: number;
   biting: boolean;
   /** 놀라서 도망 중 (찌를 무시) */
   scared: number;

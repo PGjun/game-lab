@@ -38,6 +38,8 @@ export type Scene = {
   bobs: [Vec | null, Vec | null];
   hats: [number, number];
   me: 0 | 1;
+  /** 상대가 방에 없음 (혼자 낚시) */
+  alone: boolean;
   looks: [Vec, Vec];
   t: number;
   fx: Fx;
@@ -68,6 +70,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   for (const tr of TREES) if (seen(cam, tr)) items.push({ y: tr.y + 28, draw: () => drawTree(ctx, tr, t) });
   items.push({ y: SHOP.y + SHOP.h, draw: () => drawShop(ctx, t) });
   for (const i of [0, 1] as const) {
+    if (sc.alone && i !== sc.me) continue;
     const p = sc.pos[i];
     items.push({
       y: p.y + BLOB_R,
@@ -84,7 +87,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
 
   for (const i of [0, 1] as const) {
     const h = sc.held[i];
-    if (h) drawHeld(ctx, h.from, sc.pos[i], h.sp, h.size, h.k, t);
+    if (h && !(sc.alone && i !== sc.me)) drawHeld(ctx, h.from, sc.pos[i], h.sp, h.size, h.k, t);
   }
   if (sc.alert) {
     const p = sc.pos[sc.me];
@@ -114,12 +117,12 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
       ctx.fillStyle = g;
       ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
     };
-    sc.pos.forEach((p) => glow(p, 90));
+    sc.pos.forEach((p, i) => (!sc.alone || i === sc.me) && glow(p, 90));
     glow({ x: SHOP.x + SHOP.w / 2, y: SHOP.y }, 150);
     ctx.restore();
   }
 
-  for (const b of sc.bubbles) drawBubble(ctx, sc.pos[b.who], b.text, b.color, fx.font, Math.min(1, b.t * 2));
+  for (const b of sc.bubbles) if (!sc.alone || b.who === sc.me) drawBubble(ctx, sc.pos[b.who], b.text, b.color, fx.font, Math.min(1, b.t * 2));
   if (sc.greet) drawBubble(ctx, { x: SHOP.x + SHOP.w / 2, y: SHOP.y - 80 }, sc.greet, "#ffb27d", fx.font, 1);
 
   if (sc.ring) drawRing(ctx, sc.ring.ring, sc.ring.left, sc.ring.flash);

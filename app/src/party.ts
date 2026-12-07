@@ -1,7 +1,6 @@
 import type { Room } from "@party/net";
 import type { GameModule } from "@party/ui";
 import { GAMES } from "./games";
-import { waitForGuest } from "./home";
 import { renderList } from "./list";
 import type { TextKey } from "./texts";
 import { show, ui } from "./ui";
@@ -19,9 +18,16 @@ let current: GameModule | null = null;
 /** 지금 하는 게임 (도움말용) */
 export const currentGame = () => current;
 
-/** 둘이 방에 모인 뒤: 게임 목록 ↔ 게임. onLeave: 방을 떠나 첫 화면으로 */
+const needsTwo = (g: GameModule) => (g.minPlayers ?? 2) > 1;
+
+/**
+ * 방에 들어간 뒤: 게임 목록 ↔ 게임. 방장은 혼자서도 목록에 있고, 혼자 되는 게임은 바로 할 수 있다.
+ * 상대가 들어오면 방장이 하던 게임으로 같이 들어온다. onLeave: 방을 떠나 첫 화면으로
+ */
 export function enterRoom(room: Room, onLeave: (msgKey: TextKey | null) => void): void {
   let sid = 0;
+  /** 상대가 방에 있나 (손님은 들어올 때 방장이 있다) */
+  let together = !room.isHost;
   let stopGame: (() => void) | null = null;
   let onGameMsg: ((d: unknown) => void) | null = null;
   /** 게임 중에는 기록을 하나 넣어 둬서, 폰 뒤로가기가 페이지를 떠나지 않게 */
@@ -41,7 +47,7 @@ export function enterRoom(room: Room, onLeave: (msgKey: TextKey | null) => void)
 
   const showList = () => {
     stopCurrent();
-    renderList(room.isHost, room.code, pick);
+    renderList({ isHost: room.isHost, code: room.code, together, pick });
     show("list");
   };
 
@@ -63,6 +69,7 @@ export function enterRoom(room: Room, onLeave: (msgKey: TextKey | null) => void)
       onMessage: (fn) => {
         onGameMsg = fn;
       },
+      peerHere: () => together,
     });
     history.pushState({ play: true }, "");
     historyPushed = true;
@@ -70,6 +77,8 @@ export function enterRoom(room: Room, onLeave: (msgKey: TextKey | null) => void)
 
   /** 방장이 게임을 고름 */
   const pick = (id: string) => {
+    const mod = GAMES.find((g) => g.id === id);
+    if (!mod || (!together && needsTwo(mod))) return;
     const next = sid + 1;
     room.send({ s: "start", game: id, sid: next } satisfies ShellMsg);
     startGame(id, next);
@@ -96,11 +105,17 @@ export function enterRoom(room: Room, onLeave: (msgKey: TextKey | null) => void)
     onLeave(msgKey);
   };
 
+  room.onPeerJoin = () => {
+    together = true;
+    // 하던 게임이 있으면 같이, 아니면 목록을 다시 (둘이 하는 게임도 열림)
+    if (current) room.send({ s: "start", game: current.id, sid } satisfies ShellMsg);
+    else showList();
+  };
   room.onPeerLeave = () => {
     if (!room.isHost) return leave("peerLeft");
-    // 방장은 같은 번호로 다시 기다린다
-    stopCurrent();
-    waitForGuest(room, showList, () => leave(null));
+    // 방장은 같은 번호로 남는다: 혼자 되는 게임이면 계속, 아니면 목록에서 기다림
+    together = false;
+    if (!current || needsTwo(current)) showList();
   };
   room.onDisconnect = () => leave("disconnected");
 

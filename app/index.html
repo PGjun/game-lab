@@ -32,21 +32,13 @@
       </div>
     </section>
 
-    <section id="wait" class="screen" hidden>
-      <div class="panel wait-panel">
-        <p class="label" data-t="roomCode"></p>
-        <div class="code-row">
-          <div id="room-code" class="room-code"></div>
-          <button id="copy" class="icon-btn" data-t-label="copy"><i data-icon="copy"></i></button>
-        </div>
-        <p class="waiting"><i data-icon="users"></i><span data-t="waiting"></span><span class="dots"></span></p>
-        <button id="cancel" class="btn ghost"><i data-icon="x"></i><span data-t="cancel"></span></button>
-      </div>
-    </section>
-
     <section id="list" class="screen" hidden>
-      <div class="pill list-code"><i data-icon="house"></i><span id="list-code"></span></div>
+      <div class="pill list-code">
+        <i data-icon="house"></i><span id="list-code"></span>
+        <button id="copy" class="icon-btn" data-t-label="copy"><i data-icon="copy"></i></button>
+      </div>
       <h2 class="list-title" data-t="pickGame"></h2>
+      <p id="list-wait" class="waiting"><i data-icon="users"></i><span data-t="waiting"></span><span class="dots"></span></p>
       <div id="games" class="game-list"></div>
       <p id="list-note" class="label" data-t="hostPicks"></p>
       <button id="leave" class="btn ghost"><i data-icon="door-open"></i><span data-t="leave"></span></button>

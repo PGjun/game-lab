@@ -17,7 +17,7 @@ import { landFish, loseFish, newState, rarityColor, step } from "./sim";
 import { t } from "./texts";
 import { CAST_RANGE, SEND_HZ, WALK_SPEED, type Catch, type GameEvent, type NetMsg, type Player, type State, type Vec } from "./types";
 import { buildView } from "./view";
-import { castTarget, nearShop, walk } from "./world";
+import { castTarget, nearShop, SPAWN, walk } from "./world";
 
 const BUBBLE_TIME = 2.6;
 const BRAG_GAP = 4;
@@ -179,6 +179,8 @@ export function startFish(gc: GameContext): () => void {
 
     const mine: Player = { x: myPos.x, y: myPos.y, bob: fisher.bob(), hat: save.hat, bait: save.bait > 0 };
     if (host) {
+      // 손님이 없으면 그 자리는 비워 둔다 (찌 없음)
+      if (!gc.peerHere()) guest = { ...SPAWN[1], bob: null, hat: -1, bait: false };
       state.players[0] = mine;
       state.players[1] = guest;
       emit(step(state, dt));
@@ -234,6 +236,7 @@ export function startFish(gc: GameContext): () => void {
       bobs,
       hats: me === 0 ? [save.hat, op.hat] : [op.hat, save.hat],
       me,
+      alone: !gc.peerHere(),
       looks,
       t: time,
       fx,

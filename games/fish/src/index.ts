@@ -9,6 +9,7 @@ export const fish: GameModule = {
   desc: { ko: "같이 낚고, 팔고, 자랑해요", ja: "いっしょにつって、売って、じまん" },
   icon: Fish,
   color: "#4a9be0",
+  minPlayers: 1,
   start: startFish,
   help(el) {
     const tx = t();

@@ -1,6 +1,4 @@
-import { Check, Copy } from "lucide";
 import { createRoom, joinRoom, RoomError, type Room, type RoomErrorReason } from "@party/net";
-import { iconEl } from "@party/ui";
 import { t, type TextKey } from "./texts";
 import { show, ui } from "./ui";
 
@@ -19,15 +17,7 @@ export function setMsg(key: TextKey | null): void {
 }
 export const refreshMsg = () => setMsg(msgKey);
 
-/** 방장: 방 번호를 보여주고 상대를 기다린다 */
-export function waitForGuest(room: Room, onJoin: () => void, onCancel: () => void): void {
-  ui.roomCode.textContent = room.code;
-  show("wait");
-  room.onPeerJoin = onJoin;
-  ui.cancel.onclick = onCancel;
-}
-
-/** 방 만들기·입장. 둘이 모이면 onRoom(room) */
+/** 방 만들기·입장. 방에 들어가면 onRoom(room) (방장은 혼자서 바로 목록으로) */
 export function setupHome(onRoom: (room: Room) => void): void {
   let busy = false;
 
@@ -51,29 +41,7 @@ export function setupHome(onRoom: (room: Room) => void): void {
     }
   };
 
-  ui.create.onclick = () =>
-    run(async () => {
-      const room = await createRoom();
-      room.onDisconnect = () => fail(new RoomError("connect"));
-      waitForGuest(
-        room,
-        () => onRoom(room),
-        () => {
-          room.close();
-          show("home");
-        },
-      );
-    });
-
-  ui.copy.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(ui.roomCode.textContent ?? "");
-    } catch {
-      return;
-    }
-    ui.copy.replaceChildren(iconEl(Check));
-    setTimeout(() => ui.copy.replaceChildren(iconEl(Copy)), 1500);
-  };
+  ui.create.onclick = () => run(async () => onRoom(await createRoom()));
 
   ui.code.oninput = () => {
     ui.code.value = ui.code.value.replace(/\D/g, "").slice(0, 4);

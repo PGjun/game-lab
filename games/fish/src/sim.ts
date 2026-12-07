@@ -3,11 +3,15 @@ import { DAY_LEN, FISH_COUNT, NOTICE_R, PART_TIME, type GameEvent, type Player, 
 import { insideZone, randomIn, SPAWN, zoneAt } from "./world";
 
 const ZONES: Zone[] = ["river", "pond", "sea", "deep"];
-/** 물고기가 찌를 알아채는 정도 (초당 확률, 미끼면 더), 다가가는 빠르기, 그냥 헤엄 빠르기 */
-const NOTICE_RATE = 0.4;
+/** 물고기가 찌를 알아채는 정도 (초당 확률, 미끼면 더), 천천히 다가가는 빠르기, 그냥 헤엄 빠르기 */
+const NOTICE_RATE = 0.15;
 const BAIT_NOTICE = 2;
-const APPROACH = 42;
+const APPROACH = 26;
 const SWIM = 22;
+/** 찌 옆에서 잠깐 망설인다 (초), 그러다 그냥 가 버릴 확률 */
+const HOVER: [number, number] = [1, 3.5];
+const HOVER_R = 30;
+const GIVE_UP = 0.2;
 /** 물고 나서 결과가 이만큼 안 오면 풀어 준다 */
 const BITE_TIMEOUT = 25;
 
@@ -27,7 +31,7 @@ function spawn(s: State, zone: Zone): void {
   const t = randomIn(zone, p);
   s.fish.push({
     id: s.nextId++, sp, size: rollSize(sp), zone, x: p.x, y: p.y, tx: t.x, ty: t.y,
-    target: -1, biting: false, scared: 0, life: 40 + Math.random() * 40,
+    target: -1, hover: 0, biting: false, scared: 0, life: 40 + Math.random() * 40,
   });
 }
 
@@ -66,6 +70,25 @@ export function step(s: State, dt: number): GameEvent[] {
         if (f.life < -BITE_TIMEOUT) release(f);
         continue;
       }
+      // 찌 쪽을 보며 다가와, 옆에서 망설이다가 (가끔 그냥 가 버림) 문다
+      f.tx = bob.x;
+      f.ty = bob.y;
+      const d = Math.hypot(bob.x - f.x, bob.y - f.y);
+      if (d > HOVER_R && f.hover > 0) {
+        moveTo(f, bob.x, bob.y, APPROACH, dt);
+        continue;
+      }
+      if (f.hover > 0) {
+        f.hover -= dt;
+        if (f.hover <= 0 && Math.random() < GIVE_UP) {
+          f.target = -1;
+          f.scared = 3;
+          const t = randomIn(f.zone, f);
+          f.tx = t.x;
+          f.ty = t.y;
+        }
+        continue;
+      }
       if (moveTo(f, bob.x, bob.y, APPROACH, dt)) {
         f.biting = true;
         f.life = 0;
@@ -95,6 +118,7 @@ export function step(s: State, dt: number): GameEvent[] {
     let r = Math.random() * w.reduce((a, b) => a + b, 0);
     const pick = near.find((_, k) => (r -= w[k]) <= 0) ?? near[0];
     pick.target = i as 0 | 1;
+    pick.hover = HOVER[0] + Math.random() * (HOVER[1] - HOVER[0]);
   });
 
   // 시간이 다 된 그림자는 사라지고, 모자라면 새로
