@@ -12,9 +12,9 @@ export const DAY_LEN = 480;
 export const PART_TIME = DAY_LEN / 4;
 
 export const WALK_SPEED = 190;
-/** 던지기 (내 위치에서 잼): 물가가 이만큼 안에 있어야 하고, 물가에서 이만큼 더 들어간 곳에 찌 (낚싯대가 좋으면 더) */
-export const CAST_REACH = 110;
-export const CAST_EXTRA = 55;
+/** 던지기: 보는 쪽 물이 이만큼 안이어야(물가에 서야) 하고, 찌는 내 위치에서 이만큼 앞에 (낚싯대가 좋으면 더) */
+export const CAST_REACH = 30;
+export const CAST_THROW = 95;
 /** 물고기가 찌를 알아채는 거리 */
 export const NOTICE_R = 140;
 

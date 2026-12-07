@@ -152,33 +152,30 @@ export function walk(p: Vec, dir: Vec, speed: number, dt: number): void {
 }
 
 /**
- * 던질 자리 (내 위치에서 잼): 보는 쪽 ±60° 안에서 내게 가장 가까운 물가를 찾고
- * (보는 쪽에 가까울수록 우선), 그 방향으로 물가에서 extra 만큼 더 들어간 곳. 같은 물 밖으로는 안 넘어간다.
+ * 던질 자리 (모두 내 위치에서 잼): 보는 쪽(±30°)으로 CAST_REACH 안에 물이 있어야 한다 (물가에 서기).
+ * 찌는 그 방향으로 내게서 throw 만큼 앞. 물이 좁아서(강) 그 전에 끝나면 물 한가운데.
  */
-export function castTarget(p: Vec, dir: Vec, extra: number): Vec | null {
+export function castTarget(p: Vec, dir: Vec, throw_: number): Vec | null {
   const base = Math.atan2(dir.y, dir.x);
-  let best: { ux: number; uy: number; q: Vec; z: Zone; score: number } | null = null;
-  for (let k = -4; k <= 4; k++) {
-    const da = (k * Math.PI) / 12;
+  for (const da of [0, 0.26, -0.26, 0.52, -0.52]) {
     const ux = Math.cos(base + da);
     const uy = Math.sin(base + da);
-    for (let d = 20; d <= CAST_REACH; d += 5) {
-      const q = { x: p.x + ux * d, y: p.y + uy * d };
-      const z = zoneAt(q);
-      if (!z) continue;
-      const score = d * (1 + Math.abs(da) * 0.8);
-      if (!best || score < best.score) best = { ux, uy, q, z, score };
-      break;
+    const at = (d: number) => ({ x: p.x + ux * d, y: p.y + uy * d });
+    let s0 = -1;
+    for (let d = 4; d <= CAST_REACH; d += 3) {
+      if (zoneAt(at(d))) {
+        s0 = d;
+        break;
+      }
     }
+    if (s0 < 0) continue;
+    const z = zoneAt(at(s0));
+    let s1 = s0;
+    while (s1 < throw_ + 40 && zoneAt(at(s1 + 4)) === z) s1 += 4;
+    const narrow = s1 < throw_ + 40;
+    return at(narrow ? Math.min(throw_, (s0 + s1) / 2) : Math.max(throw_, s0 + 20));
   }
-  if (!best) return null;
-  let land = best.q;
-  for (let e = 5; e <= extra; e += 5) {
-    const r = { x: best.q.x + best.ux * e, y: best.q.y + best.uy * e };
-    if (zoneAt(r) !== best.z) break;
-    land = r;
-  }
-  return land;
+  return null;
 }
 
 /** 상점 앞인가 */
