@@ -64,17 +64,25 @@ function outfitColors(outfit: number, body: string): { top: string; sleeve: stri
   }
 }
 
-/** 몸 (다리 · 윗옷 · 팔). b: 걸을 때 들썩, step·stride: 걸음 */
-function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, step: number, stride: number, outfit: number, col: [string, string], draft?: OutfitDraft) {
+/** 쪼그려 앉을 때 몸이 내려가는 만큼 (crouch 1 일 때) */
+const CROUCH_DROP = 8;
+
+/** 몸 (다리 · 윗옷 · 팔). b: 걸을 때 들썩(앉으면 내려감은 음수), step·stride: 걸음, c: 쪼그려 앉은 정도 (0~1, 무릎이 양옆으로 굽는다) */
+function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, step: number, stride: number, outfit: number, col: [string, string], draft: OutfitDraft | undefined, c: number) {
   const { top, legs } = draft ?? outfitColors(outfit, col[0]);
-  const a = Math.sin(step) * 3.5 * stride;
+  const a = Math.sin(step) * 3.5 * stride * (1 - c);
+  const hip = gy - 8 + CROUCH_DROP * c;
+  const knee = 4 + 4 * c;
   ctx.strokeStyle = legs;
   ctx.lineWidth = 5;
   ctx.lineCap = "round";
+  ctx.lineJoin = "round";
   ctx.beginPath();
-  ctx.moveTo(x - 4, gy - 8);
+  ctx.moveTo(x - 4, hip);
+  if (c > 0) ctx.lineTo(x - knee, gy - 5 - 2 * c);
   ctx.lineTo(x - 4 + a * 0.3, gy - 1 - Math.max(0, a) * 0.5);
-  ctx.moveTo(x + 4, gy - 8);
+  ctx.moveTo(x + 4, hip);
+  if (c > 0) ctx.lineTo(x + knee, gy - 5 - 2 * c);
   ctx.lineTo(x + 4 - a * 0.3, gy - 1 - Math.max(0, -a) * 0.5);
   ctx.stroke();
   const ty = gy - 21 - b;
@@ -150,22 +158,26 @@ function arms(ctx: CanvasRenderingContext2D, x: number, ty: number, o: KidLook, 
   const grip = o.heldItem;
   const spread = grip?.spread ?? 11;
   const y = grip ? grip.handY - bob : ty + 11;
-  const leftX = x - (grip?.oneHand ? 11 : spread);
-  const leftY = grip && !grip.oneHand ? y : ty + 11 + swing;
-  const rightX = x + spread;
-  const rightY = grip ? y : y - swing;
+  // 드는 손 (기본 오른손, left 면 왼손) · 빈 손
+  const s = grip?.left ? -1 : 1;
+  const freeX = x - s * (grip?.oneHand ? 11 : spread);
+  const freeY = grip && !grip.oneHand ? y : ty + 11 + swing;
+  // 앉아서 줍기: 오른손을 발 앞 바닥으로
+  const r = grip ? 0 : (o.reach ?? 0);
+  const holdX = x + s * (spread + r * 2);
+  const holdY = (grip ? y : y - swing) + r * (ty + 19 + bob - y);
   ctx.strokeStyle = sleeve;
   ctx.lineCap = "round";
   ctx.lineWidth = 4.5;
   ctx.beginPath();
-  ctx.moveTo(x - 7, ty + 3);
-  ctx.lineTo(leftX, leftY - 1);
-  ctx.moveTo(x + 7, ty + 3);
-  ctx.lineTo(rightX, rightY - 1);
+  ctx.moveTo(x - s * 7, ty + 3);
+  ctx.lineTo(freeX, freeY - 1);
+  ctx.moveTo(x + s * 7, ty + 3);
+  ctx.lineTo(holdX, holdY - 1);
   ctx.stroke();
-  grip?.draw(bob, rightX, rightY);
-  C(ctx, leftX, leftY, 2.6, SKIN);
-  C(ctx, rightX, rightY, 2.6, SKIN);
+  grip?.draw(bob, holdX, holdY);
+  C(ctx, freeX, freeY, 2.6, SKIN);
+  C(ctx, holdX, holdY, 2.6, SKIN);
 }
 
 /** 고양이 후드 (머리카락 대신): 뒤 후드 + 귀 */
@@ -207,7 +219,7 @@ export type KidLook = {
   /** 옷 시안 (있으면 outfit 대신) */
   draft?: OutfitDraft;
   look: Vec;
-  heldItem?: { spread: number; handY: number; oneHand?: boolean; draw: (bob: number, rightX: number, rightY: number) => void };
+  heldItem?: { spread: number; handY: number; oneHand?: boolean; left?: boolean; draw: (bob: number, handX: number, handY: number) => void };
   hair: number;
   /** 눈 · 볼 · 얼굴형 (kidface.ts) */
   eye: number;
@@ -220,6 +232,9 @@ export type KidLook = {
   /** 걸음 위상 · 걷는 정도 (0 서 있음 ~ 1) */
   step: number;
   stride: number;
+  /** 쪼그려 앉은 정도 (0 서 있음 ~ 1), 바닥으로 뻗은 손 (0~1, 앉아서 줍기) */
+  crouch?: number;
+  reach?: number;
 };
 
 /** 꼬마 하나 그리기 (p: 공 캐릭터 가운데와 같은 자리, color: PLAYER_COLORS 번호). 머리 가운데를 돌려준다 */
@@ -228,10 +243,11 @@ export function drawKid(ctx: CanvasRenderingContext2D, p: Vec, color: number, t:
   const x = p.x;
   const gy = p.y + BLOB_R;
   E(ctx, x, gy + 1, 14, 3.5, "rgba(0,0,0,0.22)");
-  const b = Math.abs(Math.sin(o.step)) * 1.5 * o.stride;
+  const c = o.crouch ?? 0;
+  const b = Math.abs(Math.sin(o.step)) * 1.5 * o.stride - CROUCH_DROP * c;
   const hy = gy - 34 - b;
   if (o.outfit !== HOOD) hairBack(ctx, x, hy, o.hair, col[1]);
-  body(ctx, x, gy, b, o.step, o.stride, o.outfit, col, o.draft);
+  body(ctx, x, gy, b, o.step, o.stride, o.outfit, col, o.draft, c);
   const sleeve = (o.draft ?? outfitColors(o.outfit, col[0])).sleeve;
   if (!o.heldItem) arms(ctx, x, gy - 21 - b, o, sleeve, b);
   const head = { x, y: hy };

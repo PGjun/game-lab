@@ -67,6 +67,9 @@ export type Char = {
   /** 잠자리채: 휘두른 정도 (0~1), 휘두른 쪽 */
   swing: { k: number; dir: Vec } | null;
   emote: { e: number; age: number; left: number } | null;
+  /** 앉아서 줍는 자세 (쪼그려 앉은 정도 · 손 뻗은 정도, 0~1) */
+  crouch?: number;
+  reach?: number;
 };
 
 export type Scene = {
@@ -254,17 +257,26 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
         if (c.seat === sc.pick) drawPick(ctx, c.pos, t);
         const bobber = c.bob;
         const heldItem = c.held ? heldPose(ctx, c.pos, c.held, fx.font, sc.reducedMotion) : undefined;
-        const rod = bobber && !heldItem ? {
+        const swing = c.swing;
+        // 잠자리채는 낚싯대처럼 왼손으로 휘두른다
+        const net = swing && !heldItem ? {
+          spread: 11,
+          handY: c.pos.y - 2,
+          oneHand: true,
+          left: true,
+          draw: (_bob: number, x: number, y: number) => drawNet(ctx, { x, y }, swing.dir, swing.k),
+        } : undefined;
+        const rod = bobber && !heldItem && !net ? {
           spread: 11,
           handY: c.pos.y + 2,
           oneHand: true,
-          draw: (_bob: number, x: number, y: number) => drawRod(ctx, x, y, bobber),
+          left: true,
+          draw: (_bob: number, x: number, y: number) => drawRod(ctx, x, y, bobber, -1),
         } : undefined;
         const head = drawKid(ctx, c.pos, c.color, t, heldItem ? {
           ...c, look: { x: heldItem.oneHand ? 0.8 : 0, y: -0.8 }, heldItem,
-        } : rod ? { ...c, heldItem: rod } : c);
+        } : net ? { ...c, heldItem: net } : rod ? { ...c, heldItem: rod } : c);
         if (bobber) drawBobber(ctx, bobber, t, mine ? sc.dip : 0);
-        if (c.swing) drawNet(ctx, c.pos, c.swing.dir, c.swing.k);
         if (mine && !c.held) drawMeMark(ctx, head, c.hat >= 0, t);
       },
     });

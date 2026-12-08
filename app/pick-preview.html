@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>줍기 모션 테스트</title>
+  <link rel="stylesheet" href="/src/preview.css">
+</head>
+<body>
+  <main>
+    <a href="/tests.html">← 테스트 목록</a>
+    <h1>줍기 모션</h1>
+    <canvas width="480" height="300" role="img" aria-label="캐릭터가 쪼그려 앉아 바닥의 것을 줍는 모습"></canvas>
+    <div class="controls">
+      <label>주울 것
+        <select id="item">
+          <option value="0">사과</option>
+          <option value="5">가리비</option>
+          <option value="4">소라</option>
+        </select>
+      </label>
+      <label>빠르기
+        <select id="speed">
+          <option value="1">보통</option>
+          <option value="0.35">느리게</option>
+        </select>
+      </label>
+      <button type="button" id="again">다시</button>
+    </div>
+  </main>
+  <script type="module" src="/src/pick-preview.ts"></script>
+</body>
+</html>

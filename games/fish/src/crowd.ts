@@ -14,6 +14,8 @@ type Mate = {
   held: Held | null;
   swing: { t: number; dir: Vec } | null;
   emote: { e: number; age: number } | null;
+  /** 앉아서 줍는 중: 지난 시간, 주운 쪽 */
+  pick: { t: number; dir: Vec } | null;
   /** 배에 탔으면 보이는 갑판 자리 (마을 쪽 방향, 다른 사람은 받은 자리로 부드럽게) */
   deck: Vec | null;
 };
@@ -22,11 +24,24 @@ const FOLLOW = 12;
 /** 걸은 거리당 걸음 위상, 걷기 시작·멈출 때 빠르기 */
 const STEP = 0.18;
 const STRIDE_EASE = 10;
+/** 앉아서 줍기: 앉음 · 손 뻗어 집음 · 일어남 (초). 다 하면 손에 들어 보인다 */
+const PICK_DOWN = 0.18;
+const PICK_GRAB = 0.22;
+const PICK_UP = 0.2;
+export const PICK_TIME = PICK_DOWN + PICK_GRAB + PICK_UP;
+const ease = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
+/** 줍는 중 자세: 쪼그려 앉은 정도 · 손 뻗은 정도 */
+function pickPose(t: number): { crouch: number; reach: number } {
+  if (t < PICK_DOWN) return { crouch: ease(t / PICK_DOWN), reach: 0 };
+  if ((t -= PICK_DOWN) < PICK_GRAB) return { crouch: 1, reach: ease(t / (PICK_GRAB * 0.6)) };
+  const k = 1 - ease((t - PICK_GRAB) / PICK_UP);
+  return { crouch: k, reach: k };
+}
 
 /** 섬에 있는 사람들 (자리 번호마다) */
 export function createCrowd() {
   const mates = new Map<number, Mate>();
-  const make = (p: Vec): Mate => ({ shown: { ...p }, prev: { ...p }, look: { x: 0, y: 1 }, step: 0, stride: 0, held: null, swing: null, emote: null, deck: null });
+  const make = (p: Vec): Mate => ({ shown: { ...p }, prev: { ...p }, look: { x: 0, y: 1 }, step: 0, stride: 0, held: null, swing: null, emote: null, deck: null, pick: null });
 
   return {
     /** 그 자리 사람 (없으면 null) */
@@ -42,6 +57,12 @@ export function createCrowd() {
       const m = mates.get(seat);
       if (m) m.swing = { t: 0, dir };
     },
+    /** 앉아서 줍기 시작 (dir: 주울 것 쪽) */
+    pick(seat: number, dir: Vec) {
+      const m = mates.get(seat);
+      if (m) m.pick = { t: 0, dir };
+    },
+    picking: (seat: number) => !!mates.get(seat)?.pick,
     emote(seat: number, e: number) {
       const m = mates.get(seat);
       if (m) m.emote = { e, age: 0 };
@@ -82,7 +103,7 @@ export function createCrowd() {
         }
         const bob = seat === me ? myBob : p.bob;
         // 낚는 중에는 찌를, 휘두를 때는 채를 본다
-        m.look = m.swing ? m.swing.dir : bob ? updateLook(m.look, m.shown, bob) : updateLook(m.look, { x: 0, y: 0 }, step);
+        m.look = m.pick ? { x: m.pick.dir.x * 0.6, y: 0.9 } : m.swing ? m.swing.dir : bob ? updateLook(m.look, m.shown, bob) : updateLook(m.look, { x: 0, y: 0 }, step);
         const moved = Math.hypot(step.x, step.y);
         m.step += moved * STEP;
         const go = moved > 20 * dt ? 1 : 0;
@@ -91,6 +112,7 @@ export function createCrowd() {
 
         if (m.held && (m.held.left -= dt) <= 0) m.held = null;
         if (m.swing && (m.swing.t += dt) >= SWING_TIME) m.swing = null;
+        if (m.pick && (m.pick.t += dt) >= PICK_TIME) m.pick = null;
         if (m.emote && (m.emote.age += dt) >= EMOTE_TIME) m.emote = null;
 
         chars.push({
@@ -108,6 +130,7 @@ export function createCrowd() {
           stride: m.stride,
           bob,
           held: (seat === me ? myHeld : null) ?? m.held,
+          ...(m.pick ? pickPose(m.pick.t) : {}),
           swing: m.swing ? { k: m.swing.t / SWING_TIME, dir: m.swing.dir } : null,
           emote: m.emote ? { e: m.emote.e, age: m.emote.age, left: EMOTE_TIME - m.emote.age } : null,
         });

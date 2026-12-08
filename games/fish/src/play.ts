@@ -13,12 +13,12 @@ import { BUGS } from "./bugs";
 import { bragNotice, catchNotice } from "./cards";
 import { itemColor } from "./catalog";
 import { createCostume } from "./costumeui";
-import { createCrowd } from "./crowd";
+import { createCrowd, PICK_TIME } from "./crowd";
 import { record } from "./dex";
 import { createDex } from "./dexui";
 import { freshSave, ROD_RANGE, type Save } from "./economy";
 import { createEmotePicker } from "./emote";
-import { FINDS, type Find } from "./finds";
+import { FINDS, findByKey, type Find } from "./finds";
 import { SPECIES } from "./fishes";
 import { createFisher } from "./fisher";
 import { createHud, type ActKind } from "./hud";
@@ -255,11 +255,12 @@ export function startFish(gc: GameContext): () => void {
     toWorld({ k: "net", key: b.key });
   };
 
-  /** 발밑의 것 줍기 (주웠는지는 서버가) */
+  /** 발밑의 것 줍기: 그쪽으로 쪼그려 앉아 집는다 (주웠는지는 서버가) */
   const pick = () => {
     const f = life.findNear(seen.finds, myPos);
     if (!f) return;
-    pickWait = 0.4;
+    pickWait = PICK_TIME;
+    crowd.pick(me, { x: Math.sign(f.x - myPos.x) || 1, y: 0 });
     toWorld({ k: "pick", key: f.key });
   };
 
@@ -443,6 +444,12 @@ export function startFish(gc: GameContext): () => void {
       }
       caughtBy(m.who, { sp: m.sp, size: m.size, bug: true });
     } else if (m.k === "found") {
+      // 다른 사람: 그 사람이 주운 쪽으로 앉아서 줍는 모습
+      if (m.who !== me) {
+        const f = findByKey(life.seedOf(), m.key, life.clock());
+        const p = posOf(m.who);
+        crowd.pick(m.who, { x: f ? Math.sign(f.x - p.x) || 1 : 1, y: 0 });
+      }
       life.caught(m.key);
       caughtBy(m.who, { sp: m.sp, size: m.size, find: true });
     } else if (m.k === "no") {
@@ -527,7 +534,7 @@ export function startFish(gc: GameContext): () => void {
     if (boat && boat.helm !== me && fisher.canWalk(moving)) boats.walk(dir, WALK_SPEED, dt);
     const deck = boats.stand(myPos);
     if (deck) Object.assign(myPos, deck);
-    else if (fisher.canWalk(moving)) walk(myPos, dir, WALK_SPEED, dt);
+    else if (fisher.canWalk(moving) && !crowd.picking(me)) walk(myPos, dir, WALK_SPEED, dt);
     fisher.update(dt);
     showBoatBar();
 

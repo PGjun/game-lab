@@ -43,9 +43,9 @@ export function drawShadow(ctx: CanvasRenderingContext2D, f: Shadow, t: number):
   ctx.restore();
 }
 
-/** 손을 지나가는 낚싯대와 끝에서 찌까지 이어지는 줄 */
-export function drawRod(ctx: CanvasRenderingContext2D, handX: number, handY: number, bob: Vec): void {
-  const tipX = handX + 9;
+/** 손을 지나가는 낚싯대와 끝에서 찌까지 이어지는 줄 (side: 대 끝이 기우는 쪽, 왼손이면 -1) */
+export function drawRod(ctx: CanvasRenderingContext2D, handX: number, handY: number, bob: Vec, side: 1 | -1 = 1): void {
+  const tipX = handX + 9 * side;
   const tipY = handY - 24;
   ctx.save();
   ctx.strokeStyle = "rgba(255,255,255,0.85)";
@@ -59,7 +59,7 @@ export function drawRod(ctx: CanvasRenderingContext2D, handX: number, handY: num
   ctx.lineWidth = 3;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(handX - 1.5, handY + 4);
+  ctx.moveTo(handX - 1.5 * side, handY + 4);
   ctx.lineTo(tipX, tipY);
   ctx.stroke();
   ctx.restore();
@@ -171,22 +171,22 @@ export function heldPose(ctx: CanvasRenderingContext2D, p: Vec, c: Held, font: s
   };
 }
 
-/** 잠자리채 휘두르기 (k: 0 → 1). 보는 쪽으로 옆에서 앞으로 쓱 */
-export function drawNet(ctx: CanvasRenderingContext2D, p: Vec, dir: Vec, k: number): void {
+/** 잠자리채 휘두르기 (k: 0 → 1). 쥔 손(hand)을 축으로 보는 쪽으로 옆에서 앞으로 쓱 */
+export function drawNet(ctx: CanvasRenderingContext2D, hand: Vec, dir: Vec, k: number): void {
   const a = Math.atan2(dir.y, dir.x) + (0.5 - Math.min(1, k)) * 2.2;
-  const hx = p.x + Math.cos(a) * 34;
-  const hy = p.y - 6 + Math.sin(a) * 34;
+  const hx = hand.x + Math.cos(a) * 30;
+  const hy = hand.y + Math.sin(a) * 30;
   ctx.save();
   ctx.lineCap = "round";
   ctx.strokeStyle = "#8f5f35";
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(p.x + Math.cos(a) * 8, p.y - 6 + Math.sin(a) * 8);
+  ctx.moveTo(hand.x - Math.cos(a) * 3, hand.y - Math.sin(a) * 3);
   ctx.lineTo(hx, hy);
   ctx.stroke();
   // 그물 (테두리 + 비치는 망)
-  const cx = p.x + Math.cos(a) * 46;
-  const cy = p.y - 6 + Math.sin(a) * 46;
+  const cx = hand.x + Math.cos(a) * 42;
+  const cy = hand.y + Math.sin(a) * 42;
   ctx.fillStyle = "rgba(255,255,255,0.45)";
   ctx.strokeStyle = "#f2f2f2";
   ctx.lineWidth = 2.5;

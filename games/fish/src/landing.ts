@@ -1,12 +1,13 @@
+import { PICK_TIME } from "./crowd";
 import { shadowLen, type Catch, type Vec } from "./types";
 
 /**
  * 잡은 것이 손에 들리기까지 (화면에서만): 물고기는 찌에서 손으로 끌려 올라오고,
- * 곤충·주운 것은 잠깐 뒤에 든다 (잡자마자 손에 있으면 어색해서)
+ * 곤충은 잠깐 뒤에, 주운 것은 앉아서 줍고 일어난 뒤에 든다 (잡자마자 손에 있으면 어색해서)
  */
 const REEL_TIME = 0.8;
 const NET_DELAY = 0.35;
-const PICK_DELAY = 0.45;
+const PICK_DELAY = PICK_TIME;
 /** 끌려 올라올 때 포물선 높이 */
 const ARC = 46;
 
