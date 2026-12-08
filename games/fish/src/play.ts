@@ -27,7 +27,7 @@ import {
   type Bug, type Catch, type NetMsg, type Player, type Shadow, type Vec, type WorldIn, type WorldOut,
 } from "./types";
 import { buildView } from "./view";
-import { castTarget, nearCostume, nearHall, nearShop, SPAWN, walk } from "./world";
+import { castTarget, nearCostume, nearHall, nearShop, roundWalkable, SPAWN, walk } from "./world";
 
 const BUBBLE_TIME = 2.6;
 const BRAG_GAP = 4;
@@ -363,7 +363,7 @@ export function startFish(gc: GameContext): () => void {
     hud.setAct(kind);
 
     // 내 캐릭터: 바뀌었을 때만, 초당 SEND_HZ 번까지
-    const mine: Player = { x: Math.round(myPos.x), y: Math.round(myPos.y), bob, hat: save.hat, hair: save.hair, outfit: save.outfit, color: myColor, fk: life.target() };
+    const mine: Player = { ...roundWalkable(myPos), bob, hat: save.hat, hair: save.hair, outfit: save.outfit, color: myColor, fk: life.target() };
     sendIn -= dt;
     if (ready && sendIn <= 0) {
       const key = JSON.stringify(mine);

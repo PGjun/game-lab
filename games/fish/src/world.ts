@@ -367,6 +367,32 @@ export function walk(p: Vec, dir: Vec, speed: number, dt: number): void {
 }
 
 /**
+ * 보낼 위치 (정수): 반올림한 자리가 막혔으면(물가·나무에 딱 붙어 있을 때) 내림·올림 중 갈 수 있는 쪽으로.
+ * 그래야 서버가 기억한 자리가 늘 걸을 수 있는 곳이다
+ */
+export function roundWalkable(p: Vec): Vec {
+  const r = { x: Math.round(p.x), y: Math.round(p.y) };
+  if (walkable(r)) return r;
+  for (const x of [Math.floor(p.x), Math.ceil(p.x)]) {
+    for (const y of [Math.floor(p.y), Math.ceil(p.y)]) if (walkable({ x, y })) return { x, y };
+  }
+  return r;
+}
+
+const DIRS8 = [[1, 0], [0.71, 0.71], [0, 1], [-0.71, 0.71], [-1, 0], [-0.71, -0.71], [0, -1], [0.71, -0.71]] as const;
+/** 막힌 자리 곁에서 가장 가까운 걸을 수 있는 곳 (max 안, 정수). 없으면 null */
+export function nearWalkable(p: Vec, max: number): Vec | null {
+  if (walkable(p)) return { x: p.x, y: p.y };
+  for (let r = 2; r <= max; r += 2) {
+    for (const [dx, dy] of DIRS8) {
+      const q = { x: Math.round(p.x + dx * r), y: Math.round(p.y + dy * r) };
+      if (walkable(q)) return q;
+    }
+  }
+  return null;
+}
+
+/**
  * 던질 자리 (모두 내 위치에서 잼): 보는 쪽(±30°)으로 CAST_REACH 안에 물이 있어야 한다 (물가에 서기).
  * 찌는 그 방향으로 내게서 throw 만큼 앞. 물이 좁아서(강) 그 전에 끝나면 물 한가운데.
  */

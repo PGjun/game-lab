@@ -2,7 +2,7 @@ import { bugByKey, fishByKey } from "./ambient";
 import { FIND_KEEP, findByKey } from "./finds";
 import { buy, importSave, parseGoods, sell, type Save } from "./economy";
 import { COLOR_COUNT, H, HAIR_COUNT, MAX_PLAYERS, NET_R, PICK_R, W, WALK_SPEED, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
-import { SPAWN, walkable } from "./world";
+import { nearWalkable, SPAWN } from "./world";
 
 /**
  * 방 서버에서 도는 마을 심판. 매 순간 계산하지 않고, 메시지가 올 때만 일한다 (그래서 서버가 쉴 수 있다).
@@ -35,6 +35,8 @@ const CAUGHT_KEEP = 90_000;
 const ME_GAP = 1000 / 14;
 const SPEED_SLACK = 1.6;
 const JUMP_SLACK = 60;
+/** 다시 들어올 때 마지막 자리가 막혔으면 이만큼 안에서 걸을 수 있는 곳을 찾는다 */
+const AT_NEAR = 40;
 
 type Mate = { p: Player; at: number; save: Save; fresh: boolean; fishAt: number; bugAt: number; pickAt: number };
 
@@ -150,7 +152,9 @@ export function createVillage(data: VillageData, caught: Map<string, number>) {
      */
     join(seat: number, save: Save, fresh: boolean, now: number, at?: Vec | null): Out[] {
       if (seat < 0 || seat >= MAX_PLAYERS) return [];
-      const start = at && inMap(at) && walkable(at) ? { x: at.x, y: at.y } : SPAWN[seat];
+      // 마지막 자리가 막혔으면(물가에 딱 붙어 있던 것) 바로 곁으로, 그래도 없으면 시작 자리
+      const near = at && inMap(at) ? nearWalkable(at, AT_NEAR) : null;
+      const start = near ?? SPAWN[seat];
       const p: Player = { ...start, bob: null, hat: save.hats.includes(save.hat) ? save.hat : -1, hair: save.hair, outfit: save.outfits.includes(save.outfit) ? save.outfit : -1, color: pickColor(save.color, seat), fk: null };
       mates.set(seat, { p, at: now, save, fresh, fishAt: 0, bugAt: 0, pickAt: 0 });
       const players = [...mates].filter(([s]) => s !== seat).map(([s, o]) => ({ s, p: o.p }));
