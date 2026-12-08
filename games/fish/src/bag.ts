@@ -2,8 +2,8 @@ import { Coins, Megaphone, Waves } from "lucide";
 import { iconEl } from "@party/ui";
 import { itemCanvas, priceTag, rarityTag } from "./cards";
 import { itemColor, itemName } from "./catalog";
+import type { Save } from "./economy";
 import type { Panels } from "./panels";
-import { writeSave, type Save } from "./save";
 import { t } from "./texts";
 import type { Catch } from "./types";
 import type { FishView } from "./view";
@@ -27,8 +27,8 @@ export function slotEl(c: Catch | undefined, price?: number): HTMLButtonElement 
   return b;
 }
 
-/** 가방 창: 칸을 누르면 아래에 자세히 (자랑 · 놓아주기) */
-export function createBag(v: FishView, save: Save, panels: Panels, on: { brag(c: Catch): void; change(): void }) {
+/** 가방 창: 칸을 누르면 아래에 자세히 (자랑 · 놓아주기). 놓아주기는 서버가 하고, 바뀐 저장이 오면 refresh */
+export function createBag(v: FishView, save: Save, panels: Panels, on: { brag(c: Catch): void; release(i: number): void }) {
   let pick = -1;
 
   const detail = () => {
@@ -61,11 +61,9 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: { brag(c:
     free.className = "btn ghost small";
     free.append(iconEl(Waves), tx.release);
     free.onclick = () => {
-      save.bag.splice(pick, 1);
+      on.release(pick);
       pick = -1;
-      writeSave(save);
-      on.change();
-      render();
+      free.disabled = brag.disabled = true;
     };
     btns.append(brag, free);
     v.bagDetail.replaceChildren(itemCanvas(c, 110, 55), info, btns);

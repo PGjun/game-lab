@@ -1,29 +1,16 @@
-import type { Catch } from "./types";
+/**
+ * 예전엔 돈·가방을 이 기기에 저장했다 ("fish.save"). 이제는 방 서버가 저장한다.
+ * 서버에 아직 내 저장이 없을 때 한 번만 옮기고 지운다.
+ */
+const OLD_KEY = "fish.save";
 
-/** 내 것 (이 기기에 남는다): 돈, 가방, 낚싯대 단계, 미끼, 가진 모자·쓴 모자 */
-export type Save = {
-  coins: number;
-  bag: Catch[];
-  bagMax: number;
-  rod: number;
-  bait: number;
-  hats: number[];
-  hat: number;
-};
-
-const KEY = "fish.save";
-export const BAG_START = 20;
-
-const fresh = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, rod: 0, bait: 3, hats: [], hat: -1 });
-
-export function loadSave(): Save {
+export function takeOldSave(): unknown | null {
   try {
-    return { ...fresh(), ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Save>) };
+    const raw = localStorage.getItem(OLD_KEY);
+    return raw ? JSON.parse(raw) : null;
   } catch {
-    return fresh();
+    return null;
   }
 }
 
-export function writeSave(s: Save): void {
-  localStorage.setItem(KEY, JSON.stringify(s));
-}
+export const dropOldSave = () => localStorage.removeItem(OLD_KEY);

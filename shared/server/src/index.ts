@@ -1,15 +1,19 @@
 /**
  * Cloudflare Worker: /ws 로 들어온 연결을 방(Durable Object)에 이어 준다.
  * 나머지 주소는 dist/ 의 게임 파일이 그대로 나간다 (wrangler.jsonc 의 assets).
- *   /ws          → 새 방 만들기
- *   /ws?join=1234 → 1234번 방 들어가기
+ *   /ws?pid=…&key=…           → 새 방 만들기
+ *   /ws?join=1234&pid=…&key=… → 1234번 방 들어가기
+ * pid·key: 기기가 만든 내 id 와 비밀 열쇠 (저장을 찾고 지킨다)
  */
 import type { ServerMsg } from "@party/net/protocol";
+import type { Player } from "./player";
+import { ID_RE, KEY_RE, type Room } from "./room";
+export { Player } from "./player";
 export { Room } from "./room";
-import type { Room } from "./room";
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
+  PLAYERS: DurableObjectNamespace<Player>;
 }
 
 export default {
@@ -18,24 +22,28 @@ export default {
     if (url.pathname !== "/ws") return new Response("Not found", { status: 404 });
     if (req.headers.get("Upgrade") !== "websocket") return new Response("WebSocket only", { status: 426 });
 
+    const pid = url.searchParams.get("pid") ?? "";
+    const key = url.searchParams.get("key") ?? "";
+    if (!ID_RE.test(pid) || !KEY_RE.test(key)) return new Response("Bad id", { status: 400 });
+    const who = `pid=${pid}&key=${key}`;
     const join = url.searchParams.get("join");
     if (join !== null) {
       if (!/^\d{4}$/.test(join)) return reject({ t: "error", reason: "no-room" });
-      return roomFetch(env, req, "join", join);
+      return roomFetch(env, req, "join", join, who);
     }
     // 빈 번호가 나올 때까지 몇 번 뽑는다 (쓰는 중인 방은 409)
     for (let i = 0; i < 20; i++) {
       const code = String(Math.floor(Math.random() * 10000)).padStart(4, "0");
-      const res = await roomFetch(env, req, "create", code);
+      const res = await roomFetch(env, req, "create", code, who);
       if (res.status !== 409) return res;
     }
     return new Response("No free room", { status: 503 });
   },
 } satisfies ExportedHandler<Env>;
 
-function roomFetch(env: Env, req: Request, mode: "create" | "join", code: string) {
+function roomFetch(env: Env, req: Request, mode: "create" | "join", code: string, who: string) {
   const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-  return stub.fetch(new Request(`https://room/?mode=${mode}&code=${code}`, req));
+  return stub.fetch(new Request(`https://room/?mode=${mode}&code=${code}&${who}`, req));
 }
 
 /** 소켓을 열자마자 이유를 보내고 닫는다 */

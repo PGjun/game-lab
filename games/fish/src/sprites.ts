@@ -11,8 +11,9 @@ export const shadowLen = (size: number) => Math.min(62, 14 + Math.sqrt(size) * 3
 export function drawShadow(ctx: CanvasRenderingContext2D, f: Shadow, t: number): void {
   const len = shadowLen(f.size);
   const a = f.biting ? -Math.PI / 2 : Math.atan2(f.ty - f.y, f.tx - f.x);
-  const wig = Math.sin(t * (f.biting ? 18 : 6) + f.id) * 0.12;
+  const wig = Math.sin(t * (f.biting ? 18 : 6) + f.n) * 0.12;
   ctx.save();
+  ctx.globalAlpha = f.alpha;
   ctx.translate(f.x, f.y);
   ctx.rotate(a + wig);
   ctx.fillStyle = "rgba(30,60,90,0.38)";

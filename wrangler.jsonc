@@ -9,7 +9,14 @@
     "run_worker_first": ["/ws"]
   },
   "durable_objects": {
-    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+    "bindings": [
+      { "name": "ROOMS", "class_name": "Room" },
+      { "name": "PLAYERS", "class_name": "Player" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  // 방(Room)은 사람이 있을 때만, 사람마다 저장(Player)은 작게 남는다. 둘 다 무료 요금제에서 되는 sqlite 방식
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room"] },
+    { "tag": "v2", "new_sqlite_classes": ["Player"] }
+  ]
 }

@@ -3,10 +3,10 @@ import {
   BITE_WINDOW, hook, nibbleGap, pressRing, spinRing, startNibble, type Fishing, type Hooked,
 } from "./fishing";
 import type { ActKind } from "./hud";
+import type { Save } from "./economy";
 import type { Held } from "./render";
-import { writeSave, type Save } from "./save";
 import { t } from "./texts";
-import type { Catch, Vec } from "./types";
+import type { Vec } from "./types";
 
 const CAST_TIME = 0.35;
 const HOLD_TIME = 2;
@@ -15,11 +15,9 @@ const HOLD_TIME = 2;
 export function createFisher(o: {
   save: Save;
   fx: Fx;
-  /** 가방에 넣기 (카드·도감도) */
-  gain(c: Catch): void;
-  /** 방장에게 알리기 */
-  caught(id: number): void;
-  lost(id: number): void;
+  /** 서버에 알리기: 낚았다 (가방에 넣는 건 서버가 확인하고) · 놓쳤다 */
+  caught(key: string): void;
+  lost(key: string): void;
   /** 내 머리 위 글자 */
   say(text: string, color: string): void;
 }) {
@@ -37,15 +35,14 @@ export function createFisher(o: {
   };
   const success = (fish: Hooked) => {
     const c = { sp: fish.sp, size: fish.size };
-    o.gain(c);
-    o.caught(fish.id);
+    o.caught(fish.key);
     held = { ...c, from: bob ?? { x: 0, y: 0 }, k: 0, t: HOLD_TIME };
     o.fx.burst(bob?.x ?? 0, bob?.y ?? 0, ["#ffffff", "#bfe6ff"], 14);
     done(HOLD_TIME * 0.6);
   };
   const fled = (fish: Hooked, text: string) => {
     o.say(text, "#ffd1e3");
-    o.lost(fish.id);
+    o.lost(fish.key);
     if (bob) o.fx.burst(bob.x, bob.y, ["#ffffff", "#bfe6ff"], 8);
     done(0.6);
   };
@@ -99,14 +96,10 @@ export function createFisher(o: {
     tap(pos: Vec): void {
       if (f.k === "bite" || f.k === "ring") this.press(pos, null);
     },
-    /** 방장이 알려 줌: 내 찌를 물었다 */
+    /** 내 찌를 물었다 (미끼는 낚으면 서버가 하나 쓴다) */
     bite(fish: Hooked): void {
-      if (f.k !== "wait") return o.lost(fish.id); // 그새 걷었음
+      if (f.k !== "wait") return o.lost(fish.key); // 그새 걷었음
       f = startNibble(fish);
-      if (o.save.bait > 0) {
-        o.save.bait--;
-        writeSave(o.save);
-      }
     },
     /** 움직이면 찌를 걷는다 (툭툭 중이면 도망). 원·챔질·들고 있을 때는 못 움직임 */
     canWalk(moving: boolean): boolean {
@@ -148,12 +141,12 @@ export function createFisher(o: {
     },
     /** 다 그만 (판이 바뀌거나 끝낼 때) */
     reset(): void {
-      if (f.k === "nibble" || f.k === "bite" || f.k === "ring") o.lost(f.fish.id);
+      if (f.k === "nibble" || f.k === "bite" || f.k === "ring") o.lost(f.fish.key);
       bob = null;
       cast = null;
       f = { k: "idle" };
     },
-    /** 방장에게 보낼 찌 (날아가는 중에도 도착 자리) */
+    /** 다른 사람에게 보낼 찌 (날아가는 중에도 도착 자리) */
     bob: () => bob,
     /** 그릴 것들 */
     shownBob(): Vec | null {
@@ -166,6 +159,8 @@ export function createFisher(o: {
     ring: () => (f.k === "ring" ? { ring: f.ring, left: f.left, flash } : null),
     held: () => held,
     busy: () => f.k !== "idle",
+    /** 찌가 물에서 기다리는 중 (물고기가 알아챌 수 있음) */
+    waiting: () => f.k === "wait" && !cast,
   };
 }
 export type Fisher = ReturnType<typeof createFisher>;

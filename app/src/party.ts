@@ -150,7 +150,7 @@ export function enterRoom(room: Room, onLeave: (msgKey: TextKey | null) => void)
       showList();
     }
   };
-  room.onDisconnect = () => leave("disconnected");
+  room.onDisconnect = (elsewhere) => leave(elsewhere ? "elsewhere" : "disconnected");
 
   // 폰 뒤로가기: 방장은 목록으로, 손님은 무시
   const onPop = () => {

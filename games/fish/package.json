@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./village": "./src/village.ts",
+    "./economy": "./src/economy.ts",
     "./types": "./src/types.ts"
   },
   "scripts": {

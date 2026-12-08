@@ -1,0 +1,119 @@
+import { BUGS, bugPrice } from "./bugs";
+import { priceOf, SPECIES } from "./fishes";
+import type { Catch } from "./types";
+
+/**
+ * 돈·가방·상점 셈. 방 서버가 이걸로 계산하고 저장한다 (기기는 결과만 받아 보여 준다 → 기기에서 돈을 고쳐도 소용없음).
+ * 화면(DOM) 없이 돈다.
+ */
+
+/** 내 것: 돈, 가방, 낚싯대 단계, 미끼, 가진 모자·쓴 모자 */
+export type Save = {
+  coins: number;
+  bag: Catch[];
+  bagMax: number;
+  rod: number;
+  bait: number;
+  hats: number[];
+  hat: number;
+};
+
+export const BAG_START = 20;
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, rod: 0, bait: 3, hats: [], hat: -1 });
+
+export const itemPrice = (c: Catch) => (c.bug ? bugPrice(c.sp, c.size) : priceOf(c.sp, c.size));
+
+/** 낚싯대: 다음 단계 값, 단계마다 더 멀리 던짐 */
+const ROD_PRICE = [400, 1500, 5000];
+export const ROD_RANGE = 25;
+export const BAG_STEP = 10;
+const BAG_PRICE = [300, 900, 2500];
+export const BAIT_PACK = 5;
+const BAIT_PRICE = 100;
+/** 모자 값 (이름은 shop.ts) */
+export const HAT_PRICE = [200, 350, 600, 900, 3000];
+const BAG_MAX = BAG_START + BAG_STEP * BAG_PRICE.length;
+const BAIT_MAX = 99;
+const COINS_MAX = 9_999_999;
+
+export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "bait" } | { kind: "hat"; hat: number };
+
+/** 값 (null = 더 살 수 없음, 모자는 이미 있으면 0) */
+export function goodsPrice(s: Save, g: Goods): number | null {
+  if (g.kind === "rod") return ROD_PRICE[s.rod] ?? null;
+  if (g.kind === "bag") return BAG_PRICE[(s.bagMax - BAG_START) / BAG_STEP] ?? null;
+  if (g.kind === "bait") return s.bait + BAIT_PACK > BAIT_MAX ? null : BAIT_PRICE;
+  return s.hats.includes(g.hat) ? 0 : (HAT_PRICE[g.hat] ?? null);
+}
+
+/** 사기. 산 모자는 바로 쓴다 */
+export function buy(s: Save, g: Goods): boolean {
+  const price = goodsPrice(s, g);
+  if (price === null || price === 0 || s.coins < price) return false;
+  s.coins -= price;
+  if (g.kind === "rod") s.rod++;
+  else if (g.kind === "bag") s.bagMax += BAG_STEP;
+  else if (g.kind === "bait") s.bait += BAIT_PACK;
+  else {
+    s.hats.push(g.hat);
+    s.hat = g.hat;
+  }
+  return true;
+}
+
+/** 가방에서 고른 것들 팔기 → 번 돈 */
+export function sell(s: Save, picks: number[]): number {
+  const set = new Set(picks);
+  let gain = 0;
+  s.bag = s.bag.filter((c, i) => {
+    if (!set.has(i)) return true;
+    gain += itemPrice(c);
+    return false;
+  });
+  s.coins = Math.min(COINS_MAX, s.coins + gain);
+  return gain;
+}
+
+// ---------- 밖에서 온 값 검사 (서버) ----------
+const int = (v: unknown, lo: number, hi: number): number | null =>
+  typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : null;
+
+/** 물건 하나가 말이 되나 */
+export function parseGoods(v: unknown): Goods | null {
+  const g = v as Goods | null;
+  if (!g || typeof g !== "object") return null;
+  if (g.kind === "rod" || g.kind === "bag" || g.kind === "bait") return { kind: g.kind };
+  if (g.kind === "hat" && int(g.hat, 0, HAT_PRICE.length - 1) !== null) return { kind: "hat", hat: g.hat };
+  return null;
+}
+
+/** 가방에 든 것 하나가 말이 되나 (크기는 그 종 범위 안) */
+function parseCatch(v: unknown): Catch | null {
+  const c = v as Catch | null;
+  if (!c || typeof c !== "object") return null;
+  const list = c.bug ? BUGS : SPECIES;
+  const sp = int(c.sp, 0, list.length - 1);
+  if (sp === null) return null;
+  const size = int(c.size, list[sp].min, list[sp].max);
+  if (size === null) return null;
+  return c.bug ? { sp, size, bug: true } : { sp, size };
+}
+
+/** 예전 기기 저장 옮기기: 말이 되는 값만, 범위 안으로 */
+export function importSave(v: unknown): Save {
+  const r = (v ?? {}) as Partial<Record<keyof Save, unknown>>;
+  const s = freshSave();
+  s.coins = int(r.coins, 0, COINS_MAX) ?? 0;
+  s.rod = int(r.rod, 0, ROD_PRICE.length) ?? 0;
+  s.bait = int(r.bait, 0, BAIT_MAX) ?? s.bait;
+  const bagMax = int(r.bagMax, BAG_START, BAG_MAX);
+  s.bagMax = bagMax !== null && (bagMax - BAG_START) % BAG_STEP === 0 ? bagMax : BAG_START;
+  if (Array.isArray(r.hats)) s.hats = [...new Set(r.hats.filter((h) => int(h, 0, HAT_PRICE.length - 1) !== null) as number[])];
+  const hat = int(r.hat, -1, HAT_PRICE.length - 1);
+  s.hat = hat !== null && (hat < 0 || s.hats.includes(hat)) ? hat : -1;
+  if (Array.isArray(r.bag)) s.bag = r.bag.slice(0, s.bagMax).map(parseCatch).filter((c): c is Catch => !!c);
+  return s;
+}
+
+/** 저장해 둔 것을 다시 읽을 때 (모양이 바뀌었어도 깨지지 않게) */
+export const loadedSave = (v: unknown): Save => importSave(v);

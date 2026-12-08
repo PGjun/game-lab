@@ -1,23 +1,36 @@
 import { DurableObject } from "cloudflare:workers";
-import { createVillage, TICK_HZ, type Village } from "@party/fish/village";
+import { freshSave, loadedSave } from "@party/fish/economy";
 import type { WorldIn } from "@party/fish/types";
+import { createVillage, type Out, type Village, type VillageData } from "@party/fish/village";
 import { ROOM_SIZE, type ClientMsg, type ServerMsg } from "@party/net/protocol";
+import type { Env } from "./index";
+import { MAX_MSG, newBucket, spend, type Bucket } from "./limit";
 
 const send = (ws: WebSocket, msg: ServerMsg) => ws.send(JSON.stringify(msg));
-/** 소켓마다 붙여 둔 자리 번호와 들어온 때 (잠들었다 깨도 남는다) */
-type Tag = { seat: number; at: number };
-const tagOf = (ws: WebSocket) => (ws.deserializeAttachment() as Tag | null) ?? { seat: -1, at: Infinity };
+/** 소켓마다 붙여 둔 것 (잠들었다 깨도 남는다): 자리, 들어온 때, 사람 id·열쇠 */
+type Tag = { seat: number; at: number; pid: string; key: string };
+const tagOf = (ws: WebSocket) => (ws.deserializeAttachment() as Tag | null) ?? { seat: -1, at: Infinity, pid: "", key: "" };
+export const ID_RE = /^[0-9a-f-]{36}$/;
+export const KEY_RE = /^[0-9a-f]{32,64}$/;
+/** 바뀐 저장은 이만큼 모았다가 한 번에 쓴다 (ms). 그동안은 서버가 잠들지 않아 잃어버리지 않는다 */
+const FLUSH_MS = 3000;
 
 /**
- * 방 번호 하나 = Room 하나. 들어온 소켓끼리 메시지를 중계하고, 마을(@party/fish/village)을 돌린다.
+ * 방 번호 하나 = Room 하나. 들어온 소켓끼리 메시지를 중계하고, 마을 심판(@party/fish/village)을 둔다.
+ * 반복 계산(타이머)이 없다: 메시지가 없으면 Cloudflare 가 재워서 돈이 거의 안 든다.
  * 방장은 가장 먼저 들어온 사람: 나가면 그다음 사람이 물려받고 방은 그대로 남는다.
+ * 마을 씨앗은 방 만든 사람 저장(Player)에, 잡혀서 없는 것은 이 방 저장소에 둔다.
  */
-export class Room extends DurableObject {
+export class Room extends DurableObject<Env> {
   /** 나간 소켓 (닫힘·오류가 둘 다 와도 한 번만) */
   private gone = new WeakSet<WebSocket>();
+  private buckets = new WeakMap<WebSocket, Bucket>();
   private village: Village | null = null;
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private last = 0;
+  private loading: Promise<Village> | null = null;
+  /** 자리마다 저장을 쓸 권리 (Player.open 이 준 것) */
+  private leases = new Map<number, { pid: string; lease: string }>();
+  private joining = new Map<number, Promise<void>>();
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
 
   private members() {
     return this.ctx.getWebSockets().filter((m) => !this.gone.has(m));
@@ -33,10 +46,17 @@ export class Room extends DurableObject {
     return best.seat;
   }
 
+  private player(pid: string) {
+    return this.env.PLAYERS.get(this.env.PLAYERS.idFromName(pid));
+  }
+
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const mode = url.searchParams.get("mode");
     const code = url.searchParams.get("code") ?? "";
+    const pid = url.searchParams.get("pid") ?? "";
+    const key = url.searchParams.get("key") ?? "";
+    if (!ID_RE.test(pid) || !KEY_RE.test(key)) return new Response(null, { status: 400 });
     const members = this.members();
 
     if (mode === "create" && members.length > 0) return new Response(null, { status: 409 });
@@ -50,11 +70,18 @@ export class Room extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
 
+    if (mode === "create") {
+      // 새 방: 만든 사람 마을로, 예전 방 기록은 지움
+      this.village = null;
+      this.loading = null;
+      await this.ctx.storage.delete("caught");
+      await this.ctx.storage.put("owner", pid);
+    }
     const taken = members.map((m) => tagOf(m).seat);
     let seat = 0;
     while (taken.includes(seat)) seat++;
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ seat, at: Date.now() } satisfies Tag);
+    server.serializeAttachment({ seat, at: Date.now(), pid, key } satisfies Tag);
     if (mode === "create") {
       send(server, { t: "created", code, seat });
     } else {
@@ -64,25 +91,36 @@ export class Room extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
-    if (typeof raw !== "string") return;
+  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    if (typeof raw !== "string" || this.gone.has(ws)) return;
+    // 양 제한: 넘치면 버리고, 계속 넘치면 끊는다
+    const now = Date.now();
+    let b = this.buckets.get(ws);
+    if (!b) this.buckets.set(ws, (b = newBucket(now)));
+    const verdict = raw.length > MAX_MSG ? "drop" : spend(b, now);
+    if (verdict === "kick") return ws.close(1008, "flood");
+    if (verdict === "drop") return;
+
     let msg: ClientMsg;
     try {
       msg = JSON.parse(raw);
     } catch {
       return;
     }
-    const seat = tagOf(ws).seat;
-    if (msg.t === "world") return this.toVillage(seat, msg.data as WorldIn);
+    const tag = tagOf(ws);
+    if (msg.t === "world") return this.world(ws, tag, msg.data as WorldIn);
     if (msg.t !== "relay") return;
-    const out = JSON.stringify({ t: "relay", from: seat, data: msg.data } satisfies ServerMsg);
+    const to = msg.to;
+    const out = JSON.stringify({ t: "relay", from: tag.seat, data: msg.data } satisfies ServerMsg);
     for (const m of this.members()) {
-      if (m !== ws && (msg.to === undefined || tagOf(m).seat === msg.to)) m.send(out);
+      if (m === ws) continue;
+      const seat = tagOf(m).seat;
+      if (to === undefined || (Array.isArray(to) ? to.includes(seat) : seat === to)) m.send(out);
     }
   }
 
-  webSocketClose(ws: WebSocket, code: number, reason: string) {
-    this.leave(ws);
+  async webSocketClose(ws: WebSocket, code: number, reason: string) {
+    await this.leave(ws);
     try {
       ws.close(code, reason);
     } catch {
@@ -90,53 +128,120 @@ export class Room extends DurableObject {
     }
   }
 
-  webSocketError(ws: WebSocket) {
-    this.leave(ws);
+  async webSocketError(ws: WebSocket) {
+    await this.leave(ws);
   }
 
-  private leave(ws: WebSocket) {
+  private async leave(ws: WebSocket) {
     if (this.gone.has(ws)) return;
     this.gone.add(ws);
     const seat = tagOf(ws).seat;
-    this.toVillage(seat, { k: "leave" });
+    await this.leaveVillage(seat);
     const rest = this.members();
     const host = this.host(rest);
     for (const m of rest) send(m, { t: "peer-leave", seat, host });
   }
 
-  // ---------- 마을: 누가 있으면 1초에 TICK_HZ 번 진행하고, 사람마다 근처 것만 보낸다 ----------
-  private toVillage(seat: number, m: WorldIn) {
-    if (!m || typeof m !== "object") return;
-    if (!this.village) {
-      if (m.k !== "join") return;
-      this.village = createVillage();
+  // ---------- 마을 ----------
+  /** 마을 심판 (잠들었다 깼으면 다시 만든다) */
+  private ensureVillage(): Promise<Village> {
+    if (this.village) return Promise.resolve(this.village);
+    this.loading ??= (async () => {
+      const owner = await this.ctx.storage.get<string>("owner");
+      const data: VillageData = owner
+        ? await this.player(owner).village()
+        : { seed: crypto.getRandomValues(new Uint32Array(1))[0], born: Date.now() };
+      const caught = new Map(await this.ctx.storage.get<[string, number][]>("caught") ?? []);
+      const v = createVillage(data, caught);
+      this.village = v;
+      // 잊은 마을: 들어와 있던 사람들은 다시 들어와 달라 (처음이면 아무도 마을에 없어서 무시된다)
+      for (const m of this.members()) send(m, { t: "world", data: { k: "rejoin" } });
+      return v;
+    })();
+    return this.loading;
+  }
+
+  private async world(ws: WebSocket, tag: Tag, m: WorldIn) {
+    if (!m || typeof m !== "object" || tag.seat < 0) return;
+    const v = await this.ensureVillage();
+    if (m.k === "leave") return this.leaveVillage(tag.seat);
+    if (!v.has(tag.seat)) {
+      await this.joinVillage(ws, tag, v);
+      if (m.k === "join" || !v.has(tag.seat)) return;
+    } else if (m.k === "join") return;
+    this.dispatch(v.take(tag.seat, m, Date.now()), tag.seat);
+    this.scheduleFlush();
+  }
+
+  /** 저장을 불러 와 마을에 넣는다 (같은 자리가 겹쳐 와도 한 번만) */
+  private joinVillage(ws: WebSocket, tag: Tag, v: Village): Promise<void> {
+    let p = this.joining.get(tag.seat);
+    if (!p) {
+      p = (async () => {
+        if (!tag.pid) return;
+        const r = await this.player(tag.pid).open(tag.key);
+        if (!r) return ws.close(4001, "auth");
+        if (this.gone.has(ws)) return;
+        this.leases.set(tag.seat, { pid: tag.pid, lease: r.lease });
+        const save = r.save ? loadedSave(JSON.parse(r.save)) : freshSave();
+        this.dispatch(v.join(tag.seat, save, r.fresh, Date.now()), tag.seat);
+      })().finally(() => this.joining.delete(tag.seat));
+      this.joining.set(tag.seat, p);
     }
-    this.village.take(seat, m);
-    if (this.village.busy() && !this.timer) {
-      this.last = Date.now();
-      this.timer = setInterval(() => this.tick(), 1000 / TICK_HZ);
+    return p;
+  }
+
+  private async leaveVillage(seat: number) {
+    const v = this.village;
+    if (!v?.has(seat)) return;
+    await this.storeSave(seat);
+    this.leases.delete(seat);
+    this.dispatch(v.leave(seat), seat);
+  }
+
+  /** 마을에 있는 사람에게만 보낸다 (others: from 빼고) */
+  private dispatch(outs: Out[], from: number) {
+    const v = this.village;
+    if (!v || !outs.length) return;
+    const members = this.members();
+    for (const o of outs) {
+      const text = JSON.stringify({ t: "world", data: o.m } satisfies ServerMsg);
+      for (const m of members) {
+        const seat = tagOf(m).seat;
+        if (!v.has(seat) || (typeof o.to === "number" ? seat !== o.to : o.to === "others" && seat === from)) continue;
+        try {
+          m.send(text);
+        } catch {
+          // 닫히는 중
+        }
+      }
     }
   }
 
-  private tick() {
+  // ---------- 저장: 바뀐 것만 모았다가 ----------
+  private scheduleFlush() {
+    this.flushTimer ??= setTimeout(() => {
+      this.flushTimer = null;
+      void this.flush();
+    }, FLUSH_MS);
+  }
+
+  private async flush() {
     const v = this.village;
-    if (!v || !v.busy()) {
-      if (this.timer) clearInterval(this.timer);
-      this.timer = null;
-      return;
-    }
-    const now = Date.now();
-    v.tick(Math.min(0.2, (now - this.last) / 1000));
-    this.last = now;
-    for (const m of this.members()) {
-      const seat = tagOf(m).seat;
-      if (!v.has(seat)) continue;
-      try {
-        send(m, { t: "world", data: v.view(seat) });
-      } catch {
-        // 닫히는 중
-      }
-    }
-    v.flush();
+    if (!v) return;
+    for (const seat of v.takeDirty()) await this.storeSave(seat);
+    const caught = v.takeCaught();
+    if (caught) await this.ctx.storage.put("caught", caught);
+  }
+
+  /** 한 사람 저장 쓰기. 다른 방에서 이 사람을 열었으면(새 탭) 여기선 내보낸다 */
+  private async storeSave(seat: number) {
+    const v = this.village;
+    const lease = this.leases.get(seat);
+    const save = v?.saveOf(seat);
+    if (!v || !lease || !save) return;
+    if (await this.player(lease.pid).store(lease.lease, JSON.stringify(save))) return;
+    this.leases.delete(seat);
+    for (const m of this.members()) if (tagOf(m).seat === seat) m.close(4002, "elsewhere");
   }
 }

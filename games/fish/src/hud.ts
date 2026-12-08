@@ -1,7 +1,7 @@
 import { Backpack, Bug, FishingRod, Moon, Store, Sun, Sunrise, Sunset, Undo2, Zap, CircleDot, type IconNode } from "lucide";
 import { bump, iconEl } from "@party/ui";
-import { dayPart } from "./sim";
-import type { Save } from "./save";
+import { dayPart } from "./ambient";
+import type { Save } from "./economy";
 import { t } from "./texts";
 import { DAY_LEN } from "./types";
 import type { FishView } from "./view";

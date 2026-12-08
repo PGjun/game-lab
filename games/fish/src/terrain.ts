@@ -1,30 +1,37 @@
-import { drawFlowers, fillLawn, makeFlowers } from "@party/art";
+import { drawFlowers, fillLawn, makeFlowers, type Flower } from "@party/art";
 import type { Cam } from "./camera";
 import { H, W, type Vec } from "./types";
 import {
-  BEACH_Y, BRIDGE_HH, BRIDGES, DEEP_Y, PIER, PONDS, RIVER_HW, RIVER_LEN, RIVER_PTS, SEA_Y, riverAt, walkable,
+  BEACH_Y, BRIDGE_HH, BRIDGES, DEEP_Y, GARDENS, HOUSES, PATHS, PIER, PLAZA, PONDS, RIVER_HW, RIVER_LEN, RIVER_PTS, SEA_Y,
+  doorOf, onPath, riverAt, walkable,
 } from "./world";
 
 const TAU = Math.PI * 2;
 
-/** 흙길: 광장에서 다리·선착장·연못으로 */
-const PLAZA = { x: 520, y: 1215, r: 105 };
-const PATHS: Vec[][] = [
-  [{ x: 520, y: 1215 }, { x: 560, y: 900 }, { x: 600, y: 720 }, { x: 760, y: 720 }],
-  [{ x: 600, y: 720 }, { x: 560, y: 600 }, { x: 600, y: 300 }, { x: 900, y: 180 }, { x: 1100, y: 180 }],
-  [{ x: 520, y: 1215 }, { x: 900, y: 1250 }, { x: 1120, y: 1250 }],
-  [{ x: 520, y: 1215 }, { x: 600, y: 1320 }],
-  [{ x: 520, y: 1215 }, { x: 380, y: 1150 }],
-  [{ x: 760, y: 720 }, { x: 1000, y: 760 }, { x: 1100, y: 980 }],
-];
-
-const flowers = makeFlowers(0, 0, W, BEACH_Y, 190).filter((f) => walkable(f) && f.y < BEACH_Y - 12);
+/** 꽃: 들판에 흩어진 것 + 집 문 옆 꽃밭 (길 위는 뺀다) */
+const flowers: Flower[] = [
+  ...makeFlowers(0, 0, W, BEACH_Y, 560),
+  ...HOUSES.flatMap((h) => {
+    const d = doorOf(h);
+    const left = h.door > 0.5;
+    return makeFlowers(left ? h.x - 10 : d.x + 26, h.y + h.h - 30, Math.min(90, h.w * 0.45), 70, 16);
+  }),
+].filter((f) => walkable(f) && f.y < BEACH_Y - 12 && !onPath(f, 26));
+/** 풀포기 (잔디 결) */
+const TUFTS: Vec[] = Array.from({ length: 700 }, () => ({ x: Math.random() * W, y: Math.random() * (BEACH_Y - 20) }))
+  .filter((p) => walkable(p) && !onPath(p, 30));
 /** 작은 꾸밈: 돌, 갈대, 조개 */
-const ROCKS: Vec[] = [{ x: 150, y: 600 }, { x: 980, y: 560 }, { x: 700, y: 1290 }, { x: 260, y: 1300 }, { x: 1060, y: 1350 }];
-const REEDS: Vec[] = [
-  { x: 105, y: 400 }, { x: 118, y: 470 }, { x: 500, y: 360 }, { x: 470, y: 540 }, { x: 95, y: 1020 }, { x: 345, y: 1090 }, { x: 820, y: 440 },
+const ROCKS: Vec[] = [
+  { x: 300, y: 1000 }, { x: 1480, y: 620 }, { x: 1900, y: 980 }, { x: 700, y: 1880 }, { x: 1280, y: 2000 },
+  { x: 180, y: 1600 }, { x: 2100, y: 1700 }, { x: 560, y: 300 },
 ];
-const SHELLS: Vec[] = [{ x: 120, y: 1370 }, { x: 330, y: 1385 }, { x: 820, y: 1365 }, { x: 1010, y: 1380 }, { x: 1150, y: 1360 }];
+const REEDS: Vec[] = [
+  { x: 190, y: 450 }, { x: 200, y: 610 }, { x: 660, y: 430 }, { x: 650, y: 610 }, { x: 160, y: 1700 }, { x: 330, y: 1830 },
+  { x: 1900, y: 1060 }, { x: 2120, y: 1150 }, { x: 1755, y: 1021 }, { x: 1596, y: 1518 },
+];
+const SHELLS: Vec[] = [
+  { x: 120, y: 2090 }, { x: 420, y: 2100 }, { x: 640, y: 2080 }, { x: 1200, y: 2085 }, { x: 1400, y: 2095 }, { x: 1900, y: 2080 }, { x: 2100, y: 2100 },
+];
 
 const seen = (c: Cam, x: number, y: number, m = 60) => x > c.x0 - m && x < c.x0 + c.w + m && y > c.y0 - m && y < c.y0 + c.h + m;
 
@@ -40,11 +47,11 @@ const CHUNK = 400;
 /** 조각끼리 겹치게 (이음매 안 보이게) */
 const PAD = 2;
 /** 기억해 둘 조각 수 (넘으면 오래 안 본 것부터 버림) */
-const KEEP = 12;
+const KEEP = 16;
 const chunks = new Map<string, HTMLCanvasElement>();
 let chunkRes = 0;
 
-/** 조각 하나: 잔디·길·광장·꽃·돌·모래·조개·강 바닥·바다 바닥·연못 바닥 */
+/** 조각 하나: 잔디·풀포기·길·광장·텃밭·꽃·돌·모래·조개·강 바닥·바다 바닥·연못 바닥 */
 function bakeChunk(cx: number, cy: number, res: number): HTMLCanvasElement {
   const size = CHUNK + PAD * 2;
   const cv = document.createElement("canvas");
@@ -54,6 +61,20 @@ function bakeChunk(cx: number, cy: number, res: number): HTMLCanvasElement {
   const inside = (x: number, y: number, m = 60) => x > cx - m && x < cx + CHUNK + m && y > cy - m && y < cy + CHUNK + m;
 
   fillLawn(ctx, cx - PAD, cy - PAD, size, size);
+  ctx.strokeStyle = "rgba(80,140,50,0.35)";
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (const g of TUFTS) {
+    if (!inside(g.x, g.y, 10)) continue;
+    ctx.moveTo(g.x - 4, g.y);
+    ctx.lineTo(g.x - 6, g.y - 6);
+    ctx.moveTo(g.x, g.y);
+    ctx.lineTo(g.x, g.y - 8);
+    ctx.moveTo(g.x + 4, g.y);
+    ctx.lineTo(g.x + 6, g.y - 6);
+  }
+  ctx.stroke();
   // 흙길 + 광장
   ctx.lineCap = ctx.lineJoin = "round";
   for (const [w, col] of [[46, "#e3c98f"], [36, "#efdcae"]] as const) {
@@ -65,13 +86,8 @@ function bakeChunk(cx: number, cy: number, res: number): HTMLCanvasElement {
     ctx.arc(PLAZA.x, PLAZA.y, PLAZA.r - (46 - w) / 2, 0, TAU);
     ctx.fill();
   }
-  ctx.fillStyle = "rgba(255,255,255,0.35)";
-  for (let k = 0; k < 9; k++) {
-    const a = (k / 9) * TAU;
-    ctx.beginPath();
-    ctx.arc(PLAZA.x + Math.cos(a) * 62, PLAZA.y + Math.sin(a) * 62, 7, 0, TAU);
-    ctx.fill();
-  }
+  if (inside(PLAZA.x, PLAZA.y, PLAZA.r + 10)) plazaStones(ctx);
+  for (const g of GARDENS) if (inside(g.x + g.w / 2, g.y + g.h / 2, 80)) garden(ctx, g);
   drawFlowers(ctx, flowers.filter((f) => inside(f.x, f.y)));
   for (const r of ROCKS) if (inside(r.x, r.y)) rock(ctx, r);
 
@@ -173,7 +189,7 @@ function riverFlow(ctx: CanvasRenderingContext2D, c: Cam, t: number) {
   ctx.strokeStyle = "rgba(255,255,255,0.65)";
   ctx.lineWidth = 2;
   ctx.lineCap = "round";
-  for (let k = 0; k < 34; k++) {
+  for (let k = 0; k < 70; k++) {
     const s = (t * 38 + k * 67) % RIVER_LEN;
     const off = ((k * 37) % 56) - 28;
     const a = riverAt(s, off);
@@ -206,7 +222,7 @@ function seaWaves(ctx: CanvasRenderingContext2D, c: Cam, t: number) {
   ctx.stroke();
   ctx.strokeStyle = "rgba(255,255,255,0.38)";
   ctx.lineWidth = 2;
-  for (let k = 0; k < 40; k++) {
+  for (let k = 0; k < 90; k++) {
     const x = (k * 131 + t * 10) % W;
     const y = SEA_Y + 30 + ((k * 53) % (H - SEA_Y - 40));
     if (!seen(c, x, y)) continue;
@@ -285,6 +301,54 @@ function lilies(ctx: CanvasRenderingContext2D, p: { x: number; y: number; rx: nu
       ctx.beginPath();
       ctx.arc(lx - 3, ly - 3, 4.5, 0, TAU);
       ctx.fill();
+    }
+  }
+}
+
+/** 광장 바닥: 동그랗게 둘러 놓은 납작한 돌 */
+function plazaStones(ctx: CanvasRenderingContext2D) {
+  for (const [r, n] of [[58, 12], [92, 18], [126, 24]] as const) {
+    for (let k = 0; k < n; k++) {
+      const a = ((k + (r % 2) * 0.5) / n) * TAU;
+      ctx.save();
+      ctx.translate(PLAZA.x + Math.cos(a) * r, PLAZA.y + Math.sin(a) * r);
+      ctx.rotate(a);
+      ctx.fillStyle = k % 3 ? "rgba(255,255,255,0.32)" : "rgba(214,190,140,0.45)";
+      ctx.beginPath();
+      ctx.roundRect(-7, -9, 14, 18, 5);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+
+/** 텃밭: 흙 두둑 + 새싹 + 열매 */
+function garden(ctx: CanvasRenderingContext2D, g: { x: number; y: number; w: number; h: number; crop: string }) {
+  ctx.fillStyle = "#b98a5a";
+  ctx.beginPath();
+  ctx.roundRect(g.x, g.y, g.w, g.h, 8);
+  ctx.fill();
+  ctx.strokeStyle = "#9b6f43";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let y = g.y + 12; y < g.y + g.h - 4; y += 14) {
+    ctx.moveTo(g.x + 6, y);
+    ctx.lineTo(g.x + g.w - 6, y);
+  }
+  ctx.stroke();
+  for (let y = g.y + 8; y < g.y + g.h - 4; y += 14) {
+    for (let x = g.x + 10, k = 0; x < g.x + g.w - 6; x += 15, k++) {
+      ctx.fillStyle = "#6fbf4f";
+      ctx.beginPath();
+      ctx.ellipse(x - 2, y, 3.2, 2, -0.6, 0, TAU);
+      ctx.ellipse(x + 2, y, 3.2, 2, 0.6, 0, TAU);
+      ctx.fill();
+      if ((k + Math.round(y)) % 3 === 0) {
+        ctx.fillStyle = g.crop;
+        ctx.beginPath();
+        ctx.arc(x, y + 3, 2.8, 0, TAU);
+        ctx.fill();
+      }
     }
   }
 }

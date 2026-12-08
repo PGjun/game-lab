@@ -68,17 +68,18 @@ export const sizeRatio = (sp: number, size: number) => {
   return (size - s.min) / Math.max(1, s.max - s.min);
 };
 
-/** 새 물고기 크기: 작은 게 흔하다 */
-export function rollSize(sp: number): number {
+/** 새 물고기 크기: 작은 게 흔하다. rnd: 정해진 씨앗의 난수 (서버와 같은 값이 나오게 sqrt 만 쓴다) */
+export function rollSize(sp: number, rnd: () => number): number {
   const s = SPECIES[sp];
-  return Math.round(s.min + (s.max - s.min) * Math.pow(Math.random(), 1.6));
+  const r = rnd();
+  return Math.round(s.min + (s.max - s.min) * r * Math.sqrt(r));
 }
 
 /** 지금 이 곳·시간에 나오는 물고기 하나 고르기 */
-export function rollSpecies(zone: Zone, part: DayPart): number {
+export function rollSpecies(zone: Zone, part: DayPart, rnd: () => number): number {
   const pool = SPECIES.map((s, i) => ({ s, i })).filter(({ s }) => s.zone === zone && (!s.when || s.when.includes(part)));
   const total = pool.reduce((a, { s }) => a + RARITY[s.rarity].weight, 0);
-  let r = Math.random() * total;
+  let r = rnd() * total;
   for (const { s, i } of pool) {
     r -= RARITY[s.rarity].weight;
     if (r <= 0) return i;

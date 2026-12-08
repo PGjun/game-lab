@@ -1,52 +1,56 @@
 import { Fx, PETALS } from "@party/art";
 import { startLoop } from "@party/core";
-import { applyTexts, getLang, onLangChange, type GameContext } from "@party/ui";
+import { applyTexts, onLangChange, type GameContext } from "@party/ui";
+import { bugByKey, dayTime } from "./ambient";
 import { createBag } from "./bag";
-import { bugNear } from "./bugsim";
 import { createCamera } from "./camera";
 import { bragCard, catchCard } from "./cards";
 import { itemColor, itemName } from "./catalog";
 import { createCrowd } from "./crowd";
 import { record } from "./dex";
 import { createDex } from "./dexui";
+import { freshSave, ROD_RANGE, type Save } from "./economy";
 import { createEmotePicker } from "./emote";
 import { createFisher } from "./fisher";
 import { createHud, type ActKind } from "./hud";
 import { createInput } from "./input";
+import { createLife } from "./life";
 import { createPanels } from "./panels";
 import { draw, type Bubble, type Held } from "./render";
-import { loadSave, writeSave } from "./save";
-import { ROD_RANGE } from "./shop";
+import { dropOldSave, takeOldSave } from "./save";
 import { createShop } from "./shopui";
-import { newPlayer } from "./sim";
 import { t } from "./texts";
 import {
   CAST_THROW, MAX_PLAYERS, SEND_HZ, SWING_TIME, WALK_SPEED,
-  type Catch, type GameEvent, type NetMsg, type Player, type State, type Vec, type WorldIn, type WorldOut,
+  type Bug, type Catch, type NetMsg, type Player, type Shadow, type Vec, type WorldIn, type WorldOut,
 } from "./types";
 import { buildView } from "./view";
-import { castTarget, nearShop, walk } from "./world";
+import { castTarget, nearShop, SPAWN, walk } from "./world";
 
 const BUBBLE_TIME = 2.6;
 const BRAG_GAP = 4;
 
 /**
- * 끝 없는 느긋한 낚시 · 곤충 잡기 (최대 8명, 중간에 들어오고 나갈 수 있다).
- * 방 서버(village.ts): 하루 시각, 물고기 그림자·곤충 움직임, 물었나·잡았나를 정하고 내 근처 것만 보내 준다.
- * 각자: 내 캐릭터·찌·입질·원 맞추기·가방·돈은 내 화면(이 기기)에서. 결과만 서버에 보낸다.
- * 자랑·하트·감정 표현은 사람끼리 바로 주고받는다.
+ * 마을 (최대 8명, 중간에 들어오고 나갈 수 있다).
+ * 물고기·곤충·하루 시각은 각 기기가 마을 씨앗과 시계로 똑같이 계산한다 (ambient.ts, life.ts).
+ * 방 서버(village.ts)는 위치를 넘겨 주고, "잡았다"를 확인해 가방에 넣고, 돈·상점을 셈한다 (저장도 서버).
+ * 내 캐릭터·찌·입질·원 맞추기는 내 화면에서. 자랑·하트·감정 표현은 사람끼리 바로 주고받는다.
  */
 export function startFish(gc: GameContext): () => void {
   const v = buildView(gc.root);
   const ctx = v.canvas.getContext("2d")!;
   const fx = new Fx();
   const me = gc.me;
-  const save = loadSave();
   const toWorld = (m: WorldIn) => gc.world.send(m);
 
-  /** 서버가 보내 준 마을 (첫 소식 전에는 빈 마을) */
-  let state: State = { time: 0, fish: [], bugs: [], players: Array(MAX_PLAYERS).fill(null), nextId: 0 };
-  const myPos: Vec = newPlayer(me);
+  /** 서버가 보내 준 내 저장 (첫 소식 전에는 빈 것) */
+  const save: Save = freshSave();
+  let ready = false;
+  /** 예전 기기 저장을 옮기는 중 (서버 답이 오면 지운다) */
+  let importing = false;
+  const life = createLife();
+  const players: (Player | null)[] = Array(MAX_PLAYERS).fill(null);
+  const myPos: Vec = { ...SPAWN[me] };
   const crowd = createCrowd();
   let lastDir: Vec = { x: 0, y: 1 };
   let aim: Vec | null = null;
@@ -60,6 +64,7 @@ export function startFish(gc: GameContext): () => void {
   let netWait = 0;
   let thanksT = 0;
   let time = 0;
+  let seen: { fish: Shadow[]; bugs: Bug[] } = { fish: [], bugs: [] };
   const camera = createCamera(myPos);
 
   const posOf = (seat: number) => crowd.pos(seat) ?? myPos;
@@ -71,22 +76,15 @@ export function startFish(gc: GameContext): () => void {
 
   const hud = createHud(v);
   const panels = createPanels([v.bagPanel, v.shopPanel, v.dexPanel]);
-  const refreshAll = () => hud.update(state.time, save);
-
-  /** 가방에 넣기 + 카드 (처음·최고 기록) */
-  const gain = (c: Catch) => {
-    save.bag.push(c);
-    writeSave(save);
-    const { isNew, isBest } = record(c);
-    catchCard(v.toasts, c, isNew, isBest);
-  };
 
   const fisher = createFisher({
     save,
     fx,
-    gain,
-    caught: (id) => toWorld({ k: "catch", id }),
-    lost: (id) => toWorld({ k: "lost", id }),
+    caught: (key) => {
+      life.caught(key);
+      toWorld({ k: "catch", key });
+    },
+    lost: (key) => life.lost(key, life.clock()),
     say: (text, color) => fx.float(myPos.x, myPos.y - 40, text, color),
   });
 
@@ -98,9 +96,11 @@ export function startFish(gc: GameContext): () => void {
     bubble(me, label(c, "!"), itemColor(c), 4);
     myHeld = { ...c, from: { ...myPos }, k: 1, t: 2.5 };
   };
-  const bag = createBag(v, save, panels, { brag, change: refreshAll });
+  const bag = createBag(v, save, panels, { brag, release: (i) => toWorld({ k: "release", i }) });
   const shop = createShop(v, save, me, panels, {
-    change: refreshAll,
+    sell: (picks) => toWorld({ k: "sell", picks }),
+    buy: (g) => toWorld({ k: "buy", g }),
+    wear: (hat) => toWorld({ k: "wear", hat }),
     thanks: () => (thanksT = 1.6),
   });
   const dex = createDex(v, panels);
@@ -109,20 +109,28 @@ export function startFish(gc: GameContext): () => void {
     gc.send({ k: "emote", e } satisfies NetMsg);
   });
 
+  /** 서버가 준 저장으로 바꾸고 화면을 다시 */
+  const setSave = (s: Save) => {
+    Object.assign(save, s);
+    hud.update(dayTime(life.clock()), save);
+    bag.refresh();
+    shop.refresh();
+  };
+
   /** 잠자리채: 가장 가까운 곤충 쪽으로 휘두른다 (잡혔는지는 서버가) */
   const swing = () => {
-    const b = bugNear(state, myPos);
+    const b = life.bugNear(seen.bugs, myPos);
     if (!b) return;
     const d = Math.hypot(b.x - myPos.x, b.y - myPos.y) || 1;
     const dir = { x: (b.x - myPos.x) / d, y: (b.y - myPos.y) / d };
     lastDir = dir;
     netWait = SWING_TIME;
     crowd.swing(me, dir);
-    toWorld({ k: "net", id: b.id, dx: dir.x, dy: dir.y });
+    toWorld({ k: "net", key: b.key });
   };
 
   const act = () => {
-    if (panels.current()) return;
+    if (panels.current() || !ready) return;
     if (kind === "net") return swing();
     if (fisher.press(myPos, aim)) return;
     if (kind === "shop") shop.open();
@@ -148,23 +156,62 @@ export function startFish(gc: GameContext): () => void {
   texts();
   const offLang = onLangChange(texts);
 
-  function onEvent(e: GameEvent) {
-    if (e.e === "bite") {
-      if (e.who === me) fisher.bite({ id: e.id, sp: e.sp, size: e.size });
-    } else if (e.e === "caught" || e.e === "bugged") {
-      const c: Catch = e.e === "bugged" ? { sp: e.sp, size: e.size, bug: true } : { sp: e.sp, size: e.size };
-      bubble(e.who, label(c), itemColor(c));
-      const p = posOf(e.who);
-      fx.burst(p.x, p.y - 30, [...PETALS, itemColor(c)], 14);
-      if (e.e === "bugged" && e.who === me) {
-        if (save.bag.length < save.bagMax) gain(c);
-        myHeld = { ...c, from: { ...p }, k: 1, t: 1.8 };
-      } else if (e.who !== me) {
-        const from = (e.e === "caught" && state.players[e.who]?.bob) || p;
-        crowd.hold(e.who, { ...c, from: { ...from }, k: e.e === "caught" ? 0 : 1, t: 2 });
+  /** 누가 잡음: 머리 위 말풍선·꽃잎, 나면 카드와 도감 */
+  function caughtBy(who: number, c: Catch, from: Vec | null) {
+    bubble(who, label(c), itemColor(c));
+    const p = posOf(who);
+    fx.burst(p.x, p.y - 30, [...PETALS, itemColor(c)], 14);
+    if (who === me) {
+      const { isNew, isBest } = record(c);
+      catchCard(v.toasts, c, isNew, isBest);
+      if (c.bug) myHeld = { ...c, from: { ...p }, k: 1, t: 1.8 };
+    } else crowd.hold(who, { ...c, from: { ...(from ?? p) }, k: from ? 0 : 1, t: 2 });
+  }
+
+  function onWorld(m: WorldOut) {
+    if (m.k === "hello") {
+      life.sync(m);
+      players.fill(null);
+      for (const o of m.players) players[o.s] = o.p;
+      ready = true;
+      lastSent = "";
+      setSave(m.save);
+      const old = m.fresh ? takeOldSave() : null;
+      if (old) {
+        importing = true;
+        toWorld({ k: "import", save: old });
       }
-    } else if (e.e === "swing") {
-      if (e.who !== me) crowd.swing(e.who, { x: e.dx, y: e.dy });
+    } else if (m.k === "rejoin") toWorld({ k: "join" });
+    else if (m.k === "me") players[m.s] = m.p;
+    else if (m.k === "out") players[m.s] = null;
+    else if (m.k === "pos") {
+      myPos.x = m.p.x;
+      myPos.y = m.p.y;
+    } else if (m.k === "save") {
+      if (importing) {
+        importing = false;
+        dropOldSave();
+      }
+      setSave(m.save);
+    } else if (m.k === "caught") {
+      life.caught(m.key);
+      caughtBy(m.who, { sp: m.sp, size: m.size }, players[m.who]?.bob ?? null);
+    } else if (m.k === "bugged") {
+      life.caught(m.key);
+      if (m.who !== me) {
+        // 잡은 사람이 그 곤충 쪽으로 휘두른 모습
+        const b = bugByKey(life.seedOf(), m.key, life.clock());
+        const p = posOf(m.who);
+        if (b) {
+          const d = Math.hypot(b.x - p.x, b.y - p.y) || 1;
+          crowd.swing(m.who, { x: (b.x - p.x) / d, y: (b.y - p.y) / d });
+        }
+      }
+      caughtBy(m.who, { sp: m.sp, size: m.size, bug: true }, null);
+    } else if (m.k === "no") {
+      const b = m.key ? seen.bugs.find((x) => x.key === m.key) : null;
+      if (b) life.flee(b, myPos, life.clock());
+      fx.float(myPos.x, myPos.y - 40, m.why === "full" ? t().act_full : t().fled, "#ffd1e3");
     }
   }
 
@@ -184,11 +231,7 @@ export function startFish(gc: GameContext): () => void {
     }
     if (m.k === "emote") crowd.emote(from, m.e);
   });
-  gc.world.onMessage((data) => {
-    const w = data as WorldOut;
-    state = w.s;
-    w.ev.forEach(onEvent);
-  });
+  gc.world.onMessage((data) => onWorld(data as WorldOut));
   toWorld({ k: "join" });
 
   const stopLoop = startLoop((dt) => {
@@ -212,19 +255,27 @@ export function startFish(gc: GameContext): () => void {
     if (fisher.canWalk(moving)) walk(myPos, dir, WALK_SPEED, dt);
     fisher.update(dt);
 
+    // 마을: 같이 보는 물고기·곤충 + 내 화면에서만 생기는 일 (내 찌를 문 물고기)
+    const clock = life.clock();
+    const bob = fisher.bob();
+    const f = life.frame(clock, dt, me, players, myPos, bob, fisher.waiting(), save.bait > 0);
+    seen = f;
+    if (f.bite) fisher.bite(f.bite);
+
     // 행동 버튼: 곤충이 곁에 있으면 잡기, 물가면 던지기 (보는 쪽 물)
     const shopNear = nearShop(myPos);
-    const free = !fisher.busy() && !shopNear;
+    const free = ready && !fisher.busy() && !shopNear;
     aim = free ? castTarget(myPos, lastDir, CAST_THROW + ROD_RANGE * save.rod) : null;
-    kind = netWait > 0 ? "busy" : fisher.act(aim, shopNear, free && !!bugNear(state, myPos));
+    kind = netWait > 0 || !ready ? "busy" : fisher.act(aim, shopNear, free && !!life.bugNear(f.bugs, myPos));
     hud.setAct(kind);
 
-    const mine: Player = { x: myPos.x, y: myPos.y, bob: fisher.bob(), hat: save.hat, bait: save.bait > 0 };
+    // 내 캐릭터: 바뀌었을 때만, 초당 SEND_HZ 번까지
+    const mine: Player = { x: Math.round(myPos.x), y: Math.round(myPos.y), bob, hat: save.hat, fk: life.target() };
     sendIn -= dt;
-    if (sendIn <= 0) {
-      sendIn = 1 / SEND_HZ;
+    if (ready && sendIn <= 0) {
       const key = JSON.stringify(mine);
       if (key !== lastSent) {
+        sendIn = 1 / SEND_HZ;
         lastSent = key;
         toWorld({ k: "me", p: mine });
       }
@@ -234,16 +285,18 @@ export function startFish(gc: GameContext): () => void {
       myHeld.k += dt / 0.45;
       if ((myHeld.t -= dt) <= 0) myHeld = null;
     }
-    const chars = crowd.update(state.players, me, mine, fisher.shownBob(), fisher.held() ?? myHeld, dt);
+    const chars = crowd.update(players, me, mine, fisher.shownBob(), fisher.held() ?? myHeld, dt);
     for (const b of bubbles) b.t -= dt;
     bubbles = bubbles.filter((b) => b.t > 0);
 
     fx.update(dt);
-    const bob = fisher.bob();
     const focus = bob ? { x: (myPos.x * 2 + bob.x) / 3, y: (myPos.y * 2 + bob.y) / 3 } : myPos;
     const cam = camera(v.canvas, focus, dt);
+    const day = dayTime(clock);
     draw(ctx, {
-      s: state,
+      time: day,
+      fish: f.fish,
+      bugs: f.bugs,
       cam,
       chars,
       me,
@@ -255,7 +308,7 @@ export function startFish(gc: GameContext): () => void {
       greet: thanksT > 0 ? t().thanks : shopNear ? t().welcome : null,
       ring: fisher.ring(),
     });
-    hud.update(state.time, save);
+    hud.update(day, save);
   });
 
   return () => {

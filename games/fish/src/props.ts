@@ -1,7 +1,7 @@
 import { BLOB_R } from "@party/art";
 import { drawFish } from "./fishart";
 import type { Vec } from "./types";
-import { SHOP } from "./world";
+import { SHOP, type Tree } from "./world";
 
 const TAU = Math.PI * 2;
 
@@ -11,24 +11,65 @@ function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) 
   ctx.fill();
 }
 
-/** 동그란 나무 (뒤에 있으면 캐릭터를 가린다: y 로 줄 세워 그림) */
-export function drawTree(ctx: CanvasRenderingContext2D, tr: Vec, t: number): void {
+/** 나무 잎 색: 열매나무 · 소나무 · 벚꽃 · 단풍 (어두운 쪽 → 밝은 쪽) */
+const LEAVES = [
+  ["#5fae45", "#6fbf4f", "#8fd06a"],
+  ["#3f8a4f", "#4f9e5c", "#6fbb72"],
+  ["#f0a3c0", "#ffc0d8", "#ffe0ec"],
+  ["#e0804a", "#f29e5c", "#ffc27f"],
+];
+
+/** 나무 하나 (뒤에 있으면 캐릭터를 가린다: y 로 줄 세워 그림). kind 마다 모양·색이 다르다 */
+export function drawTree(ctx: CanvasRenderingContext2D, tr: Tree, t: number): void {
   const sway = Math.sin(t * 0.9 + tr.x * 0.01) * 1.5;
+  const [c0, c1, c2] = LEAVES[tr.kind] ?? LEAVES[0];
+  ctx.save();
+  ctx.translate(tr.x, tr.y);
+  ctx.scale(tr.s, tr.s);
   ctx.fillStyle = "rgba(70,50,20,0.22)";
   ctx.beginPath();
-  ctx.ellipse(tr.x + 4, tr.y + 28, 30, 10, 0, 0, TAU);
+  ctx.ellipse(4, 28, 30, 10, 0, 0, TAU);
   ctx.fill();
   ctx.fillStyle = "#8f5f35";
-  ctx.fillRect(tr.x - 6, tr.y + 4, 12, 24);
-  ctx.fillStyle = "#5fae45";
-  circle(ctx, tr.x + sway, tr.y - 10, 32);
-  ctx.fillStyle = "#6fbf4f";
-  circle(ctx, tr.x + sway - 4, tr.y - 14, 27);
-  ctx.fillStyle = "#8fd06a";
-  circle(ctx, tr.x + sway - 11, tr.y - 22, 13);
-  // 열매
-  ctx.fillStyle = "#ff9a8a";
-  for (const [dx, dy] of [[12, -2], [-14, 2], [4, -30]]) circle(ctx, tr.x + sway + dx, tr.y - 10 + dy, 3.6);
+  ctx.fillRect(-6, 4, 12, 24);
+  if (tr.kind === 1) {
+    // 소나무: 세 층 뾰족
+    for (const [w, y, c] of [[34, 0, c0], [28, -18, c1], [20, -34, c2]] as const) {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.moveTo(sway * (1 - y / 40) - w, y + 12);
+      ctx.quadraticCurveTo(sway, y + 20, sway * (1 - y / 40) + w, y + 12);
+      ctx.lineTo(sway * 1.4, y - 24);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else {
+    ctx.fillStyle = c0;
+    circle(ctx, sway, -10, 32);
+    ctx.fillStyle = c1;
+    circle(ctx, sway - 4, -14, 27);
+    ctx.fillStyle = c2;
+    circle(ctx, sway - 11, -22, 13);
+    if (tr.kind === 0) {
+      // 열매
+      ctx.fillStyle = "#ff9a8a";
+      for (const [dx, dy] of [[12, -2], [-14, 2], [4, -30]]) circle(ctx, sway + dx, -10 + dy, 3.6);
+    } else if (tr.kind === 2) {
+      // 벚꽃: 하얀 꽃송이 + 살랑 떨어지는 꽃잎
+      ctx.fillStyle = "#ffffff";
+      for (const [dx, dy] of [[14, -4], [-16, 0], [2, -30], [-6, 8], [18, -20]]) circle(ctx, sway + dx, -10 + dy, 2.6);
+      ctx.fillStyle = "#ffc0d8";
+      for (let k = 0; k < 2; k++) {
+        const ph = (t * 0.35 + k * 0.5 + tr.x * 0.001) % 1;
+        ctx.globalAlpha = 1 - ph;
+        ctx.beginPath();
+        ctx.ellipse(Math.sin(ph * 6 + k) * 18 + (k ? 10 : -12), -4 + ph * 34, 3, 2, ph * 4, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.restore();
 }
 
 /** 고양이 상점: 줄무늬 차양, 판대, 진열 물고기, 고양이 주인 */

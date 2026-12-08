@@ -1,7 +1,7 @@
 import { RARITY, SPECIES, sizeRatio } from "./fishes";
 
-/** 물고기 한 마리 (물었을 때 방장이 알려 줌) */
-export type Hooked = { id: number; sp: number; size: number };
+/** 내 찌를 문 물고기 (이름표, 종류, 크기) */
+export type Hooked = { key: string; sp: number; size: number };
 
 /** 원 맞추기 하나 */
 export type Ring = {

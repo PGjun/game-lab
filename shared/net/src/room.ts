@@ -1,3 +1,4 @@
+import { identityQuery } from "./identity";
 import { DEV_PORT, type ClientMsg, type ServerMsg } from "./protocol";
 
 export type RoomErrorReason = "no-room" | "full" | "connect";
@@ -23,8 +24,8 @@ export class Room {
   onPeerJoin: (seat: number) => void = () => {};
   /** wasHost: 나간 사람이 방장이었나 (그러면 host 가 바뀌었다) */
   onPeerLeave: (seat: number, wasHost: boolean) => void = () => {};
-  /** 서버 연결이 끊김 (close() 로 직접 닫은 건 제외) */
-  onDisconnect: () => void = () => {};
+  /** 서버 연결이 끊김 (close() 로 직접 닫은 건 제외). elsewhere: 같은 사람이 다른 곳(새 탭)에서 들어옴 */
+  onDisconnect: (elsewhere: boolean) => void = () => {};
   /** 나 말고 방에 있는 자리들 */
   readonly peers: Set<number>;
   private closed = false;
@@ -51,8 +52,8 @@ export class Room {
         this.onPeerLeave(msg.seat, wasHost);
       }
     });
-    ws.addEventListener("close", () => {
-      if (!this.closed) this.onDisconnect();
+    ws.addEventListener("close", (e) => {
+      if (!this.closed) this.onDisconnect(e.code === 4002);
     });
   }
 
@@ -60,8 +61,8 @@ export class Room {
     return this.seat === this.host;
   }
 
-  /** to 가 있으면 그 자리에만, 없으면 모두에게 */
-  send(data: unknown, to?: number): void {
+  /** to 가 있으면 그 자리(들)에만, 없으면 모두에게 */
+  send(data: unknown, to?: number | number[]): void {
     if (this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify({ t: "relay", data, to } satisfies ClientMsg));
     }
@@ -79,7 +80,7 @@ export class Room {
 }
 
 export async function createRoom(url = defaultServerUrl()): Promise<Room> {
-  const ws = await connect(url);
+  const ws = await connect(`${url}?${identityQuery()}`);
   const msg = await firstMessage(ws);
   if (msg.t !== "created") {
     ws.close();
@@ -89,7 +90,7 @@ export async function createRoom(url = defaultServerUrl()): Promise<Room> {
 }
 
 export async function joinRoom(code: string, url = defaultServerUrl()): Promise<Room> {
-  const ws = await connect(`${url}?join=${encodeURIComponent(code)}`);
+  const ws = await connect(`${url}?join=${encodeURIComponent(code)}&${identityQuery()}`);
   const msg = await firstMessage(ws);
   if (msg.t !== "joined") {
     ws.close();

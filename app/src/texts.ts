@@ -17,6 +17,7 @@ const ko = {
   err_full: "꽉 찬 방이에요",
   err_connect: "연결 실패",
   disconnected: "연결이 끊겼어요",
+  elsewhere: "다른 곳에서 들어왔어요",
 };
 
 export type TextKey = keyof typeof ko;
@@ -39,6 +40,7 @@ const ja: Texts = {
   err_full: "満員です",
   err_connect: "接続できません",
   disconnected: "接続が切れました",
+  elsewhere: "ほかの場所で入りました",
 };
 
 export const t = makeTexts<Texts>({ ko, ja });

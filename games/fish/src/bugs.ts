@@ -51,17 +51,19 @@ export const bugRatio = (sp: number, size: number) => {
   return (size - b.min) / Math.max(1, b.max - b.min);
 };
 
-export function rollBugSize(sp: number): number {
+/** 곤충 크기 (작은 게 흔하다). rnd: 정해진 씨앗의 난수 */
+export function rollBugSize(sp: number, rnd: () => number): number {
   const b = BUGS[sp];
-  return Math.round(b.min + (b.max - b.min) * Math.pow(Math.random(), 1.4));
+  const r = rnd();
+  return Math.round(b.min + (b.max - b.min) * r * Math.sqrt(r));
 }
 
 /** 이 곳·시간에 나오는 곤충 하나 (없으면 -1) */
-export function rollBug(home: Habitat, part: DayPart): number {
+export function rollBug(home: Habitat, part: DayPart, rnd: () => number): number {
   const pool = BUGS.map((b, i) => ({ b, i })).filter(({ b }) => b.home === home && b.when.includes(part));
   if (!pool.length) return -1;
   const total = pool.reduce((a, { b }) => a + RARITY[b.rarity].weight, 0);
-  let r = Math.random() * total;
+  let r = rnd() * total;
   for (const { b, i } of pool) {
     r -= RARITY[b.rarity].weight;
     if (r <= 0) return i;

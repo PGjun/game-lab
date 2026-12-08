@@ -14,7 +14,7 @@ export type GameContext = {
   onMessage(fn: (data: unknown, from: number) => void): void;
   /** 나 말고 방에 있는 자리들 (게임 중에 들어오고 나갈 수 있다) */
   peers(): number[];
-  /** 방 서버가 돌리는 마을과 주고받기 (onServer 게임만 쓴다) */
+  /** 방 서버의 마을(심판·저장)과 주고받기 (onServer 게임만 쓴다) */
   world: { send(data: unknown): void; onMessage(fn: (data: unknown) => void): void };
 };
 
@@ -29,7 +29,7 @@ export type GameModule = {
   /** 인원: 이 사이일 때만 시작 (기본 2~2). 최대가 2 넘으면 게임 중에 들어올 수 있다 */
   minPlayers?: number;
   maxPlayers?: number;
-  /** 진행을 방 서버가 맡는다: 방장이 나가도 계속된다 (아니면 방장이 나가면 목록으로) */
+  /** 방 서버의 마을을 쓴다: 방장이 나가도 계속된다 (아니면 방장이 나가면 목록으로) */
   onServer?: boolean;
   /** 도움말 창 안을 채운다 (지금 언어로) */
   help(el: HTMLElement): void;

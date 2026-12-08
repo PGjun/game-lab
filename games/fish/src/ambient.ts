@@ -1,0 +1,247 @@
+import { BUGS, rollBug, rollBugSize, type BugKind, type Habitat } from "./bugs";
+import { rollSize, rollSpecies, type DayPart, type Zone } from "./fishes";
+import { DAY_LEN, FISH_COUNT, PART_TIME, type Bug, type Shadow, type Vec } from "./types";
+import { bugSpot, randomIn, seeded } from "./world";
+
+/**
+ * 마을에 사는 물고기·곤충: 마을 씨앗(seed)과 마을 시계(t, 초)만으로 정해진다.
+ * 모든 기기와 서버가 같은 셈을 해서 같은 장면을 본다 → 서버는 매 순간 계산해서 보낼 필요가 없다.
+ * 자리(slot)마다 한 마리가 살다가 (한 생 = cycle) 사라지고 새로 나온다. 이름표(key)는 자리·생 번호.
+ * 기기마다 결과가 같도록 + − × ÷ 와 sqrt 만 쓴다 (sin·cos·pow 는 기기마다 끝자리가 다를 수 있다).
+ */
+
+/** 하루 시각 (0 ~ DAY_LEN) ← 마을 시계 */
+export const dayTime = (t: number) => (((t + PART_TIME * 0.15) % DAY_LEN) + DAY_LEN) % DAY_LEN;
+export const dayPart = (time: number): DayPart => (Math.floor(time / PART_TIME) % 4) as DayPart;
+
+/** 숫자 여럿 → 섞인 32비트 수 */
+function mix(...ns: number[]): number {
+  let h = 0x811c9dc5;
+  for (const n of ns) {
+    h = Math.imul(h ^ (n | 0), 0x01000193);
+    h ^= h >>> 13;
+    h = Math.imul(h, 0x5bd1e995);
+    h ^= h >>> 15;
+  }
+  return h >>> 0;
+}
+const unit = (...ns: number[]) => mix(...ns) / 4294967296;
+const dist = (a: Vec, b: Vec) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+
+/** 오래된 생은 버리는 작은 기억 (같은 생을 매 프레임 다시 만들지 않게) */
+function memo<T>(make: (key: string) => T) {
+  const m = new Map<string, T>();
+  return (key: string) => {
+    let v = m.get(key);
+    if (v === undefined) {
+      if (m.size > 600) m.clear();
+      m.set(key, (v = make(key)));
+    }
+    return v;
+  };
+}
+
+// ---------- 물고기 ----------
+export const ZONES: Zone[] = ["river", "pond", "sea", "deep"];
+/** 한 생 길이 (초), 사라져 있는 틈, 스르륵 나타나고 사라지는 시간, 한 구간 헤엄 시간 */
+const FISH_LIFE: [number, number] = [45, 80];
+const FISH_GAP = 4;
+const FADE = 1.5;
+const LEG = 9;
+/** 한 구간에 이보다 멀면 다시 뽑는다 (너무 빨리 헤엄치지 않게) */
+const LEG_MAX = 240;
+
+const fishSlot = (seed: number, zi: number, k: number) => {
+  const L = FISH_LIFE[0] + unit(seed, 1, zi, k) * (FISH_LIFE[1] - FISH_LIFE[0]);
+  return { L, off: unit(seed, 2, zi, k) * L };
+};
+
+type FishLife = { sp: number; size: number; pts: Vec[] };
+
+function makeFishLife(seed: number, zi: number, k: number, c: number): FishLife {
+  const { L, off } = fishSlot(seed, zi, k);
+  const zone = ZONES[zi];
+  const rnd = seeded(mix(seed, 3, zi, k, c));
+  const sp = rollSpecies(zone, dayPart(dayTime(c * L - off)), rnd);
+  const size = rollSize(sp, rnd);
+  const pts = [randomIn(zone, undefined, rnd)];
+  const n = Math.ceil((L - FISH_GAP) / LEG) + 1;
+  for (let i = 0; i < n; i++) {
+    const from = pts[pts.length - 1];
+    let next = randomIn(zone, from, rnd);
+    for (let tries = 0; tries < 8 && dist(next, from) > LEG_MAX; tries++) next = randomIn(zone, from, rnd);
+    // 그래도 멀면 그쪽으로 LEG_MAX 만큼만 (연못·바다는 볼록해서 사이도 물이다. 강은 굽어서 그대로 둔다)
+    const d = dist(next, from);
+    if (d > LEG_MAX && zone !== "river") next = { x: from.x + ((next.x - from.x) * LEG_MAX) / d, y: from.y + ((next.y - from.y) * LEG_MAX) / d };
+    pts.push(next);
+  }
+  return { sp, size, pts };
+}
+
+const fishLives = new Map<number, (key: string) => FishLife>();
+function fishLife(seed: number, zi: number, k: number, c: number): FishLife {
+  let get = fishLives.get(seed);
+  if (!get) {
+    if (fishLives.size > 4) fishLives.clear();
+    fishLives.set(seed, (get = memo((key) => {
+      const [, a, b, d] = key.split(":").map(Number);
+      return makeFishLife(seed, a, b, d);
+    })));
+  }
+  return get(`f:${zi}:${k}:${c}`);
+}
+
+/** 멈칫했다가 스르륵 (구간 처음·끝에 잠깐 쉰다) */
+function ease(f: number): number {
+  const u = Math.max(0, Math.min(1, (f - 0.15) / 0.7));
+  return u * u * (3 - 2 * u);
+}
+
+/** 자리 하나의 지금 물고기 (사라져 있는 틈이면 null) */
+function fishAt(seed: number, zi: number, k: number, t: number): Shadow | null {
+  const { L, off } = fishSlot(seed, zi, k);
+  const c = Math.floor((t + off) / L);
+  const u = t + off - c * L;
+  if (u > L - FISH_GAP) return null;
+  const life = fishLife(seed, zi, k, c);
+  const seg = Math.min(life.pts.length - 2, Math.floor(u / LEG));
+  const e = ease((u - seg * LEG) / LEG);
+  const a = life.pts[seg];
+  const b = life.pts[seg + 1];
+  return {
+    key: `f:${zi}:${k}:${c}`,
+    n: k * 7 + zi,
+    sp: life.sp,
+    size: life.size,
+    zone: ZONES[zi],
+    x: a.x + (b.x - a.x) * e,
+    y: a.y + (b.y - a.y) * e,
+    tx: b.x,
+    ty: b.y,
+    alpha: Math.min(1, u / FADE, (L - FISH_GAP - u) / FADE),
+    left: L - FISH_GAP - u,
+  };
+}
+
+/** 지금 마을의 모든 물고기 */
+export function fishesAt(seed: number, t: number): Shadow[] {
+  const out: Shadow[] = [];
+  ZONES.forEach((z, zi) => {
+    for (let k = 0; k < FISH_COUNT[z]; k++) {
+      const f = fishAt(seed, zi, k, t);
+      if (f) out.push(f);
+    }
+  });
+  return out;
+}
+
+/** 이름표의 물고기가 지금 살아 있으면 그 모습 (생이 끝났거나 이상한 이름표면 null) */
+export function fishByKey(seed: number, key: string, t: number): Shadow | null {
+  const m = /^f:(\d):(\d{1,2}):(-?\d{1,9})$/.exec(key);
+  if (!m) return null;
+  const [zi, k] = [Number(m[1]), Number(m[2])];
+  if (zi >= ZONES.length || k >= FISH_COUNT[ZONES[zi]]) return null;
+  const f = fishAt(seed, zi, k, t);
+  return f && f.key === key ? f : null;
+}
+
+// ---------- 곤충 ----------
+const HOMES: Habitat[] = ["field", "water", "light"];
+/** 하루 때(아침·낮·저녁·밤)마다 사는 곳별 곤충 수 */
+const BUG_COUNT: Record<Habitat, number[]> = { field: [11, 13, 7, 0], water: [7, 9, 11, 9], light: [0, 0, 0, 9] };
+const BUG_LIFE: [number, number] = [40, 80];
+/** 날아가는 빠르기 */
+const SPEED: Record<BugKind, number> = { butterfly: 34, dragonfly: 150, firefly: 14, moth: 28 };
+
+const bugSlot = (seed: number, hi: number, k: number) => {
+  const L = BUG_LIFE[0] + unit(seed, 4, hi, k) * (BUG_LIFE[1] - BUG_LIFE[0]);
+  return { L, off: unit(seed, 6, hi, k) * L };
+};
+
+/** 한 구간: t0 부터 a → b 로 날아가 t1 에 닿고, t2 까지 앉아 쉰다 */
+type Leg = { t0: number; t1: number; t2: number; a: Vec; b: Vec };
+type BugLife = { sp: number; size: number; legs: Leg[] } | null;
+
+function makeBugLife(seed: number, hi: number, k: number, c: number): BugLife {
+  const { L, off } = bugSlot(seed, hi, k);
+  const home = HOMES[hi];
+  const part = dayPart(dayTime(c * L - off));
+  if (k >= BUG_COUNT[home][part]) return null;
+  const rnd = seeded(mix(seed, 7, hi, k, c));
+  const sp = rollBug(home, part, rnd);
+  if (sp < 0) return null;
+  const size = rollBugSize(sp, rnd);
+  const kind = BUGS[sp].kind;
+  const legs: Leg[] = [];
+  let a = bugSpot(home, undefined, rnd);
+  for (let time = 0; time < L; ) {
+    const b = bugSpot(home, a, rnd);
+    const t1 = time + dist(a, b) / SPEED[kind];
+    // 잠자리는 멈칫 쉬었다 휙, 나비·나방은 가끔 꽃에 앉는다
+    const rest = kind === "dragonfly" ? 1.2 + rnd() * 2.8 : kind === "firefly" ? 0 : rnd() < 0.3 ? 2 + rnd() * 3 : 0;
+    legs.push({ t0: time, t1, t2: t1 + rest, a, b });
+    a = b;
+    time = t1 + rest;
+  }
+  return { sp, size, legs };
+}
+
+const bugLives = new Map<number, (key: string) => BugLife>();
+function bugLife(seed: number, hi: number, k: number, c: number): BugLife {
+  let get = bugLives.get(seed);
+  if (!get) {
+    if (bugLives.size > 4) bugLives.clear();
+    bugLives.set(seed, (get = memo((key) => {
+      const [, a, b, d] = key.split(":").map(Number);
+      return makeBugLife(seed, a, b, d);
+    })));
+  }
+  return get(`b:${hi}:${k}:${c}`);
+}
+
+const MAX_BUGS = HOMES.map((h) => Math.max(...BUG_COUNT[h]));
+
+function bugAt(seed: number, hi: number, k: number, t: number): Bug | null {
+  const { L, off } = bugSlot(seed, hi, k);
+  const c = Math.floor((t + off) / L);
+  const u = t + off - c * L;
+  const life = bugLife(seed, hi, k, c);
+  if (!life) return null;
+  const leg = life.legs.find((g) => u < g.t2) ?? life.legs[life.legs.length - 1];
+  const f = leg.t1 > leg.t0 ? Math.min(1, (u - leg.t0) / (leg.t1 - leg.t0)) : 1;
+  return {
+    key: `b:${hi}:${k}:${c}`,
+    n: k * 5 + hi,
+    sp: life.sp,
+    size: life.size,
+    x: leg.a.x + (leg.b.x - leg.a.x) * f,
+    y: leg.a.y + (leg.b.y - leg.a.y) * f,
+    tx: leg.b.x,
+    ty: leg.b.y,
+    rest: u >= leg.t1 ? leg.t2 - u : 0,
+    age: u,
+    life: L - u,
+  };
+}
+
+/** 지금 마을의 모든 곤충 */
+export function bugsAt(seed: number, t: number): Bug[] {
+  const out: Bug[] = [];
+  HOMES.forEach((_, hi) => {
+    for (let k = 0; k < MAX_BUGS[hi]; k++) {
+      const b = bugAt(seed, hi, k, t);
+      if (b) out.push(b);
+    }
+  });
+  return out;
+}
+
+/** 이름표의 곤충이 지금 살아 있으면 그 모습 */
+export function bugByKey(seed: number, key: string, t: number): Bug | null {
+  const m = /^b:(\d):(\d{1,2}):(-?\d{1,9})$/.exec(key);
+  if (!m) return null;
+  const [hi, k] = [Number(m[1]), Number(m[2])];
+  if (hi >= HOMES.length || k >= MAX_BUGS[hi]) return null;
+  const b = bugAt(seed, hi, k, t);
+  return b && b.key === key ? b : null;
+}

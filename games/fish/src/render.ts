@@ -4,12 +4,14 @@ import type { Ring } from "./fishing";
 import { bugLen, drawBug, drawGlow } from "./bugart";
 import { BUGS } from "./bugs";
 import { drawEmote } from "./emote";
+import { drawHall, drawHouse, hallWindows, houseWindows } from "./houses";
+import { drawBench, drawCampfire, drawLantern, lanternLight } from "./plaza";
 import { drawHat, drawMeMark, drawShop, drawTree } from "./props";
 import { drawRing } from "./ring";
 import { drawBubble, drawHeld, drawLine, drawNet, drawShadow } from "./sprites";
 import { drawGround } from "./terrain";
-import { PART_TIME, type Bug, type Catch, type State, type Vec } from "./types";
-import { SHOP, TREES } from "./world";
+import { PART_TIME, type Bug, type Catch, type Shadow, type Vec } from "./types";
+import { BENCHES, CAMPFIRE, HALL, HOUSES, LANTERNS, SHOP, TREES } from "./world";
 
 /** 하루 빛: 아침(살구) · 낮 · 저녁(주황) · 밤(남색). 각 부분 끝 25% 동안 다음 빛으로 (밤 → 아침도) */
 const TINTS: [number, number, number, number][] = [
@@ -47,7 +49,10 @@ export type Char = {
 };
 
 export type Scene = {
-  s: State;
+  /** 하루 시각, 보이는 물고기·곤충 */
+  time: number;
+  fish: Shadow[];
+  bugs: Bug[];
   cam: Cam;
   chars: Char[];
   me: number;
@@ -67,9 +72,9 @@ const seen = (c: Cam, p: Vec, m = 80) => p.x > c.x0 - m && p.x < c.x0 + c.w + m 
 /** 곤충: 보이는 위치 (나비는 하늘하늘), 보는 쪽, 투명도 */
 function bugLook(b: Bug, t: number) {
   const kind = BUGS[b.sp].kind;
-  const wob = kind === "butterfly" || kind === "moth" ? Math.sin(t * 2.4 + b.id) * 5 : kind === "firefly" ? Math.sin(t * 1.3 + b.id) * 3 : 0;
+  const wob = kind === "butterfly" || kind === "moth" ? Math.sin(t * 2.4 + b.n) * 5 : kind === "firefly" ? Math.sin(t * 1.3 + b.n) * 3 : 0;
   return {
-    x: b.x + Math.cos(t * 1.7 + b.id) * (kind === "dragonfly" ? 0 : 3),
+    x: b.x + Math.cos(t * 1.7 + b.n) * (kind === "dragonfly" ? 0 : 3),
     y: b.y - 18 + wob,
     a: Math.atan2(b.ty - b.y, b.tx - b.x),
     alpha: Math.max(0, Math.min(1, b.age * 2, b.life * 1.5)),
@@ -78,15 +83,16 @@ function bugLook(b: Bug, t: number) {
 }
 
 export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
-  const { s, t, fx, cam } = sc;
+  const { t, fx, cam } = sc;
+  const { night } = light(sc.time);
   fillOutside(ctx);
   applyView(ctx, cam, fx.shakeOffset());
 
   drawGround(ctx, cam, t);
-  for (const f of s.fish) if (seen(cam, f)) drawShadow(ctx, f, t);
+  for (const f of sc.fish) if (seen(cam, f)) drawShadow(ctx, f, t);
   // 곤충 그림자 (땅)
   ctx.fillStyle = "rgba(60,40,20,0.16)";
-  for (const b of s.bugs) {
+  for (const b of sc.bugs) {
     if (!seen(cam, b)) continue;
     ctx.globalAlpha = bugLook(b, t).alpha;
     ctx.beginPath();
@@ -95,10 +101,15 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   }
   ctx.globalAlpha = 1;
 
-  // 앞뒤 (y) 순서로: 나무 · 상점 · 캐릭터
+  // 앞뒤 (y) 순서로: 나무 · 건물 · 모닥불 · 의자 · 등불 · 캐릭터
   const items: { y: number; draw: () => void }[] = [];
-  for (const tr of TREES) if (seen(cam, tr)) items.push({ y: tr.y + 28, draw: () => drawTree(ctx, tr, t) });
-  items.push({ y: SHOP.y + SHOP.h, draw: () => drawShop(ctx, t) });
+  for (const tr of TREES) if (seen(cam, tr)) items.push({ y: tr.y + 28 * tr.s, draw: () => drawTree(ctx, tr, t) });
+  if (seen(cam, SHOP, 160)) items.push({ y: SHOP.y + SHOP.h, draw: () => drawShop(ctx, t) });
+  if (seen(cam, HALL, 220)) items.push({ y: HALL.y + HALL.h, draw: () => drawHall(ctx, t, night) });
+  for (const h of HOUSES) if (seen(cam, h, 200)) items.push({ y: h.y + h.h, draw: () => drawHouse(ctx, h, t, night) });
+  if (seen(cam, CAMPFIRE, 120)) items.push({ y: CAMPFIRE.y + 14, draw: () => drawCampfire(ctx, t) });
+  for (const b of BENCHES) if (seen(cam, b)) items.push({ y: b.y - 4, draw: () => drawBench(ctx, b) });
+  for (const l of LANTERNS) if (seen(cam, l)) items.push({ y: l.y, draw: () => drawLantern(ctx, l, night) });
   for (const c of sc.chars) {
     if (!seen(cam, c.pos)) continue;
     const mine = c.seat === sc.me;
@@ -116,11 +127,11 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   items.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
 
   // 곤충 (나무·사람 위로 난다)
-  for (const b of s.bugs) {
+  for (const b of sc.bugs) {
     if (!seen(cam, b)) continue;
     const l = bugLook(b, t);
     ctx.globalAlpha = l.alpha;
-    drawBug(ctx, b.sp, l.x, l.y, bugLen(b.sp, b.size), l.a, l.still ? 0.2 : t + b.id);
+    drawBug(ctx, b.sp, l.x, l.y, bugLen(b.sp, b.size), l.a, l.still ? 0.2 : t + b.n);
   }
   ctx.globalAlpha = 1;
 
@@ -140,27 +151,32 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   }
   fx.draw(ctx);
 
-  // 하루 빛 + 밤에는 캐릭터·상점 둘레가 따뜻하게, 반딧불이가 반짝
-  const { tint, night } = light(s.time);
-  ctx.fillStyle = tint;
+  // 하루 빛 + 밤에는 불빛이 따뜻하게 (모닥불은 낮에도 조금), 반딧불이가 반짝
+  ctx.fillStyle = light(sc.time).tint;
   ctx.fillRect(cam.x0, cam.y0, cam.w, cam.h);
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
+  const glow = (p: Vec, r: number, k: number) => {
+    if (!seen(cam, p, r)) return;
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    g.addColorStop(0, `rgba(255,200,120,${k})`);
+    g.addColorStop(1, "rgba(255,200,120,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+  };
+  const flicker = 1 + Math.sin(t * 11) * 0.05 + Math.sin(t * 7) * 0.04;
+  glow({ x: CAMPFIRE.x, y: CAMPFIRE.y - 10 }, 190 * flicker, 0.1 + 0.3 * night);
   if (night > 0.02) {
-    const glow = (p: Vec, r: number) => {
-      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-      g.addColorStop(0, `rgba(255,200,120,${0.22 * night})`);
-      g.addColorStop(1, "rgba(255,200,120,0)");
-      ctx.fillStyle = g;
-      ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
-    };
-    sc.chars.forEach((c) => glow(c.pos, 90));
-    glow({ x: SHOP.x + SHOP.w / 2, y: SHOP.y }, 150);
+    sc.chars.forEach((c) => glow(c.pos, 90, 0.22 * night));
+    glow({ x: SHOP.x + SHOP.w / 2, y: SHOP.y }, 150, 0.22 * night);
+    for (const w of hallWindows()) glow(w, 70, 0.3 * night);
+    for (const h of HOUSES) for (const w of houseWindows(h)) glow(w, 60, 0.3 * night);
+    for (const l of LANTERNS) glow(lanternLight(l), 80, 0.32 * night);
   }
-  for (const b of s.bugs) {
+  for (const b of sc.bugs) {
     if (!seen(cam, b)) continue;
     const l = bugLook(b, t);
-    drawGlow(ctx, b.sp, l.x, l.y, t, b.id, l.alpha * (0.35 + 0.65 * night));
+    drawGlow(ctx, b.sp, l.x, l.y, t, b.n, l.alpha * (0.35 + 0.65 * night));
   }
   ctx.restore();
 

@@ -2,11 +2,10 @@ import { drawBlob } from "@party/art";
 import { Backpack, Coins, FishingRod, Worm, type IconNode } from "lucide";
 import { getLang, iconEl } from "@party/ui";
 import { slotEl } from "./bag";
-import { itemPrice } from "./catalog";
+import { goodsPrice, itemPrice, type Goods, type Save } from "./economy";
 import type { Panels } from "./panels";
 import { drawHat } from "./props";
-import { writeSave, type Save } from "./save";
-import { buy, goodsPrice, HATS, RODS, sell, type Goods } from "./shop";
+import { HATS, RODS } from "./shop";
 import { t } from "./texts";
 import type { FishView } from "./view";
 
@@ -32,8 +31,17 @@ function coinBtn(price: number, cls = "btn mint"): HTMLButtonElement {
   return b;
 }
 
-/** 냥이 상점 창: 팔기(골라서) · 사기(낚싯대 · 가방 · 미끼 · 모자) */
-export function createShop(v: FishView, save: Save, me: number, panels: Panels, on: { change(): void; thanks(): void }) {
+/**
+ * 냥이 상점 창: 팔기(골라서) · 사기(낚싯대 · 가방 · 미끼 · 모자).
+ * 셈은 서버가 한다: 누르면 on.* 로 보내고, 바뀐 저장이 오면 refresh 로 다시 그린다
+ */
+export function createShop(
+  v: FishView,
+  save: Save,
+  me: number,
+  panels: Panels,
+  on: { sell(picks: number[]): void; buy(g: Goods): void; wear(hat: number): void; thanks(): void },
+) {
   let tab: "sell" | "buy" = "sell";
   const picks = new Set<number>();
 
@@ -67,10 +75,8 @@ export function createShop(v: FishView, save: Save, me: number, panels: Panels, 
   };
   v.sellGo.onclick = () => {
     if (!picks.size) return;
-    sell(save, [...picks]);
+    on.sell([...picks]);
     picks.clear();
-    writeSave(save);
-    on.change();
     on.thanks();
     render();
   };
@@ -108,11 +114,9 @@ export function createShop(v: FishView, save: Save, me: number, panels: Panels, 
     const b = coinBtn(price);
     b.disabled = save.coins < price;
     b.onclick = () => {
-      if (!buy(save, g)) return;
-      writeSave(save);
-      on.change();
+      b.disabled = true;
+      on.buy(g);
       on.thanks();
-      render();
     };
     return b;
   };
@@ -137,14 +141,9 @@ export function createShop(v: FishView, save: Save, me: number, panels: Panels, 
         btn = document.createElement("button");
         btn.className = worn ? "btn ghost" : "btn";
         btn.textContent = worn ? tx.unwear : tx.wear;
-        btn.onclick = () => {
-          save.hat = worn ? -1 : i;
-          writeSave(save);
-          on.change();
-          renderBuy();
-        };
+        btn.onclick = () => on.wear(worn ? -1 : i);
       } else btn = buyBtn({ kind: "hat", hat: i });
-      rows.push(row(hatPreview(me, i), h.name[lang], "", btn));
+      rows.push(row(hatPreview(me, i), h[lang], "", btn));
     });
     v.shopBuy.replaceChildren(...rows);
   };
