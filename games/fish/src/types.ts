@@ -1,5 +1,8 @@
+import type { Boat } from "./boats";
 import type { Goods, Save } from "./economy";
 import type { Zone } from "./fishes";
+import type { Pet } from "./pets";
+import type { QuestMessage } from "./quests";
 
 export type Vec = { x: number; y: number };
 
@@ -30,7 +33,7 @@ export const NET_R = 52;
 export const SWING_TIME = 0.4;
 
 /** 곳마다 물고기 자리 수 */
-export const FISH_COUNT: Record<Zone, number> = { river: 13, pond: 12, sea: 16, deep: 9 };
+export const FISH_COUNT: Record<Zone, number> = { river: 13, pond: 12, sea: 16, deep: 9, open: 16 };
 
 /** 물속 그림자 (ambient.ts 가 정한다). key: 이름표, n: 꼬리 흔들기 위상 */
 export type Shadow = {
@@ -68,17 +71,25 @@ export type Bug = {
   life: number;
 };
 
+/** 크기(cm) → 물고기 그림자 길이 (그림과 찌 무는 자리가 같이 쓴다) */
+export const shadowLen = (size: number) => Math.min(62, 14 + Math.sqrt(size) * 3.4);
+
 /** 가방에 든 것: 물고기 · 곤충 (bug) · 주운 것 (find: 사과·조개) */
 export type Catch = { sp: number; size: number; bug?: boolean; find?: boolean };
-/** 머리 모양 수 (이름은 shop.ts 의 HAIRS, 그림은 kid.ts) */
-export const HAIR_COUNT = 7;
+/** 머리 모양 수 (이름은 "머리 1" 처럼 번호, 그림은 kidhair.ts) */
+export const HAIR_COUNT = 12;
+/** 눈 · 볼 · 얼굴형 수 (이름은 shop.ts, 그림은 kidface.ts) */
+export const EYE_COUNT = 14;
+export const BLUSH_COUNT = 6;
+export const SHAPE_COUNT = 4;
 /** 캐릭터 색 수 (@party/art 의 PLAYER_COLORS). 마을 안에서는 겹치지 않는다 */
 export const COLOR_COUNT = 8;
-/** 캐릭터: 위치, 찌, 머리 장식(-1 없음), 머리 모양, 옷(-1 기본), 색 (서버가 정한다), 찌에 오는 물고기 이름표 */
-export type Player = Vec & { bob: Vec | null; hat: number; hair: number; outfit: number; color: number; fk: string | null };
+/** 캐릭터: 위치, 찌, 머리 장식(-1 없음), 머리 모양, 눈·볼·얼굴형, 옷(-1 기본), 색 (서버가 정한다), 찌에 오는 물고기 이름표, 배에 탔으면 갑판 자리 (배 기준), 데리고 다니는 펫 (서버가 저장에서 넣는다) */
+export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair: number; eye: number; blush: number; shape: number; outfit: number; color: number; fk: string | null; pet: Pet | null };
 
 /** 내 화면 → 방 서버의 마을 */
 export type WorldIn =
+  | QuestMessage
   /** 들어감 · 나감 · 내 캐릭터 (움직일 때만, 초당 SEND_HZ 번까지) */
   | { k: "join" }
   | { k: "leave" }
@@ -91,23 +102,36 @@ export type WorldIn =
   /** 가방·상점 (서버가 계산) */
   | { k: "sell"; picks: number[] }
   | { k: "buy"; g: Goods }
+  /** 가방에서 하나 놓아주기 (물고기는 바닥에 버린다: 데리고 다니는 펫이 먹는다) */
   | { k: "release"; i: number }
-  /** 옷가게: 머리 장식 쓰기 · 머리 모양 바꾸기 (공짜) · 옷 입기 (-1 = 벗기) */
+  /** 펫샵: 가진 펫 데리고 다니기 · 이름 짓기 ("" = 종류 이름) */
+  | { k: "pet"; kind: number }
+  | { k: "petname"; kind: number; name: string }
+  /** 옷가게: 머리 장식 쓰기 · 머리 모양 바꾸기 · 눈·볼·얼굴형 바꾸기 (바꿀 때마다 STYLE_PRICE) · 옷 입기 (-1 = 벗기) */
   | { k: "wear"; hat: number }
   | { k: "hair"; hair: number }
+  | { k: "face"; eye: number; blush: number; shape: number }
   | { k: "dress"; outfit: number }
   /** 옷가게: 색 바꾸기 (공짜, 다른 사람이 쓰는 색은 안 됨) */
   | { k: "color"; color: number }
   /** 예전 기기 저장을 처음 한 번만 옮기기 */
-  | { k: "import"; save: unknown };
+  | { k: "import"; save: unknown }
+  /** 배: 배 가게에서 빌리기 · 사 둔 배 띄우기 · 선 배에 타기 · 내리기 · 키 잡기/놓기 */
+  | { k: "rent" }
+  | { k: "launch"; kind: number }
+  | { k: "board"; id: number }
+  | { k: "off" }
+  | { k: "helm" }
+  /** 키 잡은 사람이 배를 몬다 (움직일 때만, 초당 SEND_HZ 번까지) */
+  | { k: "sail"; x: number; y: number; f: number };
 
-/** 받아 주지 않은 까닭: 이미 없음 · 너무 멂 · 가방 꽉 · 너무 잦음 · 돈 모자람 등 */
-export type NoWhy = "gone" | "far" | "full" | "fast" | "bad";
+/** 받아 주지 않은 까닭: 이미 없음 · 너무 멂 · 가방 꽉 · 너무 잦음 · 돈 모자람 등 · 이미 빌린 배가 있음 */
+export type NoWhy = "gone" | "far" | "full" | "fast" | "bad" | "own";
 
 /** 방 서버의 마을 → 내 화면 */
 export type WorldOut =
-  /** 들어왔을 때: 마을 씨앗·태어난 때, 서버 시각, 내 저장, 내 자리, 내 색 (고른 색을 누가 쓰면 다른 색), 다른 사람들, 잡혀서 없는 것 */
-  | { k: "hello"; seed: number; born: number; now: number; save: Save; fresh: boolean; p: Vec; color: number; players: { s: number; p: Player }[]; caught: string[] }
+  /** 들어왔을 때: 마을 씨앗·태어난 때, 서버 시각, 내 저장, 내 자리, 내 색 (고른 색을 누가 쓰면 다른 색), 다른 사람들, 잡혀서 없는 것, 배들 */
+  | { k: "hello"; seed: number; born: number; now: number; save: Save; fresh: boolean; p: Vec; color: number; players: { s: number; p: Player }[]; caught: string[]; boats: Boat[] }
   | { k: "me"; s: number; p: Player }
   | { k: "out"; s: number }
   /** 내가 보낸 위치가 말이 안 됨 → 여기로 */
@@ -116,12 +140,20 @@ export type WorldOut =
   | { k: "bugged"; who: number; key: string; sp: number; size: number }
   | { k: "found"; who: number; key: string; sp: number; size: number }
   | { k: "save"; save: Save }
+  | { k: "quest-paid"; amount: number }
+  /** 물고기를 버림 (그 사람 발밑에): 펫이 먹었나 */
+  | { k: "dropped"; who: number; sp: number; size: number; x: number; y: number; ate: boolean }
+  /** 배 목록 (생김·탐·내림·키가 바뀔 때, 내 배가 말이 안 되게 움직였을 때) · 다른 사람이 모는 배 자리 */
+  | { k: "boats"; boats: Boat[] }
+  | { k: "sail"; id: number; x: number; y: number; f: 1 | -1 }
   /** 서버가 잠들었다 깨서 마을을 잊음 → 다시 들어와 달라 */
   | { k: "rejoin" }
   | { k: "no"; why: NoWhy; key?: string };
 
-/** 사람끼리 바로: 자랑 (모두에게), 자랑에 하트 (자랑한 사람에게), 감정 표현 */
+/** 사람끼리 바로: 자랑 (모두에게), 자랑에 하트 (자랑한 사람에게), 감정 표현, 펫 쓰다듬기 (s: 펫 주인 자리) */
 export type NetMsg =
   | { k: "brag"; c: Catch }
   | { k: "cheer" }
-  | { k: "emote"; e: number };
+  | { k: "emote"; e: number }
+  | { k: "pat"; s: number }
+  | { k: "say"; phrase: number };

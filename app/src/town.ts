@@ -1,5 +1,6 @@
 import type { Room } from "@party/net";
 import type { GameContext, GameModule } from "@party/ui";
+import { getLang, onLangChange } from "@party/ui";
 import { GAMES, TOWN } from "./games";
 import { closeHall, fits, minOf, openHall, refreshHall } from "./hall";
 import { createParty } from "./party";
@@ -27,7 +28,7 @@ export const currentGame = () => current;
  * 미니게임이 끝나면(파티장이 마을로, 사람이 모자람) 마을로 돌아온다.
  * onLeave: 방을 떠나 첫 화면으로
  */
-export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void): void {
+export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void, settingsPanel?: HTMLElement): void {
   let sid = 0;
   /** 지금 미니게임을 같이 하는 자리들 (첫째가 파티장). 마을이면 [] */
   let crew: number[] = [];
@@ -35,6 +36,25 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void)
   let onTown: MsgFn | null = null;
   let onGame: MsgFn | null = null;
   let onWorld: ((d: unknown) => void) | null = null;
+  let devGrantRow: HTMLDivElement | undefined;
+  let stopDevGrantLanguage: (() => void) | undefined;
+  if (import.meta.env.DEV && settingsPanel) {
+    devGrantRow = document.createElement("div");
+    devGrantRow.className = "setting-row";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn ghost wide";
+    const render = () => {
+      button.textContent = getLang() === "ko" ? "개발용 · 100만 원 지급" : "開発用・100万コインを受け取る";
+    };
+    render();
+    stopDevGrantLanguage = onLangChange(render);
+    button.onclick = () => {
+      if (current === TOWN) room.sendWorld({ k: "dev-grant-coins" });
+    };
+    devGrantRow.append(button);
+    settingsPanel.append(devGrantRow);
+  }
 
   const pui = createPartyUi();
   const party = createParty(room, {
@@ -52,6 +72,7 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void)
     onTown = onGame = onWorld = null;
     closeHall();
     current = mod;
+    if (import.meta.env.DEV && devGrantRow) devGrantRow.hidden = mod !== TOWN;
     const root = document.createElement("div");
     root.className = "game-root";
     ui.play.replaceChildren(root);
@@ -154,6 +175,10 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void)
     stop?.();
     stop = null;
     current = null;
+    if (import.meta.env.DEV) {
+      devGrantRow?.remove();
+      stopDevGrantLanguage?.();
+    }
     ui.play.replaceChildren();
     pui.reset();
     window.removeEventListener("popstate", onPop);

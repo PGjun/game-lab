@@ -1,4 +1,3 @@
-import { PLAYER_COLORS } from "@party/art";
 import { Coins, Heart } from "lucide";
 import { iconEl } from "@party/ui";
 import { bugCanvas } from "./bugart";
@@ -28,55 +27,56 @@ export function priceTag(c: Catch): HTMLElement {
 export const itemCanvas = (c: Pick<Catch, "sp" | "bug" | "find">, w: number, h: number, dark = false) =>
   c.find ? findCanvas(c.sp, w, h, dark) : c.bug ? bugCanvas(c.sp, w, h, dark) : fishCanvas(c.sp, w, h, dark);
 
-function el<K extends keyof HTMLElementTagNameMap>(tagName: K, cls: string, text = ""): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tagName);
-  e.className = cls;
-  e.textContent = text;
-  return e;
+function itemNotice(box: HTMLElement, c: Catch, titleText: string, showSize: boolean): HTMLDivElement {
+  const notice = document.createElement("div");
+  notice.className = "discovery-notice";
+
+  const art = document.createElement("div");
+  art.className = "discovery-art";
+  art.setAttribute("aria-hidden", "true");
+  art.append(itemCanvas(c, 36, 34));
+
+  const text = document.createElement("div");
+  const title = document.createElement("div");
+  title.className = "discovery-title";
+  title.textContent = titleText;
+  const name = document.createElement("strong");
+  name.textContent = itemName(c);
+  text.append(title, name);
+  if (showSize) {
+    const size = document.createElement("span");
+    size.className = "discovery-size";
+    size.textContent = `${c.size} cm`;
+    text.append(" ", size);
+  }
+
+  notice.append(art, text);
+  notice.addEventListener("animationend", () => notice.remove(), { once: true });
+  box.replaceChildren(notice);
+  return notice;
 }
 
-/** 잠깐 떴다 사라지는 카드 */
-function show(box: HTMLElement, card: HTMLElement, time: number) {
-  box.append(card);
-  setTimeout(() => {
-    card.classList.add("out");
-    setTimeout(() => card.remove(), 260);
-  }, time * 1000);
+/** 첫 포획과 최고 크기 갱신을 HUD 아래에 잠깐 보여 준다. */
+export function catchNotice(box: HTMLElement, c: Catch, kind: "isNew" | "isBest"): void {
+  itemNotice(box, c, t()[kind], kind === "isBest");
 }
 
-/** 내가 잡은 물고기·곤충·주운 것 카드 */
-export function catchCard(box: HTMLElement, c: Catch, isNew: boolean, isBest: boolean): void {
+/** 다른 사람의 자랑을 보여 주고 하트로 답한다. */
+export function bragNotice(box: HTMLElement, c: Catch, color: string, onCheer: () => void): void {
   const tx = t();
-  const card = el("div", "card");
-  const tags = el("div", "tags");
-  tags.append(
-    rarityTag(c),
-    ...(isNew ? [tag(tx.isNew, "var(--danger)")] : []),
-    ...(isBest ? [tag(tx.isBest, "var(--gold)")] : []),
-    priceTag(c),
-  );
-  card.append(itemCanvas(c, 140, 70), el("b", "card-name", itemName(c)), el("span", "card-size", `${c.size}cm`), tags);
-  card.onclick = () => card.remove();
-  show(box, card, 2.8);
-}
-
-/** 누가 자랑한 카드 (하트로 답하기). color: 자랑한 사람 색 번호 (점) */
-export function bragCard(box: HTMLElement, color: number, c: Catch, onCheer: () => void): void {
-  const tx = t();
-  box.querySelectorAll(".brag").forEach((c) => c.remove()); // 새 자랑이 앞 자랑을 바꾼다
-  const card = el("div", "card brag");
-  const head = el("div", "card-who");
-  const dot = el("span", "dot");
-  dot.style.setProperty("--c", PLAYER_COLORS[color % PLAYER_COLORS.length][0]);
-  head.append(dot, tx.bragging);
-  const tags = el("div", "tags");
-  tags.append(rarityTag(c));
-  const btn = el("button", "btn small cheer");
-  btn.append(iconEl(Heart), tx.nice);
+  const notice = itemNotice(box, c, tx.bragging, true);
+  notice.classList.add("brag-notice");
+  notice.style.setProperty("--brag-color", color);
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn small cheer";
+  const label = document.createTextNode(tx.nice);
+  btn.append(iconEl(Heart), label);
   btn.onclick = () => {
-    onCheer();
+    if (btn.disabled) return;
     btn.disabled = true;
+    label.data = t().cheerSent;
+    onCheer();
   };
-  card.append(head, itemCanvas(c, 120, 60), el("b", "card-name", itemName(c)), el("span", "card-size", `${c.size}cm`), tags, btn);
-  show(box, card, 7);
+  notice.append(btn);
 }

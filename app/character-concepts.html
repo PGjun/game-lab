@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>아워타운 캐릭터 시안</title>
+  <link rel="stylesheet" href="/src/preview.css">
+</head>
+<body class="concept-page">
+  <main>
+    <a href="/tests.html">← 테스트 목록</a>
+    <h1>캐릭터 시안</h1>
+    <p>그림 위에서 마우스를 움직이거나 터치하면 눈이 따라와요.</p>
+    <div class="concept-controls">
+      <label><input id="walk" type="checkbox"> 걸어보기</label>
+      <label><input id="carry" type="checkbox"> 물고기 들기</label>
+      <a href="#face-concepts">사람형 비율 시안 보기</a>
+    </div>
+    <h2 class="concept-section-title">기존 시안</h2>
+    <div class="concept-grid">
+      <article class="concept">
+        <h2>감자</h2>
+        <canvas class="concept-art" width="384" height="384" aria-label="살짝 찌그러진 머리에 짧은 팔다리를 가진 캐릭터"></canvas>
+        <div class="concept-scale">
+          <canvas width="128" height="128" aria-hidden="true"></canvas>
+          <span>게임 화면 크기</span>
+        </div>
+      </article>
+      <article class="concept">
+        <h2>삐죽</h2>
+        <canvas class="concept-art" width="384" height="384" aria-label="한쪽으로 삐죽 튀어나온 모양의 연두색 캐릭터"></canvas>
+        <div class="concept-scale">
+          <canvas width="128" height="128" aria-hidden="true"></canvas>
+          <span>게임 화면 크기</span>
+        </div>
+      </article>
+      <article class="concept">
+        <h2>모서리</h2>
+        <canvas class="concept-art" width="384" height="384" aria-label="기울어진 네모 머리와 납작한 발의 살구색 캐릭터"></canvas>
+        <div class="concept-scale">
+          <canvas width="128" height="128" aria-hidden="true"></canvas>
+          <span>게임 화면 크기</span>
+        </div>
+      </article>
+    </div>
+    <h2 class="concept-section-title" id="face-concepts">사람형 비율 시안</h2>
+    <div class="concept-grid">
+      <article class="concept">
+        <h2>감자</h2>
+        <canvas class="concept-art" width="384" height="384" aria-label="감자 얼굴에 몸통과 팔다리 비율을 맞춘 캐릭터"></canvas>
+        <div class="concept-scale">
+          <canvas width="128" height="128" aria-hidden="true"></canvas>
+          <span>게임 화면 크기</span>
+        </div>
+      </article>
+      <article class="concept">
+        <h2>삐죽</h2>
+        <canvas class="concept-art" width="384" height="384" aria-label="삐죽 얼굴에 몸통과 팔다리 비율을 맞춘 캐릭터"></canvas>
+        <div class="concept-scale">
+          <canvas width="128" height="128" aria-hidden="true"></canvas>
+          <span>게임 화면 크기</span>
+        </div>
+      </article>
+      <article class="concept">
+        <h2>모서리</h2>
+        <canvas class="concept-art" width="384" height="384" aria-label="모서리 얼굴에 몸통과 팔다리 비율을 맞춘 캐릭터"></canvas>
+        <div class="concept-scale">
+          <canvas width="128" height="128" aria-hidden="true"></canvas>
+          <span>게임 화면 크기</span>
+        </div>
+      </article>
+    </div>
+  </main>
+  <script type="module" src="/src/character-concepts.ts"></script>
+</body>
+</html>

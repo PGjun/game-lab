@@ -15,11 +15,6 @@
     </div>
 
     <section id="home" class="screen">
-      <div class="logo" aria-hidden="true">
-        <span class="blob pink"><i></i></span>
-        <span class="logo-rope"></span>
-        <span class="blob sky"><i></i></span>
-      </div>
       <h1 class="title" data-t="title"></h1>
       <div class="panel home-panel">
         <button id="create" class="btn wide"><i data-icon="plus"></i><span data-t="create"></span></button>
@@ -35,12 +30,16 @@
     <div id="play" class="play" hidden></div>
 
     <!-- 게임장: 파티가 할 미니게임 고르기 -->
-    <section id="hall" class="overlay under" hidden>
-      <div class="panel hall-panel">
-        <button id="hall-close" class="icon-btn panel-close" data-t-label="close"><i data-icon="x"></i></button>
-        <h2 class="panel-title" data-t="hall"></h2>
-        <div id="games" class="game-list"></div>
-        <p id="hall-note" class="label" data-t="leaderPicks"></p>
+    <section id="hall" class="overlay under panel-overlay" hidden>
+      <div class="panel panel-window hall-panel" role="dialog" aria-labelledby="hall-title">
+        <header class="panel-header">
+          <h2 id="hall-title" class="panel-title" data-t="hall"></h2>
+          <button id="hall-close" class="icon-btn panel-close" data-t-label="close"><i data-icon="x"></i></button>
+        </header>
+        <div class="panel-content">
+          <p id="hall-note" class="label" data-t="leaderPicks"></p>
+          <div id="games" class="game-list"></div>
+        </div>
       </div>
     </section>
 
@@ -65,11 +64,13 @@
       <button id="leave" class="btn ghost room-leave"><i data-icon="door-open"></i><span data-t="leave"></span></button>
     </div>
 
-    <section id="help" class="overlay" hidden>
-      <div class="panel help-panel">
-        <button id="help-close" class="icon-btn panel-close" data-t-label="close"><i data-icon="x"></i></button>
-        <h2 id="help-title" class="panel-title"></h2>
-        <div id="help-content" class="help-body"></div>
+    <section id="help" class="overlay panel-overlay" hidden>
+      <div class="panel panel-window" role="dialog" aria-labelledby="help-title">
+        <header class="panel-header">
+          <h2 id="help-title" class="panel-title" data-t="help"></h2>
+          <button id="help-close" class="icon-btn panel-close" data-t-label="close"><i data-icon="x"></i></button>
+        </header>
+        <div id="help-content" class="panel-content help-body"></div>
       </div>
     </section>
 

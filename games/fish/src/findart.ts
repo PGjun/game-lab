@@ -1,4 +1,5 @@
 import { FINDS } from "./finds";
+import { drawOctopus } from "./cephalopodart";
 
 const TAU = Math.PI * 2;
 const DARK = "#8a8f96";
@@ -99,6 +100,9 @@ export function drawFind(ctx: CanvasRenderingContext2D, sp: number, x: number, y
       ctx.ellipse(0, s * 0.36, s * 0.13, s * 0.07, 0, 0, TAU);
       ctx.fill();
     }
+  } else if (f.look === "octopus") {
+    ctx.scale(s, s);
+    drawOctopus(ctx, body, mark, dark, true);
   } else {
     // 불가사리: 다섯 갈래 (꼭짓점은 정해 둔 표)
     const P = [[0, -1], [0.95, -0.31], [0.59, 0.81], [-0.59, 0.81], [-0.95, -0.31]];
@@ -117,7 +121,7 @@ export function drawFind(ctx: CanvasRenderingContext2D, sp: number, x: number, y
 }
 
 /** 땅에 놓인 크기 (cm → 그림) */
-export const findLen = (size: number) => 14 + size * 1.1;
+export const findLen = (size: number) => Math.min(52, 14 + size * 1.1);
 
 /** 가방·카드용 그림 */
 export function findCanvas(sp: number, w: number, h: number, dark = false): HTMLCanvasElement {

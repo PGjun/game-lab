@@ -137,8 +137,13 @@ export function drawShop(ctx: CanvasRenderingContext2D, t: number): void {
     ctx.lineTo(px, y + h);
   }
   ctx.stroke();
-  drawFish(ctx, 13, x + 30, y + 15, 30);
-  drawFish(ctx, 7, x + w - 30, y + 15, 26);
+  for (const [sp, px, length] of [[13, x + 29, 32], [16, x + w - 29, 29]]) {
+    ctx.fillStyle = "#f0d3a2";
+    ctx.beginPath();
+    ctx.ellipse(px, y + 20, 20, 4.4, 0, 0, TAU);
+    ctx.fill();
+    drawFish(ctx, sp, px, y + 15.5, length);
+  }
 
   // 차양 (줄무늬 + 물결 끝)
   const ay = y - 58;

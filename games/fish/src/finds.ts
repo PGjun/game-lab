@@ -1,12 +1,12 @@
-import { memo, mix, unit } from "./ambient";
+import { dayPart, dayTime, memo, mix, unit } from "./ambient";
 import { RARITY, type Rarity } from "./fishes";
-import type { Vec } from "./types";
+import { DAY_LEN, type Vec } from "./types";
 import { findSpot, seeded } from "./world";
 
-/** 줍는 것이 떨어지는 곳: 과수원 나무 밑 · 모래사장 */
-export type FindHome = "orchard" | "beach";
-/** 생김새: 사과 · 조개 · 소라 · 가리비 · 불가사리 · 진주조개 */
-export type FindLook = "apple" | "clam" | "conch" | "scallop" | "star" | "pearl";
+/** 줍는 것이 떨어지는 곳: 과수원 나무 밑 · 모래사장 · 밤의 물가 */
+export type FindHome = "orchard" | "beach" | "shore";
+/** 생김새: 사과 · 조개 · 소라 · 가리비 · 불가사리 · 진주조개 · 낙지 */
+export type FindLook = "apple" | "clam" | "conch" | "scallop" | "star" | "pearl" | "octopus";
 
 export type FindSpecies = {
   name: { ko: string; ja: string };
@@ -31,6 +31,7 @@ export const FINDS: FindSpecies[] = [
   { name: { ko: "불가사리", ja: "ヒトデ" }, home: "beach", look: "star", rarity: 2, min: 8, max: 15, color: "#ff8a5c", mark: "#d95f3a" },
   { name: { ko: "진주조개", ja: "真珠貝" }, home: "beach", look: "pearl", rarity: 3, min: 7, max: 10, color: "#bfb6cf", mark: "#ffffff" },
   { name: { ko: "벚꽃조개", ja: "サクラガイ" }, home: "beach", look: "clam", rarity: 4, min: 2, max: 3, color: "#ffc4dc", mark: "#ff8fb5" },
+  { name: { ko: "낙지", ja: "テナガダコ" }, home: "shore", look: "octopus", rarity: 2, min: 22, max: 50, color: "#a9808a", mark: "#d5afac" },
 ];
 
 /** 줍는 것 값은 같은 등급 물고기보다 싸다 */
@@ -48,8 +49,8 @@ export type Find = Vec & { key: string; sp: number; size: number; age: number; l
  * 떨어지는 자리(slot)마다 하나가 한동안 놓였다가 사라지고, 쉬었다가 새로 놓인다 (가끔만 보이게).
  * 물고기·곤충처럼 마을 씨앗과 시계만으로 정해진다. 이름표: p:곳:자리:생
  */
-const HOMES: FindHome[] = ["orchard", "beach"];
-const SLOTS: Record<FindHome, number> = { orchard: 3, beach: 4 };
+const HOMES: FindHome[] = ["orchard", "beach", "shore"];
+const SLOTS: Record<FindHome, number> = { orchard: 3, beach: 4, shore: 1 };
 /** 한 생 길이 (초), 그중 놓여 있는 몫 */
 const LIFE: [number, number] = [150, 240];
 const STAY = 0.45;
@@ -89,6 +90,9 @@ function lifeOf(seed: number, hi: number, k: number, c: number): FindLife {
 }
 
 function findAt(seed: number, hi: number, k: number, t: number): Find | null {
+  const nightShore = HOMES[hi] === "shore";
+  const time = nightShore ? dayTime(t) : 0;
+  if (nightShore && dayPart(time) !== 3) return null;
   const { L, off } = slotOf(seed, hi, k);
   const c = Math.floor((t + off) / L);
   const u = t + off - c * L;
@@ -96,7 +100,8 @@ function findAt(seed: number, hi: number, k: number, t: number): Find | null {
   if (u > stay) return null;
   const life = lifeOf(seed, hi, k, c);
   if (!life) return null;
-  return { key: `p:${hi}:${k}:${c}`, sp: life.sp, size: life.size, x: life.at.x, y: life.at.y, age: u, left: stay - u };
+  const left = nightShore ? Math.min(stay - u, DAY_LEN - time) : stay - u;
+  return { key: `p:${hi}:${k}:${c}`, sp: life.sp, size: life.size, x: life.at.x, y: life.at.y, age: u, left };
 }
 
 /** 지금 떨어져 있는 것 모두 */

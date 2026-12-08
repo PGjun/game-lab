@@ -1,0 +1,60 @@
+import { shadowLen, type Catch, type Vec } from "./types";
+
+/**
+ * 잡은 것이 손에 들리기까지 (화면에서만): 물고기는 찌에서 손으로 끌려 올라오고,
+ * 곤충·주운 것은 잠깐 뒤에 든다 (잡자마자 손에 있으면 어색해서)
+ */
+const REEL_TIME = 0.8;
+const NET_DELAY = 0.35;
+const PICK_DELAY = 0.45;
+/** 끌려 올라올 때 포물선 높이 */
+const ARC = 46;
+
+type Landing = { who: number; c: Catch; from: Vec | null; t: number; time: number };
+/** 끌려 오는 물고기 하나 (그릴 자리, 기울기) */
+export type Reeling = { sp: number; len: number; x: number; y: number; a: number };
+
+export function createLanding() {
+  let list: Landing[] = [];
+  return {
+    /** from: 물고기를 문 찌 (없으면 끌려 오는 모습 없이 잠깐 뒤에 든다) */
+    add(who: number, c: Catch, from: Vec | null) {
+      const fish = !c.bug && !c.find;
+      const time = c.find ? PICK_DELAY : fish && from ? REEL_TIME : NET_DELAY;
+      list.push({ who, c, from: fish ? from : null, t: 0, time });
+    },
+    /** 손에 들 때가 된 것들 */
+    update(dt: number): { who: number; c: Catch }[] {
+      const done: { who: number; c: Catch }[] = [];
+      list = list.filter((l) => {
+        if ((l.t += dt) < l.time) return true;
+        done.push({ who: l.who, c: l.c });
+        return false;
+      });
+      return done;
+    },
+    /** 지금 끌려 오는 물고기들. hand: 그 사람의 손 자리 */
+    reeling(hand: (who: number) => Vec | null, t: number): Reeling[] {
+      const out: Reeling[] = [];
+      for (const l of list) {
+        const to = l.from && hand(l.who);
+        if (!l.from || !to) continue;
+        const k = l.t / l.time;
+        const e = k * k * (3 - 2 * k);
+        out.push({
+          sp: l.c.sp,
+          len: shadowLen(l.c.size),
+          x: l.from.x + (to.x - l.from.x) * e,
+          y: l.from.y + (to.y - l.from.y) * e - Math.sin(k * Math.PI) * ARC,
+          // 머리를 위로 매달려 파닥인다
+          a: -Math.PI / 2 + Math.sin(t * 26) * 0.45,
+        });
+      }
+      return out;
+    },
+    /** 판이 바뀌면 비운다 */
+    clear() {
+      list = [];
+    },
+  };
+}

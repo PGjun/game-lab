@@ -1,18 +1,20 @@
-import { Backpack, BookOpen, Coins, Smile, Sun, Worm, X } from "lucide";
+import { Backpack, BookOpen, ChevronDown, Coins, LogOut, MessageCircle, ShipWheel, Smile, Sun, Worm, X } from "lucide";
 import { mountIcons } from "@party/ui";
 import "./style.css";
 
 /** 창 하나 (가방·상점·옷가게·도감 같은 모양) */
 const sheet = (cls: string, title: string, body: string) => `
-  <section class="overlay under sheet-wrap ${cls}" hidden>
-    <div class="panel sheet">
-      <button class="icon-btn panel-close" data-t-label="shut"><i data-icon="x"></i></button>
-      <h2 class="panel-title">${title}</h2>
-      ${body}
+  <section class="overlay under panel-overlay ${cls}" hidden>
+    <div class="panel panel-window sheet" role="dialog" aria-labelledby="fish-${cls}-title">
+      <header class="panel-header">
+        <h2 class="panel-title" id="fish-${cls}-title">${title}</h2>
+        <button class="icon-btn panel-close" data-t-label="shut"><i data-icon="x"></i></button>
+      </header>
+      <div class="sheet-body">${body}</div>
     </div>
   </section>`;
 
-/** 게임 화면 DOM: 캔버스, 위 시계·돈·미끼, 오른쪽 아래 감정·도감·가방·행동 버튼, 알림 카드, 창들 */
+/** 게임 화면 DOM: 캔버스, 위 시계·돈·미끼, 오른쪽 아래 감정·도감·가방·행동 버튼, 배에 타면 아래 가운데 배 버튼 (키 · 내리기), 알림 카드, 창들 */
 export function buildView(root: HTMLElement) {
   root.classList.add("g-fish");
   root.innerHTML = `
@@ -23,42 +25,79 @@ export function buildView(root: HTMLElement) {
         <div class="pill coins"><i data-icon="coins"></i><span class="coins-num">0</span></div>
         <div class="pill bait" hidden><i data-icon="worm"></i><span class="bait-num">0</span></div>
       </div>
+      <div class="hud-notices">
+        <div class="brag-notices" aria-live="polite"></div>
+        <div class="discovery-notices" role="status" aria-atomic="true"></div>
+      </div>
     </div>
-    <div class="toasts"></div>
     <div class="side">
-      <div class="emote-pop" hidden></div>
-      <button class="icon-btn emote-btn" data-t-label="emote"><i data-icon="smile"></i></button>
-      <button class="icon-btn dex-btn" data-t-label="dex"><i data-icon="book-open"></i></button>
-      <button class="icon-btn bag-btn" data-t-label="bag"><i data-icon="backpack"></i><span class="bag-count"></span></button>
+      <div class="quick-tools" id="fish-quick-tools">
+        <div class="quick-tool">
+          <div class="panel panel-window speech-pop" id="fish-speech" role="group" data-t-label="speech" hidden>
+            <div class="panel-content speech-list" tabindex="-1"></div>
+          </div>
+          <button class="icon-btn speech-btn" data-t-label="speech" aria-expanded="false" aria-controls="fish-speech"><i data-icon="message-circle"></i></button>
+        </div>
+        <div class="quick-tool">
+          <div class="emote-pop" hidden></div>
+          <button class="icon-btn emote-btn" data-t-label="emote"><i data-icon="smile"></i></button>
+        </div>
+        <button class="icon-btn dex-btn" data-t-label="dex"><i data-icon="book-open"></i></button>
+        <button class="icon-btn bag-btn" data-t-label="bag"><i data-icon="backpack"></i><span class="bag-count"></span></button>
+      </div>
+      <button class="icon-btn quick-toggle" data-t-label="quickHide" aria-expanded="true" aria-controls="fish-quick-tools"><i data-icon="chevron-down"></i></button>
       <button class="act"><span class="act-icon"></span><span class="act-label"></span></button>
     </div>
+    <div class="boat-bar" hidden>
+      <button class="btn small boat-helm"><i data-icon="ship-wheel"></i><span class="boat-helm-label"></span></button>
+      <button class="btn small mint boat-off"><i data-icon="log-out"></i><span data-t="getOff"></span></button>
+    </div>
     ${sheet("bag-panel", `<span data-t="bag"></span> <small class="bag-title-count"></small>`, `
-      <div class="slots bag-grid"></div>
-      <div class="detail bag-detail" hidden></div>`)}
+      <div class="panel-content"><div class="slots bag-grid"></div></div>
+      <footer class="sheet-fixed bag-detail" hidden></footer>`)}
     ${sheet("shop-panel", `<span data-t="shop"></span>`, `
-      <div class="shop-top">
+      <div class="sheet-fixed shop-top">
         <div class="seg shop-tabs"><button class="on" data-tab="sell" data-t="sell"></button><button data-tab="buy" data-t="buy"></button></div>
         <div class="pill coins small"><i data-icon="coins"></i><span class="shop-coins"></span></div>
       </div>
       <div class="shop-sell">
-        <div class="slots sell-grid"></div>
-        <div class="sell-bar">
+        <div class="panel-content">
+          <div class="slots sell-grid"></div>
+        </div>
+        <footer class="sheet-fixed sell-bar">
           <button class="btn ghost small sell-all" data-t="all"></button>
           <span class="sell-sum"></span>
           <button class="btn mint small sell-go" data-t="sell"></button>
-        </div>
+        </footer>
       </div>
-      <div class="shop-buy" hidden></div>`)}
+      <div class="panel-content shop-buy" hidden></div>`)}
     ${sheet("costume-panel", `<span data-t="costume"></span>`, `
-      <div class="shop-top">
-        <div class="seg costume-tabs"><button class="on" data-tab="hair" data-t="hairs"></button><button data-tab="outfit" data-t="outfits"></button><button data-tab="hat" data-t="hats"></button><button data-tab="color" data-t="colors"></button></div>
+      <div class="sheet-fixed shop-top">
+        <div class="seg costume-tabs"><button class="on" data-tab="outfit" data-t="outfits"></button><button data-tab="hat" data-t="hats"></button><button data-tab="hair" data-t="hairs"></button><button data-tab="eye" data-t="eyes"></button><button data-tab="blush" data-t="blushes"></button><button data-tab="shape" data-t="shapes"></button><button data-tab="color" data-t="colors"></button></div>
         <div class="pill coins small"><i data-icon="coins"></i><span class="costume-coins"></span></div>
       </div>
-      <div class="shop-buy costume-list"></div>`)}
+      <div class="panel-content shop-buy costume-list"></div>`)}
+    ${sheet("boatshop-panel", `<span data-t="boatShop"></span>`, `
+      <div class="sheet-fixed shop-top end">
+        <div class="pill coins small"><i data-icon="coins"></i><span class="boatshop-coins"></span></div>
+      </div>
+      <div class="panel-content shop-buy boatshop-list"></div>`)}
+    ${sheet("petshop-panel", `<span data-t="act_petshop"></span>`, `
+      <div class="sheet-fixed shop-top end">
+        <div class="pill coins small"><i data-icon="coins"></i><span class="petshop-coins"></span></div>
+      </div>
+      <div class="panel-content shop-buy petshop-list"></div>`)}
+    ${sheet("collector-panel", `<span data-t="collector"></span>`, `
+      <div class="sheet-fixed shop-top end">
+        <div class="pill coins small"><i data-icon="coins"></i><span class="collector-coins"></span></div>
+      </div>
+      <div class="panel-content shop-buy collector-list"></div>
+      <div class="sheet-fixed collector-status" role="status"></div>
+      <footer class="sheet-fixed collector-actions"></footer>`)}
     ${sheet("dex-panel", `<span data-t="dex"></span> <small class="dex-count"></small>`, `
-      <div class="seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button></div>
-      <div class="dex-grid"></div>`)}`;
-  mountIcons(root, { Backpack, BookOpen, Coins, Smile, Sun, Worm, X });
+      <div class="sheet-fixed seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button></div>
+      <div class="panel-content"><div class="dex-grid"></div></div>`)}`;
+  mountIcons(root, { Backpack, BookOpen, ChevronDown, Coins, LogOut, MessageCircle, ShipWheel, Smile, Sun, Worm, X });
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   return {
     root,
@@ -69,15 +108,25 @@ export function buildView(root: HTMLElement) {
     coinsPill: q(".hud .coins"),
     bait: q(".hud .bait"),
     baitNum: q(".bait-num"),
-    toasts: q(".toasts"),
+    discoveries: q(".discovery-notices"),
+    brags: q(".brag-notices"),
     emoteBtn: q<HTMLButtonElement>(".emote-btn"),
     emotePop: q(".emote-pop"),
+    speechBtn: q<HTMLButtonElement>(".speech-btn"),
+    speechPop: q(".speech-pop"),
+    speechList: q(".speech-list"),
+    quickTools: q(".quick-tools"),
+    quickToggle: q<HTMLButtonElement>(".quick-toggle"),
     dexBtn: q<HTMLButtonElement>(".dex-btn"),
     bagBtn: q<HTMLButtonElement>(".bag-btn"),
     bagCount: q(".bag-count"),
     act: q<HTMLButtonElement>(".act"),
     actIcon: q(".act-icon"),
     actLabel: q(".act-label"),
+    boatBar: q(".boat-bar"),
+    boatHelm: q<HTMLButtonElement>(".boat-helm"),
+    boatHelmLabel: q(".boat-helm-label"),
+    boatOff: q<HTMLButtonElement>(".boat-off"),
     bagPanel: q(".bag-panel"),
     bagTitleCount: q(".bag-title-count"),
     bagGrid: q(".bag-grid"),
@@ -95,6 +144,17 @@ export function buildView(root: HTMLElement) {
     costumeTabs: q(".costume-tabs"),
     costumeCoins: q(".costume-coins"),
     costumeList: q(".costume-list"),
+    boatShopPanel: q(".boatshop-panel"),
+    boatShopCoins: q(".boatshop-coins"),
+    boatShopList: q(".boatshop-list"),
+    petShopPanel: q(".petshop-panel"),
+    petShopCoins: q(".petshop-coins"),
+    petShopList: q(".petshop-list"),
+    collectorPanel: q(".collector-panel"),
+    collectorCoins: q(".collector-coins"),
+    collectorList: q(".collector-list"),
+    collectorStatus: q(".collector-status"),
+    collectorActions: q(".collector-actions"),
     dexPanel: q(".dex-panel"),
     dexCount: q(".dex-count"),
     dexTabs: q(".dex-tabs"),

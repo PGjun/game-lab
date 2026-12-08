@@ -1,4 +1,4 @@
-import { isDown } from "@party/core";
+import { isDown, typing } from "@party/core";
 import { createJoystick } from "@party/ui";
 import type { Vec } from "./types";
 
@@ -26,7 +26,7 @@ export function createInput(canvas: HTMLCanvasElement, on: { tap(): void; act():
   };
   const onCancel = () => (down = null);
   const onKey = (e: KeyboardEvent) => {
-    if (e.repeat) return;
+    if (e.repeat || typing(e)) return;
     if (e.code === "Space") {
       e.preventDefault();
       on.act();

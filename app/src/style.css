@@ -6,11 +6,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 18px;
-  padding: 24px;
+  justify-content: safe center;
+  gap: clamp(12px, 3dvh, 18px);
+  padding: 56px max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   box-sizing: border-box;
+  overflow-y: auto;
 }
+.screen > * { flex-shrink: 0; }
 
 /* 위쪽 버튼: 게임 안 창(45)보다 위, 도움말·설정 창(50)보다 아래 */
 .corner,
@@ -25,66 +27,14 @@
 .corner-left { left: 12px; }
 
 /* ---------- 첫 화면 ---------- */
-.logo {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 180px;
-  height: 60px;
-}
-.blob {
-  position: relative;
-  z-index: 1;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 4px #fff inset, 0 5px 0 rgba(120, 80, 40, 0.25);
-  animation: bob 1.6s ease-in-out infinite;
-}
-.blob.pink { background: var(--pink); }
-.blob.sky { margin-left: auto; background: var(--sky); animation-delay: -0.8s; }
-/* 눈 */
-.blob::before,
-.blob::after {
-  content: "";
-  position: absolute;
-  top: 18px;
-  width: 7px;
-  height: 9px;
-  border-radius: 50%;
-  background: #3b2614;
-}
-.blob::before { left: 15px; }
-.blob::after { right: 15px; }
-/* 볼 */
-.blob i {
-  position: absolute;
-  left: 9px;
-  right: 9px;
-  top: 30px;
-  height: 6px;
-  background:
-    radial-gradient(circle at 4px 3px, rgba(255, 120, 140, 0.55) 3px, transparent 4px),
-    radial-gradient(circle at calc(100% - 4px) 3px, rgba(255, 120, 140, 0.55) 3px, transparent 4px);
-}
-.logo-rope {
-  position: absolute;
-  left: 40px;
-  right: 40px;
-  top: 50%;
-  height: 8px;
-  margin-top: -4px;
-  border-radius: 4px;
-  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.5) 0 3px, transparent 3px 8px),
-    linear-gradient(90deg, var(--pink), var(--sky));
-}
-@keyframes bob { 50% { transform: translateY(-6px); } }
-
 .title {
   margin: 0;
-  font-size: 56px;
+  max-width: 100%;
+  font-size: clamp(30px, 10vw, 56px);
   font-weight: normal;
+  line-height: 1.12;
   letter-spacing: 0.04em;
+  text-align: center;
   color: var(--wood-dark);
   text-shadow: 3px 0 #fff, -3px 0 #fff, 0 3px #fff, 0 -3px #fff, 2px 2px #fff, -2px 2px #fff, 2px -2px #fff,
     -2px -2px #fff, 0 7px 0 rgba(120, 80, 40, 0.25);
@@ -95,8 +45,13 @@
   flex-direction: column;
   align-items: stretch;
   gap: 14px;
-  width: 300px;
+  width: min(364px, 100%);
+  min-width: 0;
+  max-width: 100%;
+  padding: clamp(14px, 4vw, 24px);
+  box-sizing: border-box;
 }
+.home-panel .btn { min-height: 44px; font-size: clamp(16px, 4.5vw, 22px); padding: 10px clamp(12px, 4vw, 26px); }
 .btn.wide { width: 100%; }
 .divider {
   display: flex;
@@ -122,43 +77,34 @@
   background: var(--cream-dark);
   color: var(--text);
   font: inherit;
-  font-size: 28px;
+  font-size: clamp(20px, 6vw, 28px);
   letter-spacing: 0.3em;
   text-align: center;
   outline: none;
 }
+.join-row .btn { flex-shrink: 0; white-space: nowrap; }
 .join-row input:focus { border-color: var(--mint); }
 .join-row input::placeholder { color: rgba(92, 63, 36, 0.25); }
 .msg { min-height: 1.3em; margin: 0; color: var(--danger); text-align: center; }
 
 /* ---------- 게임장 (미니게임 고르기): 위쪽 버튼 줄 아래, 보이는 화면 안에 ---------- */
-#hall { padding: 64px 0 16px; box-sizing: border-box; }
-.hall-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  max-height: 100%;
-  overflow-y: auto;
-  box-sizing: border-box;
-}
-.hall-panel .panel-title { margin: 0 44px 0 0; align-self: flex-start; }
-.hall-panel .label { margin: 0; color: var(--muted); }
+.hall-panel { --panel-width: 400px; }
+.hall-panel .label { margin: 0 0 10px; color: var(--muted); }
 .game-list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  width: min(360px, 100%);
+  gap: 8px;
 }
 .game-card {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 14px 18px;
-  border-radius: 24px;
-  background: var(--cream);
+  gap: 10px;
+  min-height: 58px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: #fffaf0;
   text-align: left;
-  box-shadow: 0 0 0 4px var(--line) inset, 0 6px 0 var(--cream-dark), 0 12px 20px rgba(90, 70, 40, 0.2);
+  box-shadow: 0 0 0 1px var(--line) inset;
   transition: transform 0.06s;
 }
 .game-card:not(:disabled):active { transform: translateY(4px); }
@@ -174,23 +120,24 @@
   background: var(--cream-dark);
   color: var(--muted);
   font-size: 15px;
+  flex-shrink: 0;
 }
 .game-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
+  width: 40px;
+  height: 40px;
   flex: none;
   border-radius: 50%;
   background: var(--c);
   color: #fff;
-  font-size: 28px;
+  font-size: 20px;
   box-shadow: 0 0 0 4px #fff inset, 0 4px 0 rgba(120, 80, 40, 0.25);
 }
-.game-text { display: flex; flex-direction: column; gap: 2px; }
-.game-text b { font-weight: normal; font-size: 24px; color: var(--wood-dark); }
-.game-text small { font-size: 15px; color: var(--muted); }
+.game-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.game-text b { font-weight: normal; font-size: 18px; color: var(--wood-dark); }
+.game-text small { font-size: 13px; color: var(--muted); }
 
 /* ---------- 게임 ---------- */
 .play { position: fixed; inset: 0; }
@@ -253,6 +200,3 @@
 .room-code b { font-weight: normal; }
 .room-code .icon-btn { width: 34px; height: 34px; font-size: 15px; }
 .room-leave { align-self: center; }
-
-/* 도움말 창 */
-.help-panel { max-height: calc(100vh - 48px); overflow-y: auto; box-sizing: border-box; }

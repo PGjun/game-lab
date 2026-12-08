@@ -1,38 +1,55 @@
-import { Fx, PETALS } from "@party/art";
+import { Fx, PETALS, PLAYER_COLORS } from "@party/art";
 import { startLoop } from "@party/core";
 import { applyTexts, onLangChange, type GameContext } from "@party/ui";
 import { bugByKey, dayTime } from "./ambient";
 import { createBag } from "./bag";
+import { createBoats } from "./boatctl";
+import { createBoatShop } from "./boatshopui";
+import { createPets } from "./petctl";
+import { createPetShop } from "./petshopui";
+import { createCollector } from "./collectorui";
 import { createCamera } from "./camera";
-import { bragCard, catchCard } from "./cards";
-import { itemColor, itemName } from "./catalog";
+import { BUGS } from "./bugs";
+import { bragNotice, catchNotice } from "./cards";
+import { itemColor } from "./catalog";
 import { createCostume } from "./costumeui";
 import { createCrowd } from "./crowd";
 import { record } from "./dex";
 import { createDex } from "./dexui";
 import { freshSave, ROD_RANGE, type Save } from "./economy";
 import { createEmotePicker } from "./emote";
-import type { Find } from "./finds";
+import { FINDS, type Find } from "./finds";
+import { SPECIES } from "./fishes";
 import { createFisher } from "./fisher";
 import { createHud, type ActKind } from "./hud";
 import { createInput } from "./input";
 import { createLife } from "./life";
 import { createPanels } from "./panels";
-import { draw, type Bubble, type Held } from "./render";
+import { draw, type Bubble } from "./render";
+import { createLanding } from "./landing";
+import { holdItem, type Held } from "./sprites";
 import { dropOldSave, takeOldSave } from "./save";
 import { createShop } from "./shopui";
 import { t } from "./texts";
 import {
   CAST_THROW, MAX_PLAYERS, SEND_HZ, SWING_TIME, WALK_SPEED,
-  type Bug, type Catch, type NetMsg, type Player, type Shadow, type Vec, type WorldIn, type WorldOut,
+  type Bug, type Catch, type NetMsg, type NoWhy, type Player, type Shadow, type Vec, type WorldIn, type WorldOut,
 } from "./types";
 import { buildView } from "./view";
-import { castTarget, nearCostume, nearHall, nearShop, roundWalkable, SPAWN, walk } from "./world";
+import { castTarget, nearBoatShop, nearCollector, nearCostume, nearHall, nearPetShop, nearShop, roundWalkable, SPAWN, walk } from "./world";
 
 const BUBBLE_TIME = 2.6;
 const BRAG_GAP = 4;
+const BRAG_TIME = 4.5;
+const CATCH_TIME = 2.8;
 /** 이만큼 곁에 있는 사람에게 파티 요청 */
 const PARTY_R = 70;
+
+const PHRASES = [
+  "sayHi", "sayLove", "sayBye", "sayCome", "sayWhat", "saySilly",
+  "sayGo", "sayLetsGo", "sayWellDone", "sayGoodNight", "sayLook", "saySleepy", "sayHungry",
+] as const;
+const SPEECH_GAP_MS = 1000;
 
 /**
  * 마을 (최대 8명, 중간에 들어오고 나갈 수 있다).
@@ -44,6 +61,7 @@ export function startFish(gc: GameContext): () => void {
   const v = buildView(gc.root);
   const ctx = v.canvas.getContext("2d")!;
   const fx = new Fx();
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const me = gc.me;
   const toWorld = (m: WorldIn) => gc.world.send(m);
 
@@ -65,8 +83,11 @@ export function startFish(gc: GameContext): () => void {
   /** 파티 요청할 곁의 사람 (없으면 -1) */
   let mate = -1;
   let bubbles: Bubble[] = [];
-  /** 내가 머리 위로 든 것 (자랑 · 잡은 곤충) */
+  /** 내가 들어 올린 포획물 */
   let myHeld: Held | null = null;
+  /** 잡은 것이 손에 들리기까지 (물고기는 찌에서 끌려 온다) · 내가 낚은 찌 자리 */
+  const landing = createLanding();
+  let myReelFrom: Vec | null = null;
   let sendIn = 0;
   let lastSent = "";
   let bragWait = 0;
@@ -76,6 +97,14 @@ export function startFish(gc: GameContext): () => void {
   let time = 0;
   let seen: { fish: Shadow[]; bugs: Bug[]; finds: Find[] } = { fish: [], bugs: [], finds: [] };
   let camera = createCamera(myPos);
+  /** 배들 · 서버에 배 일을 물어보고 답을 기다리는 중 (안 되면 까닭을 띄운다) */
+  const boats = createBoats(me);
+  let boatAsk = false;
+  let boatBar = "";
+  /** 펫들 (내 화면에서 움직인다) · 쓰다듬을 수 있는 펫 (주인 자리) · 쓰다듬기 연달아 막기 */
+  const pets = createPets();
+  let patSeat = -1;
+  let patWait = 0;
 
   const posOf = (seat: number) => crowd.pos(seat) ?? myPos;
   const colorOf = (seat: number) => (seat === me ? myColor : (players[seat]?.color ?? seat));
@@ -88,19 +117,20 @@ export function startFish(gc: GameContext): () => void {
     gc.town?.colors(c);
     costume.refresh();
   };
-  const bubble = (who: number, text: string, color: string, time = BUBBLE_TIME) => {
+  const bubble = (who: number, text: string) => {
     bubbles = bubbles.filter((b) => b.who !== who);
-    bubbles.push({ who, text, color, t: time });
+    bubbles.push({ who, text, t: BUBBLE_TIME });
   };
-  const label = (c: Catch, mark = "") => `${itemName(c)} ${c.size}cm${mark}`;
 
   const hud = createHud(v);
-  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.dexPanel]);
+  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.petShopPanel, v.collectorPanel, v.dexPanel]);
 
   const fisher = createFisher({
     save,
     fx,
     caught: (key) => {
+      const b = fisher.bob();
+      myReelFrom = b && { ...b };
       life.caught(key);
       toWorld({ k: "catch", key });
     },
@@ -108,13 +138,11 @@ export function startFish(gc: GameContext): () => void {
     say: (text, color) => fx.float(myPos.x, myPos.y - 40, text, color),
   });
 
-  // 자랑: 내 머리 위 말풍선 + 모두의 화면에 카드
   const brag = (c: Catch) => {
     if (bragWait > 0) return;
     bragWait = BRAG_GAP;
     gc.send({ k: "brag", c } satisfies NetMsg);
-    bubble(me, label(c, "!"), itemColor(c), 4);
-    myHeld = { ...c, from: { ...myPos }, k: 1, t: 2.5 };
+    myHeld = holdItem(c, BRAG_TIME);
   };
   const bag = createBag(v, save, panels, { brag, release: (i) => toWorld({ k: "release", i }) });
   const shop = createShop(v, save, panels, {
@@ -129,14 +157,77 @@ export function startFish(gc: GameContext): () => void {
     buy: (g) => toWorld({ k: "buy", g }),
     color: (color) => toWorld({ k: "color", color }),
     hair: (hair) => toWorld({ k: "hair", hair }),
+    face: (eye, blush, shape) => toWorld({ k: "face", eye, blush, shape }),
     dress: (outfit) => toWorld({ k: "dress", outfit }),
     wear: (hat) => toWorld({ k: "wear", hat }),
   });
+  const boatShop = createBoatShop(v, save, panels, {
+    rent: () => askBoat({ k: "rent" }),
+    launch: (kind) => askBoat({ k: "launch", kind }),
+    buy: (g) => toWorld({ k: "buy", g }),
+    out: () => boats.all().some((b) => b.owner === me),
+  });
+  const petShop = createPetShop(v, save, panels, {
+    buy: (g) => toWorld({ k: "buy", g }),
+    take: (kind) => toWorld({ k: "pet", kind }),
+    rename: (kind, name) => toWorld({ k: "petname", kind, name }),
+  });
   const dex = createDex(v, panels);
+  const collector = createCollector(v, save, panels, life.now, toWorld);
   const emotes = createEmotePicker(v.emoteBtn, v.emotePop, (e) => {
     crowd.emote(me, e);
     gc.send({ k: "emote", e } satisfies NetMsg);
   });
+  let nextSpeech = 0;
+  const showSpeech = (open: boolean) => {
+    v.speechPop.hidden = !open;
+    v.speechBtn.setAttribute("aria-expanded", String(open));
+  };
+  const closeSpeech = () => {
+    showSpeech(false);
+    v.speechBtn.focus();
+  };
+  PHRASES.forEach((key, phrase) => {
+    const button = document.createElement("button");
+    button.className = "speech-phrase";
+    button.dataset.t = key;
+    button.onclick = () => {
+      closeSpeech();
+      const now = performance.now();
+      if (now < nextSpeech) return;
+      nextSpeech = now + SPEECH_GAP_MS;
+      bubble(me, t()[key]);
+      gc.send({ k: "say", phrase } satisfies NetMsg);
+    };
+    v.speechList.append(button);
+  });
+  v.speechBtn.onclick = (e) => {
+    emotes.close();
+    if (!v.speechPop.hidden) {
+      closeSpeech();
+      return;
+    }
+    showSpeech(true);
+    if (e.detail === 0) v.speechList.focus({ preventScroll: true });
+  };
+  const closeSpeechOnEscape = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && !v.speechPop.hidden) closeSpeech();
+  };
+  addEventListener("keydown", closeSpeechOnEscape);
+  const closeSpeechOutside = (e: PointerEvent) => {
+    const target = e.target as Node;
+    if (!v.speechPop.contains(target) && !v.speechBtn.contains(target)) showSpeech(false);
+  };
+  addEventListener("pointerdown", closeSpeechOutside);
+
+  v.quickToggle.onclick = () => {
+    const hidden = v.quickTools.hidden = !v.quickTools.hidden;
+    v.quickToggle.dataset.tLabel = hidden ? "quickShow" : "quickHide";
+    v.quickToggle.setAttribute("aria-label", t()[hidden ? "quickShow" : "quickHide"]);
+    v.quickToggle.setAttribute("aria-expanded", String(!hidden));
+    emotes.close();
+    showSpeech(false);
+  };
 
   /** 서버가 준 저장으로 바꾸고 화면을 다시 */
   const setSave = (s: Save) => {
@@ -147,6 +238,9 @@ export function startFish(gc: GameContext): () => void {
     bag.refresh();
     shop.refresh();
     costume.refresh();
+    boatShop.refresh();
+    petShop.refresh();
+    collector.refresh();
   };
 
   /** 잠자리채: 가장 가까운 곤충 쪽으로 휘두른다 (잡혔는지는 서버가) */
@@ -187,8 +281,25 @@ export function startFish(gc: GameContext): () => void {
     return best;
   };
 
+  /** 곁의 펫 쓰다듬기 (모두에게 하트) */
+  const pat = () => {
+    if (patSeat < 0 || patWait > 0) return;
+    patWait = 0.8;
+    pets.pat(patSeat, myPos);
+    gc.send({ k: "pat", s: patSeat } satisfies NetMsg);
+  };
+
+  const askBoat = (m: WorldIn) => {
+    boatAsk = true;
+    toWorld(m);
+  };
   const act = () => {
     if (panels.current() || !ready) return;
+    if (kind === "board") {
+      const b = boats.boardable(myPos);
+      return b && askBoat({ k: "board", id: b.id });
+    }
+    if (kind === "pat") return pat();
     if (kind === "pick") return pick();
     if (kind === "net") return swing();
     if (kind === "party") return gc.town?.invite(mate);
@@ -196,9 +307,30 @@ export function startFish(gc: GameContext): () => void {
     if (fisher.press(myPos, aim)) return;
     if (kind === "shop") shop.open();
     else if (kind === "costume") costume.open();
+    else if (kind === "boatshop") boatShop.open();
+    else if (kind === "petshop") petShop.open();
+    else if (kind === "collector") collector.open();
     else if (kind === "full") bag.open();
   };
   v.act.onclick = act;
+  v.boatHelm.onclick = () => toWorld({ k: "helm" });
+  v.boatOff.onclick = () => askBoat({ k: "off" });
+  /** 배 버튼: 탔을 때만. 키는 내가 잡았거나, 아무도 안 잡았고 내가 키 곁에 섰을 때. 내리기는 배가 섰고 내가 선 곳 곁에 땅이 있을 때 */
+  const showBoatBar = () => {
+    const b = boats.mine();
+    const off = !!boats.landing();
+    const helm = b ? (b.helm === me ? "me" : b.helm < 0 && boats.atHelm() ? "free" : "no") : "";
+    const key = b ? `${helm},${off}` : "";
+    if (key === boatBar) return;
+    boatBar = key;
+    v.boatBar.hidden = !b;
+    if (!b) return;
+    v.boatHelm.disabled = helm === "no";
+    v.boatHelm.classList.toggle("on", b.helm === me);
+    v.boatHelmLabel.textContent = t()[b.helm === me ? "helmOff" : "helmOn"];
+    v.boatOff.hidden = !off;
+  };
+  const boatNo: Partial<Record<NoWhy, "noCoins" | "noBerth" | "tooFar" | "hasBoat">> = { bad: "noCoins", full: "noBerth", far: "tooFar", gone: "tooFar", own: "hasBoat" };
   v.bagBtn.onclick = () => bag.open();
   v.dexBtn.onclick = () => dex.open();
   const input = createInput(v.canvas, {
@@ -214,25 +346,39 @@ export function startFish(gc: GameContext): () => void {
     bag.refresh();
     shop.refresh();
     dex.refresh();
+    collector.refresh();
+    boatBar = "";
   };
   texts();
   const offLang = onLangChange(texts);
 
-  /** 누가 잡음: 머리 위 말풍선·꽃잎, 나면 카드와 도감 */
-  function caughtBy(who: number, c: Catch, from: Vec | null) {
-    bubble(who, label(c), itemColor(c));
+  /** 서버가 확인한 포획: 물고기는 찌에서 끌어 올리고, 곤충·주운 것은 잠깐 뒤에 손에 든다 */
+  function caughtBy(who: number, c: Catch) {
+    const from = who === me ? myReelFrom : (players[who]?.bob ?? null);
+    if (who === me) myReelFrom = null;
+    landing.add(who, c, from);
+  }
+
+  /** 손에 들 때: 꽃잎, 들어 올림, 내 도감 기록 */
+  function holdUp(who: number, c: Catch) {
     const p = posOf(who);
     fx.burst(p.x, p.y - 30, [...PETALS, itemColor(c)], 14);
     if (who === me) {
       const { isNew, isBest } = record(c);
-      catchCard(v.toasts, c, isNew, isBest);
-      if (c.bug || c.find) myHeld = { ...c, from: { ...(from ?? p) }, k: from ? 0 : 1, t: 1.8 };
-    } else crowd.hold(who, { ...c, from: { ...(from ?? p) }, k: from ? 0 : 1, t: 2 });
+      if (isNew || isBest) catchNotice(v.discoveries, c, isNew ? "isNew" : "isBest");
+      myHeld = holdItem(c, CATCH_TIME);
+    } else if (players[who]) crowd.hold(who, holdItem(c, CATCH_TIME), players[who]);
   }
 
   function onWorld(m: WorldOut) {
     if (m.k === "hello") {
       life.sync(m);
+      pets.clear();
+      landing.clear();
+      boats.clear();
+      boats.set(m.boats);
+      boatAsk = false;
+      myReelFrom = null;
       players.fill(null);
       for (const o of m.players) players[o.s] = o.p;
       ready = true;
@@ -249,7 +395,18 @@ export function startFish(gc: GameContext): () => void {
         importing = true;
         toWorld({ k: "import", save: old });
       }
-    } else if (m.k === "rejoin") toWorld({ k: "join" });
+    } else if (m.k === "rejoin") {
+      boats.clear();
+      toWorld({ k: "join" });
+    } else if (m.k === "boats") {
+      const was = !!boats.mine();
+      const spot = boats.landing();
+      boats.set(m.boats);
+      boatAsk = false;
+      boatShop.refresh();
+      // 내렸으면 서버가 정한 땅 (곧 pos 로 온다) 쪽으로 먼저
+      if (was && !boats.mine() && spot) Object.assign(myPos, spot);
+    } else if (m.k === "sail") boats.sail(m.id, m.x, m.y, m.f);
     else if (m.k === "me") {
       players[m.s] = m.p;
       tellColors();
@@ -260,16 +417,19 @@ export function startFish(gc: GameContext): () => void {
     else if (m.k === "pos") {
       myPos.x = m.p.x;
       myPos.y = m.p.y;
-    } else if (m.k === "save") {
+    } else if (m.k === "dropped") pets.dropped(m);
+    else if (m.k === "save") {
       if (importing) {
         importing = false;
         dropOldSave();
       }
       setSave(m.save);
       tellColors();
+    } else if (m.k === "quest-paid") {
+      collector.paid(m.amount);
     } else if (m.k === "caught") {
       life.caught(m.key);
-      caughtBy(m.who, { sp: m.sp, size: m.size }, players[m.who]?.bob ?? null);
+      caughtBy(m.who, { sp: m.sp, size: m.size });
     } else if (m.k === "bugged") {
       life.caught(m.key);
       if (m.who !== me) {
@@ -281,13 +441,19 @@ export function startFish(gc: GameContext): () => void {
           crowd.swing(m.who, { x: (b.x - p.x) / d, y: (b.y - p.y) / d });
         }
       }
-      caughtBy(m.who, { sp: m.sp, size: m.size, bug: true }, null);
+      caughtBy(m.who, { sp: m.sp, size: m.size, bug: true });
     } else if (m.k === "found") {
-      // 땅에서 머리 위로 (주운 자리에서 날아오른다)
-      const f = seen.finds.find((x) => x.key === m.key);
       life.caught(m.key);
-      caughtBy(m.who, { sp: m.sp, size: m.size, find: true }, f ? { x: f.x, y: f.y } : null);
+      caughtBy(m.who, { sp: m.sp, size: m.size, find: true });
     } else if (m.k === "no") {
+      if (m.key === "quest") return collector.rejected(m.why === "far");
+      // 배: 빌리기·타기·내리기가 안 됨
+      if (boatAsk && !m.key) {
+        boatAsk = false;
+        const why = boatNo[m.why];
+        if (why) fx.float(myPos.x, myPos.y - 40, t()[why], "#bfe6ff");
+        return;
+      }
       // 옷가게·상점에서 안 됨 (색을 누가 먼저 가져감 등): 창만 다시
       if (m.why === "bad" && !m.key) return costume.refresh();
       // 떨어진 것: 이미 없으면 내 화면에서도 치운다 (도망간 게 아니라 글자는 가방 꽉일 때만)
@@ -303,20 +469,30 @@ export function startFish(gc: GameContext): () => void {
   }
 
   gc.onMessage((data, from) => {
+    if (!data || typeof data !== "object") return;
     const m = data as NetMsg;
     if (m.k === "brag") {
-      bubble(from, label(m.c, "!"), itemColor(m.c), 4);
-      const p = posOf(from);
-      crowd.hold(from, { ...m.c, from: { ...p }, k: 1, t: 2.5 });
-      bragCard(v.toasts, colorOf(from), m.c, () => gc.send({ k: "cheer" } satisfies NetMsg, from));
+      const p = players[from];
+      const c = m.c;
+      if (!p || !c || typeof c !== "object" || from === me) return;
+      const species = c.find ? FINDS : c.bug ? BUGS : SPECIES;
+      if (!Number.isInteger(c.sp) || !species[c.sp] || !Number.isFinite(c.size) || c.size <= 0 || c.size > species[c.sp].max) return;
+      crowd.hold(from, holdItem(c, BRAG_TIME), p);
+      const color = PLAYER_COLORS[colorOf(from) % PLAYER_COLORS.length][0];
+      bragNotice(v.brags, c, color, () => gc.send({ k: "cheer" } satisfies NetMsg, from));
       return;
     }
     if (m.k === "cheer") {
       fx.burst(myPos.x, myPos.y - 20, ["#ff6b8a", "#ffd1e3", "#ffffff"], 22);
-      bubble(from, `♥ ${t().nice}!`, "#ff6b8a");
+      bubble(from, `♥ ${t().nice}!`);
       return;
     }
     if (m.k === "emote") crowd.emote(from, m.e);
+    if (m.k === "pat" && Number.isInteger(m.s)) pets.pat(m.s, crowd.pos(from));
+    if (m.k === "say" && Number.isInteger(m.phrase)) {
+      const key = PHRASES[m.phrase];
+      if (key) bubble(from, t()[key]);
+    }
   });
   gc.world.onMessage((data) => onWorld(data as WorldOut));
   toWorld({ k: "join" });
@@ -325,6 +501,7 @@ export function startFish(gc: GameContext): () => void {
     time += dt;
     bragWait = Math.max(0, bragWait - dt);
     netWait = Math.max(0, netWait - dt);
+    patWait = Math.max(0, patWait - dt);
     pickWait = Math.max(0, pickWait - dt);
     thanksT = Math.max(0, thanksT - dt);
 
@@ -333,6 +510,7 @@ export function startFish(gc: GameContext): () => void {
     if (open) {
       input.release();
       emotes.close();
+      if (!v.speechPop.hidden) showSpeech(false);
     }
     const dir = open ? { x: 0, y: 0 } : input.readDir();
     const moving = Math.hypot(dir.x, dir.y) > 0.2;
@@ -340,8 +518,18 @@ export function startFish(gc: GameContext): () => void {
       const d = Math.hypot(dir.x, dir.y);
       lastDir = { x: dir.x / d, y: dir.y / d };
     }
-    if (fisher.canWalk(moving)) walk(myPos, dir, WALK_SPEED, dt);
+    // 배에 타면 걷지 않는다: 키를 잡았으면 배를 몰고, 배가 움직이면 (탄 사람 모두) 낚시는 그만
+    const boat = boats.mine();
+    const sail = boats.update(dt, boat && moving ? dir : { x: 0, y: 0 });
+    if (boat?.moving && fisher.busy()) fisher.reset();
+    if (sail) toWorld(sail);
+    // 키를 안 잡았으면 갑판 위를 걷는다
+    if (boat && boat.helm !== me && fisher.canWalk(moving)) boats.walk(dir, WALK_SPEED, dt);
+    const deck = boats.stand(myPos);
+    if (deck) Object.assign(myPos, deck);
+    else if (fisher.canWalk(moving)) walk(myPos, dir, WALK_SPEED, dt);
     fisher.update(dt);
+    showBoatBar();
 
     // 마을: 같이 보는 물고기·곤충 + 내 화면에서만 생기는 일 (내 찌를 문 물고기)
     const clock = life.clock();
@@ -351,19 +539,29 @@ export function startFish(gc: GameContext): () => void {
     if (f.bite) fisher.bite(f.bite);
 
     // 행동 버튼: 가게·게임장·옷가게 앞, 발밑에 떨어진 게 있으면 줍기, 곤충이 곁에 있으면 잡기, 사람 곁이면 파티 요청, 물가면 던지기 (보는 쪽 물)
-    const shopNear = nearShop(myPos);
-    const hallNear = !!gc.town && nearHall(myPos);
-    const costumeNear = nearCostume(myPos);
-    const free = ready && !fisher.busy() && !shopNear && !hallNear && !costumeNear;
+    // 배 위에서는 배가 섰을 때 낚시만
+    const ashore = !boat;
+    const shopNear = ashore && nearShop(myPos);
+    const hallNear = ashore && !!gc.town && nearHall(myPos);
+    const costumeNear = ashore && nearCostume(myPos);
+    const boatShopNear = ashore && nearBoatShop(myPos);
+    const petShopNear = ashore && nearPetShop(myPos);
+    const collectorNear = ashore && nearCollector(myPos);
+    const boardNear = ashore && !!boats.boardable(myPos);
+    const free = ready && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !petShopNear && !collectorNear && !boardNear && (ashore || !boat.moving);
     aim = free ? castTarget(myPos, lastDir, CAST_THROW + ROD_RANGE * save.rod) : null;
-    mate = free ? mateNear() : -1;
-    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : null;
+    mate = free && ashore ? mateNear() : -1;
+    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : petShopNear ? "petshop" : collectorNear ? "collector" : boardNear ? "board" : null;
     const findHere = free && !!life.findNear(f.finds, myPos);
-    kind = netWait > 0 || pickWait > 0 || !ready ? "busy" : fisher.act(aim, spot, findHere, free && !!life.bugNear(f.bugs, myPos), mate >= 0);
+    // 쓰다듬기는 던질 수 없을 때만 (펫이 늘 곁에 있어서 물가에서는 낚시가 먼저)
+    patSeat = free && ashore && !aim ? pets.near(myPos) : -1;
+    kind = netWait > 0 || pickWait > 0 || !ready || boat?.moving ? "busy" : fisher.act(aim, spot, findHere, free && !!life.bugNear(f.bugs, myPos), patSeat >= 0, mate >= 0);
     hud.setAct(kind);
 
     // 내 캐릭터: 바뀌었을 때만, 초당 SEND_HZ 번까지
-    const mine: Player = { ...roundWalkable(myPos), bob, hat: save.hat, hair: save.hair, outfit: save.outfit, color: myColor, fk: life.target() };
+    // 배에 타 있으면 갑판 자리를 보낸다 (배가 움직여도 다시 보내지 않게 마을 자리는 서버가 아는 배 자리로)
+    const on = boats.myOn();
+    const mine: Player = { ...(boats.sentPos() ?? roundWalkable(myPos)), on: on && { x: Math.round(on.x), y: Math.round(on.y) }, bob, hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor, fk: life.target(), pet: null };
     sendIn -= dt;
     if (ready && sendIn <= 0) {
       const key = JSON.stringify(mine);
@@ -374,12 +572,13 @@ export function startFish(gc: GameContext): () => void {
       }
     }
 
-    if (myHeld) {
-      myHeld.k += dt / 0.45;
-      if ((myHeld.t -= dt) <= 0) myHeld = null;
-    }
+    for (const l of landing.update(dt)) holdUp(l.who, l.c);
+    if (myHeld && (myHeld.left -= dt) <= 0) myHeld = null;
     // 그리는 건 실제 위치 (보낸 값은 반올림이라 그대로 그리면 눈이 떨린다)
-    const chars = crowd.update(players, me, { ...mine, x: myPos.x, y: myPos.y }, fisher.shownBob(), fisher.held() ?? myHeld, dt);
+    const chars = crowd.update(players, me, { ...mine, x: myPos.x, y: myPos.y }, fisher.shownBob(), myHeld, (s) => boats.rider(s, s === me ? boats.myOn() : (players[s]?.on ?? null)), dt);
+    // 펫: 내 펫은 내 저장에서, 다른 사람 펫은 서버가 넣어 준 것
+    const myPet = save.pets.find((p) => p.kind === save.pet) ?? null;
+    pets.update(dt, chars.map((c) => ({ seat: c.seat, pos: c.pos, pet: c.seat === me ? myPet : (players[c.seat]?.pet ?? null) })), life.now(), clock);
     for (const b of bubbles) b.t -= dt;
     bubbles = bubbles.filter((b) => b.t > 0);
 
@@ -389,7 +588,12 @@ export function startFish(gc: GameContext): () => void {
     const day = dayTime(clock);
     draw(ctx, {
       time: day,
+      reducedMotion: reducedMotion.matches,
       fish: f.fish,
+      reeling: landing.reeling((s) => {
+        const p = s === me ? myPos : crowd.pos(s);
+        return p && { x: p.x + 11, y: p.y - 8 };
+      }, time),
       bugs: f.bugs,
       finds: f.finds,
       cam,
@@ -401,10 +605,17 @@ export function startFish(gc: GameContext): () => void {
       alert: fisher.alert(),
       bubbles,
       greet: thanksT > 0 ? t().thanks : shopNear ? t().welcome : null,
+      boats: boats.all(),
+      boatman: boatShopNear ? t().boatman : null,
+      collector: collectorNear && !panels.current() ? t().collectorHello : null,
       ring: fisher.ring(),
       pick: kind === "party" ? mate : null,
+      pets: pets.all(),
+      foods: pets.foods(),
+      patPick: patSeat,
     });
     hud.update(day, save);
+    collector.tick();
   });
 
   return () => {
@@ -413,6 +624,8 @@ export function startFish(gc: GameContext): () => void {
     stopLoop();
     input.destroy();
     emotes.destroy();
+    removeEventListener("pointerdown", closeSpeechOutside);
+    removeEventListener("keydown", closeSpeechOnEscape);
     panels.destroy();
     offLang();
   };

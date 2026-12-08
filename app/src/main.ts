@@ -1,7 +1,7 @@
 import {
   ArrowLeft, Check, CircleQuestionMark, Copy, DoorOpen, House, LogIn, Plus, X,
 } from "lucide";
-import { applyTexts, getLang, iconEl, mountIcons, mountSettings, onLangChange } from "@party/ui";
+import { applyTexts, iconEl, mountIcons, mountSettings, onLangChange } from "@party/ui";
 import "./style.css";
 import { refreshHall } from "./hall";
 import { refreshMsg, setMsg, setupHome } from "./home";
@@ -17,7 +17,6 @@ mountIcons(document, { ArrowLeft, Check, CircleQuestionMark, Copy, DoorOpen, Hou
 function renderHelp() {
   const game = currentGame();
   if (!game) return;
-  ui.helpTitle.textContent = game.name[getLang()];
   ui.helpContent.replaceChildren();
   game.help(ui.helpContent);
 }
@@ -37,12 +36,13 @@ setupHome((room) =>
   enterTown(room, (msgKey) => {
     setMsg(msgKey);
     show("home");
-  }),
+  }, import.meta.env.DEV ? settings.panel : undefined),
 );
 
 ui.helpBtn.onclick = () => {
   renderHelp();
   ui.help.hidden = false;
+  ui.helpContent.scrollTop = 0;
 };
 ui.helpClose.onclick = () => (ui.help.hidden = true);
 ui.help.onclick = (e) => {

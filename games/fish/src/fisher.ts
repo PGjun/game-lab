@@ -4,12 +4,11 @@ import {
 } from "./fishing";
 import type { ActKind } from "./hud";
 import type { Save } from "./economy";
-import type { Held } from "./render";
 import { t } from "./texts";
 import type { Vec } from "./types";
 
 const CAST_TIME = 0.35;
-const HOLD_TIME = 2;
+const REEL_PAUSE = 1.2;
 
 /** 내 낚시 (내 화면에서만): 던지기 → 기다림 → 툭툭 → 쑥 → (원) → 낚음/놓침 */
 export function createFisher(o: {
@@ -24,7 +23,6 @@ export function createFisher(o: {
   let f: Fishing = { k: "idle" };
   let bob: Vec | null = null;
   let cast: { from: Vec; t: number } | null = null;
-  let held: Held | null = null;
   let flash: { kind: string; t: number } | null = null;
   let dip = 0;
 
@@ -34,11 +32,9 @@ export function createFisher(o: {
     f = { k: "done", t: time };
   };
   const success = (fish: Hooked) => {
-    const c = { sp: fish.sp, size: fish.size };
     o.caught(fish.key);
-    held = { ...c, from: bob ?? { x: 0, y: 0 }, k: 0, t: HOLD_TIME };
     o.fx.burst(bob?.x ?? 0, bob?.y ?? 0, ["#ffffff", "#bfe6ff"], 14);
-    done(HOLD_TIME * 0.6);
+    done(REEL_PAUSE);
   };
   const fled = (fish: Hooked, text: string) => {
     o.say(text, "#ffd1e3");
@@ -61,9 +57,9 @@ export function createFisher(o: {
 
   return {
     /**
-     * 지금 행동 버튼 모양. spot: 가게·게임장·옷가게 앞, find: 발밑에 주울 것, bug: 둘레에 잡을 곤충, mate: 곁에 파티 요청할 사람
+     * 지금 행동 버튼 모양. spot: 가게·게임장·옷가게·배 가게 앞 · 탈 배 곁, find: 발밑에 주울 것, bug: 둘레에 잡을 곤충, mate: 곁에 파티 요청할 사람
      */
-    act(aim: Vec | null, spot: "shop" | "hall" | "costume" | null, find: boolean, bug: boolean, mate: boolean): ActKind {
+    act(aim: Vec | null, spot: "shop" | "hall" | "costume" | "boatshop" | "petshop" | "collector" | "board" | null, find: boolean, bug: boolean, pat: boolean, mate: boolean): ActKind {
       if (f.k === "wait" || f.k === "nibble") return "reel";
       if (f.k === "bite") return "hook";
       if (f.k === "ring") return "stop";
@@ -72,6 +68,7 @@ export function createFisher(o: {
       const full = o.save.bag.length >= o.save.bagMax;
       if (find && !full) return "pick";
       if (bug && !full) return "net";
+      if (pat) return "pat";
       if (mate) return "party";
       if (full) return "full";
       return aim ? "cast" : "none";
@@ -102,9 +99,9 @@ export function createFisher(o: {
       if (f.k === "bite" || f.k === "ring") this.press(pos, null);
     },
     /** 내 찌를 물었다 (미끼는 낚으면 서버가 하나 쓴다) */
-    bite(fish: Hooked): void {
+    bite(fish: Hooked, immediate = false): void {
       if (f.k !== "wait") return o.lost(fish.key); // 그새 걷었음
-      f = startNibble(fish);
+      f = immediate ? { k: "bite", fish, t: BITE_WINDOW } : startNibble(fish);
     },
     /** 움직이면 찌를 걷는다 (툭툭 중이면 도망). 원·챔질·들고 있을 때는 못 움직임 */
     canWalk(moving: boolean): boolean {
@@ -139,10 +136,6 @@ export function createFisher(o: {
       }
       dip = Math.max(0, dip - dt);
       if (flash) flash.t -= dt;
-      if (held) {
-        held.k += dt / 0.45;
-        if ((held.t -= dt) <= 0) held = null;
-      }
     },
     /** 다 그만 (판이 바뀌거나 끝낼 때) */
     reset(): void {
@@ -162,7 +155,6 @@ export function createFisher(o: {
     dip: () => (f.k === "bite" || f.k === "ring" ? 1 : dip > 0 ? 0.5 : 0),
     alert: () => f.k === "bite",
     ring: () => (f.k === "ring" ? { ring: f.ring, left: f.left, flash } : null),
-    held: () => held,
     busy: () => f.k !== "idle",
     /** 찌가 물에서 기다리는 중 (물고기가 알아챌 수 있음) */
     waiting: () => f.k === "wait" && !cast,

@@ -1,0 +1,163 @@
+import { BOAT_KINDS, boatFits, boatsTouch, canBoard, clampDeck, deckLocal, deckWorld, landingSpot, nearHelm, spotOf, type Boat } from "./boats";
+import { SEND_HZ, type Vec, type WorldIn } from "./types";
+
+/** 다른 사람이 모는 배는 받은 자리로 부드럽게 */
+const FOLLOW = 8;
+/** 내가 모는 배: 빨라지고 느려지는 정도 */
+const ACCEL = 2.2;
+/** 내가 모는 배가 서버 자리와 이만큼 넘게 다르면 서버 자리로 (말이 안 된다고 되돌려 보냄) */
+const SNAP = 30;
+
+/** 보이는 배 하나: 그릴 자리 · 빠르기 */
+export type ShownBoat = Boat & { vx: number; vy: number; moving: boolean };
+
+/**
+ * 마을 배들 (내 화면에서만): 서버 목록 + 보이는 자리.
+ * 키를 내가 잡았으면 여기서 몰고 (초당 SEND_HZ 번까지, 움직일 때만) 자리를 보낸다.
+ * 탄 사람은 갑판 위를 걷는다: 갑판 자리(배 기준)를 보내고, 마을 자리는 배 자리로 셈한다
+ */
+export function createBoats(me: number) {
+  let shown = new Map<number, ShownBoat>();
+  /** 받은 자리 (다른 사람이 모는 배가 따라갈 곳) */
+  const goal = new Map<number, Vec>();
+  let sendIn = 0;
+  let lastSent = "";
+  /** 내 갑판 자리 (안 탔으면 null) */
+  let myOn: Vec | null = null;
+
+  const mine = () => [...shown.values()].find((b) => b.riders.includes(me)) ?? null;
+  const driving = (b: ShownBoat | null): b is ShownBoat => !!b && b.helm === me;
+
+  return {
+    /** 서버가 보낸 배 목록으로 바꾼다 */
+    set(list: Boat[]) {
+      const next = new Map<number, ShownBoat>();
+      for (const b of list) {
+        const old = shown.get(b.id);
+        const s: ShownBoat = { ...b, vx: 0, vy: 0, moving: false };
+        if (old) {
+          // 보이는 자리는 이어서 (내가 모는 배는 서버 자리와 많이 다를 때만 서버 자리로)
+          const keep = old.helm === me && b.helm === me && Math.hypot(old.x - b.x, old.y - b.y) < SNAP;
+          if (keep || b.helm !== me) Object.assign(s, { x: old.x, y: old.y, f: keep ? old.f : b.f, vx: keep ? old.vx : 0, vy: keep ? old.vy : 0 });
+        }
+        next.set(b.id, s);
+        goal.set(b.id, { x: b.x, y: b.y });
+      }
+      for (const id of goal.keys()) if (!next.has(id)) goal.delete(id);
+      shown = next;
+      if (!mine()) myOn = null;
+    },
+    /** 다른 사람이 몬 배 자리 */
+    sail(id: number, x: number, y: number, f: 1 | -1) {
+      const b = shown.get(id);
+      if (!b || b.helm === me) return;
+      goal.set(id, { x, y });
+      b.f = f;
+    },
+    clear() {
+      shown = new Map();
+      goal.clear();
+      lastSent = "";
+      myOn = null;
+    },
+    /** 내가 탄 배 */
+    mine,
+    /** 내 갑판 자리 */
+    myOn: () => myOn,
+    /** 탔으면 내 마을 자리 (막 탔으면 서 있던 곳에서 가장 가까운 갑판) */
+    stand(p: Vec): Vec | null {
+      const b = mine();
+      if (!b) return (myOn = null);
+      myOn ??= deckLocal(b, p);
+      return deckWorld(b, myOn);
+    },
+    /** 갑판 위 걷기 (갑판 밖으로는 못 나간다) */
+    walk(dir: Vec, speed: number, dt: number) {
+      const b = mine();
+      if (b && myOn) myOn = clampDeck(b, { x: myOn.x + dir.x * b.f * speed * dt, y: myOn.y + dir.y * speed * dt });
+    },
+    /** 키 곁에 서 있나 */
+    atHelm(): boolean {
+      const b = mine();
+      return !!b && !!myOn && nearHelm(b, myOn);
+    },
+    /** 탄 사람의 마을 자리와 갑판 자리 (마을 쪽 방향으로). on: 그 사람 갑판 자리 (모르면 처음 서는 자리) */
+    rider(seat: number, on: Vec | null): { pos: Vec; deck: Vec } | null {
+      for (const b of shown.values()) {
+        const i = b.riders.indexOf(seat);
+        if (i < 0) continue;
+        const at = on ?? spotOf(b, i);
+        return { pos: deckWorld(b, at), deck: { x: at.x * b.f, y: at.y } };
+      }
+      return null;
+    },
+    /** 보낼 내 자리: 서버가 아는 배 자리 + 갑판 자리 (배가 움직여도 갑판에서 안 걸으면 다시 보내지 않게) */
+    sentPos(): Vec | null {
+      const b = mine();
+      const g = b && goal.get(b.id);
+      if (!b || !g || !myOn) return null;
+      const p = deckWorld({ ...b, x: g.x, y: g.y }, myOn);
+      return { x: Math.round(p.x), y: Math.round(p.y) };
+    },
+    /** 내가 곁에서 탈 수 있는 배 (가장 가까운 것) */
+    boardable(p: Vec): ShownBoat | null {
+      let best: ShownBoat | null = null;
+      for (const b of shown.values()) {
+        if (!b.moving && canBoard(b, p) && (!best || Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y))) best = b;
+      }
+      return best;
+    },
+    /** 내 배에서 내릴 땅 (배가 섰고 내가 선 곳 곁에 땅이 있을 때) */
+    landing(): Vec | null {
+      const b = mine();
+      return b && !b.moving && myOn ? landingSpot(deckWorld(b, myOn)) : null;
+    },
+    /** 그릴 배들 */
+    all: () => [...shown.values()],
+    /**
+     * 한 프레임: dir 은 조이스틱 (내가 키를 잡았을 때만 배가 간다).
+     * 보낼 것이 있으면 돌려준다
+     */
+    update(dt: number, dir: Vec): WorldIn | null {
+      const k = 1 - Math.exp(-dt * FOLLOW);
+      const my = mine();
+      for (const b of shown.values()) {
+        if (b === my && driving(b)) continue;
+        const g = goal.get(b.id);
+        if (!g) continue;
+        const dx = g.x - b.x;
+        const dy = g.y - b.y;
+        b.x += dx * k;
+        b.y += dy * k;
+        b.moving = Math.hypot(dx, dy) > 3;
+      }
+      if (!driving(my)) return null;
+      const kind = BOAT_KINDS[my.kind] ?? BOAT_KINDS[0];
+      const a = 1 - Math.exp(-dt * ACCEL);
+      my.vx += (dir.x * kind.speed - my.vx) * a;
+      my.vy += (dir.y * kind.speed - my.vy) * a;
+      // 막히면 그 쪽으로는 멈춘다 (땅·선착장·다른 배)
+      const free = (p: Vec) => boatFits(my.kind, p) && [...shown.values()].every((o) => o === my || !boatsTouch(my, p, o));
+      const nx = { x: my.x + my.vx * dt, y: my.y };
+      if (free(nx)) my.x = nx.x;
+      else my.vx = 0;
+      const ny = { x: my.x, y: my.y + my.vy * dt };
+      if (free(ny)) my.y = ny.y;
+      else my.vy = 0;
+      if (Math.abs(my.vx) > 12) my.f = my.vx > 0 ? 1 : -1;
+      // 손을 놓고 거의 멈췄으면 딱 선다 (그래야 낚시·내리기가 된다)
+      if (!dir.x && !dir.y && Math.hypot(my.vx, my.vy) < 8) my.vx = my.vy = 0;
+      my.moving = my.vx !== 0 || my.vy !== 0;
+
+      sendIn -= dt;
+      if (sendIn > 0) return null;
+      const m = { k: "sail" as const, x: Math.round(my.x), y: Math.round(my.y), f: my.f };
+      const key = `${m.x},${m.y},${m.f}`;
+      if (key === lastSent) return null;
+      sendIn = 1 / SEND_HZ;
+      lastSent = key;
+      return m;
+    },
+  };
+}
+export type Boats = ReturnType<typeof createBoats>;

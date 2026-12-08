@@ -1,6 +1,6 @@
 import { BUGS, rollBug, rollBugSize, type BugKind, type Habitat } from "./bugs";
-import { rollSize, rollSpecies, type DayPart, type Zone } from "./fishes";
-import { DAY_LEN, FISH_COUNT, PART_TIME, type Bug, type Shadow, type Vec } from "./types";
+import { isNightOnly, rollSize, rollSpecies, type DayPart, type Zone } from "./fishes";
+import { DAY_LEN, FISH_COUNT, NOTICE_R, PART_TIME, type Bug, type Shadow, type Vec } from "./types";
 import { bugSpot, randomIn, seeded } from "./world";
 
 /**
@@ -42,11 +42,11 @@ export function memo<T>(make: (key: string) => T) {
 }
 
 // ---------- 물고기 ----------
-export const ZONES: Zone[] = ["river", "pond", "sea", "deep"];
+export const ZONES: Zone[] = ["river", "pond", "sea", "deep", "open"];
 /** 한 생 길이 (초), 사라져 있는 틈, 스르륵 나타나고 사라지는 시간, 한 구간 헤엄 시간 */
 const FISH_LIFE: [number, number] = [45, 80];
 const FISH_GAP = 4;
-const FADE = 1.5;
+export const FISH_FADE = 1.5;
 const LEG = 9;
 /** 한 구간에 이보다 멀면 다시 뽑는다 (너무 빨리 헤엄치지 않게) */
 const LEG_MAX = 240;
@@ -104,6 +104,12 @@ function fishAt(seed: number, zi: number, k: number, t: number): Shadow | null {
   const u = t + off - c * L;
   if (u > L - FISH_GAP) return null;
   const life = fishLife(seed, zi, k, c);
+  let left = L - FISH_GAP - u;
+  if (isNightOnly(life.sp)) {
+    const time = dayTime(t);
+    if (dayPart(time) !== 3) return null;
+    left = Math.min(left, DAY_LEN - time);
+  }
   const seg = Math.min(life.pts.length - 2, Math.floor(u / LEG));
   const e = ease((u - seg * LEG) / LEG);
   const a = life.pts[seg];
@@ -118,12 +124,21 @@ function fishAt(seed: number, zi: number, k: number, t: number): Shadow | null {
     y: a.y + (b.y - a.y) * e,
     tx: b.x,
     ty: b.y,
-    alpha: Math.min(1, u / FADE, (L - FISH_GAP - u) / FADE),
-    left: L - FISH_GAP - u,
+    alpha: Math.min(1, u / FISH_FADE, left / FISH_FADE),
+    left,
   };
 }
 
 /** 지금 마을의 모든 물고기 */
+export function hasFishNear(seed: number, zone: Zone, p: Vec, t: number): boolean {
+  const zi = ZONES.indexOf(zone);
+  for (let k = 0; k < FISH_COUNT[zone]; k++) {
+    const f = fishAt(seed, zi, k, t);
+    if (f && f.alpha > 0 && dist(f, p) < NOTICE_R) return true;
+  }
+  return false;
+}
+
 export function fishesAt(seed: number, t: number): Shadow[] {
   const out: Shadow[] = [];
   ZONES.forEach((z, zi) => {

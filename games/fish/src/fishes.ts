@@ -1,6 +1,6 @@
 
-/** 물고기가 사는 곳 */
-export type Zone = "river" | "pond" | "sea" | "deep";
+/** 물고기가 사는 곳 (open: 먼바다, 배를 타야 닿는다) */
+export type Zone = "river" | "pond" | "sea" | "deep" | "open";
 /** 하루: 아침 · 낮 · 저녁 · 밤 */
 export type DayPart = 0 | 1 | 2 | 3;
 /** 등급: 흔함 · 보통 · 귀함 · 아주 귀함 · 전설 */
@@ -20,7 +20,7 @@ export type Species = {
   color: string;
   fin: string;
   /** 몸 모양 (기본: 길쭉) */
-  shape?: "round" | "flat";
+  shape?: "round" | "flat" | "eel" | "squid" | "octopus";
 };
 
 export const SPECIES: Species[] = [
@@ -51,7 +51,23 @@ export const SPECIES: Species[] = [
   { name: { ko: "참치", ja: "マグロ" }, zone: "deep", rarity: 3, min: 100, max: 200, when: [0, 1], color: "#4f6f99", fin: "#f2d36b" },
   { name: { ko: "개복치", ja: "マンボウ" }, zone: "deep", rarity: 4, min: 150, max: 300, when: [1, 2], color: "#c9d3dc", fin: "#9aa6b2", shape: "round" },
   { name: { ko: "달빛 물고기", ja: "つきのさかな" }, zone: "deep", rarity: 4, min: 40, max: 70, when: [3], color: "#d9e4ff", fin: "#a9b8ff" },
+  // 먼바다 (배를 타고). 도감·가방이 번호로 기억하니 새 물고기는 늘 맨 뒤에 붙인다
+  { name: { ko: "날치", ja: "トビウオ" }, zone: "open", rarity: 1, min: 20, max: 40, when: [0, 1], color: "#9cc3e8", fin: "#d6ecff" },
+  { name: { ko: "방어", ja: "ブリ" }, zone: "open", rarity: 1, min: 50, max: 110, color: "#8fa9c4", fin: "#f2d36b" },
+  { name: { ko: "삼치", ja: "サワラ" }, zone: "open", rarity: 1, min: 50, max: 100, color: "#a9bfd4", fin: "#6f8aa6" },
+  { name: { ko: "금눈돔", ja: "キンメダイ" }, zone: "open", rarity: 2, min: 25, max: 55, when: [2, 3], color: "#ff6b5c", fin: "#ffb0a3" },
+  { name: { ko: "만새기", ja: "シイラ" }, zone: "open", rarity: 2, min: 60, max: 160, when: [0, 1, 2], color: "#7fc99a", fin: "#f2d36b" },
+  { name: { ko: "돗돔", ja: "イシナギ" }, zone: "open", rarity: 3, min: 100, max: 200, when: [3, 0], color: "#6d6a63", fin: "#55524c" },
+  { name: { ko: "상어", ja: "サメ" }, zone: "open", rarity: 3, min: 150, max: 320, color: "#8a9bb0", fin: "#6f8096" },
+  { name: { ko: "청새치", ja: "カジキ" }, zone: "open", rarity: 3, min: 150, max: 380, when: [0, 1], color: "#3f6fa8", fin: "#6fa8e0" },
+  { name: { ko: "고래상어", ja: "ジンベエザメ" }, zone: "open", rarity: 4, min: 400, max: 1000, when: [1], color: "#5d7a99", fin: "#7d97b3", shape: "flat" },
+  { name: { ko: "무지개 물고기", ja: "にじのさかな" }, zone: "open", rarity: 4, min: 50, max: 90, when: [0], color: "#ffc6e6", fin: "#9fe0ff" },
+  { name: { ko: "붕장어", ja: "マアナゴ" }, zone: "sea", rarity: 1, min: 35, max: 85, when: [3], color: "#ad8e6b", fin: "#f5d9b2", shape: "eel" },
+  { name: { ko: "살오징어", ja: "スルメイカ" }, zone: "open", rarity: 1, min: 15, max: 35, when: [3], color: "#d1a1a6", fin: "#875873", shape: "squid" },
+  { name: { ko: "문어", ja: "タコ" }, zone: "open", rarity: 3, min: 35, max: 90, when: [3], color: "#c76f64", fin: "#f1b095", shape: "octopus" },
 ];
+
+export const isNightOnly = (sp: number) => SPECIES[sp].when?.length === 1 && SPECIES[sp].when[0] === 3;
 
 /** 등급별: 값, 나오는 비율, 원이 안 나올 확률, 원 횟수 범위, 칸 크기(도), 바늘 빠르기(도/초), 봐주는 횟수 */
 export const RARITY = [
@@ -68,11 +84,11 @@ export const sizeRatio = (sp: number, size: number) => {
   return (size - s.min) / Math.max(1, s.max - s.min);
 };
 
-/** 새 물고기 크기: 작은 게 흔하다. rnd: 정해진 씨앗의 난수 (서버와 같은 값이 나오게 sqrt 만 쓴다) */
+/** 새 물고기 크기: 작은 게 흔하다 (먼바다는 큰 게 흔하다). rnd: 정해진 씨앗의 난수 (서버와 같은 값이 나오게 sqrt 만 쓴다) */
 export function rollSize(sp: number, rnd: () => number): number {
   const s = SPECIES[sp];
   const r = rnd();
-  return Math.round(s.min + (s.max - s.min) * r * Math.sqrt(r));
+  return Math.round(s.min + (s.max - s.min) * (s.zone === "open" ? Math.sqrt(r) : r * Math.sqrt(r)));
 }
 
 /** 지금 이 곳·시간에 나오는 물고기 하나 고르기 */

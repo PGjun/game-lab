@@ -19,6 +19,8 @@ export function createPanels(sheets: HTMLElement[]) {
     open(s: HTMLElement) {
       close();
       s.hidden = false;
+      const content = s.querySelector<HTMLElement>(".panel-content");
+      if (content) content.scrollTop = 0;
       open = s;
     },
     close,

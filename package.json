@@ -7,7 +7,7 @@
     "dev": "pnpm --filter @party/app dev",
     "build": "pnpm --filter @party/app build",
     "build:site": "pnpm build",
-    "dev:server": "wrangler dev --port 8787",
+    "dev:server": "wrangler dev --local --port 8787 --define LOCAL_DEV_GRANT:true",
     "deploy": "pnpm build:site && wrangler deploy"
   },
   "devDependencies": {

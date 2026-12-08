@@ -1,14 +1,14 @@
-import { Coins, Megaphone, Waves } from "lucide";
+import { ArrowDownToLine, Coins, Megaphone, Waves } from "lucide";
 import { iconEl } from "@party/ui";
 import { itemCanvas, priceTag, rarityTag } from "./cards";
 import { itemColor, itemName } from "./catalog";
-import type { Save } from "./economy";
+import { itemPrice, type Save } from "./economy";
 import type { Panels } from "./panels";
 import { t } from "./texts";
 import type { Catch } from "./types";
 import type { FishView } from "./view";
 
-/** 가방 칸 하나 (가방: 크기, 상점 팔기: 값) */
+/** 가방 칸 하나 (가방: 크기와 값, 상점 팔기: 값) */
 export function slotEl(c: Catch | undefined, price?: number): HTMLButtonElement {
   const b = document.createElement("button");
   if (!c) {
@@ -20,14 +20,19 @@ export function slotEl(c: Catch | undefined, price?: number): HTMLButtonElement 
   const dot = document.createElement("span");
   dot.className = "dot-r";
   dot.style.setProperty("--c", itemColor(c));
-  const size = document.createElement("small");
-  if (price === undefined) size.textContent = `${c.size}cm`;
-  else size.append(iconEl(Coins), String(price));
-  b.append(dot, itemCanvas(c, 58, 30), size);
+  const coins = document.createElement("small");
+  coins.append(iconEl(Coins), String(price ?? itemPrice(c)));
+  b.append(dot, itemCanvas(c, 58, 30));
+  if (price === undefined) {
+    const size = document.createElement("small");
+    size.textContent = `${c.size}cm`;
+    b.append(size);
+  }
+  b.append(coins);
   return b;
 }
 
-/** 가방 창: 칸을 누르면 아래에 자세히 (자랑 · 놓아주기). 놓아주기는 서버가 하고, 바뀐 저장이 오면 refresh */
+/** 가방 창: 칸을 누르면 아래에 자세히 (자랑 · 놓아주기, 물고기는 버리기: 펫이 먹는다). 서버가 하고, 바뀐 저장이 오면 refresh */
 export function createBag(v: FishView, save: Save, panels: Panels, on: { brag(c: Catch): void; release(i: number): void }) {
   let pick = -1;
 
@@ -36,6 +41,10 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: { brag(c:
     v.bagDetail.hidden = !c;
     if (!c) return;
     const tx = t();
+    const art = document.createElement("div");
+    art.className = "detail-art";
+    art.setAttribute("aria-hidden", "true");
+    art.append(itemCanvas(c, 44, 28));
     const info = document.createElement("div");
     info.className = "detail-info";
     const name = document.createElement("b");
@@ -59,14 +68,15 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: { brag(c:
     };
     const free = document.createElement("button");
     free.className = "btn ghost small";
-    free.append(iconEl(Waves), tx.release);
+    const fish = !c.bug && !c.find;
+    free.append(iconEl(fish ? ArrowDownToLine : Waves), fish ? tx.drop : tx.release);
     free.onclick = () => {
       on.release(pick);
       pick = -1;
       free.disabled = brag.disabled = true;
     };
     btns.append(brag, free);
-    v.bagDetail.replaceChildren(itemCanvas(c, 110, 55), info, btns);
+    v.bagDetail.replaceChildren(art, info, btns);
   };
 
   const render = () => {

@@ -1,6 +1,7 @@
 import { updateLook } from "@party/art";
 import { EMOTE_TIME } from "./emote";
-import type { Char, Held } from "./render";
+import type { Char } from "./render";
+import type { Held } from "./sprites";
 import { SWING_TIME, type Player, type Vec } from "./types";
 
 /** 한 사람의 보이는 모습 (내 화면에서만): 부드럽게 따라가는 위치, 눈, 걸음, 든 것, 잠자리채, 감정 */
@@ -13,6 +14,8 @@ type Mate = {
   held: Held | null;
   swing: { t: number; dir: Vec } | null;
   emote: { e: number; age: number } | null;
+  /** 배에 탔으면 보이는 갑판 자리 (마을 쪽 방향, 다른 사람은 받은 자리로 부드럽게) */
+  deck: Vec | null;
 };
 
 const FOLLOW = 12;
@@ -23,16 +26,17 @@ const STRIDE_EASE = 10;
 /** 섬에 있는 사람들 (자리 번호마다) */
 export function createCrowd() {
   const mates = new Map<number, Mate>();
-  const make = (p: Vec): Mate => ({ shown: { ...p }, prev: { ...p }, look: { x: 0, y: 1 }, step: 0, stride: 0, held: null, swing: null, emote: null });
+  const make = (p: Vec): Mate => ({ shown: { ...p }, prev: { ...p }, look: { x: 0, y: 1 }, step: 0, stride: 0, held: null, swing: null, emote: null, deck: null });
 
   return {
     /** 그 자리 사람 (없으면 null) */
     get: (seat: number) => mates.get(seat) ?? null,
     pos: (seat: number) => mates.get(seat)?.shown ?? null,
-    /** 그 사람이 머리 위로 들기 */
-    hold(seat: number, h: Held) {
-      const m = mates.get(seat);
-      if (m) m.held = h;
+    /** 그 사람이 포획물을 들어 올리기 */
+    hold(seat: number, h: Held, pos: Vec) {
+      let m = mates.get(seat);
+      if (!m) mates.set(seat, (m = make(pos)));
+      m.held = h;
     },
     swing(seat: number, dir: Vec) {
       const m = mates.get(seat);
@@ -44,9 +48,13 @@ export function createCrowd() {
     },
     /**
      * 한 프레임: 다른 사람은 받은 위치로 부드럽게, 나는 내 화면 위치 그대로.
+     * 배에 탄 사람(seated)은 배를 따라가고, 갑판 위 걸음만 따로 본다 (배가 움직여서 걷는 것처럼 보이지 않게).
      * 나간 사람은 지운다. 그릴 캐릭터 목록을 돌려준다
      */
-    update(players: (Player | null)[], me: number, mine: Player, myBob: Vec | null, myHeld: Held | null, dt: number): Char[] {
+    update(
+      players: (Player | null)[], me: number, mine: Player, myBob: Vec | null, myHeld: Held | null,
+      seated: (seat: number) => { pos: Vec; deck: Vec } | null, dt: number,
+    ): Char[] {
       const k = 1 - Math.exp(-dt * FOLLOW);
       const chars: Char[] = [];
       players.forEach((pl, seat) => {
@@ -54,24 +62,34 @@ export function createCrowd() {
         if (!p) return mates.delete(seat);
         let m = mates.get(seat);
         if (!m) mates.set(seat, (m = make(p)));
-        if (seat === me) m.shown = { x: p.x, y: p.y };
-        else {
-          m.shown.x += (p.x - m.shown.x) * k;
-          m.shown.y += (p.y - m.shown.y) * k;
+        const on = seated(seat);
+        /** 이번에 걸은 만큼 (배 위면 갑판에서, 아니면 마을에서) */
+        let step: Vec;
+        if (on) {
+          const from = m.deck ?? on.deck;
+          const to = seat === me || !m.deck ? on.deck : { x: from.x + (on.deck.x - from.x) * k, y: from.y + (on.deck.y - from.y) * k };
+          step = { x: to.x - from.x, y: to.y - from.y };
+          m.deck = to;
+          m.shown = { x: on.pos.x - on.deck.x + to.x, y: on.pos.y - on.deck.y + to.y };
+        } else {
+          m.deck = null;
+          if (seat === me) m.shown = { x: p.x, y: p.y };
+          else {
+            m.shown.x += (p.x - m.shown.x) * k;
+            m.shown.y += (p.y - m.shown.y) * k;
+          }
+          step = { x: m.shown.x - m.prev.x, y: m.shown.y - m.prev.y };
         }
         const bob = seat === me ? myBob : p.bob;
         // 낚는 중에는 찌를, 휘두를 때는 채를 본다
-        m.look = m.swing ? m.swing.dir : bob ? updateLook(m.look, m.shown, bob) : updateLook(m.look, m.prev, m.shown);
-        const moved = Math.hypot(m.shown.x - m.prev.x, m.shown.y - m.prev.y);
+        m.look = m.swing ? m.swing.dir : bob ? updateLook(m.look, m.shown, bob) : updateLook(m.look, { x: 0, y: 0 }, step);
+        const moved = Math.hypot(step.x, step.y);
         m.step += moved * STEP;
         const go = moved > 20 * dt ? 1 : 0;
         m.stride += (go - m.stride) * (1 - Math.exp(-dt * STRIDE_EASE));
         m.prev = { ...m.shown };
 
-        if (m.held) {
-          m.held.k += dt / 0.45;
-          if ((m.held.t -= dt) <= 0) m.held = null;
-        }
+        if (m.held && (m.held.left -= dt) <= 0) m.held = null;
         if (m.swing && (m.swing.t += dt) >= SWING_TIME) m.swing = null;
         if (m.emote && (m.emote.age += dt) >= EMOTE_TIME) m.emote = null;
 
@@ -82,6 +100,9 @@ export function createCrowd() {
           look: m.look,
           hat: p.hat,
           hair: p.hair ?? 0,
+          eye: p.eye ?? 0,
+          blush: p.blush ?? 0,
+          shape: p.shape ?? 0,
           outfit: p.outfit ?? -1,
           step: m.step,
           stride: m.stride,

@@ -1,51 +1,72 @@
+import { iconImage } from "@party/ui";
+import { Coins } from "lucide";
 import { bugLen, drawBug } from "./bugart";
+import { itemName } from "./catalog";
 import { drawFind } from "./findart";
+import { itemPrice } from "./economy";
 import { drawFish } from "./fishart";
-import type { Catch, Shadow, Vec } from "./types";
+import { usesOneHand, type KidLook } from "./kid";
+import { shadowLen, type Catch, type Shadow, type Vec } from "./types";
 
 const TAU = Math.PI * 2;
 
-/** 크기(cm) → 그림자 길이 */
-export const shadowLen = (size: number) => Math.min(62, 14 + Math.sqrt(size) * 3.4);
 
 /** 물속 물고기 그림자 (헤엄치는 쪽을 본다) */
 export function drawShadow(ctx: CanvasRenderingContext2D, f: Shadow, t: number): void {
   const len = shadowLen(f.size);
-  const a = f.biting ? -Math.PI / 2 : Math.atan2(f.ty - f.y, f.tx - f.x);
-  const wig = Math.sin(t * (f.biting ? 18 : 6) + f.n) * 0.12;
+  // 문 물고기도 찌 쪽을 본다 (입 끝이 찌에 닿는다)
+  const a = Math.atan2(f.ty - f.y, f.tx - f.x);
+  const wag = Math.sin(t * (f.biting ? 18 : 6) + f.n);
+  const tail = wag * 0.09;
   ctx.save();
   ctx.globalAlpha = f.alpha;
   ctx.translate(f.x, f.y);
-  ctx.rotate(a + wig);
-  ctx.fillStyle = "rgba(30,60,90,0.38)";
+  ctx.rotate(a + wag * 0.08);
+  ctx.scale(len, len);
+  ctx.fillStyle = "rgba(30,60,90,0.43)";
   ctx.beginPath();
-  ctx.ellipse(0, 0, len / 2, len / 5, 0, 0, TAU);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(-len / 2 + 2, 0);
-  ctx.lineTo(-len / 2 - len / 5, -len / 6);
-  ctx.lineTo(-len / 2 - len / 5, len / 6);
+  ctx.moveTo(-0.38, -0.04);
+  ctx.quadraticCurveTo(-0.21, -0.16, -0.09, -0.16);
+  ctx.quadraticCurveTo(-0.04, -0.24, 0.045, -0.22);
+  ctx.quadraticCurveTo(0.13, -0.21, 0.16, -0.15);
+  ctx.bezierCurveTo(0.32, -0.13, 0.45, -0.08, 0.5, 0);
+  ctx.bezierCurveTo(0.46, 0.09, 0.28, 0.15, 0.16, 0.15);
+  ctx.quadraticCurveTo(0.06, 0.21, -0.03, 0.19);
+  ctx.lineTo(-0.005, 0.15);
+  ctx.quadraticCurveTo(-0.22, 0.14, -0.38, 0.05);
+  ctx.quadraticCurveTo(-0.53, 0.06 + tail, -0.65, 0.16 + tail);
+  ctx.quadraticCurveTo(-0.67, 0.09 + tail, -0.58, tail);
+  ctx.quadraticCurveTo(-0.67, -0.09 + tail, -0.65, -0.16 + tail);
+  ctx.quadraticCurveTo(-0.52, -0.06 + tail, -0.38, -0.04);
+  ctx.closePath();
   ctx.fill();
   ctx.restore();
 }
 
-/** 낚싯줄 + 찌. dip: 찌가 잠긴 정도 (0~1) */
-export function drawLine(ctx: CanvasRenderingContext2D, from: Vec, bob: Vec, t: number, dip: number): void {
+/** 손을 지나가는 낚싯대와 끝에서 찌까지 이어지는 줄 */
+export function drawRod(ctx: CanvasRenderingContext2D, handX: number, handY: number, bob: Vec): void {
+  const tipX = handX + 9;
+  const tipY = handY - 24;
+  ctx.save();
   ctx.strokeStyle = "rgba(255,255,255,0.85)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(from.x + 10, from.y - 22);
-  ctx.quadraticCurveTo((from.x + bob.x) / 2, Math.min(from.y, bob.y) - 40, bob.x, bob.y);
+  ctx.moveTo(tipX, tipY);
+  ctx.quadraticCurveTo((tipX + bob.x) / 2, Math.min(tipY, bob.y) - 18, bob.x, bob.y);
   ctx.stroke();
   // 낚싯대
   ctx.strokeStyle = "#8f5f35";
   ctx.lineWidth = 3;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(from.x + 4, from.y);
-  ctx.lineTo(from.x + 10, from.y - 22);
+  ctx.moveTo(handX - 1.5, handY + 4);
+  ctx.lineTo(tipX, tipY);
   ctx.stroke();
+  ctx.restore();
+}
 
+/** 찌와 물결. dip: 찌가 잠긴 정도 (0~1) */
+export function drawBobber(ctx: CanvasRenderingContext2D, bob: Vec, t: number, dip: number): void {
   // 물결
   const k = (t * 0.7) % 1;
   ctx.strokeStyle = `rgba(255,255,255,${0.6 * (1 - k)})`;
@@ -91,26 +112,63 @@ export function drawBubble(ctx: CanvasRenderingContext2D, p: Vec, text: string, 
   ctx.restore();
 }
 
-/** 낚은 물고기·잡은 곤충·주운 것을 머리 위로 번쩍 (k: 0~1 날아오는 중 → 1 들고 있음) */
-export function drawHeld(ctx: CanvasRenderingContext2D, from: Vec, p: Vec, c: Catch, k: number, t: number): void {
-  const len = c.find ? 34 : c.bug ? Math.max(30, bugLen(c.sp, c.size) * 1.3) : Math.min(64, 18 + Math.sqrt(c.size) * 3.6);
-  const top = { x: p.x, y: p.y - 46 - len * 0.2 };
-  const e = Math.min(1, k);
-  const x = from.x + (top.x - from.x) * e;
-  const y = from.y + (top.y - from.y) * e - Math.sin(e * Math.PI) * 60;
-  if (e >= 1) {
-    ctx.fillStyle = "rgba(255,241,166,0.55)";
-    ctx.beginPath();
-    ctx.arc(x, y, len * 0.62 + Math.sin(t * 6) * 3, 0, TAU);
-    ctx.fill();
-  }
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(e < 1 ? e * TAU : Math.sin(t * 9) * 0.12);
-  if (c.find) drawFind(ctx, c.sp, 0, 0, len);
-  else if (c.bug) drawBug(ctx, c.sp, 0, 0, len, -Math.PI / 2, t);
-  else drawFish(ctx, c.sp, 0, 0, len);
-  ctx.restore();
+/** 손에 든 포획물과 남은 연출 시간 (초). */
+export type Held = Catch & { duration: number; left: number; lengthText: string; priceText: string; name: string };
+
+export function holdItem(c: Catch, duration: number): Held {
+  return { ...c, duration, left: duration, lengthText: `${c.size} cm`, priceText: String(itemPrice(c)), name: itemName(c) };
+}
+
+let coinIcon: HTMLImageElement | undefined;
+
+function drawHeldStats(ctx: CanvasRenderingContext2D, x: number, y: number, c: Held, font: string) {
+  ctx.font = `14px ${font}`;
+  const lengthWidth = ctx.measureText(c.lengthText).width;
+  const priceWidth = ctx.measureText(c.priceText).width;
+  const iconSize = 14;
+  const left = x - (lengthWidth + 12 + iconSize + 4 + priceWidth) / 2;
+  const coinX = left + lengthWidth + 12;
+  const priceX = coinX + iconSize + 4;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#fff8e6";
+  ctx.fillStyle = "#443024";
+  ctx.strokeText(c.lengthText, left, y);
+  ctx.fillText(c.lengthText, left, y);
+  ctx.strokeText(c.priceText, priceX, y);
+  ctx.fillText(c.priceText, priceX, y);
+  coinIcon ??= iconImage(Coins, "#443024");
+  if (coinIcon.naturalWidth) ctx.drawImage(coinIcon, coinX, y - iconSize / 2, iconSize, iconSize);
+
+  ctx.textAlign = "center";
+  ctx.strokeText(c.name, x, y - 16);
+  ctx.fillText(c.name, x, y - 16);
+}
+
+/** 기존 캐릭터 손과 포획물을 함께 올리고 내린다. */
+export function heldPose(ctx: CanvasRenderingContext2D, p: Vec, c: Held, font: string, reducedMotion: boolean): NonNullable<KidLook["heldItem"]> {
+  const length = c.find ? 26 : c.bug ? Math.min(54, Math.max(25, bugLen(c.sp, c.size))) : Math.min(78, 11 + c.size * 0.56);
+  const rise = reducedMotion ? 1 : Math.max(0, Math.min(1, (c.duration - c.left) / 0.32, c.left / 0.24));
+  const oneHand = usesOneHand(c.size);
+  const handY = 6 - (oneHand ? 12 : 17) * rise;
+  const gripSpread = oneHand ? 15 : Math.min(15, length * 0.24);
+  const spread = 11 + rise * (gripSpread - 11);
+  const x = p.x + (oneHand ? spread : 0);
+  const itemY = p.y + handY - length * (c.find ? 0.32 : c.bug ? 0.28 : 0.13);
+  return {
+    oneHand, handY: p.y + handY, spread,
+    draw: (bob) => {
+      const y = itemY - bob;
+      ctx.save();
+      if (c.find) drawFind(ctx, c.sp, x, y, length);
+      else if (c.bug) drawBug(ctx, c.sp, x, y, length, -Math.PI / 2, 0);
+      else drawFish(ctx, c.sp, x, y, length);
+      drawHeldStats(ctx, x, y - length * (c.find || c.bug ? 0.52 : 0.26) - 9, c, font);
+      ctx.restore();
+    },
+  };
 }
 
 /** 잠자리채 휘두르기 (k: 0 → 1). 보는 쪽으로 옆에서 앞으로 쓱 */

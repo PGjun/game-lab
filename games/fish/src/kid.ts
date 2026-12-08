@@ -1,19 +1,25 @@
 import { BLOB_R, PLAYER_COLORS } from "@party/art";
 import { drawHat } from "./hats";
+import { drawFace, drawHead } from "./kidface";
+import { hairBack, hairFront } from "./kidhair";
 import type { Vec } from "./types";
 
 /**
- * 마을 캐릭터 (꼬마): 플레이어 색 머리카락 + 옷 + 공 캐릭터의 눈.
+ * 마을 캐릭터 (꼬마): 플레이어 색 머리카락(kidhair.ts) + 옷 + 얼굴(kidface.ts).
  * 발은 공 캐릭터 바닥(pos.y + BLOB_R)에 닿고, 머리 가운데는 pos 보다 HEAD_DY 위.
  * 미니게임은 공 캐릭터 그대로 (@party/art 의 drawBlob)
  */
 export const HEAD_DY = -18;
 /** 머리카락을 덮는 옷 (고양이 후드) */
 const HOOD = 5;
+/** 발목까지 퍼지는 노란 우비 */
+const RAINCOAT = 6;
 
 const TAU = Math.PI * 2;
 const SKIN = "#ffe2cc";
 const PANTS = "#8a6a52";
+/** 꼬마 색: 몸(윗옷) · 머리카락 (말풍선 테두리에도 쓴다) */
+export const kidColors = (color: number): [string, string] => PLAYER_COLORS[color % PLAYER_COLORS.length];
 
 const C = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, f: string) => {
   ctx.fillStyle = f;
@@ -28,82 +34,20 @@ const E = (ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: 
   ctx.fill();
 };
 
+/** 별 (별 파자마 무늬) */
+const star = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, f: string) => {
+  ctx.fillStyle = f;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const k = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k);
+  }
+  ctx.fill();
+};
+
 /** 머리 가운데 (말풍선·든 것·모자 자리) */
 export const headOf = (p: Vec): Vec => ({ x: p.x, y: p.y + HEAD_DY });
-
-/** 얼굴: 볼 + 보는 쪽으로 구르는 눈 (공 캐릭터와 같은 눈) */
-function face(ctx: CanvasRenderingContext2D, x: number, y: number, look: Vec) {
-  const s = 0.9;
-  C(ctx, x - 8.5 * s, y + 5 * s, 3.6 * s, "rgba(255,95,140,0.7)");
-  C(ctx, x + 8.5 * s, y + 5 * s, 3.6 * s, "rgba(255,95,140,0.7)");
-  const lx = look.x * 2.5 * s;
-  const ly = look.y * 2.5 * s;
-  for (const sx of [-5.5, 5.5]) E(ctx, x + sx * s + lx * 0.5, y - 2 * s + ly * 0.5, 3.6 * s, 4.4 * s, "#ffffff");
-  for (const sx of [-5.5, 5.5]) C(ctx, x + sx * s + lx, y - 1.5 * s + ly, 2.1 * s, "#3b2614");
-}
-
-/** 앞머리 (반원 + 물결 끝) */
-function bangs(ctx: CanvasRenderingContext2D, x: number, hy: number, col: string, r = 16) {
-  ctx.fillStyle = col;
-  ctx.beginPath();
-  ctx.arc(x, hy - 1, r, Math.PI * 1.02, Math.PI * 1.98);
-  for (let k = 0; k < 5; k++) {
-    const px = x + 12 - k * 6;
-    ctx.quadraticCurveTo(px - 1, hy - 1, px - 3, hy - 7);
-  }
-  ctx.closePath();
-  ctx.fill();
-}
-
-/** 머리카락: 0 기본 · 1 짧은 머리 · 2 단발 · 3 양갈래 · 4 똥머리 · 5 삐죽 머리 · 6 민머리 */
-function hair(ctx: CanvasRenderingContext2D, x: number, hy: number, kind: number, col: string) {
-  ctx.fillStyle = col;
-  if (kind === 0) {
-    bangs(ctx, x, hy, col);
-    C(ctx, x + 9, hy - 15, 4.5, col);
-  } else if (kind === 1) {
-    ctx.beginPath();
-    ctx.arc(x, hy - 1, 15.5, Math.PI * 1.08, Math.PI * 1.92);
-    ctx.quadraticCurveTo(x, hy - 12, x - 14.5, hy - 6);
-    ctx.fill();
-  } else if (kind === 2) {
-    // 단발: 옆머리와 앞머리를 한 덩어리로 (틈 없이)
-    ctx.beginPath();
-    ctx.moveTo(x - 17, hy + 11);
-    ctx.quadraticCurveTo(x - 19, hy - 17, x, hy - 17);
-    ctx.quadraticCurveTo(x + 19, hy - 17, x + 17, hy + 11);
-    ctx.quadraticCurveTo(x + 14, hy + 13, x + 11.5, hy + 10);
-    ctx.lineTo(x + 12, hy - 4);
-    for (let k = 0; k < 4; k++) {
-      const px = x + 12 - (k + 1) * 6;
-      ctx.quadraticCurveTo(px + 3, hy - 1, px, hy - 6);
-    }
-    ctx.lineTo(x - 11.5, hy + 10);
-    ctx.quadraticCurveTo(x - 14, hy + 13, x - 17, hy + 11);
-    ctx.closePath();
-    ctx.fill();
-  } else if (kind === 3) {
-    C(ctx, x - 16, hy - 3, 6, col);
-    C(ctx, x + 16, hy - 3, 6, col);
-    bangs(ctx, x, hy, col);
-  } else if (kind === 4) {
-    C(ctx, x, hy - 18, 7, col);
-    bangs(ctx, x, hy, col);
-  } else if (kind === 5) {
-    ctx.beginPath();
-    ctx.moveTo(x - 11, hy - 10);
-    ctx.lineTo(x - 8, hy - 22);
-    ctx.lineTo(x - 3, hy - 14);
-    ctx.lineTo(x + 1, hy - 24);
-    ctx.lineTo(x + 5, hy - 14);
-    ctx.lineTo(x + 10, hy - 21);
-    ctx.lineTo(x + 12, hy - 10);
-    ctx.fill();
-    bangs(ctx, x, hy, col);
-  } else {
-    E(ctx, x - 6, hy - 9, 4, 2, "rgba(255,255,255,0.6)", -0.4);
-  }
-}
 
 /** 옷마다 색: 윗옷 · 소매 · 바지(다리) */
 function outfitColors(outfit: number, body: string): { top: string; sleeve: string; legs: string } {
@@ -114,13 +58,15 @@ function outfitColors(outfit: number, body: string): { top: string; sleeve: stri
     case 3: return { top: "#f2e6c8", sleeve: "#f2e6c8", legs: PANTS };
     case 4: return { top: "#4f7fc8", sleeve: "#4f7fc8", legs: SKIN };
     case 5: return { top: "#ffb870", sleeve: "#ffb870", legs: PANTS };
+    case 6: return { top: "#ffd84d", sleeve: "#ffd84d", legs: "#4f86c6" };
+    case 7: return { top: "#a9cdf2", sleeve: "#a9cdf2", legs: "#a9cdf2" };
     default: return { top: body, sleeve: body, legs: PANTS };
   }
 }
 
 /** 몸 (다리 · 윗옷 · 팔). b: 걸을 때 들썩, step·stride: 걸음 */
-function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, step: number, stride: number, outfit: number, col: [string, string]) {
-  const { top, sleeve, legs } = outfitColors(outfit, col[0]);
+function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, step: number, stride: number, outfit: number, col: [string, string], draft?: OutfitDraft) {
+  const { top, legs } = draft ?? outfitColors(outfit, col[0]);
   const a = Math.sin(step) * 3.5 * stride;
   ctx.strokeStyle = legs;
   ctx.lineWidth = 5;
@@ -134,9 +80,9 @@ function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, s
   const ty = gy - 21 - b;
   ctx.fillStyle = top;
   ctx.beginPath();
-  if (outfit === 2 || outfit === 4) {
-    // 원피스 · 유카타: 아래로 퍼지는 옷
-    const hem = outfit === 4 ? gy - 4 : gy - 6;
+  if (draft ? draft.flare : outfit === 2 || outfit === 4 || outfit === RAINCOAT) {
+    // 원피스 · 유카타 · 우비: 아래로 퍼지는 옷
+    const hem = outfit === 4 || outfit === RAINCOAT || draft?.flare === "long" ? gy - 4 : gy - 6;
     ctx.moveTo(x - 8, ty);
     ctx.lineTo(x + 8, ty);
     ctx.lineTo(x + 11, hem);
@@ -144,7 +90,8 @@ function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, s
     ctx.closePath();
   } else ctx.roundRect(x - 9, ty, 18, 15, 6);
   ctx.fill();
-  if (outfit === -1 || outfit === 2) {
+  if (draft) draft.deco?.(ctx, x, ty, col);
+  else if (outfit === -1 || outfit === 2) {
     ctx.fillStyle = "#fffaf2";
     ctx.beginPath();
     ctx.moveTo(x - 4, ty);
@@ -187,18 +134,38 @@ function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, s
     for (const [dx, dy] of [[-6, 15], [5, 17], [-2, 20]]) C(ctx, x + dx, ty + dy, 1.2, "rgba(255,255,255,0.55)");
   } else if (outfit === HOOD) {
     E(ctx, x, ty + 8, 4, 3, "#fffaf2");
+  } else if (outfit === RAINCOAT) {
+    for (const dy of [4, 9, 14]) C(ctx, x, ty + dy, 1.2, "#c99a2e");
+    ctx.fillStyle = "#f2c230";
+    ctx.fillRect(x - 6, ty + 10, 4, 3);
+  } else if (outfit === 7) {
+    star(ctx, x - 4, ty + 5, 2.4, "#ffe36b");
+    star(ctx, x + 4, ty + 10, 2.4, "#ffe36b");
+    C(ctx, x + 4, ty + 3, 0.9, "#ffffff");
   }
-  const s = Math.sin(step) * 4 * stride;
+}
+
+function arms(ctx: CanvasRenderingContext2D, x: number, ty: number, o: KidLook, sleeve: string, bob: number) {
+  const swing = Math.sin(o.step) * 4 * o.stride;
+  const grip = o.heldItem;
+  const spread = grip?.spread ?? 11;
+  const y = grip ? grip.handY - bob : ty + 11;
+  const leftX = x - (grip?.oneHand ? 11 : spread);
+  const leftY = grip && !grip.oneHand ? y : ty + 11 + swing;
+  const rightX = x + spread;
+  const rightY = grip ? y : y - swing;
   ctx.strokeStyle = sleeve;
+  ctx.lineCap = "round";
   ctx.lineWidth = 4.5;
   ctx.beginPath();
   ctx.moveTo(x - 7, ty + 3);
-  ctx.lineTo(x - 11, ty + 10 + s);
+  ctx.lineTo(leftX, leftY - 1);
   ctx.moveTo(x + 7, ty + 3);
-  ctx.lineTo(x + 11, ty + 10 - s);
+  ctx.lineTo(rightX, rightY - 1);
   ctx.stroke();
-  C(ctx, x - 11, ty + 11 + s, 2.6, SKIN);
-  C(ctx, x + 11, ty + 11 - s, 2.6, SKIN);
+  grip?.draw(bob, rightX, rightY);
+  C(ctx, leftX, leftY, 2.6, SKIN);
+  C(ctx, rightX, rightY, 2.6, SKIN);
 }
 
 /** 고양이 후드 (머리카락 대신): 뒤 후드 + 귀 */
@@ -221,9 +188,31 @@ function hood(ctx: CanvasRenderingContext2D, x: number, hy: number) {
   C(ctx, x, hy, 17, c);
 }
 
+export const usesOneHand = (centimeters: number): boolean => centimeters <= 100;
+
+/**
+ * 옷 시안 (테스트 페이지 app/outfit-preview.html 에서만): 색 + 퍼지는 옷인지 + 무늬.
+ * 마음에 들면 outfitColors · body 의 번호 옷으로 옮긴다. ty: 윗옷 위쪽, col: 플레이어 색
+ */
+export type OutfitDraft = {
+  top: string;
+  sleeve: string;
+  legs: string;
+  /** 아래로 퍼지는 옷 (short 원피스 길이, long 발목까지) */
+  flare?: "short" | "long";
+  deco?: (ctx: CanvasRenderingContext2D, x: number, ty: number, col: [string, string]) => void;
+};
+
 export type KidLook = {
+  /** 옷 시안 (있으면 outfit 대신) */
+  draft?: OutfitDraft;
   look: Vec;
+  heldItem?: { spread: number; handY: number; oneHand?: boolean; draw: (bob: number, rightX: number, rightY: number) => void };
   hair: number;
+  /** 눈 · 볼 · 얼굴형 (kidface.ts) */
+  eye: number;
+  blush: number;
+  shape: number;
   /** -1 = 기본 옷 */
   outfit: number;
   /** 머리 장식 (-1 없음) */
@@ -235,28 +224,35 @@ export type KidLook = {
 
 /** 꼬마 하나 그리기 (p: 공 캐릭터 가운데와 같은 자리, color: PLAYER_COLORS 번호). 머리 가운데를 돌려준다 */
 export function drawKid(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: number, o: KidLook): Vec {
-  const col = PLAYER_COLORS[color % PLAYER_COLORS.length];
+  const col = kidColors(color);
   const x = p.x;
   const gy = p.y + BLOB_R;
   E(ctx, x, gy + 1, 14, 3.5, "rgba(0,0,0,0.22)");
   const b = Math.abs(Math.sin(o.step)) * 1.5 * o.stride;
-  body(ctx, x, gy, b, o.step, o.stride, o.outfit, col);
   const hy = gy - 34 - b;
+  if (o.outfit !== HOOD) hairBack(ctx, x, hy, o.hair, col[1]);
+  body(ctx, x, gy, b, o.step, o.stride, o.outfit, col, o.draft);
+  const sleeve = (o.draft ?? outfitColors(o.outfit, col[0])).sleeve;
+  if (!o.heldItem) arms(ctx, x, gy - 21 - b, o, sleeve, b);
   const head = { x, y: hy };
   if (o.outfit === HOOD) {
     hood(ctx, x, hy);
     E(ctx, x, hy + 2, 13, 12, SKIN);
   } else {
-    C(ctx, x, hy, 15, SKIN);
-    hair(ctx, x, hy, o.hair, col[1]);
+    drawHead(ctx, x, hy, o.shape, SKIN);
+    hairFront(ctx, x, hy, o.hair, col[1]);
   }
-  face(ctx, x, hy + 2, o.look);
+  drawFace(ctx, x, hy + 2, o.look, o.eye, o.blush);
   if (o.hat >= 0) drawHat(ctx, head, o.hat, t);
+  if (o.heldItem) arms(ctx, x, gy - 21 - b, o, sleeve, b);
   return head;
 }
 
+/** 그림에 필요한 모습 (걸음·보는 쪽 빼고) */
+export type KidLookPick = Pick<KidLook, "hair" | "eye" | "blush" | "shape" | "outfit" | "hat" | "draft">;
+
 /** 옷가게 미리보기 그림: 네모 size, 배율 s, 머리 가운데 높이 headY (아래는 잘린다) */
-export function kidCanvas(color: number, o: Pick<KidLook, "hair" | "outfit" | "hat">, size: number, s: number, headY: number): HTMLCanvasElement {
+export function kidCanvas(color: number, o: KidLookPick, size: number, s: number, headY: number): HTMLCanvasElement {
   const c = document.createElement("canvas");
   const dpr = devicePixelRatio || 1;
   c.width = c.height = size * dpr;

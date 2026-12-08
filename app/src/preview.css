@@ -1,0 +1,71 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f7eee7; color: #62473e; font: 16px system-ui, sans-serif; }
+main { max-width: 560px; margin: 6vh auto; padding: 20px; }
+h1 { font-size: clamp(24px, 7vw, 36px); margin: 12px 0 20px; }
+a { color: inherit; }
+.tests { display: grid; gap: 10px; padding: 0; list-style: none; }
+.tests a { display: block; padding: 14px; border-radius: 12px; background: #fff9ef; text-decoration: none; }
+.tests small { display: block; margin-top: 4px; }
+canvas { display: block; width: 100%; height: auto; border-radius: 16px; background: #d7e7a9; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+button, select { min-height: 44px; padding: 6px 10px; border: 1px solid #c8a992; border-radius: 10px; background: #fff9ef; font: inherit; color: inherit; }
+button { cursor: pointer; }
+
+.catch-stage { position: relative; }
+.catch-stats { position: absolute; left: 50%; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; color: #49382f; font-size: clamp(13px, 3.6vw, 16px); font-weight: 650; font-variant-numeric: tabular-nums; pointer-events: none; }
+.catch-values { display: flex; gap: 12px; align-items: center; }
+.catch-stats span { display: inline-flex; align-items: center; gap: 4px; }
+.catch-stats svg { width: 1em; height: 1em; }
+
+.concept-page { background: #f5eee1; }
+.concept-page main { max-width: 940px; }
+.concept-page h1 { margin-bottom: 8px; }
+.concept-page p { margin: 0 0 12px; line-height: 1.5; }
+.concept-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 16px; }
+.concept-controls label { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; }
+.concept-section-title { margin: 20px 0 10px; font-size: 18px; }
+.concept-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.concept {
+  min-width: 0;
+  text-align: center;
+  border: 1px solid #e3d4bb;
+  border-radius: 18px;
+  background: #fffaf0;
+  overflow: hidden;
+}
+.concept h2 { margin: 15px 12px 4px; font-size: 18px; }
+.concept-art { width: min(100%, 220px); margin: 0 auto; background: transparent; touch-action: none; }
+.concept-scale {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 9px;
+  background: #d7e6ab;
+  color: #4b5333;
+  font-size: 13px;
+}
+.concept-scale canvas { width: 64px; height: 64px; background: transparent; }
+@media (max-width: 580px) {
+  .concept-grid { grid-template-columns: minmax(0, 1fr); }
+  .concept-art { width: min(100%, 180px); }
+}
+
+/* 옷·얼굴 시안: 게임 옷가게 창을 페이지 안에 (게임 테마가 막은 스크롤을 다시 연다) */
+html:has(.outfit-page), .outfit-page { height: auto; overflow: auto; user-select: auto; }
+.outfit-shop { margin-top: 14px; }
+.outfit-shop .panel.panel-window { position: static; max-height: 460px; width: 100%; }
+.outfit-shop .costume-tabs { flex-wrap: wrap; }
+
+.fish-preview main { max-width: 780px; }
+.fish-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.fish-preview .concept { padding: 0 12px 12px; }
+.fish-preview-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.fish-preview-pair figure { margin: 0; }
+.fish-preview-pair canvas { background: #e1eee9; border-radius: 10px; }
+.fish-preview-pair figcaption { margin-top: 5px; color: #62473e; font-size: 13px; }

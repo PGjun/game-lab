@@ -18,20 +18,25 @@ export function mountSettings(parent: HTMLElement): { panel: HTMLElement; close:
   parent.append(btn);
 
   const overlay = document.createElement("div");
-  overlay.className = "overlay";
+  overlay.className = "overlay panel-overlay";
   overlay.hidden = true;
   overlay.innerHTML = `
-    <div class="panel">
-      <button class="icon-btn panel-close"></button>
-      <h2 class="panel-title"></h2>
-      <div class="setting-row">
-        <span class="setting-label"></span>
-        <div class="seg"></div>
+    <div class="panel panel-window settings-window" role="dialog" aria-labelledby="settings-title">
+      <header class="panel-header">
+        <h2 class="panel-title" id="settings-title"></h2>
+        <button class="icon-btn panel-close"></button>
+      </header>
+      <div class="panel-content">
+        <div class="setting-row">
+          <span class="setting-label"></span>
+          <div class="seg"></div>
+        </div>
       </div>
     </div>`;
   document.body.append(overlay);
 
   const q = <T extends Element>(sel: string) => overlay.querySelector<T>(sel)!;
+  const content = q<HTMLElement>(".panel-content");
   const close = q<HTMLButtonElement>(".panel-close");
   close.append(iconEl(X));
   q(".setting-label").prepend(iconEl(Languages));
@@ -58,10 +63,13 @@ export function mountSettings(parent: HTMLElement): { panel: HTMLElement; close:
   render();
   onLangChange(render);
 
-  btn.onclick = () => (overlay.hidden = false);
+  btn.onclick = () => {
+    overlay.hidden = false;
+    content.scrollTop = 0;
+  };
   close.onclick = () => (overlay.hidden = true);
   overlay.onclick = (e) => {
     if (e.target === overlay) overlay.hidden = true;
   };
-  return { panel: q<HTMLElement>(".panel"), close: () => (overlay.hidden = true) };
+  return { panel: content, close: () => (overlay.hidden = true) };
 }

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>포획·자랑 연출 테스트</title>
+  <link rel="stylesheet" href="/src/preview.css">
+</head>
+<body>
+  <main>
+    <a href="/tests.html">← 테스트 목록</a>
+    <h1>포획·자랑 연출</h1>
+    <div class="catch-stage">
+      <canvas width="480" height="320" role="img" aria-label="캐릭터가 포획물을 들어 올리는 모습"></canvas>
+      <div class="catch-stats" aria-hidden="true" hidden>
+        <strong id="item-name"></strong>
+        <div class="catch-values"><span id="length"></span><span id="price"></span></div>
+      </div>
+    </div>
+    <div class="controls">
+      <label>포획물
+        <select>
+          <option value="small">보통 물고기</option>
+          <option value="boundary">갈치 (100 cm)</option>
+          <option value="large">갈치 (110 cm)</option>
+          <option value="butterfly">호랑나비</option>
+          <option value="shell">가리비</option>
+        </select>
+      </label>
+      <button type="button" id="catch">잡기</button>
+      <button type="button" id="brag">자랑하기</button>
+    </div>
+    <p id="status" role="status"></p>
+  </main>
+  <script type="module" src="/src/catch-preview.ts"></script>
+</body>
+</html>

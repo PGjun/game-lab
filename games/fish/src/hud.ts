@@ -1,4 +1,4 @@
-import { Backpack, Bug, CircleDot, Dices, FishingRod, Hand, Moon, Shirt, Store, Sun, Sunrise, Sunset, Undo2, UserPlus, Zap, type IconNode } from "lucide";
+import { Backpack, BookOpen, Bug, CircleDot, Dices, FishingRod, Hand, HandHeart, Moon, PawPrint, Sailboat, Ship, Shirt, Store, Sun, Sunrise, Sunset, Undo2, UserPlus, Zap, type IconNode } from "lucide";
 import { bump, iconEl } from "@party/ui";
 import { dayPart } from "./ambient";
 import type { Save } from "./economy";
@@ -8,8 +8,8 @@ import type { FishView } from "./view";
 
 const DAY_ICONS: IconNode[] = [Sunrise, Sun, Sunset, Moon];
 
-/** 행동 버튼 모양: 던지기 · 걷기 · 챔질 · 멈추기 · 가게 · 게임장 · 옷가게 · 가방 꽉 · 곤충 잡기 · 줍기 · 파티 요청 · 물가 아님 · 잠깐 */
-export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "hall" | "costume" | "full" | "net" | "pick" | "party" | "none" | "busy";
+/** 행동 버튼 모양: 던지기 · 걷기 · 챔질 · 멈추기 · 가게 · 게임장 · 옷가게 · 배 가게 · 배 타기 · 펫샵 · 펫 쓰다듬기 · 가방 꽉 · 곤충 잡기 · 줍기 · 파티 요청 · 물가 아님 · 잠깐 */
+export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "hall" | "costume" | "boatshop" | "board" | "petshop" | "collector" | "pat" | "full" | "net" | "pick" | "party" | "none" | "busy";
 const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: boolean }> = {
   cast: { icon: FishingRod, label: "act_cast" },
   reel: { icon: Undo2, label: "act_reel" },
@@ -18,6 +18,11 @@ const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: 
   shop: { icon: Store, label: "act_shop", cls: "shop" },
   hall: { icon: Dices, label: "act_hall", cls: "hall" },
   costume: { icon: Shirt, label: "act_costume", cls: "costume" },
+  boatshop: { icon: Sailboat, label: "act_boatshop", cls: "boat" },
+  board: { icon: Ship, label: "act_board", cls: "boat" },
+  petshop: { icon: PawPrint, label: "act_petshop", cls: "pet" },
+  collector: { icon: BookOpen, label: "act_collector", cls: "shop" },
+  pat: { icon: HandHeart, label: "act_pat", cls: "pet" },
   full: { icon: Backpack, label: "act_full" },
   net: { icon: Bug, label: "act_net", cls: "net" },
   pick: { icon: Hand, label: "act_pick", cls: "pick" },

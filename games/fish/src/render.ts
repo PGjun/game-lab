@@ -1,20 +1,32 @@
+import { Bone, Fish, Heart } from "lucide";
 import { applyView, BLOB_R, fillOutside, type Fx } from "@party/art";
+import { iconImage } from "@party/ui";
 import type { Cam } from "./camera";
 import type { Ring } from "./fishing";
 import { bugLen, drawBug, drawGlow } from "./bugart";
 import { BUGS } from "./bugs";
 import { drawEmote } from "./emote";
 import { drawFind, findLen } from "./findart";
-import type { Find } from "./finds";
+import { drawFish } from "./fishart";
+import { FINDS, type Find } from "./finds";
+import { drawBoatBack, drawBoatFront } from "./boat";
+import { drawBoatShop } from "./boatshop";
+import { drawBriefcase, drawCollector } from "./collectorart";
+import type { ShownBoat } from "./boatctl";
+import { BOATMAN } from "./boats";
 import { costumeWindows, drawCostumeShop, drawHall, drawPetShop, hallWindows, petWindows } from "./buildings";
 import { drawBench, drawCampfire, drawLantern, lanternLight } from "./plaza";
-import { drawKid, headOf } from "./kid";
+import { drawKid, headOf, kidColors } from "./kid";
+import type { Reeling } from "./landing";
 import { drawMeMark, drawShop, drawTree } from "./props";
 import { drawRing } from "./ring";
-import { drawBubble, drawHeld, drawLine, drawNet, drawShadow } from "./sprites";
-import { drawGround } from "./terrain";
-import { PART_TIME, type Bug, type Catch, type Shadow, type Vec } from "./types";
-import { BENCHES, CAMPFIRE, COSTUME, HALL, LANTERNS, PETSHOP, SHOP, TREES } from "./world";
+import { drawBobber, drawBubble, drawNet, drawRod, drawShadow, heldPose, type Held } from "./sprites";
+import { drawGround, drawWaterStructures } from "./terrain";
+import type { Food, ShownPet } from "./petctl";
+import { drawPet, petTop } from "./petart";
+import { PET_KINDS } from "./pets";
+import { PART_TIME, type Bug, type Shadow, type Vec } from "./types";
+import { BENCHES, BOATSHOP, CAMPFIRE, COLLECTOR, COLLECTOR_BAG, COSTUME, HALL, LANTERNS, PETSHOP, SHOP, TREES } from "./world";
 
 /** 하루 빛: 아침(살구) · 낮 · 저녁(주황) · 밤(남색). 각 부분 끝 25% 동안 다음 빛으로 (밤 → 아침도) */
 const TINTS: [number, number, number, number][] = [
@@ -34,11 +46,8 @@ function light(time: number) {
   return { tint: `rgba(${m(0) | 0},${m(1) | 0},${m(2) | 0},${m(3)})`, night: NIGHT[i] + (NIGHT[j] - NIGHT[i]) * k };
 }
 
-export type Bubble = { who: number; text: string; color: string; t: number };
-/** 머리 위로 든 물고기·곤충 (k: 날아오는 정도, t: 남은 시간) */
-export type Held = Catch & { from: Vec; k: number; t: number };
-
-/** 그릴 캐릭터 하나 (자리 번호, 색, 보이는 위치, 보는 쪽, 머리 장식·머리 모양·옷, 걸음, 찌, 든 것, 잠자리채, 감정) */
+export type Bubble = { who: number; text: string; t: number };
+/** 그릴 캐릭터 하나 (자리 번호, 색, 보이는 위치, 보는 쪽, 머리 장식·머리 모양·얼굴·옷, 걸음, 찌, 든 것, 잠자리채, 감정) */
 export type Char = {
   seat: number;
   color: number;
@@ -46,6 +55,9 @@ export type Char = {
   look: Vec;
   hat: number;
   hair: number;
+  eye: number;
+  blush: number;
+  shape: number;
   outfit: number;
   /** 걸음 위상 · 걷는 정도 (0~1) */
   step: number;
@@ -60,7 +72,10 @@ export type Char = {
 export type Scene = {
   /** 하루 시각, 보이는 물고기·곤충 */
   time: number;
+  reducedMotion: boolean;
   fish: Shadow[];
+  /** 찌에서 손으로 끌려 오는 물고기 */
+  reeling: Reeling[];
   bugs: Bug[];
   /** 떨어진 사과·조개 */
   finds: Find[];
@@ -75,10 +90,43 @@ export type Scene = {
   bubbles: Bubble[];
   /** 상점 앞이면 고양이 인사 */
   greet: string | null;
+  /** 배들, 배 가게 앞이면 뱃사공 말 */
+  boats: ShownBoat[];
+  boatman: string | null;
+  collector: string | null;
   ring: { ring: Ring; left: number; flash: { kind: string; t: number } | null } | null;
   /** 파티 요청할 사람 (발밑 고리) */
   pick: number | null;
+  /** 펫들, 바닥에 버린 물고기, 쓰다듬을 수 있는 펫 (주인 자리, 이름이 보인다) */
+  pets: ShownPet[];
+  foods: Food[];
+  patPick: number;
 };
+
+let petIcons: { heart: HTMLImageElement; bone: HTMLImageElement; fish: HTMLImageElement } | null = null;
+
+/** 펫 머리 위 작은 동그라미 (하트 · 배고픔) */
+function drawPetMark(ctx: CanvasRenderingContext2D, p: ShownPet, t: number) {
+  petIcons ??= {
+    heart: iconImage(Heart, "#ff6b8a", "#ff6b8a", 2.4),
+    bone: iconImage(Bone, "#d9822e", "none", 2.4),
+    fish: iconImage(Fish, "#d9822e", "none", 2.4),
+  };
+  const img = p.happy ? petIcons.heart : PET_KINDS[p.kind]?.dog ? petIcons.bone : petIcons.fish;
+  if (!img.complete) return;
+  const y = p.y - petTop(p.kind) - 14 - (p.happy ? Math.sin(t * 6) * 2 : 0);
+  ctx.fillStyle = "#fff8e6";
+  ctx.strokeStyle = p.happy ? "#ff6b8a" : "#e0a060";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(p.x, y, 12, 0, Math.PI * 2);
+  ctx.moveTo(p.x - 4, y + 10.5);
+  ctx.lineTo(p.x, y + 16);
+  ctx.lineTo(p.x + 4, y + 10.5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.drawImage(img, p.x - 8, y - 8, 16, 16);
+}
 
 /** 고른 사람 발밑에 도는 점선 고리 */
 function drawPick(ctx: CanvasRenderingContext2D, p: Vec, t: number) {
@@ -115,9 +163,10 @@ function bugLook(b: Bug, t: number) {
 function drawDropped(ctx: CanvasRenderingContext2D, f: Find, t: number) {
   const len = findLen(f.size);
   ctx.globalAlpha = Math.max(0, Math.min(1, f.age, f.left));
-  ctx.fillStyle = "rgba(60,40,20,0.18)";
+  const wetSand = FINDS[f.sp].home === "shore";
+  ctx.fillStyle = wetSand ? "rgba(110,76,49,0.4)" : "rgba(60,40,20,0.18)";
   ctx.beginPath();
-  ctx.ellipse(f.x + 2, f.y + len * 0.35, len * 0.45, len * 0.14, 0, 0, Math.PI * 2);
+  ctx.ellipse(f.x + 2, f.y + len * (wetSand ? 0.1 : 0.35), len * 0.45, len * (wetSand ? 0.23 : 0.14), 0, 0, Math.PI * 2);
   ctx.fill();
   drawFind(ctx, f.sp, f.x, f.y, len);
   const tw = (t * 0.5 + (f.x % 97) / 97) % 1;
@@ -146,6 +195,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
 
   drawGround(ctx, cam, t);
   for (const f of sc.fish) if (seen(cam, f)) drawShadow(ctx, f, t);
+  drawWaterStructures(ctx, cam, t);
   // 곤충 그림자 (땅)
   ctx.fillStyle = "rgba(60,40,20,0.16)";
   for (const b of sc.bugs) {
@@ -157,8 +207,20 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   }
   ctx.globalAlpha = 1;
   for (const f of sc.finds) if (seen(cam, f)) drawDropped(ctx, f, t);
+  // 버린 물고기 (바닥에 누워서)
+  for (const f of sc.foods) {
+    if (!seen(cam, f)) continue;
+    const len = Math.min(30, 12 + Math.sqrt(f.size) * 1.6);
+    ctx.globalAlpha = Math.max(0, Math.min(1, f.left));
+    ctx.fillStyle = "rgba(60,40,20,0.18)";
+    ctx.beginPath();
+    ctx.ellipse(f.x, f.y + 4, len * 0.45, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    drawFish(ctx, f.sp, f.x, f.y, len);
+    ctx.globalAlpha = 1;
+  }
 
-  // 앞뒤 (y) 순서로: 나무 · 건물 · 모닥불 · 의자 · 등불 · 캐릭터
+  // 앞뒤 (y) 순서로: 나무 · 건물·가게 · 모닥불 · 의자 · 등불 · 배 · 캐릭터 (배는 탄 사람 앞뒤로 나눠서)
   const items: { y: number; draw: () => void }[] = [];
   for (const tr of TREES) if (seen(cam, tr)) items.push({ y: tr.y + 28 * tr.s, draw: () => drawTree(ctx, tr, t) });
   if (seen(cam, SHOP, 160)) items.push({ y: SHOP.y + SHOP.h, draw: () => drawShop(ctx, t) });
@@ -168,6 +230,21 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   if (seen(cam, CAMPFIRE, 120)) items.push({ y: CAMPFIRE.y + 14, draw: () => drawCampfire(ctx, t) });
   for (const b of BENCHES) if (seen(cam, b)) items.push({ y: b.y - 4, draw: () => drawBench(ctx, b) });
   for (const l of LANTERNS) if (seen(cam, l)) items.push({ y: l.y, draw: () => drawLantern(ctx, l, night) });
+  for (const b of sc.boats) {
+    if (!seen(cam, b, 120)) continue;
+    // 갑판 위 사람 발은 배 가운데 -14 ~ +6 사이: 갑판은 그 앞, 앞 옆판은 그 뒤에 그린다
+    items.push({ y: b.y - 60, draw: () => drawBoatBack(ctx, b, t) }, { y: b.y + 7, draw: () => drawBoatFront(ctx, b, t) });
+  }
+  if (seen(cam, BOATSHOP, 160)) items.push({ y: BOATSHOP.y + BOATSHOP.h, draw: () => drawBoatShop(ctx, t) });
+  if (seen(cam, COLLECTOR)) {
+    items.push({ y: COLLECTOR_BAG.y, draw: () => {
+      drawCollector(ctx, COLLECTOR.x, COLLECTOR.y, 1);
+      drawBriefcase(ctx, COLLECTOR_BAG.x, COLLECTOR_BAG.y, 1);
+    } });
+  }
+  for (const p of sc.pets) {
+    if (seen(cam, p)) items.push({ y: p.y, draw: () => drawPet(ctx, p.kind, p.x, p.y, p.f, t, p) });
+  }
   for (const c of sc.chars) {
     if (!seen(cam, c.pos)) continue;
     const mine = c.seat === sc.me;
@@ -175,14 +252,33 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
       y: c.pos.y + BLOB_R,
       draw: () => {
         if (c.seat === sc.pick) drawPick(ctx, c.pos, t);
-        const head = drawKid(ctx, c.pos, c.color, t, c);
-        if (c.bob) drawLine(ctx, c.pos, c.bob, t, mine ? sc.dip : 0);
+        const bobber = c.bob;
+        const heldItem = c.held ? heldPose(ctx, c.pos, c.held, fx.font, sc.reducedMotion) : undefined;
+        const rod = bobber && !heldItem ? {
+          spread: 11,
+          handY: c.pos.y + 2,
+          oneHand: true,
+          draw: (_bob: number, x: number, y: number) => drawRod(ctx, x, y, bobber),
+        } : undefined;
+        const head = drawKid(ctx, c.pos, c.color, t, heldItem ? {
+          ...c, look: { x: heldItem.oneHand ? 0.8 : 0, y: -0.8 }, heldItem,
+        } : rod ? { ...c, heldItem: rod } : c);
+        if (bobber) drawBobber(ctx, bobber, t, mine ? sc.dip : 0);
         if (c.swing) drawNet(ctx, c.pos, c.swing.dir, c.swing.k);
         if (mine && !c.held) drawMeMark(ctx, head, c.hat >= 0, t);
       },
     });
   }
   items.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
+
+  // 끌려 오는 물고기 (사람 위로)
+  for (const r of sc.reeling) {
+    ctx.save();
+    ctx.translate(r.x, r.y);
+    ctx.rotate(r.a);
+    drawFish(ctx, r.sp, 0, 0, r.len);
+    ctx.restore();
+  }
 
   // 곤충 (나무·사람 위로 난다)
   for (const b of sc.bugs) {
@@ -193,7 +289,6 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   }
   ctx.globalAlpha = 1;
 
-  for (const c of sc.chars) if (c.held) drawHeld(ctx, c.held.from, headOf(c.pos), c.held, c.held.k, t);
   const meChar = sc.chars.find((c) => c.seat === sc.me);
   if (sc.alert && meChar) {
     const p = headOf(meChar.pos);
@@ -227,6 +322,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   if (night > 0.02) {
     sc.chars.forEach((c) => glow(c.pos, 90, 0.22 * night));
     glow({ x: SHOP.x + SHOP.w / 2, y: SHOP.y }, 150, 0.22 * night);
+    glow({ x: BOATSHOP.x + BOATSHOP.w / 2, y: BOATSHOP.y }, 150, 0.22 * night);
     for (const w of hallWindows()) glow(w, 70, 0.3 * night);
     for (const w of petWindows()) glow(w, 60, 0.3 * night);
     for (const w of costumeWindows()) glow(w, 60, 0.3 * night);
@@ -239,18 +335,31 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   }
   ctx.restore();
 
-  const at = (seat: number) => {
-    const c = sc.chars.find((c) => c.seat === seat);
-    return c ? headOf(c.pos) : null;
-  };
   for (const b of sc.bubbles) {
-    const p = at(b.who);
-    if (p) drawBubble(ctx, p, b.text, b.color, fx.font, Math.min(1, b.t * 2));
+    const c = sc.chars.find((c) => c.seat === b.who);
+    if (c) drawBubble(ctx, headOf(c.pos), b.text, kidColors(c.color)[1], fx.font, Math.min(1, b.t * 2));
   }
   for (const c of sc.chars) {
     if (c.emote) drawEmote(ctx, headOf(c.pos), c.emote.e, c.emote.age, c.emote.left, sc.bubbles.some((b) => b.who === c.seat) ? 34 : 0);
   }
+  for (const p of sc.pets) {
+    if (!seen(cam, p)) continue;
+    if (p.happy || p.hungry) drawPetMark(ctx, p, t);
+    if (p.seat === sc.patPick && p.name) {
+      ctx.font = `13px ${fx.font}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(255,255,255,0.9)";
+      const y = p.y - petTop(p.kind) - (p.happy || p.hungry ? 34 : 6);
+      ctx.strokeText(p.name, p.x, y);
+      ctx.fillStyle = "#5a4636";
+      ctx.fillText(p.name, p.x, y);
+    }
+  }
   if (sc.greet) drawBubble(ctx, { x: SHOP.x + SHOP.w / 2, y: SHOP.y - 80 }, sc.greet, "#ffb27d", fx.font, 1);
+  if (sc.boatman) drawBubble(ctx, headOf(BOATMAN), sc.boatman, "#6fb7e0", fx.font, 1);
+  if (sc.collector) drawBubble(ctx, { x: COLLECTOR.x, y: headOf(COLLECTOR).y - 16 }, sc.collector, "#92b09b", fx.font, 1);
 
   if (sc.ring) drawRing(ctx, sc.ring.ring, sc.ring.left, sc.ring.flash);
 }

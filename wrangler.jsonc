@@ -4,6 +4,7 @@
   "name": "game-lab",
   "main": "shared/server/src/index.ts",
   "compatibility_date": "2026-12-01",
+  "define": { "LOCAL_DEV_GRANT": "false" },
   "assets": {
     "directory": "./dist",
     "run_worker_first": ["/ws"]

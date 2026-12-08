@@ -1,0 +1,154 @@
+/**
+ * 꼬마 머리카락 (플레이어 색). 번호 (수는 types.ts 의 HAIR_COUNT, 화면 이름은 "머리 1" 처럼 번호):
+ * 0 기본 · 1 짧은 머리 · 2 단발 · 3 양갈래 · 4 똥머리 · 5 삐죽 머리 · 6 민머리 · 7 옆 똥머리
+ * 8 긴 생머리 · 9 양 똥머리 · 10 갈라진 긴 생머리 · 11 긴 단발
+ */
+const TAU = Math.PI * 2;
+
+const C = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, f: string) => {
+  ctx.fillStyle = f;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+};
+const E = (ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, f: string, a = 0) => {
+  ctx.fillStyle = f;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, a, 0, TAU);
+  ctx.fill();
+};
+
+/** 앞머리 (반원 + 물결 끝). 물결 다섯 개가 반원 양 끝을 딱 잇는다 (왼쪽에 남는 조각 없이) */
+function bangs(ctx: CanvasRenderingContext2D, x: number, hy: number, col: string, r = 16) {
+  const a0 = Math.PI * 1.02;
+  const a1 = Math.PI * 1.98;
+  const start = { x: x + Math.cos(a0) * r, y: hy - 1 + Math.sin(a0) * r };
+  const end = { x: x + Math.cos(a1) * r, y: hy - 1 + Math.sin(a1) * r };
+  const w = (end.x - start.x) / 5;
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.arc(x, hy - 1, r, a0, a1);
+  for (let k = 1; k <= 5; k++) {
+    const px = end.x - k * w;
+    ctx.quadraticCurveTo(px + w * 0.35, hy - 1, px, k === 5 ? start.y : hy - 7);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** 앞쪽 머리카락 (얼굴 위). 8 번부터는 뒷머리가 따로 있다 (hairBack) */
+export function hairFront(ctx: CanvasRenderingContext2D, x: number, hy: number, kind: number, col: string) {
+  ctx.fillStyle = col;
+  if (kind === 0) {
+    bangs(ctx, x, hy, col);
+  } else if (kind === 7) {
+    bangs(ctx, x, hy, col);
+    C(ctx, x + 9, hy - 15, 4.5, col);
+  } else if (kind === 1) {
+    ctx.beginPath();
+    ctx.arc(x, hy - 1, 15.5, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.quadraticCurveTo(x, hy - 12, x - 14.5, hy - 6);
+    ctx.fill();
+  } else if (kind === 2) {
+    // 단발: 옆머리와 앞머리를 한 덩어리로 (틈 없이)
+    ctx.beginPath();
+    ctx.moveTo(x - 17, hy + 11);
+    ctx.quadraticCurveTo(x - 19, hy - 17, x, hy - 17);
+    ctx.quadraticCurveTo(x + 19, hy - 17, x + 17, hy + 11);
+    ctx.quadraticCurveTo(x + 14, hy + 13, x + 11.5, hy + 10);
+    ctx.lineTo(x + 12, hy - 4);
+    for (let k = 0; k < 4; k++) {
+      const px = x + 12 - (k + 1) * 6;
+      ctx.quadraticCurveTo(px + 3, hy - 1, px, hy - 6);
+    }
+    ctx.lineTo(x - 11.5, hy + 10);
+    ctx.quadraticCurveTo(x - 14, hy + 13, x - 17, hy + 11);
+    ctx.closePath();
+    ctx.fill();
+  } else if (kind === 3) {
+    C(ctx, x - 16, hy - 3, 6, col);
+    C(ctx, x + 16, hy - 3, 6, col);
+    bangs(ctx, x, hy, col);
+  } else if (kind === 4) {
+    C(ctx, x, hy - 18, 7, col);
+    bangs(ctx, x, hy, col);
+  } else if (kind === 5) {
+    ctx.beginPath();
+    ctx.moveTo(x - 11, hy - 10);
+    ctx.lineTo(x - 8, hy - 22);
+    ctx.lineTo(x - 3, hy - 14);
+    ctx.lineTo(x + 1, hy - 24);
+    ctx.lineTo(x + 5, hy - 14);
+    ctx.lineTo(x + 10, hy - 21);
+    ctx.lineTo(x + 12, hy - 10);
+    ctx.fill();
+    bangs(ctx, x, hy, col);
+  } else if (kind === 8 || kind === 10) {
+    for (const side of [-1, 1]) sideLock(ctx, x, hy, col, side, 19);
+    if (kind === 8) bangs(ctx, x, hy, col);
+    else partedBangs(ctx, x, hy, col);
+  } else if (kind === 9) {
+    bangs(ctx, x, hy, col);
+  } else if (kind === 11) {
+    for (const side of [-1, 1]) sideLock(ctx, x, hy, col, side, 14);
+    partedBangs(ctx, x, hy, col);
+  } else {
+    E(ctx, x - 6, hy - 9, 4, 2, "rgba(255,255,255,0.6)", -0.4);
+  }
+}
+
+/** 가운데가 살짝 갈라진 앞머리 */
+function partedBangs(ctx: CanvasRenderingContext2D, x: number, hy: number, col: string) {
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.arc(x, hy - 1, 16, Math.PI * 1.02, Math.PI * 1.98);
+  ctx.quadraticCurveTo(x + 9, hy - 4, x + 2, hy - 5.5);
+  ctx.lineTo(x, hy - 9);
+  ctx.lineTo(x - 2, hy - 5.5);
+  ctx.quadraticCurveTo(x - 9, hy - 4, x - 16, hy - 1.5);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** 얼굴 옆을 감싸는 옆머리 (가늘어지며 내려온다) */
+function sideLock(ctx: CanvasRenderingContext2D, x: number, hy: number, col: string, side: number, len: number) {
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(x + side * 16, hy - 9);
+  ctx.quadraticCurveTo(x + side * 19, hy + len * 0.3, x + side * 17, hy + len);
+  ctx.quadraticCurveTo(x + side * 14, hy + len + 1, x + side * 12.5, hy + len - 2);
+  ctx.quadraticCurveTo(x + side * 13, hy + 4, x + side * 11, hy - 6);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** 등 뒤로 내려오는 긴 뒷머리 (bottom: 끝 높이) */
+function backLong(ctx: CanvasRenderingContext2D, x: number, hy: number, col: string, bottom: number) {
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(x - 18, hy + bottom);
+  ctx.lineTo(x - 18, hy - 2);
+  ctx.arc(x, hy - 2, 18, Math.PI, TAU);
+  ctx.lineTo(x + 18, hy + bottom);
+  ctx.quadraticCurveTo(x, hy + bottom + 3, x - 18, hy + bottom);
+  ctx.fill();
+}
+
+/** 뒷머리 (몸·머리보다 먼저 그린다): 긴 머리 · 양 똥머리 · 긴 단발 */
+export function hairBack(ctx: CanvasRenderingContext2D, x: number, hy: number, kind: number, col: string) {
+  if (kind === 8 || kind === 10) backLong(ctx, x, hy, col, 22);
+  else if (kind === 9) for (const side of [-1, 1]) C(ctx, x + side * 11, hy - 13, 5.5, col);
+  else if (kind === 11) {
+    // 턱 아래까지 내려와 끝이 안으로 둥글게 말린다
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(x - 18, hy - 2);
+    ctx.arc(x, hy - 2, 18, Math.PI, TAU);
+    ctx.lineTo(x + 18.5, hy + 12);
+    ctx.quadraticCurveTo(x + 18.5, hy + 16, x + 14, hy + 15.5);
+    ctx.lineTo(x - 14, hy + 15.5);
+    ctx.quadraticCurveTo(x - 18.5, hy + 16, x - 18.5, hy + 12);
+    ctx.closePath();
+    ctx.fill();
+  }
+}

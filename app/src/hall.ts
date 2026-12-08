@@ -50,6 +50,8 @@ function render(st: HallState): void {
 export function openHall(st: HallState): void {
   render(st);
   ui.hall.hidden = false;
+  const content = ui.hall.querySelector<HTMLElement>(".panel-content");
+  if (content) content.scrollTop = 0;
 }
 export const closeHall = () => {
   ui.hall.hidden = true;

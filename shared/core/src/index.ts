@@ -1,2 +1,2 @@
 export { startLoop } from "./loop";
-export { isDown } from "./input";
+export { isDown, typing } from "./input";

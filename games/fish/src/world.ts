@@ -9,7 +9,7 @@ import { CAST_REACH, H, MAX_PLAYERS, PICK_R, W, type Vec } from "./types";
  *  왼쪽 위: 꽃밭과 큰 연못 (나비), 왼쪽 아래: 작은 숲과 빈터 연못
  *  오른쪽 위: 숲과 숲 연못 (숲 곤충, 밤엔 반딧불이)
  *  오른쪽: 굽이치는 강 (다리 둘), 건너편 아래 과수원
- *  아래: 모래사장 · 냥이 상점 · 선착장 (끝에 배, 그 앞은 깊은 바다). 바다는 나중에 배로 나갈 수 있게 넓게
+ *  아래: 모래사장 · 냥이 상점 · 배 가게 (동쪽 모래사장, 뱃사공) · 선착장 (끝에 돛단배 장식, 그 앞은 깊은 바다). 바다는 배로 나갈 수 있게 넓게
  *  왼쪽 큰길은 지도 끝까지: 나중에 왼쪽으로 땅(집·텃밭)을 붙인다
  * 서버(village.ts)도 이 파일을 쓴다: 나무 자리 등은 정해진 씨앗으로 만들어 어디서나 같다.
  */
@@ -33,10 +33,20 @@ export const BRIDGE_HH = 24;
 export const BEACH_Y = 1930;
 export const SEA_Y = 2120;
 export const DEEP_Y = 2380;
+/** 선착장 끝에 매어 둔 돛단배 장식 (가운데, 길이) */
+export const SAILBOAT = { x: 1150, y: 2392, len: 130 };
+/** 먼바다: 선착장 끝에서 닿지 않는 곳 (배를 타야 한다) */
+export const OPEN_Y = 2700;
 /** 선착장: 길 + 끝 마루 */
 export const PIER = { x: 960, w: 70, top: 2030, end: { x: 920, y: 2345, w: 150, h: 70 } };
-/** 선착장 끝에 매어 둔 배 (가운데, 길이) */
-export const BOAT = { x: 1150, y: 2392, len: 130 };
+/** 서쪽 모래사장에서 내려와 선착장 끝 마루로 이어지는 판자길 */
+const WEST_PIER_X = 433;
+const WEST_PIER_LINK_X = 255;
+const WEST_PIER_TOP = SEA_Y - 48;
+export const WEST_PIER = {
+  stem: { x: WEST_PIER_X, y: WEST_PIER_TOP, w: PIER.w, h: PIER.end.y - WEST_PIER_TOP + 1 },
+  link: { x: WEST_PIER_LINK_X, y: PIER.end.y, w: PIER.end.x - WEST_PIER_LINK_X + 1, h: PIER.end.h },
+};
 
 /** 구역: 꽃밭 (나비), 숲 (숲 곤충) */
 export const MEADOW: Rect = { x: 40, y: 110, w: 900, h: 720 };
@@ -44,9 +54,15 @@ export const FOREST: Ellipse = { x: 1720, y: 380, rx: 560, ry: 400 };
 
 /** 모닥불 광장 */
 export const PLAZA = { x: 1000, y: 1150, r: 165 };
+/** 광장 남서쪽 풀밭의 수집가 자리 */
+export const COLLECTOR = { x: 795, y: 1304 };
+export const COLLECTOR_BAG = { x: COLLECTOR.x + 43, y: COLLECTOR.y + BLOB_R };
+export const nearCollector = (p: Vec, slack = 0) => Math.hypot(p.x - COLLECTOR.x, p.y - COLLECTOR.y) <= 60 + slack;
 export const CAMPFIRE = { x: 1000, y: 1150, r: 24 };
-/** 고양이 상점 (바닷가): 가판대(막힘)와 말 거는 자리 */
-export const SHOP = { x: 700, y: 1975, w: 160, h: 65, front: { x: 780, y: 2078 } };
+/** 고양이 상점 (모래사장 위쪽 경계): 가판대(막힘)와 말 거는 자리 */
+export const SHOP = { x: 700, y: BEACH_Y - 65, w: 160, h: 65, front: { x: 780, y: BEACH_Y + 28 } };
+/** 배 가게 (동쪽 모래사장, 뱃사공): 가판대(막힘)와 말 거는 자리. 빌리거나 띄운 배는 그 앞바다에 나온다 (boats.ts) */
+export const BOATSHOP = { x: 1275, y: BEACH_Y, w: 160, h: 56, front: { x: 1355, y: BEACH_Y + 80 } };
 /** 게임장 (광장 위): 건물(막힘)과 문 앞 */
 export const HALL = { x: 1060, y: 790, w: 210, h: 120, front: { x: 1165, y: 955 } };
 /** 펫샵 (광장 왼쪽 큰길가): 건물(막힘)과 문 앞 */
@@ -54,6 +70,8 @@ export const PETSHOP = { x: 470, y: 930, w: 180, h: 110, front: { x: 560, y: 108
 /** 옷가게 (광장 오른쪽 아래): 건물(막힘)과 문 앞 */
 export const COSTUME = { x: 1150, y: 1250, w: 190, h: 110, front: { x: 1245, y: 1405 } };
 const NEAR_R = 72;
+const SHOP_FRONT_REACH = 42;
+const SHOP_SIDE_MARGIN = 10;
 
 /** 흙길: 광장에서 네 방향 큰길 + 가지길 */
 export const PATHS: Vec[][] = [
@@ -85,7 +103,7 @@ export const BENCHES: Bench[] = [
   }),
   { x: 520, y: 690, face: { x: 0, y: -1 }, log: false },
   { x: 1360, y: 598, face: { x: 0, y: -1 }, log: false },
-  { x: 1180, y: 2075, face: { x: 0, y: 1 }, log: false },
+  { x: 1180, y: 2060, face: { x: 0, y: 1 }, log: false },
 ];
 /** 의자 반 길이 (자리 둘이 양쪽에) */
 export const BENCH_HALF = 28;
@@ -179,12 +197,13 @@ export const onBridge = (p: Vec) =>
   BRIDGES.some((b) => Math.abs(p.y - b.y) < BRIDGE_HH && Math.abs(p.x - b.x) < RIVER_HW + 16);
 export const onPier = (p: Vec) =>
   (p.x > PIER.x && p.x < PIER.x + PIER.w && p.y > PIER.top && p.y < PIER.end.y + PIER.end.h) ||
-  (p.x > PIER.end.x && p.x < PIER.end.x + PIER.end.w && p.y > PIER.end.y && p.y < PIER.end.y + PIER.end.h);
+  inRect(p, PIER.end, 0) || inRect(p, WEST_PIER.stem, 0) || inRect(p, WEST_PIER.link, 0);
 const inRiver = (p: Vec, m = 0) => p.y < SEA_Y && riverNear(p).d < RIVER_HW - m;
 
 /** 이 점은 어느 물인가 (물이 아니면 null) */
 export function zoneAt(p: Vec): Zone | null {
   if (p.x < 0 || p.x > W || p.y > H || onPier(p)) return null;
+  if (p.y >= OPEN_Y) return "open";
   if (p.y >= DEEP_Y) return "deep";
   if (p.y >= SEA_Y) return "sea";
   if (pondOf(p) >= 0) return "pond";
@@ -192,16 +211,15 @@ export function zoneAt(p: Vec): Zone | null {
   return null;
 }
 
-/** 배로 나가기 전까지 깊은 바다 물고기는 선착장 끝에서 닿는 데까지만 */
-const DEEP_FISH_END = DEEP_Y + 320;
 
-/** 물고기 그림자가 있을 수 있는 곳 (가장자리에서 조금 안쪽, 선착장·배 밑은 빼고) */
+/** 물고기 그림자가 있을 수 있는 곳 (가장자리에서 조금 안쪽, 선착장·돛단배 밑은 빼고) */
 export function insideZone(z: Zone, p: Vec): boolean {
   const nearPier =
     (p.x > PIER.end.x - 30 && p.x < PIER.end.x + PIER.end.w + 30 && p.y < PIER.end.y + PIER.end.h + 25) ||
-    (Math.abs(p.x - BOAT.x) < BOAT.len / 2 + 20 && Math.abs(p.y - BOAT.y) < 40);
-  if (z === "sea") return p.y > SEA_Y + 24 && p.y < DEEP_Y - 14 && p.x > 20 && p.x < W - 20 && !nearPier;
-  if (z === "deep") return p.y > DEEP_Y + 18 && p.y < DEEP_FISH_END && p.x > 20 && p.x < W - 20 && !nearPier;
+    (Math.abs(p.x - SAILBOAT.x) < SAILBOAT.len / 2 + 20 && Math.abs(p.y - SAILBOAT.y) < 40);
+  if (z === "sea") return p.y > SEA_Y + 24 && p.y < DEEP_Y - 14 && p.x > 20 && p.x < W - 20 && !nearPier && !onPier(p);
+  if (z === "deep") return p.y > DEEP_Y + 18 && p.y < OPEN_Y - 14 && p.x > 20 && p.x < W - 20 && !nearPier && !onPier(p);
+  if (z === "open") return p.y > OPEN_Y + 18 && p.y < H - 30 && p.x > 20 && p.x < W - 20;
   if (z === "pond") return pondOf(p, 0.8) >= 0;
   const r = riverNear(p);
   return p.y > 14 && p.y < SEA_Y - 20 && r.d < RIVER_HW - 14 && !BRIDGES.some((b) => Math.abs(p.y - b.y) < BRIDGE_HH + 22);
@@ -222,8 +240,8 @@ function pickPond(rnd: () => number): number {
 export function randomIn(z: Zone, from: Vec | undefined, rnd: () => number): Vec {
   for (let i = 0; i < 60; i++) {
     let p: Vec;
-    if (z === "sea" || z === "deep") {
-      const [y0, y1] = z === "sea" ? [SEA_Y, DEEP_Y] : [DEEP_Y, DEEP_FISH_END];
+    if (z === "sea" || z === "deep" || z === "open") {
+      const [y0, y1] = z === "sea" ? [SEA_Y, DEEP_Y] : z === "deep" ? [DEEP_Y, OPEN_Y] : [OPEN_Y, H];
       const x = from ? from.x + (rnd() * 2 - 1) * 400 : 20 + rnd() * (W - 40);
       p = { x, y: y0 + rnd() * (y1 - y0) };
     } else if (z === "pond") {
@@ -238,7 +256,7 @@ export function randomIn(z: Zone, from: Vec | undefined, rnd: () => number): Vec
   }
   if (z === "pond") return { x: PONDS[0].x, y: PONDS[0].y };
   if (z === "river") return riverAt(RIVER_LEN * 0.3, 0);
-  return { x: W * 0.25, y: z === "sea" ? (SEA_Y + DEEP_Y) / 2 : (DEEP_Y + DEEP_FISH_END) / 2 };
+  return { x: W * 0.25, y: z === "sea" ? (SEA_Y + DEEP_Y) / 2 : z === "deep" ? (DEEP_Y + OPEN_Y) / 2 : (OPEN_Y + H) / 2 };
 }
 
 // ---------- 나무 (정해진 씨앗으로: 숲은 빽빽하게, 마을 가운데는 비우고 큰길가에 가로수, 과수원은 줄 맞춰) ----------
@@ -293,7 +311,7 @@ function avenueSpots(): Vec[] {
   return out;
 }
 
-const BLOCKS: (Rect & { front: Vec })[] = [SHOP, HALL, PETSHOP, COSTUME];
+const BLOCKS: (Rect & { front: Vec })[] = [SHOP, HALL, PETSHOP, COSTUME, BOATSHOP];
 
 /** 두 점 거리 (기기마다 같게 sqrt 로) */
 const dist = (a: Vec, b: Vec) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
@@ -339,18 +357,29 @@ export const TREES: Tree[] = (() => {
 
 // ---------- 걷기 ----------
 const R = BLOB_R;
+// 발은 캐릭터 중심보다 R 아래에 있고, 신발 끝은 그보다 조금 더 내려온다.
+const FOOT_REACH = R + 2;
+const POND_WALK_MARGIN = 1.08;
+const POND_BANKS = PONDS.map((p) => ({ ...p, rx: p.rx * POND_WALK_MARGIN, ry: p.ry * POND_WALK_MARGIN }));
+const ROUND_OBSTACLES = [
+  { ...COLLECTOR, r: 20 },
+  { x: COLLECTOR_BAG.x, y: COLLECTOR_BAG.y - 6, r: 22 },
+  ...TREES.map((t) => ({ x: t.x, y: t.y + 14, r: 14 * t.s + R * 0.7 })),
+  { x: CAMPFIRE.x, y: CAMPFIRE.y, r: CAMPFIRE.r + R * 0.6 },
+  ...LANTERNS.map((l) => ({ x: l.x, y: l.y, r: LANTERN_R + R * 0.6 })),
+];
+const roundObstacleAt = (p: Vec) => ROUND_OBSTACLES.find((o) => Math.hypot(p.x - o.x, p.y - o.y) < o.r);
+const pondBankAt = (p: Vec) => POND_BANKS.find((pond) => inEllipse(p, pond));
 const blockedByThings = (p: Vec) =>
-  TREES.some((t) => Math.hypot(p.x - t.x, p.y - (t.y + 14)) < 14 * t.s + R * 0.7) ||
-  BLOCKS.some((r) => p.x > r.x - R * 0.6 && p.x < r.x + r.w + R * 0.6 && p.y > r.y - R && p.y < r.y + r.h + R * 0.4) ||
-  Math.hypot(p.x - CAMPFIRE.x, p.y - CAMPFIRE.y) < CAMPFIRE.r + R * 0.6 ||
-  LANTERNS.some((l) => Math.hypot(p.x - l.x, p.y - l.y) < LANTERN_R + R * 0.6);
+  !!roundObstacleAt(p) ||
+  BLOCKS.some((r) => p.x > r.x - R * 0.6 && p.x < r.x + r.w + R * 0.6 && p.y > r.y - R && p.y < r.y + r.h + R * 0.4);
 
 /** 걸어갈 수 있나 (물 밖, 마을 안, 나무·건물·모닥불·등불 밖. 의자는 지나간다. 다리·선착장은 된다) */
 export function walkable(p: Vec): boolean {
   if (p.x < R || p.x > W - R || p.y < R) return false;
   const pierIn = (q: Vec) => onPier({ x: q.x - R * 0.5, y: q.y }) && onPier({ x: q.x + R * 0.5, y: q.y });
-  if (p.y > SEA_Y - R * 0.6) return pierIn(p) && p.y < PIER.end.y + PIER.end.h - R * 0.5;
-  if (pondOf(p, 1.08) >= 0) return false;
+  if (p.y > SEA_Y - FOOT_REACH) return pierIn(p) && p.y <= PIER.end.y + PIER.end.h - FOOT_REACH;
+  if (pondBankAt(p)) return false;
   if (p.y < SEA_Y + 10 && riverNear(p).d < RIVER_HW + R * 0.6) {
     const onDeck = BRIDGES.some((b) => Math.abs(p.x - b.x) < RIVER_HW + 30 && Math.abs(p.y - b.y) <= BRIDGE_HH - R * 0.5);
     if (!onDeck) return false;
@@ -358,12 +387,51 @@ export function walkable(p: Vec): boolean {
   return !blockedByThings(p);
 }
 
-/** 걷기: 막히면 한 축씩 미끄러진다 */
+/** 둥근 장애물과 연못 둑은 접선으로, 나머지 지형은 갈 수 있는 축으로 미끄러진다. */
 export function walk(p: Vec, dir: Vec, speed: number, dt: number): void {
-  const nx = { x: p.x + dir.x * speed * dt, y: p.y };
-  if (walkable(nx)) p.x = nx.x;
-  const ny = { x: p.x, y: p.y + dir.y * speed * dt };
-  if (walkable(ny)) p.y = ny.y;
+  const dx = dir.x * speed * dt;
+  const dy = dir.y * speed * dt;
+  if (dx === 0 && dy === 0) return;
+  // 프레임 간격이 길어져도 좁은 장애물을 건너뛰지 않도록 나눠 이동한다.
+  const steps = Math.ceil(Math.hypot(dx, dy) / 5);
+  const sx = dx / steps;
+  const sy = dy / steps;
+  for (let i = 0; i < steps; i++) {
+    const next = { x: p.x + sx, y: p.y + sy };
+    if (walkable(next)) {
+      p.x = next.x;
+      p.y = next.y;
+      continue;
+    }
+
+    const obstacle = pondBankAt(next) ?? roundObstacleAt(next);
+    if (obstacle) {
+      const rx = "r" in obstacle ? obstacle.r : obstacle.rx;
+      const ry = "r" in obstacle ? obstacle.r : obstacle.ry;
+      const ox = p.x - obstacle.x;
+      const oy = p.y - obstacle.y;
+      const radial = Math.hypot(ox / rx, oy / ry);
+      if (radial >= 1) {
+        // 둑 위의 접선까지는 이동하고, 연못 안으로 향하는 성분만 없앤다.
+        const gx = ox / (rx * rx);
+        const gy = oy / (ry * ry);
+        const length = Math.hypot(gx, gy);
+        const nx = gx / length;
+        const ny = gy / length;
+        const gap = (ox * nx + oy * ny) * (1 - 1 / radial);
+        const correction = Math.max(0, -(sx * nx + sy * ny) - gap);
+        const slide = { x: next.x + correction * nx, y: next.y + correction * ny };
+        if (walkable(slide)) {
+          p.x = slide.x;
+          p.y = slide.y;
+          continue;
+        }
+      }
+    }
+
+    if (sx && walkable({ x: next.x, y: p.y })) p.x = next.x;
+    if (sy && walkable({ x: p.x, y: next.y })) p.y = next.y;
+  }
 }
 
 /**
@@ -465,7 +533,7 @@ export function bugSpot(home: Habitat, near: Vec | undefined, rnd: () => number)
 const AROUND = [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.5], [0, -0.5], [0.7, -0.5]] as const;
 
 /** 줍는 것 놓을 자리: 과수원 나무 밑 (그늘 둘레) · 모래사장 (선착장·가게 앞 빼고: 가게 버튼에 가려 못 줍는다). 못 찾으면 null */
-export function findSpot(home: "orchard" | "beach", rnd: () => number): Vec | null {
+export function findSpot(home: "orchard" | "beach" | "shore", rnd: () => number): Vec | null {
   for (let i = 0; i < 20; i++) {
     let p: Vec;
     if (home === "orchard") {
@@ -477,8 +545,10 @@ export function findSpot(home: "orchard" | "beach", rnd: () => number): Vec | nu
       const [dx, dy] = AROUND[Math.floor(rnd() * 8)];
       p = { x: Math.round(tr.x + dx * r), y: Math.round(tr.y + 22 + dy * r) };
     } else {
-      p = { x: Math.round(40 + rnd() * (W - 80)), y: Math.round(BEACH_Y + 28 + rnd() * (SEA_Y - BEACH_Y - 44)) };
-      if (Math.abs(p.x - (PIER.x + PIER.w / 2)) < 70) continue;
+      const x = Math.round(40 + rnd() * (W - 80));
+      const y = home === "shore" ? SEA_Y - 35 + rnd() * 15 : BEACH_Y + 28 + rnd() * (SEA_Y - BEACH_Y - 44);
+      p = { x, y: Math.round(y) };
+      if (Math.abs(p.x - (PIER.x + PIER.w / 2)) < 70 || onPier(p)) continue;
     }
     if (BLOCKS.some((b) => dist(p, b.front) < NEAR_R + PICK_R)) continue;
     if (walkable(p)) return p;
@@ -489,9 +559,23 @@ export function findSpot(home: "orchard" | "beach", rnd: () => number): Vec | nu
 /** 물가 (90 안에 연못·강) */
 const nearWater = (p: Vec) => pondOf(p, 1.6) >= 0 || (p.y < SEA_Y && riverNear(p).d < RIVER_HW + 90);
 
-/** 상점 앞 · 게임장 문 앞 · 옷가게 문 앞인가 */
-export const nearShop = (p: Vec) => Math.hypot(p.x - SHOP.front.x, p.y - SHOP.front.y) < NEAR_R;
+/** 가판대 앞면 전체에서 가까이 말을 걸 수 있다. */
+export function nearShop(p: Vec): boolean {
+  const frontY = SHOP.y + SHOP.h;
+  return p.y >= frontY && p.y <= frontY + SHOP_FRONT_REACH
+    && p.x >= SHOP.x - SHOP_SIDE_MARGIN && p.x <= SHOP.x + SHOP.w + SHOP_SIDE_MARGIN;
+}
+
+/** 배 가게 가판대 앞인가 */
+export function nearBoatShop(p: Vec): boolean {
+  const frontY = BOATSHOP.y + BOATSHOP.h;
+  return p.y >= frontY && p.y <= frontY + SHOP_FRONT_REACH
+    && p.x >= BOATSHOP.x - SHOP_SIDE_MARGIN && p.x <= BOATSHOP.x + BOATSHOP.w + SHOP_SIDE_MARGIN;
+}
+
+/** 게임장 문 앞 · 펫샵 문 앞 · 옷가게 문 앞인가 */
 export const nearHall = (p: Vec) => Math.hypot(p.x - HALL.front.x, p.y - HALL.front.y) < NEAR_R;
+export const nearPetShop = (p: Vec) => Math.hypot(p.x - PETSHOP.front.x, p.y - PETSHOP.front.y) < NEAR_R;
 export const nearCostume = (p: Vec) => Math.hypot(p.x - COSTUME.front.x, p.y - COSTUME.front.y) < NEAR_R;
 
 /** 곁에 비어 있는 앉을 자리 (설 곳이 가까운 것). taken: 누가 앉은 자리들. 없으면 -1 */

@@ -1,4 +1,5 @@
 import { Frown, Hand, Heart, Laugh, Music, PartyPopper, Smile, ThumbsUp, type IconNode } from "lucide";
+import { typing } from "@party/core";
 import { iconEl, iconImage } from "@party/ui";
 import type { Vec } from "./types";
 
@@ -70,6 +71,7 @@ export function createEmotePicker(btn: HTMLButtonElement, pop: HTMLElement, send
     if (!pop.hidden && !pop.contains(e.target as Node) && !btn.contains(e.target as Node)) pop.hidden = true;
   };
   const onKey = (e: KeyboardEvent) => {
+    if (typing(e)) return;
     const n = Number(e.key);
     if (!e.repeat && n >= 1 && n <= EMOTES.length) pick(n - 1);
   };

@@ -1,9 +1,9 @@
 import { drawFlowers, fillLawn, makeFlowers, type Flower } from "@party/art";
 import type { Cam } from "./camera";
-import { drawBoat } from "./boat";
+import { drawSailboat } from "./sailboat";
 import { H, W, type Vec } from "./types";
 import {
-  BEACH_Y, BOAT, BRIDGE_HH, BRIDGES, DEEP_Y, HALL, MEADOW, PATHS, PETSHOP, PIER, PLAZA, PONDS, RIVER_HW, RIVER_LEN, RIVER_PTS, SEA_Y,
+  BEACH_Y, BRIDGE_HH, BRIDGES, DEEP_Y, HALL, OPEN_Y, MEADOW, PATHS, PETSHOP, PIER, PLAZA, PONDS, RIVER_HW, RIVER_LEN, RIVER_PTS, SAILBOAT, SEA_Y, WEST_PIER,
   onPath, riverAt, walkable,
 } from "./world";
 
@@ -111,21 +111,25 @@ function bakeChunk(cx: number, cy: number, res: number): HTMLCanvasElement {
   ctx.lineWidth = RIVER_HW * 2 - 12;
   strokePath(ctx, RIVER_PTS);
 
-  // 바다 바닥 (물가 거품·잔물결은 매번) + 깊은 바다 경계
+  // 바다 바닥 (물가 거품·잔물결은 매번) + 깊은 바다 · 먼바다 경계
   const g = ctx.createLinearGradient(0, SEA_Y, 0, H);
   const k = (y: number) => (y - SEA_Y) / (H - SEA_Y);
   g.addColorStop(0, "#9adcf6");
   g.addColorStop(k(DEEP_Y - 30), "#6cbbe8");
   g.addColorStop(k(DEEP_Y + 30), "#3f86c4");
-  g.addColorStop(1, "#356fb0");
+  g.addColorStop(k(OPEN_Y - 30), "#3a7dbd");
+  g.addColorStop(k(OPEN_Y + 30), "#2d64a3");
+  g.addColorStop(1, "#285991");
   ctx.fillStyle = g;
   ctx.fillRect(0, SEA_Y, W, H - SEA_Y);
   ctx.setLineDash([10, 14]);
   ctx.strokeStyle = "rgba(255,255,255,0.22)";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(0, DEEP_Y);
-  ctx.lineTo(W, DEEP_Y);
+  for (const y of [DEEP_Y, OPEN_Y]) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+  }
   ctx.stroke();
   ctx.setLineDash([]);
 
@@ -171,16 +175,20 @@ function drawChunks(ctx: CanvasRenderingContext2D, c: Cam): void {
   while (chunks.size > KEEP) chunks.delete(chunks.keys().next().value!);
 }
 
-/** 땅·물 (나무·가게·캐릭터 밑): 미리 그린 조각 + 움직이는 것 (물살·물가 거품·잔물결·배·연잎·갈대) */
+/** 땅·물 (나무·가게·캐릭터 밑): 미리 그린 조각 + 움직이는 것 (물살·물가 거품·잔물결·돛단배·연잎·갈대) */
 export function drawGround(ctx: CanvasRenderingContext2D, c: Cam, t: number): void {
   drawChunks(ctx, c);
   riverFlow(ctx, c, t);
   seaWaves(ctx, c, t);
-  pier(ctx);
-  if (seen(c, BOAT.x, BOAT.y, 160)) drawBoat(ctx, t);
-  for (const b of BRIDGES) if (seen(c, b.x, b.y, 120)) bridge(ctx, b);
   for (const p of PONDS) if (seen(c, p.x, p.y, Math.max(p.rx, p.ry) + 20)) lilies(ctx, p, t);
   for (const r of REEDS) if (seen(c, r.x, r.y)) reed(ctx, r, t);
+}
+
+/** 물고기 그림자 위에 덮이는 다리·선착장과 매어 둔 돛단배. */
+export function drawWaterStructures(ctx: CanvasRenderingContext2D, c: Cam, t: number): void {
+  pier(ctx);
+  for (const b of BRIDGES) if (seen(c, b.x, b.y, 120)) bridge(ctx, b);
+  if (seen(c, SAILBOAT.x, SAILBOAT.y, 160)) drawSailboat(ctx, t);
 }
 
 /** 강: 흐르는 물살 */
@@ -233,23 +241,45 @@ function seaWaves(ctx: CanvasRenderingContext2D, c: Cam, t: number) {
 
 function pier(ctx: CanvasRenderingContext2D) {
   const e = PIER.end;
+  const { stem, link } = WEST_PIER;
   ctx.fillStyle = "rgba(30,60,90,0.25)";
+  ctx.fillRect(stem.x + 6, SEA_Y, stem.w, link.y - SEA_Y + 8);
+  ctx.fillRect(link.x + 6, link.y + 8, link.w, link.h);
   ctx.fillRect(PIER.x + 6, SEA_Y, PIER.w, e.y - SEA_Y + 8);
   ctx.fillRect(e.x + 6, e.y + 8, e.w, e.h);
   // 기둥
   ctx.fillStyle = "#7a4f2c";
   for (let y = SEA_Y + 40; y < e.y; y += 70) {
+    ctx.fillRect(stem.x - 6, y, 8, 14);
+    ctx.fillRect(stem.x + stem.w - 2, y, 8, 14);
     ctx.fillRect(PIER.x - 6, y, 8, 14);
     ctx.fillRect(PIER.x + PIER.w - 2, y, 8, 14);
+  }
+  for (let x = link.x + 8; x < e.x; x += 70) {
+    ctx.fillRect(x, link.y - 5, 8, 14);
+    ctx.fillRect(x, link.y + link.h - 5, 8, 14);
   }
   for (const x of [e.x - 6, e.x + e.w - 2]) for (const y of [e.y + 4, e.y + e.h - 16]) ctx.fillRect(x, y, 8, 14);
   // 판자
   ctx.fillStyle = "#c48b55";
+  ctx.fillRect(stem.x, stem.y, stem.w, link.y - stem.y);
+  ctx.fillRect(link.x, link.y, link.w, link.h);
   ctx.fillRect(PIER.x, PIER.top, PIER.w, e.y - PIER.top);
   ctx.fillRect(e.x, e.y, e.w, e.h);
   ctx.strokeStyle = "#8f5f35";
   ctx.lineWidth = 2;
   ctx.beginPath();
+  for (let y = stem.y + 14; y < link.y; y += 14) {
+    ctx.moveTo(stem.x, y);
+    ctx.lineTo(stem.x + stem.w, y);
+  }
+  // 판자 방향이 바뀌는 접합부에도 이음새를 그린다.
+  ctx.moveTo(stem.x, link.y);
+  ctx.lineTo(stem.x + stem.w, link.y);
+  for (let x = link.x + 15; x < e.x; x += 15) {
+    ctx.moveTo(x, link.y);
+    ctx.lineTo(x, link.y + link.h);
+  }
   for (let y = PIER.top + 14; y < e.y; y += 14) {
     ctx.moveTo(PIER.x, y);
     ctx.lineTo(PIER.x + PIER.w, y);
@@ -258,6 +288,17 @@ function pier(ctx: CanvasRenderingContext2D) {
     ctx.moveTo(x, e.y);
     ctx.lineTo(x, e.y + e.h);
   }
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(link.x, link.y + link.h);
+  ctx.lineTo(link.x, link.y);
+  ctx.lineTo(stem.x, link.y);
+  ctx.lineTo(stem.x, stem.y);
+  ctx.lineTo(stem.x + stem.w, stem.y);
+  ctx.lineTo(stem.x + stem.w, link.y);
+  ctx.lineTo(e.x, link.y);
+  ctx.moveTo(link.x, link.y + link.h);
+  ctx.lineTo(e.x, link.y + link.h);
   ctx.stroke();
   ctx.strokeRect(PIER.x, PIER.top, PIER.w, e.y - PIER.top);
   ctx.strokeRect(e.x, e.y, e.w, e.h);

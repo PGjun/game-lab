@@ -27,7 +27,6 @@ export const ui = {
   copy: $<HTMLButtonElement>("copy"),
   leave: $<HTMLButtonElement>("leave"),
   help: $("help"),
-  helpTitle: $("help-title"),
   helpContent: $("help-content"),
   helpClose: $<HTMLButtonElement>("help-close"),
 };
