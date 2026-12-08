@@ -305,7 +305,8 @@ export function startFish(gc: GameContext): () => void {
     if (kind === "net") return swing();
     if (kind === "party") return gc.town?.invite(mate);
     if (kind === "hall") return gc.town?.openHall();
-    if (fisher.press(myPos, aim)) return;
+    // 낚시 버튼을 누르면 끌던 조이스틱을 놓는다 (손가락이 남아 있으면 바로 "움직임"으로 찌를 걷어 버린다)
+    if (fisher.press(myPos, aim)) return input.release();
     if (kind === "shop") shop.open();
     else if (kind === "costume") costume.open();
     else if (kind === "boatshop") boatShop.open();
@@ -382,12 +383,14 @@ export function startFish(gc: GameContext): () => void {
       myReelFrom = null;
       players.fill(null);
       for (const o of m.players) players[o.s] = o.p;
-      ready = true;
       lastSent = "";
-      // 서버가 정한 내 자리 (다시 들어오면 있던 곳)
+      // 서버가 정한 내 자리 (다시 들어오면 있던 곳). 서버가 잠들었다 깨서 다시 들어온 거면(곁이면) 카메라는 그대로
+      // (새로 만들면 찌 쪽으로 가 있던 화면이 내 자리로 튀었다가 돌아온다)
+      const far = Math.hypot(m.p.x - myPos.x, m.p.y - myPos.y) > 200;
       myPos.x = m.p.x;
       myPos.y = m.p.y;
-      camera = createCamera(myPos);
+      if (!ready || far) camera = createCamera(myPos);
+      ready = true;
       setSave(m.save);
       myColor = m.color;
       tellColors();
