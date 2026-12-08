@@ -1,11 +1,12 @@
 import { bugByKey, fishByKey } from "./ambient";
+import { FIND_KEEP, findByKey } from "./finds";
 import { buy, importSave, parseGoods, sell, type Save } from "./economy";
-import { H, MAX_PLAYERS, NET_R, W, WALK_SPEED, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
-import { SPAWN } from "./world";
+import { COLOR_COUNT, H, HAIR_COUNT, MAX_PLAYERS, NET_R, PICK_R, W, WALK_SPEED, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
+import { SPAWN, walkable } from "./world";
 
 /**
  * 방 서버에서 도는 마을 심판. 매 순간 계산하지 않고, 메시지가 올 때만 일한다 (그래서 서버가 쉴 수 있다).
- *  - 물고기·곤충은 각 기기가 씨앗과 시계로 똑같이 계산한다 (ambient.ts). 서버는 "잡았다"가 말이 되는지만 본다:
+ *  - 물고기·곤충·떨어진 것(사과·조개)은 각 기기가 씨앗과 시계로 똑같이 계산한다 (ambient.ts). 서버는 "잡았다"가 말이 되는지만 본다:
  *    그 이름표가 지금 살아 있나, 이미 잡혔나, 내 곁에 있었나, 너무 잦지 않나. 종류·크기는 서버가 정한다.
  *  - 돈·가방·상점은 서버가 셈한다 (기기에서 고쳐도 소용없음). 바뀐 저장은 방(room.ts)이 모아서 쓴다.
  *  - 위치는 받은 대로 다른 사람에게 넘기되, 너무 빨리 움직였으면(순간이동) 받지 않는다.
@@ -22,9 +23,12 @@ const FISH_REACH = 330;
 const FISH_LOOK = 25;
 /** 곤충은 지금(조금 전) 이만큼 안 */
 const BUG_REACH = NET_R + 150;
+/** 줍기: 이만큼 안 (보낸 위치가 조금 늦어도 봐준다) */
+const PICK_REACH = PICK_R + 70;
 /** 같은 사람이 이보다 자주 잡을 수는 없다 (초) */
 const FISH_GAP = 2;
 const BUG_GAP = 0.35;
+const PICK_GAP = 0.35;
 /** 잡힌 것은 이만큼 기억 (생이 끝나면 이름표도 바뀐다) */
 const CAUGHT_KEEP = 90_000;
 /** 위치: 이보다 자주 오면 버린다 (초당 14번), 걷는 빠르기 × 넉넉함 + 여유 */
@@ -32,7 +36,7 @@ const ME_GAP = 1000 / 14;
 const SPEED_SLACK = 1.6;
 const JUMP_SLACK = 60;
 
-type Mate = { p: Player; at: number; save: Save; fresh: boolean; fishAt: number; bugAt: number };
+type Mate = { p: Player; at: number; save: Save; fresh: boolean; fishAt: number; bugAt: number; pickAt: number };
 
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -54,9 +58,9 @@ export function createVillage(data: VillageData, caught: Map<string, number>) {
     dirty.add(seat);
     return { to: seat, m: { k: "save", save: m.save } };
   };
-  const remember = (key: string, now: number) => {
+  const remember = (key: string, now: number, keep = CAUGHT_KEEP) => {
     for (const [k, until] of caught) if (until < now) caught.delete(k);
-    caught.set(key, now + CAUGHT_KEEP);
+    caught.set(key, now + keep);
     caughtChanged = true;
   };
 
@@ -70,8 +74,11 @@ export function createVillage(data: VillageData, caught: Map<string, number>) {
       bob = { x: p.bob.x, y: p.bob.y };
     }
     const hat = p.hat === -1 || m.save.hats.includes(p.hat) ? p.hat : -1;
+    const hair = Number.isInteger(p.hair) && p.hair >= 0 && p.hair < HAIR_COUNT ? p.hair : 0;
+    const outfit = p.outfit === -1 || m.save.outfits.includes(p.outfit) ? p.outfit : -1;
     const fk = typeof p.fk === "string" && p.fk.length <= 24 ? p.fk : null;
-    return { x: p.x, y: p.y, bob, hat, fk };
+    // 색은 서버가 정한 것 그대로 (기기가 보낸 값은 안 믿는다)
+    return { x: p.x, y: p.y, bob, hat, hair, outfit, color: m.p.color, fk };
   }
 
   function claimFish(seat: number, m: Mate, key: unknown, now: number): Out[] {
@@ -110,16 +117,45 @@ export function createVillage(data: VillageData, caught: Map<string, number>) {
     return [{ to: "all", m: { k: "bugged", who: seat, key, sp: b.sp, size: b.size } }, changed(seat, m)];
   }
 
+  /** 주움: 지금 놓여 있고, 아무도 안 주웠고, 내 곁인가 */
+  function claimFind(seat: number, m: Mate, key: unknown, now: number): Out[] {
+    if (typeof key !== "string") return no(seat, "bad");
+    if (now - m.pickAt < PICK_GAP * 1000) return no(seat, "fast", key);
+    if (m.save.bag.length >= m.save.bagMax) return no(seat, "full", key);
+    const t = clock(now);
+    const f = findByKey(data.seed, key, t) ?? findByKey(data.seed, key, t - 1);
+    if (!f || caught.has(key)) return no(seat, "gone", key);
+    if (dist(f, m.p) > PICK_REACH) return no(seat, "far", key);
+    m.pickAt = now;
+    remember(key, now, FIND_KEEP);
+    m.save.bag.push({ sp: f.sp, size: f.size, find: true });
+    return [{ to: "all", m: { k: "found", who: seat, key, sp: f.sp, size: f.size } }, changed(seat, m)];
+  }
+
+  /** 다른 사람이 쓰는 색인가 */
+  const colorTaken = (c: number, seat: number) => [...mates].some(([s, o]) => s !== seat && o.p.color === c);
+  /** 들어올 때 색: 고른 색 → 자리 색 → 남는 색 (사람 수 ≤ 색 수라 늘 남는다) */
+  const pickColor = (want: number, seat: number) => {
+    for (const c of [want, seat % COLOR_COUNT, ...Array.from({ length: COLOR_COUNT }, (_, i) => i)]) {
+      if (c >= 0 && !colorTaken(c, seat)) return c;
+    }
+    return seat % COLOR_COUNT;
+  };
+
   return {
     has: (seat: number) => mates.has(seat),
-    /** 마을에 들어옴 (저장은 방이 불러 와서 넘긴다). fresh: 서버에 아직 저장이 없음 */
-    join(seat: number, save: Save, fresh: boolean, now: number): Out[] {
+    /**
+     * 마을에 들어옴 (저장은 방이 불러 와서 넘긴다). fresh: 서버에 아직 저장이 없음
+     * at: 서버가 잠들기 전 마지막 위치 (있으면 거기서, 없으면 시작 자리)
+     */
+    join(seat: number, save: Save, fresh: boolean, now: number, at?: Vec | null): Out[] {
       if (seat < 0 || seat >= MAX_PLAYERS) return [];
-      const p: Player = { ...SPAWN[seat], bob: null, hat: save.hats.includes(save.hat) ? save.hat : -1, fk: null };
-      mates.set(seat, { p, at: now, save, fresh, fishAt: 0, bugAt: 0 });
+      const start = at && inMap(at) && walkable(at) ? { x: at.x, y: at.y } : SPAWN[seat];
+      const p: Player = { ...start, bob: null, hat: save.hats.includes(save.hat) ? save.hat : -1, hair: save.hair, outfit: save.outfits.includes(save.outfit) ? save.outfit : -1, color: pickColor(save.color, seat), fk: null };
+      mates.set(seat, { p, at: now, save, fresh, fishAt: 0, bugAt: 0, pickAt: 0 });
       const players = [...mates].filter(([s]) => s !== seat).map(([s, o]) => ({ s, p: o.p }));
       return [
-        { to: seat, m: { k: "hello", seed: data.seed, born: data.born, now, save, fresh, players, caught: [...caught.keys()] } },
+        { to: seat, m: { k: "hello", seed: data.seed, born: data.born, now, save, fresh, p: { x: p.x, y: p.y }, color: p.color, players, caught: [...caught.keys()] } },
         { to: "others", m: { k: "me", s: seat, p } },
       ];
     },
@@ -146,6 +182,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>) {
           return claimFish(seat, m, msg.key, now);
         case "net":
           return claimBug(seat, m, msg.key, now);
+        case "pick":
+          return claimFind(seat, m, msg.key, now);
         case "sell": {
           const picks = msg.picks;
           if (!Array.isArray(picks) || picks.length > 200) return no(seat, "bad");
@@ -169,6 +207,21 @@ export function createVillage(data: VillageData, caught: Map<string, number>) {
           m.save.hat = msg.hat;
           return [changed(seat, m)];
         }
+        case "hair": {
+          if (!Number.isInteger(msg.hair) || msg.hair < 0 || msg.hair >= HAIR_COUNT) return no(seat, "bad");
+          m.save.hair = msg.hair;
+          return [changed(seat, m)];
+        }
+        case "dress": {
+          if (msg.outfit !== -1 && !m.save.outfits.includes(msg.outfit)) return no(seat, "bad");
+          m.save.outfit = msg.outfit;
+          return [changed(seat, m)];
+        }
+        case "color": {
+          if (!Number.isInteger(msg.color) || msg.color < 0 || msg.color >= COLOR_COUNT || colorTaken(msg.color, seat)) return no(seat, "bad");
+          m.save.color = m.p.color = msg.color;
+          return [changed(seat, m), { to: "others", m: { k: "me", s: seat, p: m.p } }];
+        }
         case "import": {
           if (!m.fresh) return no(seat, "bad");
           m.save = importSave(msg.save);
@@ -179,6 +232,11 @@ export function createVillage(data: VillageData, caught: Map<string, number>) {
     },
     /** 이 사람 지금 저장 */
     saveOf: (seat: number) => mates.get(seat)?.save ?? null,
+    /** 받아 준 마지막 위치 */
+    posOf: (seat: number): Vec | null => {
+      const p = mates.get(seat)?.p;
+      return p ? { x: p.x, y: p.y } : null;
+    },
     /** 바뀐 저장이 있는 자리들 (가져가면 비움) */
     takeDirty(): number[] {
       const out = [...dirty].filter((s) => mates.has(s));

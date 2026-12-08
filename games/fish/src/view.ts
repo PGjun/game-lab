@@ -2,7 +2,7 @@ import { Backpack, BookOpen, Coins, Smile, Sun, Worm, X } from "lucide";
 import { mountIcons } from "@party/ui";
 import "./style.css";
 
-/** 창 하나 (가방·상점·도감 같은 모양) */
+/** 창 하나 (가방·상점·옷가게·도감 같은 모양) */
 const sheet = (cls: string, title: string, body: string) => `
   <section class="overlay under sheet-wrap ${cls}" hidden>
     <div class="panel sheet">
@@ -49,6 +49,12 @@ export function buildView(root: HTMLElement) {
         </div>
       </div>
       <div class="shop-buy" hidden></div>`)}
+    ${sheet("costume-panel", `<span data-t="costume"></span>`, `
+      <div class="shop-top">
+        <div class="seg costume-tabs"><button class="on" data-tab="hair" data-t="hairs"></button><button data-tab="outfit" data-t="outfits"></button><button data-tab="hat" data-t="hats"></button><button data-tab="color" data-t="colors"></button></div>
+        <div class="pill coins small"><i data-icon="coins"></i><span class="costume-coins"></span></div>
+      </div>
+      <div class="shop-buy costume-list"></div>`)}
     ${sheet("dex-panel", `<span data-t="dex"></span> <small class="dex-count"></small>`, `
       <div class="seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button></div>
       <div class="dex-grid"></div>`)}`;
@@ -84,7 +90,11 @@ export function buildView(root: HTMLElement) {
     sellAll: q<HTMLButtonElement>(".sell-all"),
     sellSum: q(".sell-sum"),
     sellGo: q<HTMLButtonElement>(".sell-go"),
-    shopBuy: q(".shop-buy"),
+    shopBuy: q(".shop-panel .shop-buy"),
+    costumePanel: q(".costume-panel"),
+    costumeTabs: q(".costume-tabs"),
+    costumeCoins: q(".costume-coins"),
+    costumeList: q(".costume-list"),
     dexPanel: q(".dex-panel"),
     dexCount: q(".dex-count"),
     dexTabs: q(".dex-tabs"),

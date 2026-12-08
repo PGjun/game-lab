@@ -1,8 +1,9 @@
 import { bugsAt, fishesAt } from "./ambient";
+import { findsAt, type Find } from "./finds";
 import { BUGS } from "./bugs";
 import { SPECIES } from "./fishes";
 import type { Hooked } from "./fishing";
-import { NET_R, NOTICE_R, type Bug, type Player, type Shadow, type Vec } from "./types";
+import { NET_R, NOTICE_R, PICK_R, type Bug, type Player, type Shadow, type Vec } from "./types";
 import { zoneAt } from "./world";
 
 /** 물고기가 찌를 알아채는 정도 (초당 확률, 미끼면 더), 다가오는 빠르기, 찌 옆에서 망설이는 시간·거리, 그냥 가 버릴 확률 */
@@ -33,7 +34,7 @@ function toward(a: Vec, b: Vec, d: number): Vec {
 }
 
 /**
- * 내 화면의 물고기·곤충: 모두가 같이 보는 마을(ambient)에 내 화면에서만 생기는 일을 얹는다.
+ * 내 화면의 물고기·곤충·떨어진 것: 모두가 같이 보는 마을(ambient)에 내 화면에서만 생기는 일을 얹는다.
  *  - 내 찌에 물고기가 다가와 망설이다 문다 (물면 bite 로 알림)
  *  - 다른 사람 찌에 오는 물고기 (그 사람이 보낸 fk)
  *  - 잡혀서 없는 것, 놀라 달아나는 곤충
@@ -173,7 +174,21 @@ export function createLife() {
       // 오래된 기억 지우기
       if (fled.size > 60) for (const [k, f] of fled) if (t - f.at > 120) fled.delete(k);
       if (shy.size > 60) for (const [k, u] of shy) if (u < t) shy.delete(k);
-      return { fish, bugs, bite };
+      const finds = findsAt(seed, t).filter((f) => !caught.has(f.key));
+      return { fish, bugs, finds, bite };
+    },
+    /** 발밑에서 주울 수 있는 가장 가까운 것 (없으면 null) */
+    findNear(finds: Find[], p: Vec): Find | null {
+      let best: Find | null = null;
+      let bd = PICK_R;
+      for (const f of finds) {
+        const d = dist(f, p);
+        if (d < bd && f.left > 0.3) {
+          bd = d;
+          best = f;
+        }
+      }
+      return best;
     },
     /** 내 둘레에서 잡을 수 있는 가장 가까운 곤충 (없으면 null) */
     bugNear(bugs: Bug[], p: Vec): Bug | null {

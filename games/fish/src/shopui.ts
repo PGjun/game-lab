@@ -1,28 +1,11 @@
-import { drawBlob } from "@party/art";
 import { Backpack, Coins, FishingRod, Worm, type IconNode } from "lucide";
 import { getLang, iconEl } from "@party/ui";
 import { slotEl } from "./bag";
 import { goodsPrice, itemPrice, type Goods, type Save } from "./economy";
 import type { Panels } from "./panels";
-import { drawHat } from "./props";
-import { HATS, RODS } from "./shop";
+import { RODS } from "./shop";
 import { t } from "./texts";
 import type { FishView } from "./view";
-
-/** 모자 쓴 내 캐릭터 작은 그림 */
-function hatPreview(i: number, hat: number): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  const dpr = devicePixelRatio || 1;
-  c.width = c.height = 46 * dpr;
-  c.style.width = c.style.height = "46px";
-  const ctx = c.getContext("2d")!;
-  ctx.scale(dpr, dpr);
-  ctx.translate(23, 28);
-  ctx.scale(1.05, 1.05);
-  drawBlob(ctx, { x: 0, y: 0 }, i, 0, { look: { x: 0, y: 0.3 }, me: false });
-  drawHat(ctx, { x: 0, y: 0 }, hat, 0);
-  return c;
-}
 
 function coinBtn(price: number, cls = "btn mint"): HTMLButtonElement {
   const b = document.createElement("button");
@@ -32,15 +15,14 @@ function coinBtn(price: number, cls = "btn mint"): HTMLButtonElement {
 }
 
 /**
- * 냥이 상점 창: 팔기(골라서) · 사기(낚싯대 · 가방 · 미끼 · 모자).
+ * 냥이 상점 창: 팔기(골라서) · 사기(낚싯대 · 가방 · 미끼). 머리 장식은 옷가게 (costumeui.ts)
  * 셈은 서버가 한다: 누르면 on.* 로 보내고, 바뀐 저장이 오면 refresh 로 다시 그린다
  */
 export function createShop(
   v: FishView,
   save: Save,
-  me: number,
   panels: Panels,
-  on: { sell(picks: number[]): void; buy(g: Goods): void; wear(hat: number): void; thanks(): void },
+  on: { sell(picks: number[]): void; buy(g: Goods): void; thanks(): void },
 ) {
   let tab: "sell" | "buy" = "sell";
   const picks = new Set<number>();
@@ -81,12 +63,12 @@ export function createShop(
     render();
   };
 
-  const row = (icon: IconNode | HTMLElement, name: string, fx: string, btn: HTMLButtonElement) => {
+  const row = (icon: IconNode, name: string, fx: string, btn: HTMLButtonElement) => {
     const r = document.createElement("div");
     r.className = "buy-row";
     const ic = document.createElement("span");
     ic.className = "buy-icon";
-    ic.append(icon instanceof HTMLElement ? icon : iconEl(icon));
+    ic.append(iconEl(icon));
     const text = document.createElement("span");
     text.className = "buy-text";
     const b = document.createElement("b");
@@ -130,21 +112,6 @@ export function createShop(
       row(Backpack, tx.bagUp, tx.bag_fx, buyBtn({ kind: "bag" })),
       row(Worm, tx.bait, tx.bait_fx, buyBtn({ kind: "bait" })),
     ];
-    const sub = document.createElement("h3");
-    sub.className = "buy-sub";
-    sub.textContent = tx.hats;
-    rows.push(sub);
-    HATS.forEach((h, i) => {
-      let btn: HTMLButtonElement;
-      if (save.hats.includes(i)) {
-        const worn = save.hat === i;
-        btn = document.createElement("button");
-        btn.className = worn ? "btn ghost" : "btn";
-        btn.textContent = worn ? tx.unwear : tx.wear;
-        btn.onclick = () => on.wear(worn ? -1 : i);
-      } else btn = buyBtn({ kind: "hat", hat: i });
-      rows.push(row(hatPreview(me, i), h[lang], "", btn));
-    });
     v.shopBuy.replaceChildren(...rows);
   };
 

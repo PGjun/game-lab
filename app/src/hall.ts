@@ -1,4 +1,4 @@
-import { Check, Copy, Users } from "lucide";
+import { Users } from "lucide";
 import { getLang, iconEl, type GameModule } from "@party/ui";
 import { GAMES } from "./games";
 import { ui } from "./ui";
@@ -8,23 +8,21 @@ export const maxOf = (g: GameModule) => g.maxPlayers ?? 2;
 /** 지금 인원(n)으로 시작할 수 있나 */
 export const fits = (g: GameModule, n: number) => n >= minOf(g) && n <= maxOf(g);
 
-/** count: 방에 있는 사람 수 (나 포함) */
-type ListState = { isHost: boolean; code: string; count: number; pick: (id: string) => void };
-let last: ListState | null = null;
+/** size: 파티 인원 (파티가 없으면 1), leader: 내가 고를 수 있나 (파티장) */
+type HallState = { size: number; leader: boolean; pick: (id: string) => void };
+let last: HallState | null = null;
 
-/** 게임 목록. 방장만 누를 수 있다. 인원이 안 맞는 게임은 흐리게 + 몇 명 게임인지 표시 */
-export function renderList(st: ListState): void {
+/** 게임장 미니게임 목록. 파티장만 누를 수 있다. 인원이 안 맞는 게임은 흐리게 + 몇 명 게임인지 */
+function render(st: HallState): void {
   last = st;
   const lang = getLang();
-  ui.listCode.textContent = st.code;
-  ui.listNote.hidden = st.isHost;
-  ui.listWait.hidden = st.count > 1;
+  ui.hallNote.hidden = st.leader || st.size < 2;
   ui.games.replaceChildren(
     ...GAMES.map((g) => {
-      const off = !fits(g, st.count);
+      const off = !fits(g, st.size);
       const card = document.createElement("button");
       card.className = off ? "game-card off" : "game-card";
-      card.disabled = !st.isHost || off;
+      card.disabled = !st.leader || off;
       card.style.setProperty("--c", g.color);
       const icon = document.createElement("span");
       icon.className = "game-icon";
@@ -49,15 +47,21 @@ export function renderList(st: ListState): void {
   );
 }
 
-/** 언어가 바뀌면 다시 그림 */
-export const refreshList = () => last && renderList(last);
+export function openHall(st: HallState): void {
+  render(st);
+  ui.hall.hidden = false;
+}
+export const closeHall = () => {
+  ui.hall.hidden = true;
+  last = null;
+};
+/** 열려 있으면 다시 그림 (언어 · 파티가 바뀜) */
+export function refreshHall(st?: Omit<HallState, "pick">): void {
+  if (!last || ui.hall.hidden) return;
+  render(st ? { ...last, ...st } : last);
+}
 
-ui.copy.onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(ui.listCode.textContent ?? "");
-  } catch {
-    return;
-  }
-  ui.copy.replaceChildren(iconEl(Check));
-  setTimeout(() => ui.copy.replaceChildren(iconEl(Copy)), 1500);
+ui.hallClose.onclick = closeHall;
+ui.hall.onclick = (e) => {
+  if (e.target === ui.hall) closeHall();
 };

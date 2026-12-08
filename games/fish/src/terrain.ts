@@ -1,36 +1,36 @@
 import { drawFlowers, fillLawn, makeFlowers, type Flower } from "@party/art";
 import type { Cam } from "./camera";
+import { drawBoat } from "./boat";
 import { H, W, type Vec } from "./types";
 import {
-  BEACH_Y, BRIDGE_HH, BRIDGES, DEEP_Y, GARDENS, HOUSES, PATHS, PIER, PLAZA, PONDS, RIVER_HW, RIVER_LEN, RIVER_PTS, SEA_Y,
-  doorOf, onPath, riverAt, walkable,
+  BEACH_Y, BOAT, BRIDGE_HH, BRIDGES, DEEP_Y, HALL, MEADOW, PATHS, PETSHOP, PIER, PLAZA, PONDS, RIVER_HW, RIVER_LEN, RIVER_PTS, SEA_Y,
+  onPath, riverAt, walkable,
 } from "./world";
 
 const TAU = Math.PI * 2;
 
-/** 꽃: 들판에 흩어진 것 + 집 문 옆 꽃밭 (길 위는 뺀다) */
+/** 꽃: 꽃밭엔 빽빽이, 다른 데는 드문드문 + 펫샵·게임장 문 양옆 꽃밭 (길 위는 뺀다) */
+const beds = (b: { x: number; y: number; w: number; h: number }, gap: number, depth: number) =>
+  [-1, 1].flatMap((sx) => makeFlowers(sx < 0 ? b.x + 6 : b.x + b.w / 2 + gap, b.y + b.h + 4, b.w / 2 - gap - 6, depth, 10));
 const flowers: Flower[] = [
-  ...makeFlowers(0, 0, W, BEACH_Y, 560),
-  ...HOUSES.flatMap((h) => {
-    const d = doorOf(h);
-    const left = h.door > 0.5;
-    return makeFlowers(left ? h.x - 10 : d.x + 26, h.y + h.h - 30, Math.min(90, h.w * 0.45), 70, 16);
-  }),
+  ...makeFlowers(MEADOW.x, MEADOW.y, MEADOW.w, MEADOW.h, 520),
+  ...makeFlowers(0, 0, W, BEACH_Y, 160),
+  ...beds(PETSHOP, 24, 30),
+  ...beds(HALL, 30, 20),
 ].filter((f) => walkable(f) && f.y < BEACH_Y - 12 && !onPath(f, 26));
 /** 풀포기 (잔디 결) */
 const TUFTS: Vec[] = Array.from({ length: 700 }, () => ({ x: Math.random() * W, y: Math.random() * (BEACH_Y - 20) }))
   .filter((p) => walkable(p) && !onPath(p, 30));
-/** 작은 꾸밈: 돌, 갈대, 조개 */
+/** 작은 꾸밈: 돌, 갈대 */
 const ROCKS: Vec[] = [
-  { x: 300, y: 1000 }, { x: 1480, y: 620 }, { x: 1900, y: 980 }, { x: 700, y: 1880 }, { x: 1280, y: 2000 },
-  { x: 180, y: 1600 }, { x: 2100, y: 1700 }, { x: 560, y: 300 },
+  { x: 150, y: 660 }, { x: 720, y: 395 }, { x: 1210, y: 540 }, { x: 1520, y: 470 }, { x: 1560, y: 1010 },
+  { x: 300, y: 1000 }, { x: 700, y: 1860 }, { x: 1280, y: 1880 }, { x: 180, y: 1600 }, { x: 2100, y: 1700 }, { x: 505, y: 1575 },
 ];
+/** 갈대: 연못 가장자리 · 강가 */
 const REEDS: Vec[] = [
-  { x: 190, y: 450 }, { x: 200, y: 610 }, { x: 660, y: 430 }, { x: 650, y: 610 }, { x: 160, y: 1700 }, { x: 330, y: 1830 },
-  { x: 1900, y: 1060 }, { x: 2120, y: 1150 }, { x: 1755, y: 1021 }, { x: 1596, y: 1518 },
-];
-const SHELLS: Vec[] = [
-  { x: 120, y: 2090 }, { x: 420, y: 2100 }, { x: 640, y: 2080 }, { x: 1200, y: 2085 }, { x: 1400, y: 2095 }, { x: 1900, y: 2080 }, { x: 2100, y: 2100 },
+  { x: 175, y: 420 }, { x: 185, y: 540 }, { x: 690, y: 430 }, { x: 680, y: 540 }, { x: 330, y: 642 }, { x: 560, y: 636 },
+  { x: 1236, y: 470 }, { x: 1488, y: 485 }, { x: 1755, y: 1021 }, { x: 1596, y: 1518 }, { x: 1780, y: 1800 },
+  { x: 272, y: 1608 }, { x: 488, y: 1634 }, { x: 410, y: 1693 },
 ];
 
 const seen = (c: Cam, x: number, y: number, m = 60) => x > c.x0 - m && x < c.x0 + c.w + m && y > c.y0 - m && y < c.y0 + c.h + m;
@@ -51,7 +51,7 @@ const KEEP = 16;
 const chunks = new Map<string, HTMLCanvasElement>();
 let chunkRes = 0;
 
-/** 조각 하나: 잔디·풀포기·길·광장·텃밭·꽃·돌·모래·조개·강 바닥·바다 바닥·연못 바닥 */
+/** 조각 하나: 잔디·풀포기·길·광장·꽃·돌·모래·강 바닥·바다 바닥·연못 바닥 */
 function bakeChunk(cx: number, cy: number, res: number): HTMLCanvasElement {
   const size = CHUNK + PAD * 2;
   const cv = document.createElement("canvas");
@@ -87,7 +87,6 @@ function bakeChunk(cx: number, cy: number, res: number): HTMLCanvasElement {
     ctx.fill();
   }
   if (inside(PLAZA.x, PLAZA.y, PLAZA.r + 10)) plazaStones(ctx);
-  for (const g of GARDENS) if (inside(g.x + g.w / 2, g.y + g.h / 2, 80)) garden(ctx, g);
   drawFlowers(ctx, flowers.filter((f) => inside(f.x, f.y)));
   for (const r of ROCKS) if (inside(r.x, r.y)) rock(ctx, r);
 
@@ -99,7 +98,6 @@ function bakeChunk(cx: number, cy: number, res: number): HTMLCanvasElement {
   ctx.lineTo(W, SEA_Y + 20);
   ctx.lineTo(0, SEA_Y + 20);
   ctx.fill();
-  for (const sh of SHELLS) if (inside(sh.x, sh.y)) shell(ctx, sh);
 
   // 강 바닥 (물살은 매번)
   ctx.lineCap = ctx.lineJoin = "round";
@@ -173,12 +171,13 @@ function drawChunks(ctx: CanvasRenderingContext2D, c: Cam): void {
   while (chunks.size > KEEP) chunks.delete(chunks.keys().next().value!);
 }
 
-/** 땅·물 (나무·가게·캐릭터 밑): 미리 그린 조각 + 움직이는 것 (물살·물가 거품·잔물결·연잎·갈대) */
+/** 땅·물 (나무·가게·캐릭터 밑): 미리 그린 조각 + 움직이는 것 (물살·물가 거품·잔물결·배·연잎·갈대) */
 export function drawGround(ctx: CanvasRenderingContext2D, c: Cam, t: number): void {
   drawChunks(ctx, c);
   riverFlow(ctx, c, t);
   seaWaves(ctx, c, t);
   pier(ctx);
+  if (seen(c, BOAT.x, BOAT.y, 160)) drawBoat(ctx, t);
   for (const b of BRIDGES) if (seen(c, b.x, b.y, 120)) bridge(ctx, b);
   for (const p of PONDS) if (seen(c, p.x, p.y, Math.max(p.rx, p.ry) + 20)) lilies(ctx, p, t);
   for (const r of REEDS) if (seen(c, r.x, r.y)) reed(ctx, r, t);
@@ -322,37 +321,6 @@ function plazaStones(ctx: CanvasRenderingContext2D) {
   }
 }
 
-/** 텃밭: 흙 두둑 + 새싹 + 열매 */
-function garden(ctx: CanvasRenderingContext2D, g: { x: number; y: number; w: number; h: number; crop: string }) {
-  ctx.fillStyle = "#b98a5a";
-  ctx.beginPath();
-  ctx.roundRect(g.x, g.y, g.w, g.h, 8);
-  ctx.fill();
-  ctx.strokeStyle = "#9b6f43";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let y = g.y + 12; y < g.y + g.h - 4; y += 14) {
-    ctx.moveTo(g.x + 6, y);
-    ctx.lineTo(g.x + g.w - 6, y);
-  }
-  ctx.stroke();
-  for (let y = g.y + 8; y < g.y + g.h - 4; y += 14) {
-    for (let x = g.x + 10, k = 0; x < g.x + g.w - 6; x += 15, k++) {
-      ctx.fillStyle = "#6fbf4f";
-      ctx.beginPath();
-      ctx.ellipse(x - 2, y, 3.2, 2, -0.6, 0, TAU);
-      ctx.ellipse(x + 2, y, 3.2, 2, 0.6, 0, TAU);
-      ctx.fill();
-      if ((k + Math.round(y)) % 3 === 0) {
-        ctx.fillStyle = g.crop;
-        ctx.beginPath();
-        ctx.arc(x, y + 3, 2.8, 0, TAU);
-        ctx.fill();
-      }
-    }
-  }
-}
-
 function rock(ctx: CanvasRenderingContext2D, r: Vec) {
   ctx.fillStyle = "rgba(70,50,20,0.2)";
   ctx.beginPath();
@@ -383,20 +351,4 @@ function reed(ctx: CanvasRenderingContext2D, r: Vec, t: number) {
     ctx.ellipse(r.x + k * 7 + sway, r.y - 16 - Math.abs(k) * -3, 2.6, 5, 0, 0, TAU);
     ctx.fill();
   }
-}
-
-function shell(ctx: CanvasRenderingContext2D, s: Vec) {
-  ctx.fillStyle = "#ffd9cc";
-  ctx.beginPath();
-  ctx.arc(s.x, s.y, 6, Math.PI, TAU);
-  ctx.lineTo(s.x + 6, s.y);
-  ctx.fill();
-  ctx.strokeStyle = "#e8a99a";
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  for (let k = -2; k <= 2; k++) {
-    ctx.moveTo(s.x, s.y + 1);
-    ctx.lineTo(s.x + k * 2.6, s.y - 5);
-  }
-  ctx.stroke();
 }

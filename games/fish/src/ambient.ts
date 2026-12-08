@@ -15,7 +15,7 @@ export const dayTime = (t: number) => (((t + PART_TIME * 0.15) % DAY_LEN) + DAY_
 export const dayPart = (time: number): DayPart => (Math.floor(time / PART_TIME) % 4) as DayPart;
 
 /** 숫자 여럿 → 섞인 32비트 수 */
-function mix(...ns: number[]): number {
+export function mix(...ns: number[]): number {
   let h = 0x811c9dc5;
   for (const n of ns) {
     h = Math.imul(h ^ (n | 0), 0x01000193);
@@ -25,11 +25,11 @@ function mix(...ns: number[]): number {
   }
   return h >>> 0;
 }
-const unit = (...ns: number[]) => mix(...ns) / 4294967296;
+export const unit = (...ns: number[]) => mix(...ns) / 4294967296;
 const dist = (a: Vec, b: Vec) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
 
 /** 오래된 생은 버리는 작은 기억 (같은 생을 매 프레임 다시 만들지 않게) */
-function memo<T>(make: (key: string) => T) {
+export function memo<T>(make: (key: string) => T) {
   const m = new Map<string, T>();
   return (key: string) => {
     let v = m.get(key);
@@ -146,12 +146,12 @@ export function fishByKey(seed: number, key: string, t: number): Shadow | null {
 }
 
 // ---------- 곤충 ----------
-const HOMES: Habitat[] = ["field", "water", "light"];
-/** 하루 때(아침·낮·저녁·밤)마다 사는 곳별 곤충 수 */
-const BUG_COUNT: Record<Habitat, number[]> = { field: [11, 13, 7, 0], water: [7, 9, 11, 9], light: [0, 0, 0, 9] };
+const HOMES: Habitat[] = ["field", "water", "light", "forest"];
+/** 하루 때(아침·낮·저녁·밤)마다 사는 곳별 곤충 수 (바글거리지 않게) */
+const BUG_COUNT: Record<Habitat, number[]> = { field: [6, 7, 4, 0], water: [4, 5, 5, 0], light: [0, 0, 0, 4], forest: [3, 4, 4, 6] };
 const BUG_LIFE: [number, number] = [40, 80];
 /** 날아가는 빠르기 */
-const SPEED: Record<BugKind, number> = { butterfly: 34, dragonfly: 150, firefly: 14, moth: 28 };
+const SPEED: Record<BugKind, number> = { butterfly: 34, dragonfly: 150, firefly: 14, moth: 28, beetle: 12 };
 
 const bugSlot = (seed: number, hi: number, k: number) => {
   const L = BUG_LIFE[0] + unit(seed, 4, hi, k) * (BUG_LIFE[1] - BUG_LIFE[0]);
@@ -177,8 +177,12 @@ function makeBugLife(seed: number, hi: number, k: number, c: number): BugLife {
   for (let time = 0; time < L; ) {
     const b = bugSpot(home, a, rnd);
     const t1 = time + dist(a, b) / SPEED[kind];
-    // 잠자리는 멈칫 쉬었다 휙, 나비·나방은 가끔 꽃에 앉는다
-    const rest = kind === "dragonfly" ? 1.2 + rnd() * 2.8 : kind === "firefly" ? 0 : rnd() < 0.3 ? 2 + rnd() * 3 : 0;
+    // 잠자리는 멈칫 쉬었다 휙, 딱정벌레는 오래 앉아 있다 엉금엉금, 나비·나방은 가끔 꽃에 앉는다
+    const rest =
+      kind === "dragonfly" ? 1.2 + rnd() * 2.8
+      : kind === "beetle" ? 4 + rnd() * 6
+      : kind === "firefly" ? 0
+      : rnd() < 0.3 ? 2 + rnd() * 3 : 0;
     legs.push({ t0: time, t1, t2: t1 + rest, a, b });
     a = b;
     time = t1 + rest;

@@ -1,4 +1,3 @@
-import { BLOB_R } from "@party/art";
 import { drawFish } from "./fishart";
 import type { Vec } from "./types";
 import { SHOP, type Tree } from "./world";
@@ -11,18 +10,16 @@ function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) 
   ctx.fill();
 }
 
-/** 나무 잎 색: 열매나무 · 소나무 · 벚꽃 · 단풍 (어두운 쪽 → 밝은 쪽) */
+/** 나무 잎 색: 둥근 나무 · 소나무 (어두운 쪽 → 밝은 쪽). 열매나무는 둥근 나무 색 */
 const LEAVES = [
   ["#5fae45", "#6fbf4f", "#8fd06a"],
   ["#3f8a4f", "#4f9e5c", "#6fbb72"],
-  ["#f0a3c0", "#ffc0d8", "#ffe0ec"],
-  ["#e0804a", "#f29e5c", "#ffc27f"],
 ];
 
 /** 나무 하나 (뒤에 있으면 캐릭터를 가린다: y 로 줄 세워 그림). kind 마다 모양·색이 다르다 */
 export function drawTree(ctx: CanvasRenderingContext2D, tr: Tree, t: number): void {
   const sway = Math.sin(t * 0.9 + tr.x * 0.01) * 1.5;
-  const [c0, c1, c2] = LEAVES[tr.kind] ?? LEAVES[0];
+  const [c0, c1, c2] = LEAVES[tr.kind === 1 ? 1 : 0];
   ctx.save();
   ctx.translate(tr.x, tr.y);
   ctx.scale(tr.s, tr.s);
@@ -50,23 +47,10 @@ export function drawTree(ctx: CanvasRenderingContext2D, tr: Tree, t: number): vo
     circle(ctx, sway - 4, -14, 27);
     ctx.fillStyle = c2;
     circle(ctx, sway - 11, -22, 13);
-    if (tr.kind === 0) {
+    if (tr.kind === 2) {
       // 열매
       ctx.fillStyle = "#ff9a8a";
       for (const [dx, dy] of [[12, -2], [-14, 2], [4, -30]]) circle(ctx, sway + dx, -10 + dy, 3.6);
-    } else if (tr.kind === 2) {
-      // 벚꽃: 하얀 꽃송이 + 살랑 떨어지는 꽃잎
-      ctx.fillStyle = "#ffffff";
-      for (const [dx, dy] of [[14, -4], [-16, 0], [2, -30], [-6, 8], [18, -20]]) circle(ctx, sway + dx, -10 + dy, 2.6);
-      ctx.fillStyle = "#ffc0d8";
-      for (let k = 0; k < 2; k++) {
-        const ph = (t * 0.35 + k * 0.5 + tr.x * 0.001) % 1;
-        ctx.globalAlpha = 1 - ph;
-        ctx.beginPath();
-        ctx.ellipse(Math.sin(ph * 6 + k) * 18 + (k ? 10 : -12), -4 + ph * 34, 3, 2, ph * 4, 0, TAU);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
     }
   }
   ctx.restore();
@@ -186,104 +170,10 @@ export function drawShop(ctx: CanvasRenderingContext2D, t: number): void {
   drawFish(ctx, 7, cx, ay - 31, 34);
 }
 
-/** 모자 (머리 위). hat: 상점 번호 */
-export function drawHat(ctx: CanvasRenderingContext2D, p: Vec, hat: number, t: number): void {
-  const R = BLOB_R;
-  const x = p.x;
-  const y = p.y - R * 0.72;
-  ctx.save();
-  ctx.lineJoin = "round";
-  if (hat === 0) {
-    // 밀짚모자
-    ctx.fillStyle = "#f2d58a";
-    ctx.beginPath();
-    ctx.ellipse(x, y + 2, 20, 6, 0, 0, TAU);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(x, y - 3, 11, 9, 0, Math.PI, TAU);
-    ctx.fill();
-    ctx.fillStyle = "#e85d6a";
-    ctx.fillRect(x - 11, y - 4, 22, 4);
-    ctx.strokeStyle = "#d9b36a";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(x, y + 2, 20, 6, 0, 0, TAU);
-    ctx.stroke();
-  } else if (hat === 1) {
-    // 리본
-    ctx.fillStyle = "#ff6fa8";
-    const rx = x + 8;
-    const ry = y - 2;
-    ctx.beginPath();
-    ctx.moveTo(rx, ry);
-    ctx.lineTo(rx - 10, ry - 8);
-    ctx.lineTo(rx - 10, ry + 6);
-    ctx.closePath();
-    ctx.moveTo(rx, ry);
-    ctx.lineTo(rx + 10, ry - 8);
-    ctx.lineTo(rx + 10, ry + 6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#ffb3d1";
-    circle(ctx, rx, ry, 3.5);
-  } else if (hat === 2) {
-    // 꽃관
-    const cols = ["#ffffff", "#ffd1e3", "#fff1a6", "#d9c8ff", "#ffd1e3"];
-    for (let k = 0; k < 5; k++) {
-      const a = Math.PI + (k / 4) * Math.PI;
-      const fx = x + Math.cos(a) * 13;
-      const fy = y + 3 + Math.sin(a) * 6;
-      ctx.fillStyle = cols[k];
-      circle(ctx, fx, fy, 4.5);
-      ctx.fillStyle = "#f2b53a";
-      circle(ctx, fx, fy, 1.8);
-    }
-  } else if (hat === 3) {
-    // 어부 모자 (둥근 챙)
-    ctx.fillStyle = "#8fae6a";
-    ctx.beginPath();
-    ctx.ellipse(x, y + 1, 17, 5, 0, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = "#a3c27c";
-    ctx.beginPath();
-    ctx.moveTo(x - 12, y + 1);
-    ctx.quadraticCurveTo(x - 11, y - 13, x, y - 13);
-    ctx.quadraticCurveTo(x + 11, y - 13, x + 12, y + 1);
-    ctx.fill();
-    ctx.fillStyle = "#e85d6a";
-    ctx.beginPath();
-    ctx.moveTo(x + 6, y - 6);
-    ctx.lineTo(x + 14, y - 10);
-    ctx.lineTo(x + 12, y - 3);
-    ctx.fill();
-  } else if (hat === 4) {
-    // 왕관 (반짝)
-    ctx.fillStyle = "#f2b53a";
-    ctx.beginPath();
-    ctx.moveTo(x - 11, y + 2);
-    ctx.lineTo(x - 12, y - 10);
-    ctx.lineTo(x - 5, y - 4);
-    ctx.lineTo(x, y - 13);
-    ctx.lineTo(x + 5, y - 4);
-    ctx.lineTo(x + 12, y - 10);
-    ctx.lineTo(x + 11, y + 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "#c9902a";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.fillStyle = "#e85d6a";
-    circle(ctx, x, y - 3, 2.4);
-    ctx.globalAlpha = 0.5 + Math.sin(t * 4) * 0.5;
-    ctx.fillStyle = "#ffffff";
-    circle(ctx, x + 9, y - 12, 1.8);
-  }
-  ctx.restore();
-}
-
-/** 내 캐릭터 표시 (머리 위 화살표, 모자 위로) */
-export function drawMeMark(ctx: CanvasRenderingContext2D, p: Vec, hat: boolean, t: number): void {
-  const y = p.y - BLOB_R - (hat ? 26 : 12) + Math.sin(t * 5) * 2;
+/** 내 캐릭터 표시 (머리 위 화살표, 머리카락·장식 위로). head: 머리 가운데 */
+export function drawMeMark(ctx: CanvasRenderingContext2D, head: Vec, hat: boolean, t: number): void {
+  const p = head;
+  const y = head.y - (hat ? 44 : 30) + Math.sin(t * 5) * 2;
   ctx.fillStyle = "#ffffff";
   ctx.strokeStyle = "#8f5f35";
   ctx.lineWidth = 3;

@@ -1,17 +1,20 @@
-import { applyView, BLOB_R, drawBlob, fillOutside, type Fx } from "@party/art";
+import { applyView, BLOB_R, fillOutside, type Fx } from "@party/art";
 import type { Cam } from "./camera";
 import type { Ring } from "./fishing";
 import { bugLen, drawBug, drawGlow } from "./bugart";
 import { BUGS } from "./bugs";
 import { drawEmote } from "./emote";
-import { drawHall, drawHouse, hallWindows, houseWindows } from "./houses";
+import { drawFind, findLen } from "./findart";
+import type { Find } from "./finds";
+import { costumeWindows, drawCostumeShop, drawHall, drawPetShop, hallWindows, petWindows } from "./buildings";
 import { drawBench, drawCampfire, drawLantern, lanternLight } from "./plaza";
-import { drawHat, drawMeMark, drawShop, drawTree } from "./props";
+import { drawKid, headOf } from "./kid";
+import { drawMeMark, drawShop, drawTree } from "./props";
 import { drawRing } from "./ring";
 import { drawBubble, drawHeld, drawLine, drawNet, drawShadow } from "./sprites";
 import { drawGround } from "./terrain";
 import { PART_TIME, type Bug, type Catch, type Shadow, type Vec } from "./types";
-import { BENCHES, CAMPFIRE, HALL, HOUSES, LANTERNS, SHOP, TREES } from "./world";
+import { BENCHES, CAMPFIRE, COSTUME, HALL, LANTERNS, PETSHOP, SHOP, TREES } from "./world";
 
 /** 하루 빛: 아침(살구) · 낮 · 저녁(주황) · 밤(남색). 각 부분 끝 25% 동안 다음 빛으로 (밤 → 아침도) */
 const TINTS: [number, number, number, number][] = [
@@ -35,12 +38,18 @@ export type Bubble = { who: number; text: string; color: string; t: number };
 /** 머리 위로 든 물고기·곤충 (k: 날아오는 정도, t: 남은 시간) */
 export type Held = Catch & { from: Vec; k: number; t: number };
 
-/** 그릴 캐릭터 하나 (자리 번호, 보이는 위치, 보는 쪽, 모자, 찌, 든 것, 잠자리채, 감정) */
+/** 그릴 캐릭터 하나 (자리 번호, 색, 보이는 위치, 보는 쪽, 머리 장식·머리 모양·옷, 걸음, 찌, 든 것, 잠자리채, 감정) */
 export type Char = {
   seat: number;
+  color: number;
   pos: Vec;
   look: Vec;
   hat: number;
+  hair: number;
+  outfit: number;
+  /** 걸음 위상 · 걷는 정도 (0~1) */
+  step: number;
+  stride: number;
   bob: Vec | null;
   held: Held | null;
   /** 잠자리채: 휘두른 정도 (0~1), 휘두른 쪽 */
@@ -53,6 +62,8 @@ export type Scene = {
   time: number;
   fish: Shadow[];
   bugs: Bug[];
+  /** 떨어진 사과·조개 */
+  finds: Find[];
   cam: Cam;
   chars: Char[];
   me: number;
@@ -65,13 +76,31 @@ export type Scene = {
   /** 상점 앞이면 고양이 인사 */
   greet: string | null;
   ring: { ring: Ring; left: number; flash: { kind: string; t: number } | null } | null;
+  /** 파티 요청할 사람 (발밑 고리) */
+  pick: number | null;
 };
+
+/** 고른 사람 발밑에 도는 점선 고리 */
+function drawPick(ctx: CanvasRenderingContext2D, p: Vec, t: number) {
+  ctx.save();
+  ctx.strokeStyle = "#ff8fc7";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([8, 6]);
+  ctx.lineDashOffset = -t * 20;
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y + BLOB_R, BLOB_R + 8, 9, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
 
 const seen = (c: Cam, p: Vec, m = 80) => p.x > c.x0 - m && p.x < c.x0 + c.w + m && p.y > c.y0 - m && p.y < c.y0 + c.h + m;
 
-/** 곤충: 보이는 위치 (나비는 하늘하늘), 보는 쪽, 투명도 */
+/** 곤충: 보이는 위치 (나비는 하늘하늘, 딱정벌레는 땅에서 엉금엉금), 보는 쪽, 투명도 */
 function bugLook(b: Bug, t: number) {
   const kind = BUGS[b.sp].kind;
+  if (kind === "beetle") {
+    return { x: b.x, y: b.y - 2, a: Math.atan2(b.ty - b.y, b.tx - b.x), alpha: Math.max(0, Math.min(1, b.age * 2, b.life * 1.5)), still: b.rest > 0 };
+  }
   const wob = kind === "butterfly" || kind === "moth" ? Math.sin(t * 2.4 + b.n) * 5 : kind === "firefly" ? Math.sin(t * 1.3 + b.n) * 3 : 0;
   return {
     x: b.x + Math.cos(t * 1.7 + b.n) * (kind === "dragonfly" ? 0 : 3),
@@ -80,6 +109,33 @@ function bugLook(b: Bug, t: number) {
     alpha: Math.max(0, Math.min(1, b.age * 2, b.life * 1.5)),
     still: b.rest > 0,
   };
+}
+
+/** 땅에 떨어진 것: 그림자 + 그림, 가끔 반짝 (귀할수록 자주). 스르륵 나타나고 사라짐 */
+function drawDropped(ctx: CanvasRenderingContext2D, f: Find, t: number) {
+  const len = findLen(f.size);
+  ctx.globalAlpha = Math.max(0, Math.min(1, f.age, f.left));
+  ctx.fillStyle = "rgba(60,40,20,0.18)";
+  ctx.beginPath();
+  ctx.ellipse(f.x + 2, f.y + len * 0.35, len * 0.45, len * 0.14, 0, 0, Math.PI * 2);
+  ctx.fill();
+  drawFind(ctx, f.sp, f.x, f.y, len);
+  const tw = (t * 0.5 + (f.x % 97) / 97) % 1;
+  if (tw < 0.18) {
+    const k = Math.sin((tw / 0.18) * Math.PI);
+    const r = 3 + k * 5;
+    const x = f.x + len * 0.28;
+    const y = f.y - len * 0.3;
+    ctx.fillStyle = `rgba(255,255,255,${0.9 * k})`;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.quadraticCurveTo(x, y, x, y + r);
+    ctx.quadraticCurveTo(x, y, x - r, y);
+    ctx.quadraticCurveTo(x, y, x, y - r);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
@@ -100,13 +156,15 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+  for (const f of sc.finds) if (seen(cam, f)) drawDropped(ctx, f, t);
 
   // 앞뒤 (y) 순서로: 나무 · 건물 · 모닥불 · 의자 · 등불 · 캐릭터
   const items: { y: number; draw: () => void }[] = [];
   for (const tr of TREES) if (seen(cam, tr)) items.push({ y: tr.y + 28 * tr.s, draw: () => drawTree(ctx, tr, t) });
   if (seen(cam, SHOP, 160)) items.push({ y: SHOP.y + SHOP.h, draw: () => drawShop(ctx, t) });
   if (seen(cam, HALL, 220)) items.push({ y: HALL.y + HALL.h, draw: () => drawHall(ctx, t, night) });
-  for (const h of HOUSES) if (seen(cam, h, 200)) items.push({ y: h.y + h.h, draw: () => drawHouse(ctx, h, t, night) });
+  if (seen(cam, PETSHOP, 200)) items.push({ y: PETSHOP.y + PETSHOP.h, draw: () => drawPetShop(ctx, t, night) });
+  if (seen(cam, COSTUME, 200)) items.push({ y: COSTUME.y + COSTUME.h, draw: () => drawCostumeShop(ctx, t, night) });
   if (seen(cam, CAMPFIRE, 120)) items.push({ y: CAMPFIRE.y + 14, draw: () => drawCampfire(ctx, t) });
   for (const b of BENCHES) if (seen(cam, b)) items.push({ y: b.y - 4, draw: () => drawBench(ctx, b) });
   for (const l of LANTERNS) if (seen(cam, l)) items.push({ y: l.y, draw: () => drawLantern(ctx, l, night) });
@@ -116,11 +174,11 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     items.push({
       y: c.pos.y + BLOB_R,
       draw: () => {
-        drawBlob(ctx, c.pos, c.seat, t, { look: c.look, me: false });
-        if (c.hat >= 0) drawHat(ctx, c.pos, c.hat, t);
+        if (c.seat === sc.pick) drawPick(ctx, c.pos, t);
+        const head = drawKid(ctx, c.pos, c.color, t, c);
         if (c.bob) drawLine(ctx, c.pos, c.bob, t, mine ? sc.dip : 0);
         if (c.swing) drawNet(ctx, c.pos, c.swing.dir, c.swing.k);
-        if (mine && !c.held) drawMeMark(ctx, c.pos, c.hat >= 0, t);
+        if (mine && !c.held) drawMeMark(ctx, head, c.hat >= 0, t);
       },
     });
   }
@@ -135,10 +193,10 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   }
   ctx.globalAlpha = 1;
 
-  for (const c of sc.chars) if (c.held) drawHeld(ctx, c.held.from, c.pos, c.held, c.held.k, t);
+  for (const c of sc.chars) if (c.held) drawHeld(ctx, c.held.from, headOf(c.pos), c.held, c.held.k, t);
   const meChar = sc.chars.find((c) => c.seat === sc.me);
   if (sc.alert && meChar) {
-    const p = meChar.pos;
+    const p = headOf(meChar.pos);
     ctx.font = `34px ${fx.font}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
@@ -170,7 +228,8 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     sc.chars.forEach((c) => glow(c.pos, 90, 0.22 * night));
     glow({ x: SHOP.x + SHOP.w / 2, y: SHOP.y }, 150, 0.22 * night);
     for (const w of hallWindows()) glow(w, 70, 0.3 * night);
-    for (const h of HOUSES) for (const w of houseWindows(h)) glow(w, 60, 0.3 * night);
+    for (const w of petWindows()) glow(w, 60, 0.3 * night);
+    for (const w of costumeWindows()) glow(w, 60, 0.3 * night);
     for (const l of LANTERNS) glow(lanternLight(l), 80, 0.32 * night);
   }
   for (const b of sc.bugs) {
@@ -180,13 +239,16 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   }
   ctx.restore();
 
-  const at = (seat: number) => sc.chars.find((c) => c.seat === seat)?.pos;
+  const at = (seat: number) => {
+    const c = sc.chars.find((c) => c.seat === seat);
+    return c ? headOf(c.pos) : null;
+  };
   for (const b of sc.bubbles) {
     const p = at(b.who);
     if (p) drawBubble(ctx, p, b.text, b.color, fx.font, Math.min(1, b.t * 2));
   }
   for (const c of sc.chars) {
-    if (c.emote) drawEmote(ctx, c.pos, c.emote.e, c.emote.age, c.emote.left, sc.bubbles.some((b) => b.who === c.seat) ? 34 : 0);
+    if (c.emote) drawEmote(ctx, headOf(c.pos), c.emote.e, c.emote.age, c.emote.left, sc.bubbles.some((b) => b.who === c.seat) ? 34 : 0);
   }
   if (sc.greet) drawBubble(ctx, { x: SHOP.x + SHOP.w / 2, y: SHOP.y - 80 }, sc.greet, "#ffb27d", fx.font, 1);
 

@@ -11,11 +11,10 @@ export const fish: GameModule = {
   color: "#4a9be0",
   minPlayers: 1,
   maxPlayers: 8,
-  onServer: true,
   start: startFish,
   help(el) {
     const tx = t();
     helpSection(el, Gamepad2, tx.controls, [tx.key_move, tx.key_act, tx.key_hook, tx.key_ring, tx.key_panel]);
-    helpSection(el, Leaf, tx.rules, [tx.rule1, tx.rule2, tx.rule3, tx.rule4, tx.rule5, tx.rule6, tx.rule7, tx.rule8]);
+    helpSection(el, Leaf, tx.rules, [tx.rule1, tx.rule2, tx.rule3, tx.rule4, tx.rule5, tx.rule6, tx.rule7, tx.rule8, tx.rule9, tx.rule10, tx.rule11]);
   },
 };

@@ -17,7 +17,7 @@ export function setMsg(key: TextKey | null): void {
 }
 export const refreshMsg = () => setMsg(msgKey);
 
-/** 방 만들기·입장. 방에 들어가면 onRoom(room) (방장은 혼자서 바로 목록으로) */
+/** 방 만들기·입장. 방에 들어가면 onRoom(room) (바로 마을로) */
 export function setupHome(onRoom: (room: Room) => void): void {
   let busy = false;
 

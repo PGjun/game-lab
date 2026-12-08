@@ -7,8 +7,11 @@ const t = makeTexts({
   ja: { settings: "設定", language: "言語", close: "閉じる" },
 });
 
-/** 톱니 버튼을 parent 에 붙이고, 누르면 설정 창(언어 바꾸기)을 연다 */
-export function mountSettings(parent: HTMLElement): void {
+/**
+ * 톱니 버튼을 parent 에 붙이고, 누르면 설정 창(언어 바꾸기)을 연다.
+ * panel: 줄을 더 붙일 창, close: 창 닫기
+ */
+export function mountSettings(parent: HTMLElement): { panel: HTMLElement; close: () => void } {
   const btn = document.createElement("button");
   btn.className = "icon-btn";
   btn.append(iconEl(Settings));
@@ -60,4 +63,5 @@ export function mountSettings(parent: HTMLElement): void {
   overlay.onclick = (e) => {
     if (e.target === overlay) overlay.hidden = true;
   };
+  return { panel: q<HTMLElement>(".panel"), close: () => (overlay.hidden = true) };
 }

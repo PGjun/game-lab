@@ -1,13 +1,14 @@
 import { BUGS, bugPrice } from "./bugs";
+import { FINDS, findPrice } from "./finds";
 import { priceOf, SPECIES } from "./fishes";
-import type { Catch } from "./types";
+import { COLOR_COUNT, HAIR_COUNT, type Catch } from "./types";
 
 /**
  * 돈·가방·상점 셈. 방 서버가 이걸로 계산하고 저장한다 (기기는 결과만 받아 보여 준다 → 기기에서 돈을 고쳐도 소용없음).
  * 화면(DOM) 없이 돈다.
  */
 
-/** 내 것: 돈, 가방, 낚싯대 단계, 미끼, 가진 모자·쓴 모자 */
+/** 내 것: 돈, 가방, 낚싯대 단계, 미끼, 가진 머리 장식·쓴 것, 머리 모양, 가진 옷·입은 옷 (-1 기본 옷), 고른 색 (-1 자리 색) */
 export type Save = {
   coins: number;
   bag: Catch[];
@@ -16,12 +17,16 @@ export type Save = {
   bait: number;
   hats: number[];
   hat: number;
+  hair: number;
+  outfits: number[];
+  outfit: number;
+  color: number;
 };
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, rod: 0, bait: 3, hats: [], hat: -1 });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, rod: 0, bait: 3, hats: [], hat: -1, hair: 0, outfits: [], outfit: -1, color: -1 });
 
-export const itemPrice = (c: Catch) => (c.bug ? bugPrice(c.sp, c.size) : priceOf(c.sp, c.size));
+export const itemPrice = (c: Catch) => (c.find ? findPrice(c.sp, c.size) : c.bug ? bugPrice(c.sp, c.size) : priceOf(c.sp, c.size));
 
 /** 낚싯대: 다음 단계 값, 단계마다 더 멀리 던짐 */
 const ROD_PRICE = [400, 1500, 5000];
@@ -30,23 +35,25 @@ export const BAG_STEP = 10;
 const BAG_PRICE = [300, 900, 2500];
 export const BAIT_PACK = 5;
 const BAIT_PRICE = 100;
-/** 모자 값 (이름은 shop.ts) */
-export const HAT_PRICE = [200, 350, 600, 900, 3000];
+/** 머리 장식 값 · 옷 값 (이름은 shop.ts, 머리 모양 수는 kid.ts) */
+export const HAT_PRICE = [200, 350, 600, 900, 3000, 500, 400, 300, 1500, 700];
+export const OUTFIT_PRICE = [300, 600, 800, 700, 1500, 2000];
 const BAG_MAX = BAG_START + BAG_STEP * BAG_PRICE.length;
 const BAIT_MAX = 99;
 const COINS_MAX = 9_999_999;
 
-export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "bait" } | { kind: "hat"; hat: number };
+export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "bait" } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number };
 
-/** 값 (null = 더 살 수 없음, 모자는 이미 있으면 0) */
+/** 값 (null = 더 살 수 없음, 머리 장식·옷은 이미 있으면 0) */
 export function goodsPrice(s: Save, g: Goods): number | null {
   if (g.kind === "rod") return ROD_PRICE[s.rod] ?? null;
   if (g.kind === "bag") return BAG_PRICE[(s.bagMax - BAG_START) / BAG_STEP] ?? null;
   if (g.kind === "bait") return s.bait + BAIT_PACK > BAIT_MAX ? null : BAIT_PRICE;
+  if (g.kind === "outfit") return s.outfits.includes(g.outfit) ? 0 : (OUTFIT_PRICE[g.outfit] ?? null);
   return s.hats.includes(g.hat) ? 0 : (HAT_PRICE[g.hat] ?? null);
 }
 
-/** 사기. 산 모자는 바로 쓴다 */
+/** 사기. 산 머리 장식·옷은 바로 쓴다/입는다 */
 export function buy(s: Save, g: Goods): boolean {
   const price = goodsPrice(s, g);
   if (price === null || price === 0 || s.coins < price) return false;
@@ -54,7 +61,10 @@ export function buy(s: Save, g: Goods): boolean {
   if (g.kind === "rod") s.rod++;
   else if (g.kind === "bag") s.bagMax += BAG_STEP;
   else if (g.kind === "bait") s.bait += BAIT_PACK;
-  else {
+  else if (g.kind === "outfit") {
+    s.outfits.push(g.outfit);
+    s.outfit = g.outfit;
+  } else {
     s.hats.push(g.hat);
     s.hat = g.hat;
   }
@@ -84,6 +94,7 @@ export function parseGoods(v: unknown): Goods | null {
   if (!g || typeof g !== "object") return null;
   if (g.kind === "rod" || g.kind === "bag" || g.kind === "bait") return { kind: g.kind };
   if (g.kind === "hat" && int(g.hat, 0, HAT_PRICE.length - 1) !== null) return { kind: "hat", hat: g.hat };
+  if (g.kind === "outfit" && int(g.outfit, 0, OUTFIT_PRICE.length - 1) !== null) return { kind: "outfit", outfit: g.outfit };
   return null;
 }
 
@@ -91,12 +102,12 @@ export function parseGoods(v: unknown): Goods | null {
 function parseCatch(v: unknown): Catch | null {
   const c = v as Catch | null;
   if (!c || typeof c !== "object") return null;
-  const list = c.bug ? BUGS : SPECIES;
+  const list = c.find ? FINDS : c.bug ? BUGS : SPECIES;
   const sp = int(c.sp, 0, list.length - 1);
   if (sp === null) return null;
   const size = int(c.size, list[sp].min, list[sp].max);
   if (size === null) return null;
-  return c.bug ? { sp, size, bug: true } : { sp, size };
+  return c.find ? { sp, size, find: true } : c.bug ? { sp, size, bug: true } : { sp, size };
 }
 
 /** 예전 기기 저장 옮기기: 말이 되는 값만, 범위 안으로 */
@@ -111,6 +122,11 @@ export function importSave(v: unknown): Save {
   if (Array.isArray(r.hats)) s.hats = [...new Set(r.hats.filter((h) => int(h, 0, HAT_PRICE.length - 1) !== null) as number[])];
   const hat = int(r.hat, -1, HAT_PRICE.length - 1);
   s.hat = hat !== null && (hat < 0 || s.hats.includes(hat)) ? hat : -1;
+  s.hair = int(r.hair, 0, HAIR_COUNT - 1) ?? 0;
+  if (Array.isArray(r.outfits)) s.outfits = [...new Set(r.outfits.filter((o) => int(o, 0, OUTFIT_PRICE.length - 1) !== null) as number[])];
+  const outfit = int(r.outfit, -1, OUTFIT_PRICE.length - 1);
+  s.outfit = outfit !== null && (outfit < 0 || s.outfits.includes(outfit)) ? outfit : -1;
+  s.color = int(r.color, -1, COLOR_COUNT - 1) ?? -1;
   if (Array.isArray(r.bag)) s.bag = r.bag.slice(0, s.bagMax).map(parseCatch).filter((c): c is Catch => !!c);
   return s;
 }

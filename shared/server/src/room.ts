@@ -7,8 +7,8 @@ import type { Env } from "./index";
 import { MAX_MSG, newBucket, spend, type Bucket } from "./limit";
 
 const send = (ws: WebSocket, msg: ServerMsg) => ws.send(JSON.stringify(msg));
-/** 소켓마다 붙여 둔 것 (잠들었다 깨도 남는다): 자리, 들어온 때, 사람 id·열쇠 */
-type Tag = { seat: number; at: number; pid: string; key: string };
+/** 소켓마다 붙여 둔 것 (잠들었다 깨도 남는다): 자리, 들어온 때, 사람 id·열쇠, 마을의 마지막 위치 */
+type Tag = { seat: number; at: number; pid: string; key: string; x?: number; y?: number };
 const tagOf = (ws: WebSocket) => (ws.deserializeAttachment() as Tag | null) ?? { seat: -1, at: Infinity, pid: "", key: "" };
 export const ID_RE = /^[0-9a-f-]{36}$/;
 export const KEY_RE = /^[0-9a-f]{32,64}$/;
@@ -170,6 +170,7 @@ export class Room extends DurableObject<Env> {
       if (m.k === "join" || !v.has(tag.seat)) return;
     } else if (m.k === "join") return;
     this.dispatch(v.take(tag.seat, m, Date.now()), tag.seat);
+    if (m.k === "me") this.keepPos(ws, tag, v);
     this.scheduleFlush();
   }
 
@@ -184,11 +185,21 @@ export class Room extends DurableObject<Env> {
         if (this.gone.has(ws)) return;
         this.leases.set(tag.seat, { pid: tag.pid, lease: r.lease });
         const save = r.save ? loadedSave(JSON.parse(r.save)) : freshSave();
-        this.dispatch(v.join(tag.seat, save, r.fresh, Date.now()), tag.seat);
+        const at = tag.x !== undefined && tag.y !== undefined ? { x: tag.x, y: tag.y } : null;
+        this.dispatch(v.join(tag.seat, save, r.fresh, Date.now(), at), tag.seat);
       })().finally(() => this.joining.delete(tag.seat));
       this.joining.set(tag.seat, p);
     }
     return p;
+  }
+
+  /**
+   * 받아 준 위치를 소켓에 붙여 둔다: 오래 가만히 있어 서버가 잠들었다 깨도 그 자리에서 다시 들어온다
+   * (저장소 쓰기가 아니라 소켓에 딸린 것)
+   */
+  private keepPos(ws: WebSocket, tag: Tag, v: Village) {
+    const p = v.posOf(tag.seat);
+    if (p && (p.x !== tag.x || p.y !== tag.y)) ws.serializeAttachment({ ...tag, x: p.x, y: p.y } satisfies Tag);
   }
 
   private async leaveVillage(seat: number) {

@@ -3,22 +3,27 @@ import { EMOTE_TIME } from "./emote";
 import type { Char, Held } from "./render";
 import { SWING_TIME, type Player, type Vec } from "./types";
 
-/** 한 사람의 보이는 모습 (내 화면에서만): 부드럽게 따라가는 위치, 눈, 든 것, 잠자리채, 감정 */
+/** 한 사람의 보이는 모습 (내 화면에서만): 부드럽게 따라가는 위치, 눈, 걸음, 든 것, 잠자리채, 감정 */
 type Mate = {
   shown: Vec;
   prev: Vec;
   look: Vec;
+  step: number;
+  stride: number;
   held: Held | null;
   swing: { t: number; dir: Vec } | null;
   emote: { e: number; age: number } | null;
 };
 
 const FOLLOW = 12;
+/** 걸은 거리당 걸음 위상, 걷기 시작·멈출 때 빠르기 */
+const STEP = 0.18;
+const STRIDE_EASE = 10;
 
 /** 섬에 있는 사람들 (자리 번호마다) */
 export function createCrowd() {
   const mates = new Map<number, Mate>();
-  const make = (p: Vec): Mate => ({ shown: { ...p }, prev: { ...p }, look: { x: 0, y: 1 }, held: null, swing: null, emote: null });
+  const make = (p: Vec): Mate => ({ shown: { ...p }, prev: { ...p }, look: { x: 0, y: 1 }, step: 0, stride: 0, held: null, swing: null, emote: null });
 
   return {
     /** 그 자리 사람 (없으면 null) */
@@ -57,6 +62,10 @@ export function createCrowd() {
         const bob = seat === me ? myBob : p.bob;
         // 낚는 중에는 찌를, 휘두를 때는 채를 본다
         m.look = m.swing ? m.swing.dir : bob ? updateLook(m.look, m.shown, bob) : updateLook(m.look, m.prev, m.shown);
+        const moved = Math.hypot(m.shown.x - m.prev.x, m.shown.y - m.prev.y);
+        m.step += moved * STEP;
+        const go = moved > 20 * dt ? 1 : 0;
+        m.stride += (go - m.stride) * (1 - Math.exp(-dt * STRIDE_EASE));
         m.prev = { ...m.shown };
 
         if (m.held) {
@@ -68,9 +77,14 @@ export function createCrowd() {
 
         chars.push({
           seat,
+          color: p.color ?? seat,
           pos: m.shown,
           look: m.look,
           hat: p.hat,
+          hair: p.hair ?? 0,
+          outfit: p.outfit ?? -1,
+          step: m.step,
+          stride: m.stride,
           bob,
           held: (seat === me ? myHeld : null) ?? m.held,
           swing: m.swing ? { k: m.swing.t / SWING_TIME, dir: m.swing.dir } : null,

@@ -9,28 +9,38 @@ export const ui = {
   joinForm: $<HTMLFormElement>("join-form"),
   code: $<HTMLInputElement>("code"),
   msg: $("msg"),
-  list: $("list"),
-  listCode: $("list-code"),
-  copy: $<HTMLButtonElement>("copy"),
-  listWait: $("list-wait"),
-  games: $("games"),
-  listNote: $("list-note"),
-  leave: $<HTMLButtonElement>("leave"),
   play: $("play"),
+  hall: $("hall"),
+  hallClose: $<HTMLButtonElement>("hall-close"),
+  games: $("games"),
+  hallNote: $("hall-note"),
+  partyBar: $("party-bar"),
+  partyDots: $("party-dots"),
+  partyLeave: $<HTMLButtonElement>("party-leave"),
+  ask: $("party-ask"),
+  askDot: $("ask-dot"),
+  askYes: $<HTMLButtonElement>("ask-yes"),
+  askNo: $<HTMLButtonElement>("ask-no"),
+  toast: $("party-toast"),
+  roomRows: $("room-rows"),
+  roomCode: $("room-code"),
+  copy: $<HTMLButtonElement>("copy"),
+  leave: $<HTMLButtonElement>("leave"),
   help: $("help"),
   helpTitle: $("help-title"),
   helpContent: $("help-content"),
   helpClose: $<HTMLButtonElement>("help-close"),
 };
 
-export type Screen = "home" | "list" | "play";
+export type Screen = "home" | "play";
 
-/** 화면 하나만 보이게. 뒤로 버튼은 게임 중 방장만, 도움말은 게임 중에만. */
-export function show(screen: Screen, isHost = false): void {
+/** 화면 하나만 보이게. 도움말·방 줄은 방에 있을 때만, 뒤로(마을로) 버튼은 따로 켠다 */
+export function show(screen: Screen): void {
   ui.home.hidden = screen !== "home";
-  ui.list.hidden = screen !== "list";
   ui.play.hidden = screen !== "play";
-  ui.back.hidden = !(screen === "play" && isHost);
+  ui.back.hidden = true;
   ui.helpBtn.hidden = screen !== "play";
+  ui.roomRows.hidden = screen !== "play";
   ui.help.hidden = true;
+  ui.hall.hidden = true;
 }

@@ -1,4 +1,5 @@
 import { bugLen, drawBug } from "./bugart";
+import { drawFind } from "./findart";
 import { drawFish } from "./fishart";
 import type { Catch, Shadow, Vec } from "./types";
 
@@ -90,9 +91,9 @@ export function drawBubble(ctx: CanvasRenderingContext2D, p: Vec, text: string, 
   ctx.restore();
 }
 
-/** 낚은 물고기·잡은 곤충을 머리 위로 번쩍 (k: 0~1 날아오는 중 → 1 들고 있음) */
+/** 낚은 물고기·잡은 곤충·주운 것을 머리 위로 번쩍 (k: 0~1 날아오는 중 → 1 들고 있음) */
 export function drawHeld(ctx: CanvasRenderingContext2D, from: Vec, p: Vec, c: Catch, k: number, t: number): void {
-  const len = c.bug ? Math.max(30, bugLen(c.sp, c.size) * 1.3) : Math.min(64, 18 + Math.sqrt(c.size) * 3.6);
+  const len = c.find ? 34 : c.bug ? Math.max(30, bugLen(c.sp, c.size) * 1.3) : Math.min(64, 18 + Math.sqrt(c.size) * 3.6);
   const top = { x: p.x, y: p.y - 46 - len * 0.2 };
   const e = Math.min(1, k);
   const x = from.x + (top.x - from.x) * e;
@@ -106,7 +107,8 @@ export function drawHeld(ctx: CanvasRenderingContext2D, from: Vec, p: Vec, c: Ca
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(e < 1 ? e * TAU : Math.sin(t * 9) * 0.12);
-  if (c.bug) drawBug(ctx, c.sp, 0, 0, len, -Math.PI / 2, t);
+  if (c.find) drawFind(ctx, c.sp, 0, 0, len);
+  else if (c.bug) drawBug(ctx, c.sp, 0, 0, len, -Math.PI / 2, t);
   else drawFish(ctx, c.sp, 0, 0, len);
   ctx.restore();
 }

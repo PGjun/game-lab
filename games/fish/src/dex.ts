@@ -13,8 +13,9 @@ export function loadDex(bug = false): Dex {
   }
 }
 
-/** 기록하고, 처음인지·최고 기록인지 돌려준다 */
+/** 기록하고, 처음인지·최고 기록인지 돌려준다 (주운 것은 도감에 없다) */
 export function record(c: Catch): { isNew: boolean; isBest: boolean } {
+  if (c.find) return { isNew: false, isBest: false };
   const bug = !!c.bug;
   const dex = loadDex(bug);
   const prev = dex[c.sp];

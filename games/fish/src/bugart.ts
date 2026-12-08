@@ -1,4 +1,4 @@
-import { BUGS } from "./bugs";
+import { BUGS, type BeetleLook } from "./bugs";
 
 const TAU = Math.PI * 2;
 const DARK = "#8a8f96";
@@ -9,6 +9,7 @@ export const bugLen = (sp: number, size: number) => {
   const k = BUGS[sp].kind;
   if (k === "firefly") return 9 + size * 2;
   if (k === "dragonfly") return 18 + size * 2.2;
+  if (k === "beetle") return 12 + size * 2;
   return 14 + size * 1.7;
 };
 
@@ -112,6 +113,8 @@ export function drawBug(ctx: CanvasRenderingContext2D, sp: number, x: number, y:
       ctx.arc(sx * len * 0.05, -len * 0.22, len * 0.055, 0, TAU);
       ctx.fill();
     }
+  } else if (b.kind === "beetle") {
+    beetle(ctx, len, wing, mark, b.look, flap, dark);
   } else {
     // 반딧불이: 작은 몸 + 빛나는 꼬리
     ctx.fillStyle = dark ? DARK : mark;
@@ -128,6 +131,90 @@ export function drawBug(ctx: CanvasRenderingContext2D, sp: number, x: number, y:
     ctx.fill();
   }
   ctx.restore();
+}
+
+/**
+ * 딱정벌레 (위에서, 머리가 위): 다리 · 등껍질 둘 · 머리 + 생김새마다 점·더듬이·뿔·턱·반짝 줄.
+ * flap 이 움직이면 엉금엉금 다리를 꼼지락
+ */
+function beetle(ctx: CanvasRenderingContext2D, len: number, shell: string, mark: string, look: BeetleLook | undefined, flap: number, dark: boolean) {
+  const w = len * 0.34;
+  const body = dark ? DARK2 : "#2a2018";
+  // 다리 (셋씩)
+  ctx.strokeStyle = body;
+  ctx.lineWidth = Math.max(1, len * 0.04);
+  ctx.lineCap = "round";
+  const wig = Math.sin(flap * 12) * len * 0.03;
+  ctx.beginPath();
+  for (const sx of [-1, 1]) {
+    for (const [k, ly] of [[0, -0.12], [1, 0.05], [2, 0.22]] as const) {
+      const d = (k % 2 ? -wig : wig) * sx;
+      ctx.moveTo(sx * w * 0.6, len * ly);
+      ctx.lineTo(sx * w * 1.25, len * (ly + (k - 1) * 0.12) + d);
+    }
+  }
+  ctx.stroke();
+  // 머리
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.ellipse(0, -len * 0.3, w * 0.5, len * 0.1, 0, 0, TAU);
+  ctx.fill();
+  // 생김새: 더듬이 · 뿔 · 큰 턱
+  ctx.strokeStyle = dark ? DARK2 : look === "long" ? mark : body;
+  ctx.lineWidth = Math.max(1, len * (look === "horn" || look === "jaw" ? 0.07 : 0.035));
+  ctx.beginPath();
+  if (look === "horn") {
+    ctx.moveTo(0, -len * 0.34);
+    ctx.quadraticCurveTo(len * 0.02, -len * 0.5, -len * 0.06, -len * 0.58);
+  } else if (look === "jaw") {
+    for (const sx of [-1, 1]) {
+      ctx.moveTo(sx * w * 0.25, -len * 0.36);
+      ctx.quadraticCurveTo(sx * w * 0.75, -len * 0.5, sx * w * 0.15, -len * 0.62);
+    }
+  } else {
+    const reach = look === "long" ? 0.75 : 0.45;
+    for (const sx of [-1, 1]) {
+      ctx.moveTo(sx * w * 0.2, -len * 0.36);
+      ctx.quadraticCurveTo(sx * w * 0.9, -len * 0.5, sx * w * (look === "long" ? 1.4 : 0.7), -len * reach);
+    }
+  }
+  ctx.stroke();
+  // 등껍질 (반짝이면 무지개 줄)
+  let fill: string | CanvasGradient = dark ? DARK : shell;
+  if (!dark && look === "shine") {
+    const g = ctx.createLinearGradient(-w, 0, w, 0);
+    g.addColorStop(0, shell);
+    g.addColorStop(0.5, mark);
+    g.addColorStop(1, shell);
+    fill = g;
+  }
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.ellipse(0, len * 0.04, w, len * 0.3, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = dark ? DARK2 : "rgba(0,0,0,0.35)";
+  ctx.lineWidth = Math.max(1, len * 0.025);
+  ctx.beginPath();
+  ctx.moveTo(0, -len * 0.24);
+  ctx.lineTo(0, len * 0.33);
+  ctx.stroke();
+  if (dark) return;
+  if (look === "dots") {
+    ctx.fillStyle = mark;
+    for (const [dx, dy] of [[-0.5, -0.08], [0.5, -0.08], [-0.45, 0.14], [0.45, 0.14]]) {
+      ctx.beginPath();
+      ctx.arc(dx * w, dy * len, len * 0.06, 0, TAU);
+      ctx.fill();
+    }
+  } else if (look === "long") {
+    ctx.fillStyle = mark;
+    for (const dy of [-0.1, 0.1]) for (const sx of [-1, 1]) ctx.fillRect(sx * w * 0.5 - len * 0.03, dy * len, len * 0.06, len * 0.04);
+  }
+  // 윤기
+  ctx.fillStyle = "rgba(255,255,255,0.3)";
+  ctx.beginPath();
+  ctx.ellipse(-w * 0.45, -len * 0.08, w * 0.18, len * 0.08, 0, 0, TAU);
+  ctx.fill();
 }
 
 /** 반딧불이 빛 (밤 빛 칠할 때 "lighter" 로 덧그린다) */

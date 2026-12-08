@@ -60,15 +60,20 @@ export function createFisher(o: {
   };
 
   return {
-    /** 지금 행동 버튼 모양 (bug: 둘레에 잡을 곤충이 있음) */
-    act(aim: Vec | null, shop: boolean, bug: boolean): ActKind {
+    /**
+     * 지금 행동 버튼 모양. spot: 가게·게임장·옷가게 앞, find: 발밑에 주울 것, bug: 둘레에 잡을 곤충, mate: 곁에 파티 요청할 사람
+     */
+    act(aim: Vec | null, spot: "shop" | "hall" | "costume" | null, find: boolean, bug: boolean, mate: boolean): ActKind {
       if (f.k === "wait" || f.k === "nibble") return "reel";
       if (f.k === "bite") return "hook";
       if (f.k === "ring") return "stop";
       if (f.k === "done" || cast) return "busy";
-      if (shop) return "shop";
-      if (o.save.bag.length >= o.save.bagMax) return "full";
-      if (bug) return "net";
+      if (spot) return spot;
+      const full = o.save.bag.length >= o.save.bagMax;
+      if (find && !full) return "pick";
+      if (bug && !full) return "net";
+      if (mate) return "party";
+      if (full) return "full";
       return aim ? "cast" : "none";
     },
     /** 낚시 행동 (던지기 · 걷기 · 챔질 · 원 멈추기). 처리했으면 true */

@@ -1,4 +1,4 @@
-import { Backpack, Bug, FishingRod, Moon, Store, Sun, Sunrise, Sunset, Undo2, Zap, CircleDot, type IconNode } from "lucide";
+import { Backpack, Bug, CircleDot, Dices, FishingRod, Hand, Moon, Shirt, Store, Sun, Sunrise, Sunset, Undo2, UserPlus, Zap, type IconNode } from "lucide";
 import { bump, iconEl } from "@party/ui";
 import { dayPart } from "./ambient";
 import type { Save } from "./economy";
@@ -8,16 +8,20 @@ import type { FishView } from "./view";
 
 const DAY_ICONS: IconNode[] = [Sunrise, Sun, Sunset, Moon];
 
-/** 행동 버튼 모양: 던지기 · 걷기 · 챔질 · 멈추기 · 가게 · 가방 꽉 · 곤충 잡기 · 물가 아님 · 잠깐 */
-export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "full" | "net" | "none" | "busy";
+/** 행동 버튼 모양: 던지기 · 걷기 · 챔질 · 멈추기 · 가게 · 게임장 · 옷가게 · 가방 꽉 · 곤충 잡기 · 줍기 · 파티 요청 · 물가 아님 · 잠깐 */
+export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "hall" | "costume" | "full" | "net" | "pick" | "party" | "none" | "busy";
 const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: boolean }> = {
   cast: { icon: FishingRod, label: "act_cast" },
   reel: { icon: Undo2, label: "act_reel" },
   hook: { icon: Zap, label: "act_hook", cls: "hot" },
   stop: { icon: CircleDot, label: "act_stop", cls: "stop" },
   shop: { icon: Store, label: "act_shop", cls: "shop" },
+  hall: { icon: Dices, label: "act_hall", cls: "hall" },
+  costume: { icon: Shirt, label: "act_costume", cls: "costume" },
   full: { icon: Backpack, label: "act_full" },
   net: { icon: Bug, label: "act_net", cls: "net" },
+  pick: { icon: Hand, label: "act_pick", cls: "pick" },
+  party: { icon: UserPlus, label: "act_party", cls: "party" },
   none: { icon: FishingRod, label: "act_none", off: true },
   busy: { icon: FishingRod, label: "act_cast", off: true },
 };

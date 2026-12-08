@@ -20,6 +20,9 @@ importers:
 
   app:
     dependencies:
+      '@party/art':
+        specifier: workspace:*
+        version: link:../shared/art
       '@party/bike':
         specifier: workspace:*
         version: link:../games/bike

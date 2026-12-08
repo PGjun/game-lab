@@ -1,9 +1,11 @@
 import { RARITY, type DayPart, type Rarity } from "./fishes";
 
 /** 곤충 모양 (날갯짓·움직임이 다르다) */
-export type BugKind = "butterfly" | "dragonfly" | "firefly" | "moth";
-/** 사는 곳: 꽃밭(뭍 어디나) · 물가 · 불빛(상점·나무 둘레) */
-export type Habitat = "field" | "water" | "light";
+export type BugKind = "butterfly" | "dragonfly" | "firefly" | "moth" | "beetle";
+/** 사는 곳: 꽃밭(가끔 마을) · 물가 · 불빛(모닥불·등불) · 숲 */
+export type Habitat = "field" | "water" | "light" | "forest";
+/** 딱정벌레 생김새: 점박이 · 긴 더듬이 · 뿔 · 큰 턱 · 반짝 */
+export type BeetleLook = "dots" | "long" | "horn" | "jaw" | "shine";
 
 export type BugSpecies = {
   /** 이름 (한국어·일본어) */
@@ -16,9 +18,11 @@ export type BugSpecies = {
   max: number;
   /** 나오는 시간 */
   when: DayPart[];
-  /** 날개 색, 무늬·테두리 색 */
+  /** 날개(딱정벌레는 등껍질) 색, 무늬·테두리 색 */
   wing: string;
   mark: string;
+  /** 딱정벌레만 */
+  look?: BeetleLook;
 };
 
 export const BUGS: BugSpecies[] = [
@@ -36,11 +40,17 @@ export const BUGS: BugSpecies[] = [
   { name: { ko: "고추잠자리", ja: "アキアカネ" }, kind: "dragonfly", home: "water", rarity: 1, min: 3, max: 5, when: [2], wing: "#ff6a4d", mark: "#a83a2a" },
   { name: { ko: "왕잠자리", ja: "ギンヤンマ" }, kind: "dragonfly", home: "water", rarity: 2, min: 7, max: 8, when: [1], wing: "#7fcf6a", mark: "#3f6fa8" },
   { name: { ko: "장수잠자리", ja: "オニヤンマ" }, kind: "dragonfly", home: "water", rarity: 3, min: 9, max: 11, when: [0, 1], wing: "#ffd84d", mark: "#2e2a26" },
-  // 밤
+  // 밤: 나방은 불빛 둘레, 반딧불이는 숲
   { name: { ko: "나방", ja: "ガ" }, kind: "moth", home: "light", rarity: 0, min: 3, max: 6, when: [3], wing: "#c9b99a", mark: "#7d6d55" },
-  { name: { ko: "반딧불이", ja: "ホタル" }, kind: "firefly", home: "water", rarity: 1, min: 1, max: 2, when: [3], wing: "#4a3a2a", mark: "#e8ff7a" },
+  { name: { ko: "반딧불이", ja: "ホタル" }, kind: "firefly", home: "forest", rarity: 1, min: 1, max: 2, when: [3], wing: "#4a3a2a", mark: "#e8ff7a" },
   { name: { ko: "산누에나방", ja: "ヤママユ" }, kind: "moth", home: "light", rarity: 2, min: 11, max: 15, when: [3], wing: "#e0b46b", mark: "#8a5a2e" },
-  { name: { ko: "별빛 반딧불", ja: "ほしあかりホタル" }, kind: "firefly", home: "water", rarity: 4, min: 2, max: 3, when: [3], wing: "#3a3f6a", mark: "#bfe0ff" },
+  { name: { ko: "별빛 반딧불", ja: "ほしあかりホタル" }, kind: "firefly", home: "forest", rarity: 4, min: 2, max: 3, when: [3], wing: "#3a3f6a", mark: "#bfe0ff" },
+  // 숲에서만: 딱정벌레
+  { name: { ko: "무당벌레", ja: "テントウムシ" }, kind: "beetle", home: "forest", rarity: 0, min: 1, max: 2, when: [0, 1, 2], wing: "#e8463c", mark: "#2a2420", look: "dots" },
+  { name: { ko: "하늘소", ja: "カミキリムシ" }, kind: "beetle", home: "forest", rarity: 1, min: 3, max: 5, when: [1, 2], wing: "#2f3440", mark: "#e8e8f0", look: "long" },
+  { name: { ko: "장수풍뎅이", ja: "カブトムシ" }, kind: "beetle", home: "forest", rarity: 2, min: 5, max: 8, when: [2, 3], wing: "#6b3a1f", mark: "#3a1f10", look: "horn" },
+  { name: { ko: "사슴벌레", ja: "クワガタ" }, kind: "beetle", home: "forest", rarity: 3, min: 4, max: 7, when: [2, 3], wing: "#3a2416", mark: "#1f130b", look: "jaw" },
+  { name: { ko: "비단벌레", ja: "タマムシ" }, kind: "beetle", home: "forest", rarity: 3, min: 3, max: 4, when: [1], wing: "#2fae7a", mark: "#c83a8a", look: "shine" },
 ];
 
 /** 곤충 값은 같은 등급 물고기보다 조금 싸다 */

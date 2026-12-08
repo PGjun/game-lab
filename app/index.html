@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#a7d97e" />
-    <title>둘이서 · ふたりで</title>
+    <title>아워타운 · アワータウン</title>
   </head>
   <body>
     <div class="corner-left">
@@ -32,19 +32,38 @@
       </div>
     </section>
 
-    <section id="list" class="screen" hidden>
-      <div class="pill list-code">
-        <i data-icon="house"></i><span id="list-code"></span>
-        <button id="copy" class="icon-btn" data-t-label="copy"><i data-icon="copy"></i></button>
+    <div id="play" class="play" hidden></div>
+
+    <!-- 게임장: 파티가 할 미니게임 고르기 -->
+    <section id="hall" class="overlay under" hidden>
+      <div class="panel hall-panel">
+        <button id="hall-close" class="icon-btn panel-close" data-t-label="close"><i data-icon="x"></i></button>
+        <h2 class="panel-title" data-t="hall"></h2>
+        <div id="games" class="game-list"></div>
+        <p id="hall-note" class="label" data-t="leaderPicks"></p>
       </div>
-      <h2 class="list-title" data-t="pickGame"></h2>
-      <p id="list-wait" class="waiting"><i data-icon="users"></i><span data-t="waiting"></span><span class="dots"></span></p>
-      <div id="games" class="game-list"></div>
-      <p id="list-note" class="label" data-t="hostPicks"></p>
-      <button id="leave" class="btn ghost"><i data-icon="door-open"></i><span data-t="leave"></span></button>
     </section>
 
-    <div id="play" class="play" hidden></div>
+    <!-- 파티: 내 파티 · 받은 요청 · 짧은 알림 -->
+    <div id="party-bar" class="pill party-bar" hidden>
+      <span id="party-dots" class="party-dots"></span>
+      <button id="party-leave" class="icon-btn" data-t-label="partyLeave"><i data-icon="x"></i></button>
+    </div>
+    <div id="party-ask" class="party-ask" hidden>
+      <span id="ask-dot" class="party-dot"></span><span data-t="partyAsk"></span>
+      <button id="ask-yes" class="icon-btn yes" data-t-label="yes"><i data-icon="check"></i></button>
+      <button id="ask-no" class="icon-btn" data-t-label="no"><i data-icon="x"></i></button>
+    </div>
+    <div id="party-toast" class="pill party-toast" hidden></div>
+
+    <!-- 설정 창으로 옮겨 붙는 방 줄 (방에 있을 때만) -->
+    <div id="room-rows" class="room-rows" hidden>
+      <div class="setting-row room-row">
+        <span class="setting-label"><i data-icon="house"></i><span data-t="room"></span></span>
+        <span class="room-code"><b id="room-code"></b><button id="copy" class="icon-btn" data-t-label="copy"><i data-icon="copy"></i></button></span>
+      </div>
+      <button id="leave" class="btn ghost room-leave"><i data-icon="door-open"></i><span data-t="leave"></span></button>
+    </div>
 
     <section id="help" class="overlay" hidden>
       <div class="panel help-panel">

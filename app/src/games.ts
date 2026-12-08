@@ -5,5 +5,7 @@ import { fish } from "@party/fish";
 import { rope } from "@party/rope";
 import type { GameModule } from "@party/ui";
 
-/** 게임 목록 (여기에 넣으면 목록에 나온다) */
-export const GAMES: GameModule[] = [rope, bike, dodge, boss, fish];
+/** 방에 들어가면 바로 나오는 마을 */
+export const TOWN: GameModule = fish;
+/** 게임장 미니게임 (여기에 넣으면 게임장에 나온다) */
+export const GAMES: GameModule[] = [rope, bike, dodge, boss];

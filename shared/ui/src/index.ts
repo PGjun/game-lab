@@ -6,6 +6,6 @@ export * from "./lang";
 export * from "./icons";
 export { mountSettings } from "./settings";
 export { createJoystick, type Joystick, type JoystickOptions } from "./joystick";
-export type { GameContext, GameModule } from "./game";
+export type { GameContext, GameModule, TownLink } from "./game";
 export { helpSection, helpIconList, type HelpIconRow } from "./help";
 export { bump, renderHearts, createBanner, type BannerEls } from "./hud";

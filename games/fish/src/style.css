@@ -96,6 +96,10 @@
 .g-fish .act.stop { --c: var(--gold); }
 .g-fish .act.shop { --c: var(--mint); }
 .g-fish .act.net { --c: #8fbf5a; }
+.g-fish .act.hall { --c: #c3a6ff; }
+.g-fish .act.party { --c: #ff8fc7; }
+.g-fish .act.pick { --c: #ffb35c; }
+.g-fish .act.costume { --c: #b48ce0; }
 .g-fish .act:disabled { --c: #c9b89a; cursor: default; }
 @keyframes act-pulse { to { transform: scale(1.1); } }
 
@@ -147,11 +151,13 @@
 .g-fish .cheer svg { color: #fff; fill: #fff; }
 
 /* ---------- 창 (가방 · 상점 · 도감) ---------- */
+/* 위쪽 버튼 줄(설정 등) 아래로, 실제 보이는 화면 안에 (폰의 100vh 는 주소창만큼 더 길다) */
+.g-fish .sheet-wrap { padding: 64px 0 16px; box-sizing: border-box; }
 .g-fish .sheet {
   display: flex;
   flex-direction: column;
   width: min(560px, calc(100vw - 32px));
-  max-height: calc(100vh - 96px);
+  max-height: 100%;
   padding: 20px 18px 18px;
   box-sizing: border-box;
 }
@@ -208,7 +214,6 @@
 .g-fish .sell-sum { display: flex; flex: 1; align-items: center; justify-content: center; gap: 4px; font-size: 18px; color: var(--muted); }
 .g-fish .sell-sum svg { color: var(--gold); }
 .g-fish .shop-buy { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
-.g-fish .buy-sub { margin: 6px 0 0; color: var(--mint-dark); font-size: 16px; font-weight: normal; }
 .g-fish .buy-row {
   display: grid;
   grid-template-columns: 46px 1fr auto;
@@ -234,6 +239,20 @@
 .g-fish .buy-text small { color: var(--muted); font-size: 13px; }
 .g-fish .buy-row .btn { min-width: 84px; padding: 6px 12px; font-size: 16px; }
 .g-fish .buy-row .btn svg { color: #fff8c4; }
+.g-fish .color-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.g-fish .color-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--line) inset;
+  cursor: pointer;
+}
+.g-fish .color-pick.on { box-shadow: 0 0 0 4px var(--mint) inset; cursor: default; }
+.g-fish .color-pick:disabled { opacity: 0.3; cursor: default; }
 
 /* 도감 */
 .g-fish .dex-tabs { align-self: flex-start; margin-bottom: 10px; }

@@ -4,6 +4,7 @@ import { iconEl } from "@party/ui";
 import { bugCanvas } from "./bugart";
 import { itemColor, itemName, itemRarity } from "./catalog";
 import { itemPrice } from "./economy";
+import { findCanvas } from "./findart";
 import { fishCanvas } from "./fishart";
 import { t } from "./texts";
 import type { Catch } from "./types";
@@ -23,9 +24,9 @@ export function priceTag(c: Catch): HTMLElement {
   return el;
 }
 
-/** 물고기·곤충 그림 (dark: 아직 못 잡음) */
-export const itemCanvas = (c: Pick<Catch, "sp" | "bug">, w: number, h: number, dark = false) =>
-  c.bug ? bugCanvas(c.sp, w, h, dark) : fishCanvas(c.sp, w, h, dark);
+/** 물고기·곤충·주운 것 그림 (dark: 아직 못 잡음) */
+export const itemCanvas = (c: Pick<Catch, "sp" | "bug" | "find">, w: number, h: number, dark = false) =>
+  c.find ? findCanvas(c.sp, w, h, dark) : c.bug ? bugCanvas(c.sp, w, h, dark) : fishCanvas(c.sp, w, h, dark);
 
 function el<K extends keyof HTMLElementTagNameMap>(tagName: K, cls: string, text = ""): HTMLElementTagNameMap[K] {
   const e = document.createElement(tagName);
@@ -43,7 +44,7 @@ function show(box: HTMLElement, card: HTMLElement, time: number) {
   }, time * 1000);
 }
 
-/** 내가 잡은 물고기·곤충 카드 */
+/** 내가 잡은 물고기·곤충·주운 것 카드 */
 export function catchCard(box: HTMLElement, c: Catch, isNew: boolean, isBest: boolean): void {
   const tx = t();
   const card = el("div", "card");
@@ -59,14 +60,14 @@ export function catchCard(box: HTMLElement, c: Catch, isNew: boolean, isBest: bo
   show(box, card, 2.8);
 }
 
-/** 누가 자랑한 카드 (하트로 답하기). who: 자랑한 사람 자리 (점 색) */
-export function bragCard(box: HTMLElement, who: number, c: Catch, onCheer: () => void): void {
+/** 누가 자랑한 카드 (하트로 답하기). color: 자랑한 사람 색 번호 (점) */
+export function bragCard(box: HTMLElement, color: number, c: Catch, onCheer: () => void): void {
   const tx = t();
   box.querySelectorAll(".brag").forEach((c) => c.remove()); // 새 자랑이 앞 자랑을 바꾼다
   const card = el("div", "card brag");
   const head = el("div", "card-who");
   const dot = el("span", "dot");
-  dot.style.setProperty("--c", PLAYER_COLORS[who % PLAYER_COLORS.length][0]);
+  dot.style.setProperty("--c", PLAYER_COLORS[color % PLAYER_COLORS.length][0]);
   head.append(dot, tx.bragging);
   const tags = el("div", "tags");
   tags.append(rarityTag(c));

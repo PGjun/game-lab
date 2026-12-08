@@ -9,6 +9,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@party/art": "workspace:*",
     "@party/bike": "workspace:*",
     "@party/boss": "workspace:*",
     "@party/dodge": "workspace:*",
