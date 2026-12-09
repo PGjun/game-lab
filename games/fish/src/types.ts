@@ -34,7 +34,7 @@ export const NET_R = 52;
 export const SWING_TIME = 0.4;
 
 /** 곳마다 물고기 자리 수 */
-export const FISH_COUNT: Record<Zone, number> = { river: 13, pond: 12, sea: 16, deep: 9, open: 16 };
+export const FISH_COUNT: Record<Zone, number> = { river: 13, pond: 12, sea: 48, deep: 28, open: 32 };
 
 /** 물속 그림자 (ambient.ts 가 정한다). key: 이름표, n: 꼬리 흔들기 위상 */
 export type Shadow = {

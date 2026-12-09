@@ -2,8 +2,8 @@ import { BLOB_R } from "@party/art/size";
 import type { Habitat } from "./bugs";
 import type { Zone } from "./fishes";
 import {
-  BEACH_Y, BOULDERS, BREAKWATER, DEEP_Y, LIGHTHOUSE, LOTS, MAP, NEW_LANTERNS, NEW_PATHS,
-  NORTH_BAY, NORTH_FOREST, NORTH_PIER, OLD_TREE, onIsland, onLawn, OPEN_Y, PALMS, SAND_MID, SEA_Y, seaDepth, WET_EDGE, WRECK,
+  BEACH_Y, BOULDERS, BREAKWATER, COAST, DEEP_RING, DEEP_Y, LIGHTHOUSE, LOTS, MAP, NEW_LANTERNS, NEW_PATHS,
+  NORTH_BAY, NORTH_FOREST, NORTH_PIER, OLD_TREE, onIsland, onLawn, OPEN_RING, OPEN_Y, PALMS, SAND_MID, SEA_Y, seaDepth, SHALLOW, WET_EDGE, WRECK,
 } from "./island";
 import { slideStep } from "./slide";
 import { CAST_REACH, H, MAX_PLAYERS, PICK_R, W, type Vec } from "./types";
@@ -237,6 +237,55 @@ export function insideZone(z: Zone, p: Vec): boolean {
   if (z === "pond") return pondOf(p, 0.8) >= 0;
   const r = riverNear(p);
   return onIsland(p, 20) && r.d < RIVER_HW - 14 && !BRIDGES.some((b) => Math.abs(p.y - b.y) < BRIDGE_HH + 22);
+}
+
+type MarineZone = "sea" | "deep" | "open";
+const marineSpots: Partial<Record<MarineZone, Vec[]>> = {};
+
+/** 수심 경계의 길이를 따라, 같은 수심 안에 물고기 자리를 고르게 마련한다. */
+function marineFishSpots(zone: MarineZone): Vec[] {
+  const inner = zone === "sea" ? COAST : zone === "deep" ? DEEP_RING : OPEN_RING;
+  const guide = zone === "sea" ? SHALLOW[0] : zone === "deep" ? OPEN_RING : DEEP_RING;
+  const fraction = zone === "sea" ? 0.85 : zone === "deep" ? 0.5 : -0.55;
+  const spots: Vec[] = [];
+  let along = 0;
+  let next = 0;
+  for (let i = 0; i < inner.length; i++) {
+    const j = (i + 1) % inner.length;
+    const a = inner[i], b = inner[j];
+    const outerA = guide[i], outerB = guide[j];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const length = Math.sqrt(dx * dx + dy * dy);
+    if (!length) continue;
+    while (next < along + length) {
+      const u = (next - along) / length;
+      const x = a.x + dx * u;
+      const y = a.y + dy * u;
+      const outerX = outerA.x + (outerB.x - outerA.x) * u;
+      const outerY = outerA.y + (outerB.y - outerA.y) * u;
+      const p = { x: Math.round(x + (outerX - x) * fraction), y: Math.round(y + (outerY - y) * fraction) };
+      if (insideZone(zone, p)) spots.push(p);
+      next += 64;
+    }
+    along += length;
+  }
+  return spots;
+}
+
+export function marineFishStart(zone: MarineZone, slot: number, count: number, rnd: () => number): Vec {
+  const spots = marineSpots[zone] ??= marineFishSpots(zone);
+  const i = Math.floor((slot + 0.2 + rnd() * 0.6) * spots.length / count);
+  return spots[i] ?? randomIn(zone, undefined, rnd);
+}
+
+export function marineFishStep(zone: MarineZone, anchor: Vec, from: Vec, rnd: () => number): Vec {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const p = { x: anchor.x + (rnd() * 2 - 1) * 78, y: anchor.y + (rnd() * 2 - 1) * 78 };
+    if ((p.x - from.x) ** 2 + (p.y - from.y) ** 2 > 120 ** 2 || !insideZone(zone, p)) continue;
+    const mid = { x: (p.x + from.x) / 2, y: (p.y + from.y) / 2 };
+    if (insideZone(zone, mid)) return p;
+  }
+  return from;
 }
 
 /** 연못 하나 고르기 (넓은 연못일수록 자주) */
