@@ -1,4 +1,4 @@
-import { Backpack, BookOpen, ChevronDown, Coins, LogOut, MessageCircle, ShipWheel, Smile, Sun, Worm, X } from "lucide";
+import { Backpack, BookOpen, ChevronDown, Coins, Grid2x2Plus, LogOut, MessageCircle, ShipWheel, Smile, Sun, Worm, X } from "lucide";
 import { mountIcons } from "@party/ui";
 import "./style.css";
 
@@ -46,7 +46,10 @@ export function buildView(root: HTMLElement) {
         <button class="icon-btn bag-btn" data-t-label="bag"><i data-icon="backpack"></i><span class="bag-count"></span></button>
       </div>
       <button class="icon-btn quick-toggle" data-t-label="quickHide" aria-expanded="true" aria-controls="fish-quick-tools"><i data-icon="chevron-down"></i></button>
-      <button class="act"><span class="act-icon"></span><span class="act-label"></span></button>
+      <div class="act-controls">
+        <button class="act"><span class="act-icon"></span><span class="act-label"></span></button>
+        <button type="button" class="icon-btn edit-btn" aria-pressed="false" data-t-label="editMode"><i data-icon="placement"></i></button>
+      </div>
     </div>
     <div class="boat-bar place-bar" hidden>
       <button class="btn small ghost place-cancel"><i data-icon="x"></i><span data-t="cancel"></span></button>
@@ -56,7 +59,7 @@ export function buildView(root: HTMLElement) {
       <button class="btn small mint boat-off"><i data-icon="log-out"></i><span data-t="getOff"></span></button>
     </div>
     ${sheet("bag-panel", `<span data-t="bag"></span> <small class="bag-title-count"></small>`, `
-      <div class="panel-content"><div class="slots bag-grid"></div><section class="deco-own" hidden><h3 class="deco-own-title" data-t="decorate"></h3><div class="deco-chips"></div></section></div>
+      <div class="panel-content"><div class="slots bag-grid"></div></div>
       <footer class="sheet-fixed bag-detail" hidden></footer>`)}
     ${sheet("shop-panel", `<span data-t="shop"></span>`, `
       <div class="sheet-fixed shop-top">
@@ -74,6 +77,24 @@ export function buildView(root: HTMLElement) {
         </footer>
       </div>
       <div class="panel-content shop-buy" hidden></div>`)}
+    ${sheet("supply-panel", `<span data-t="supply"></span>`, `
+      <div class="sheet-fixed shop-top">
+        <div class="seg supply-tabs">
+          <button type="button" class="on" aria-pressed="true" data-tab="buy" data-t="buy"></button>
+          <button type="button" aria-pressed="false" data-tab="sell" data-t="sell"></button>
+        </div>
+        <div class="pill coins small"><i data-icon="coins"></i><span class="supply-coins"></span></div>
+      </div>
+      <div class="panel-content shop-buy supply-list"></div>
+      <div class="shop-sell supply-sell" hidden>
+        <div class="panel-content"><div class="slots supply-sell-grid"></div></div>
+        <footer class="sheet-fixed sell-bar">
+          <button type="button" class="btn ghost small supply-sell-all" data-t="all"></button>
+          <span class="sell-sum supply-sell-sum"></span>
+          <button type="button" class="btn mint small supply-sell-go" data-t="sell"></button>
+        </footer>
+      </div>
+      <div class="sheet-fixed supply-status" role="status"></div>`)}
     ${sheet("costume-panel", `<span data-t="costume"></span>`, `
       <div class="sheet-fixed shop-top">
         <div class="seg costume-tabs"><button class="on" data-tab="outfit" data-t="outfits"></button><button data-tab="hat" data-t="hats"></button><button data-tab="hair" data-t="hairs"></button><button data-tab="eye" data-t="eyes"></button><button data-tab="blush" data-t="blushes"></button><button data-tab="shape" data-t="shapes"></button><button data-tab="color" data-t="colors"></button></div>
@@ -100,11 +121,22 @@ export function buildView(root: HTMLElement) {
     ${sheet("dex-panel", `<span data-t="dex"></span> <small class="dex-count"></small>`, `
       <div class="sheet-fixed seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button></div>
       <div class="panel-content"><div class="dex-grid"></div></div>`)}`;
-  mountIcons(root, { Backpack, BookOpen, ChevronDown, Coins, LogOut, MessageCircle, ShipWheel, Smile, Sun, Worm, X });
+  mountIcons(root, { Backpack, BookOpen, ChevronDown, Coins, LogOut, MessageCircle, Placement: Grid2x2Plus, ShipWheel, Smile, Sun, Worm, X });
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   return {
     root,
     canvas: q<HTMLCanvasElement>(".stage"),
+    editBtn: q<HTMLButtonElement>(".edit-btn"),
+    supplyPanel: q(".supply-panel"),
+    supplyList: q(".supply-list"),
+    supplyTabs: q(".supply-tabs"),
+    supplySell: q(".supply-sell"),
+    supplySellGrid: q(".supply-sell-grid"),
+    supplySellAll: q<HTMLButtonElement>(".supply-sell-all"),
+    supplySellGo: q<HTMLButtonElement>(".supply-sell-go"),
+    supplySellSum: q(".supply-sell-sum"),
+    supplyCoins: q(".supply-coins"),
+    supplyStatus: q(".supply-status"),
     clockIcon: q(".clock-icon"),
     clockText: q(".clock-text"),
     coins: q(".coins-num"),
@@ -134,8 +166,6 @@ export function buildView(root: HTMLElement) {
     bagTitleCount: q(".bag-title-count"),
     bagGrid: q(".bag-grid"),
     bagDetail: q(".bag-detail"),
-    decoOwn: q(".deco-own"),
-    decoChips: q(".deco-chips"),
     placeBar: q(".place-bar"),
     placeCancel: q<HTMLButtonElement>(".place-cancel"),
     shopPanel: q(".shop-panel"),

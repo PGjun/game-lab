@@ -32,14 +32,14 @@ function iconBtn(icon: Parameters<typeof iconEl>[0], label: string): HTMLButtonE
 }
 
 /**
- * 펫샵 창: 펫 사기 · 가진 펫 데려가기 (바꾸기) · 이름 짓기.
+ * 펫샵 창: 펫 사기 · 가진 펫 데려가기 · 맡기기 · 이름 짓기.
  * 셈은 서버가 한다 (바뀐 저장이 오면 refresh 로 다시 그린다)
  */
 export function createPetShop(
   v: FishView,
   save: Save,
   panels: Panels,
-  on: { buy(g: Goods): void; take(kind: number): void; rename(kind: number, name: string): void },
+  on: { buy(g: Goods): void; take(kind: number): void; leave(kind: number): void; rename(kind: number, name: string): void },
 ) {
   /** 이름 짓는 중인 펫 (-1 없음) */
   let editing = -1;
@@ -103,11 +103,11 @@ export function createPetShop(
         const go = document.createElement("button");
         const out = save.pet === i;
         go.className = out ? "btn ghost" : "btn";
-        go.textContent = out ? tx.petWith : tx.petGo;
-        go.disabled = out;
+        go.textContent = out ? tx.petLeave : tx.petGo;
         go.onclick = () => {
           go.disabled = true;
-          on.take(i);
+          if (out) on.leave(i);
+          else on.take(i);
         };
         btns.append(pen, go);
       } else {

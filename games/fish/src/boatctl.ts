@@ -1,4 +1,5 @@
 import { BOAT_KINDS, boatFits, boatsTouch, canBoard, clampDeck, deckLocal, deckWorld, landingSpot, nearHelm, spotOf, type Boat } from "./boats";
+import { slideStep } from "./slide";
 import { SEND_HZ, type Vec, type WorldIn } from "./types";
 
 /** 다른 사람이 모는 배는 받은 자리로 부드럽게 */
@@ -136,14 +137,25 @@ export function createBoats(me: number) {
       const a = 1 - Math.exp(-dt * ACCEL);
       my.vx += (dir.x * kind.speed - my.vx) * a;
       my.vy += (dir.y * kind.speed - my.vy) * a;
-      // 막히면 그 쪽으로는 멈춘다 (땅·선착장·다른 배)
+      // 막히면 벽을 따라 미끄러지고, 그것도 안 되면 그 쪽으로는 멈춘다 (땅·선착장·다른 배)
       const free = (p: Vec) => boatFits(my.kind, p) && [...shown.values()].every((o) => o === my || !boatsTouch(my, p, o));
-      const nx = { x: my.x + my.vx * dt, y: my.y };
-      if (free(nx)) my.x = nx.x;
-      else my.vx = 0;
-      const ny = { x: my.x, y: my.y + my.vy * dt };
-      if (free(ny)) my.y = ny.y;
-      else my.vy = 0;
+      const sx = my.vx * dt;
+      const sy = my.vy * dt;
+      const slid = (sx || sy) && !free({ x: my.x + sx, y: my.y + sy }) ? slideStep(my, sx, sy, free, Math.hypot(sx, sy) + 6) : null;
+      if (slid) {
+        // 물가·선착장을 따라 미끄러진다 (벽 쪽 빠르기만 없앤다)
+        my.vx = (slid.x - my.x) / dt;
+        my.vy = (slid.y - my.y) / dt;
+        my.x = slid.x;
+        my.y = slid.y;
+      } else {
+        const nx = { x: my.x + sx, y: my.y };
+        if (free(nx)) my.x = nx.x;
+        else my.vx = 0;
+        const ny = { x: my.x, y: my.y + sy };
+        if (free(ny)) my.y = ny.y;
+        else my.vy = 0;
+      }
       if (Math.abs(my.vx) > 12) my.f = my.vx > 0 ? 1 : -1;
       // 손을 놓고 거의 멈췄으면 딱 선다 (그래야 낚시·내리기가 된다)
       if (!dir.x && !dir.y && Math.hypot(my.vx, my.vy) < 8) my.vx = my.vy = 0;

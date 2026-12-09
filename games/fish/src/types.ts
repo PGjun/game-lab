@@ -1,6 +1,6 @@
 import type { Boat } from "./boats";
 import type { Deco } from "./decos";
-import type { Goods, Save } from "./economy";
+import type { Goods, Save, SupplySale } from "./economy";
 import type { Zone } from "./fishes";
 import type { Pet } from "./pets";
 import type { QuestMessage } from "./quests";
@@ -86,7 +86,7 @@ export const SHAPE_COUNT = 4;
 /** 캐릭터 색 수 (@party/art 의 PLAYER_COLORS). 마을 안에서는 겹치지 않는다 */
 export const COLOR_COUNT = 8;
 /** 캐릭터: 위치, 찌, 머리 장식(-1 없음), 머리 모양, 눈·볼·얼굴형, 옷(-1 기본), 색 (서버가 정한다), 찌에 오는 물고기 이름표, 배에 탔으면 갑판 자리 (배 기준), 데리고 다니는 펫 (서버가 저장에서 넣는다) */
-export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair: number; eye: number; blush: number; shape: number; outfit: number; color: number; fk: string | null; pet: Pet | null };
+export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair: number; eye: number; blush: number; shape: number; outfit: number; color: number; fk: string | null; pet: Pet | null; tent?: number };
 
 /** 내 화면 → 방 서버의 마을 */
 export type WorldIn =
@@ -108,6 +108,7 @@ export type WorldIn =
   /** 펫샵: 가진 펫 데리고 다니기 · 이름 짓기 ("" = 종류 이름) */
   | { k: "pet"; kind: number }
   | { k: "petname"; kind: number; name: string }
+  | { k: "pet-leave"; kind: number }
   /** 옷가게: 머리 장식 쓰기 · 머리 모양 바꾸기 · 눈·볼·얼굴형 바꾸기 (바꿀 때마다 STYLE_PRICE) · 옷 입기 (-1 = 벗기) */
   | { k: "wear"; hat: number }
   | { k: "hair"; hair: number }
@@ -127,7 +128,12 @@ export type WorldIn =
   | { k: "sail"; x: number; y: number; f: number }
   /** 꾸미기: 가진 장식품을 칸에 놓기 · 놓인 것 치우기 (치운 사람 가방으로) */
   | { k: "place"; kind: number; cx: number; cy: number }
-  | { k: "lift"; id: number };
+  | { k: "lift"; id: number }
+  | { k: "plant"; id: number; slot: number; crop: number }
+  | { k: "water" | "harvest"; id: number; slot: number }
+  | ({ k: "supply-sell" } & SupplySale)
+  | { k: "tent-exit" }
+  | { k: "tent"; id: number };
 
 /** 받아 주지 않은 까닭: 이미 없음 · 너무 멂 · 가방 꽉 · 너무 잦음 · 돈 모자람 등 · 이미 빌린 배가 있음 */
 export type NoWhy = "gone" | "far" | "full" | "fast" | "bad" | "own";
@@ -152,6 +158,8 @@ export type WorldOut =
   | { k: "sail"; id: number; x: number; y: number; f: 1 | -1 }
   /** 놓인 장식품 (바뀔 때 모두에게) */
   | { k: "decos"; decos: Deco[] }
+  | { k: "garden"; deco: Deco; water?: { who: number; slot: number } }
+  | { k: "tent"; id: number | null }
   /** 서버가 잠들었다 깨서 마을을 잊음 → 다시 들어와 달라 */
   | { k: "rejoin" }
   | { k: "no"; why: NoWhy; key?: string };

@@ -82,6 +82,8 @@ export const DECOS: Name[] = [
   { ko: "나무 울타리", ja: "木のさく" },
   { ko: "벤치", ja: "ベンチ" },
   { ko: "등불", ja: "ちょうちん" },
+  { ko: "텃밭", ja: "菜園" },
+  { ko: "텐트", ja: "テント" },
 ];
 
 /** 옷 이름 (기본 옷은 따로). 값은 economy.ts 의 OUTFIT_PRICE, 그림은 kid.ts */

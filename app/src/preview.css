@@ -102,3 +102,5 @@ html:has(.outfit-page), .outfit-page { height: auto; overflow: auto; user-select
 .map-stats { margin: 10px 0; font-weight: 650; }
 .zone-list { margin: 14px 0 0; padding-left: 24px; line-height: 1.6; }
 .zone-list b { margin-right: 4px; }
+.map-scroll { overflow: auto; max-height: 80vh; margin-top: 10px; border-radius: 12px; }
+.map-scroll canvas { display: block; max-width: none; }

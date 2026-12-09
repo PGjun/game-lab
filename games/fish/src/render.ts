@@ -14,22 +14,25 @@ import { drawBoatShop } from "./boatshop";
 import { drawBriefcase, drawCollector } from "./collectorart";
 import type { ShownBoat } from "./boatctl";
 import { BOATMAN } from "./boats";
-import { costumeWindows, drawCostumeShop, drawHall, drawPetShop, hallWindows, petWindows } from "./buildings";
+import { costumeWindows, drawCostumeShop, drawHall, drawPetShop, drawSupply, hallWindows, petWindows, supplyWindows } from "./buildings";
 import { drawBench, drawCampfire, drawLantern, lanternLight } from "./plaza";
 import { drawKid, headOf, kidColors } from "./kid";
 import type { Reeling } from "./landing";
 import { drawMeMark, drawShop, drawTree } from "./props";
 import { drawRing } from "./ring";
 import { drawDeco } from "./decoart";
+import { drawSeedPacket, drawWatering, type Watering } from "./gardenart";
 import type { DecoGhost } from "./decoctl";
-import { decoFoot, decoRect, LANTERN_DECO, type Deco } from "./decos";
+import { decoFoot, decoRect, GARDEN_DECO, LANTERN_DECO, type Deco } from "./decos";
 import { drawBobber, drawBubble, drawNet, drawRod, drawShadow, heldPose, type Held } from "./sprites";
 import { drawGround, drawWaterStructures } from "./terrain";
+import { drawBoulder, drawLighthouse, drawWreck, LIGHTHOUSE_LAMP } from "./landmarks";
+import { BOULDERS, LIGHTHOUSE, WRECK } from "./island";
 import type { Food, ShownPet } from "./petctl";
 import { drawPet, petTop } from "./petart";
 import { PET_KINDS } from "./pets";
 import { PART_TIME, type Bug, type Shadow, type Vec } from "./types";
-import { BENCHES, BOATSHOP, CAMPFIRE, COLLECTOR, COLLECTOR_BAG, COSTUME, HALL, LANTERNS, PETSHOP, SHOP, TREES } from "./world";
+import { BENCHES, BOATSHOP, CAMPFIRE, COLLECTOR, COLLECTOR_BAG, COSTUME, HALL, LANTERNS, PETSHOP, SHOP, SUPPLY, TREES } from "./world";
 
 /** 하루 빛: 아침(살구) · 낮 · 저녁(주황) · 밤(남색). 각 부분 끝 25% 동안 다음 빛으로 (밤 → 아침도) */
 const TINTS: [number, number, number, number][] = [
@@ -76,6 +79,11 @@ export type Char = {
 };
 
 export type Scene = {
+  watering: ReadonlyMap<number, Watering>;
+  now: number;
+  color: number;
+  seedInHand: number | null;
+  plotMark: { id: number; slot: number } | null;
   /** 하루 시각, 보이는 물고기·곤충 */
   time: number;
   reducedMotion: boolean;
@@ -204,6 +212,11 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   applyView(ctx, cam, fx.shakeOffset());
 
   drawGround(ctx, cam, t);
+  for (const d of sc.decos) {
+    if (d.kind === GARDEN_DECO && seen(cam, decoFoot(d), 120)) {
+      drawDeco(ctx, d, night, t, sc.now, sc.plotMark?.id === d.id ? sc.plotMark.slot : -1);
+    }
+  }
   for (const f of sc.fish) if (seen(cam, f)) drawShadow(ctx, f, t);
   drawWaterStructures(ctx, cam, t);
   // 곤충 그림자 (땅)
@@ -250,6 +263,10 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   const items: { y: number; draw: () => void }[] = [];
   for (const tr of TREES) if (seen(cam, tr)) items.push({ y: tr.y + 28 * tr.s, draw: () => drawTree(ctx, tr, t) });
   if (seen(cam, SHOP, 160)) items.push({ y: SHOP.y + SHOP.h, draw: () => drawShop(ctx, t) });
+  if (seen(cam, SUPPLY, 170)) items.push({ y: SUPPLY.y + SUPPLY.h, draw: () => drawSupply(ctx, night) });
+  if (seen(cam, LIGHTHOUSE, 260)) items.push({ y: LIGHTHOUSE.y + LIGHTHOUSE.h, draw: () => drawLighthouse(ctx, night, t) });
+  if (seen(cam, WRECK, 200)) items.push({ y: WRECK.y + 20, draw: () => drawWreck(ctx) });
+  for (const b of BOULDERS) if (seen(cam, b)) items.push({ y: b.y + b.r * 0.5, draw: () => drawBoulder(ctx, b) });
   if (seen(cam, HALL, 220)) items.push({ y: HALL.y + HALL.h, draw: () => drawHall(ctx, t, night) });
   if (seen(cam, PETSHOP, 200)) items.push({ y: PETSHOP.y + PETSHOP.h, draw: () => drawPetShop(ctx, t, night) });
   if (seen(cam, COSTUME, 200)) items.push({ y: COSTUME.y + COSTUME.h, draw: () => drawCostumeShop(ctx, t, night) });
@@ -257,14 +274,15 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   for (const b of BENCHES) if (seen(cam, b)) items.push({ y: b.y - 4, draw: () => drawBench(ctx, b) });
   for (const l of LANTERNS) if (seen(cam, l)) items.push({ y: l.y, draw: () => drawLantern(ctx, l, night) });
   for (const d of sc.decos) {
+    if (d.kind === GARDEN_DECO) continue;
     const p = decoFoot(d);
-    if (seen(cam, p)) items.push({ y: p.y, draw: () => drawDeco(ctx, d, night, t) });
+    if (seen(cam, p, 120)) items.push({ y: p.y, draw: () => drawDeco(ctx, d, night, t, sc.now) });
   }
   const g = sc.ghost;
   if (g) {
     items.push({ y: decoFoot(g).y, draw: () => {
       ctx.globalAlpha = g.ok ? 0.7 : 0.35;
-      drawDeco(ctx, g, night, t);
+      drawDeco(ctx, { ...g, color: sc.color }, night, t);
       ctx.globalAlpha = 1;
     } });
   }
@@ -308,9 +326,21 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
           left: true,
           draw: (_bob: number, x: number, y: number) => drawRod(ctx, x, y, bobber, -1),
         } : undefined;
-        const head = drawKid(ctx, c.pos, c.color, t, heldItem ? {
+        const seed = mine ? sc.seedInHand : null;
+        const packet = seed === null ? undefined : {
+          oneHand: true, spread: 9, handY: c.pos.y + 2,
+          draw: (_bob: number, x: number, y: number) => drawSeedPacket(ctx, seed, x, y),
+        };
+        const pour = sc.watering.get(c.seat);
+        const head = drawKid(ctx, c.pos, c.color, t, pour !== undefined ? {
+          ...c,
+          heldItem: {
+            oneHand: true, left: pour.left, spread: 12, handY: c.pos.y - 2,
+            draw: (_bob, x, y) => drawWatering(ctx, { x, y }, t - pour.started, sc.reducedMotion, pour.left),
+          },
+        } : heldItem ? {
           ...c, look: { x: heldItem.oneHand ? 0.8 : 0, y: -0.8 }, heldItem,
-        } : net ? { ...c, heldItem: net } : rod ? { ...c, heldItem: rod } : c);
+        } : net ? { ...c, heldItem: net } : rod ? { ...c, heldItem: rod } : packet ? { ...c, heldItem: packet } : c);
         if (bobber) drawBobber(ctx, bobber, t, mine ? sc.dip : 0);
         if (mine && !c.held) drawMeMark(ctx, head, c.hat >= 0, t);
       },
@@ -370,9 +400,11 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     sc.chars.forEach((c) => glow(c.pos, 90, 0.22 * night));
     glow({ x: SHOP.x + SHOP.w / 2, y: SHOP.y }, 150, 0.22 * night);
     glow({ x: BOATSHOP.x + BOATSHOP.w / 2, y: BOATSHOP.y }, 150, 0.22 * night);
+    glow(LIGHTHOUSE_LAMP, 120, 0.4 * night);
     for (const w of hallWindows()) glow(w, 70, 0.3 * night);
     for (const w of petWindows()) glow(w, 60, 0.3 * night);
     for (const w of costumeWindows()) glow(w, 60, 0.3 * night);
+    for (const w of supplyWindows()) glow(w, 60, 0.3 * night);
     for (const l of LANTERNS) glow(lanternLight(l), 80, 0.32 * night);
     for (const d of sc.decos) {
       if (d.kind !== LANTERN_DECO) continue;

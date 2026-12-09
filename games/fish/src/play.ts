@@ -15,12 +15,16 @@ import { itemColor } from "./catalog";
 import { createCostume } from "./costumeui";
 import { createCrowd, PICK_TIME } from "./crowd";
 import { createDecoCtl, type DecoGhost } from "./decoctl";
+import { gardenTarget, nearStructure, plotCenter, TENT_DECO, type Deco } from "./decos";
+import { WATER_ANIM_TIME, type Watering } from "./gardenart";
+import { cropStage } from "./crops";
 import { record } from "./dex";
 import { createDex } from "./dexui";
 import { freshSave, ROD_RANGE, type Save } from "./economy";
 import { createEmotePicker } from "./emote";
 import { FINDS, findByKey, type Find } from "./finds";
 import { SPECIES } from "./fishes";
+import { createFarmUI } from "./farmui";
 import { createFisher } from "./fisher";
 import { createHud, type ActKind } from "./hud";
 import { createInput } from "./input";
@@ -37,7 +41,7 @@ import {
   type Bug, type Catch, type NetMsg, type NoWhy, type Player, type Shadow, type Vec, type WorldIn, type WorldOut,
 } from "./types";
 import { buildView } from "./view";
-import { castTarget, nearBoatShop, nearCollector, nearCostume, nearHall, nearPetShop, nearShop, roundWalkable, SPAWN, walk } from "./world";
+import { castTarget, nearBoatShop, nearCollector, nearCostume, nearHall, nearPetShop, nearShop, nearSupply, roundWalkable, SPAWN, walk } from "./world";
 
 const BUBBLE_TIME = 2.6;
 const BRAG_GAP = 4;
@@ -83,6 +87,13 @@ export function startFish(gc: GameContext): () => void {
   let kind: ActKind = "none";
   /** 꾸미기: 놓인 장식품 · 놓기 모드 · 놓을 칸 미리 보기 · 치울 것 (없으면 -1) */
   const decos = createDecoCtl();
+  let editing = false;
+  let structure: Deco | undefined;
+  let seedInHand: number | null = null;
+  let plot: ReturnType<typeof gardenTarget> = null;
+  const watering = new Map<number, Watering>();
+  let indoors = false;
+  let leavingTent = false;
   let ghost: DecoGhost | null = null;
   let liftId = -1;
   /** 파티 요청할 곁의 사람 (없으면 -1) */
@@ -128,7 +139,8 @@ export function startFish(gc: GameContext): () => void {
   };
 
   const hud = createHud(v);
-  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.petShopPanel, v.collectorPanel, v.dexPanel]);
+  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.petShopPanel, v.collectorPanel, v.dexPanel, v.supplyPanel]);
+  const farm = createFarmUI(v, save, panels, () => myColor, toWorld);
 
   const fisher = createFisher({
     save,
@@ -149,16 +161,37 @@ export function startFish(gc: GameContext): () => void {
     gc.send({ k: "brag", c } satisfies NetMsg);
     myHeld = holdItem(c, BRAG_TIME);
   };
+  const setEditing = (active: boolean) => {
+    editing = active;
+    v.editBtn.setAttribute("aria-pressed", String(active));
+    v.editBtn.dataset.tLabel = active ? "doneEditing" : "editMode";
+    v.editBtn.setAttribute("aria-label", t()[active ? "doneEditing" : "editMode"]);
+    fisher.reset();
+    if (!active) decos.stop();
+  };
+  const canEdit = () => ready && !boats.mine() && !indoors;
   const bag = createBag(v, save, panels, {
     brag,
+    color: () => myColor,
+    seed: () => seedInHand,
+    holdSeed: (crop) => {
+      seedInHand = crop;
+      myHeld = null;
+      fisher.reset();
+    },
     release: (i) => toWorld({ k: "release", i }),
     // 놓기 모드: 낚시는 걷고, 발 앞 칸에 미리 보기
     place: (k) => {
-      fisher.reset();
+      if (!canEdit()) return false;
+      setEditing(true);
       decos.start(k);
+      return true;
     },
   });
   v.placeCancel.onclick = () => decos.stop();
+  v.editBtn.onclick = () => {
+    if (canEdit() && !panels.current()) setEditing(!editing);
+  };
   const shop = createShop(v, save, panels, {
     sell: (picks) => toWorld({ k: "sell", picks }),
     buy: (g) => toWorld({ k: "buy", g }),
@@ -184,6 +217,7 @@ export function startFish(gc: GameContext): () => void {
   const petShop = createPetShop(v, save, panels, {
     buy: (g) => toWorld({ k: "buy", g }),
     take: (kind) => toWorld({ k: "pet", kind }),
+    leave: (kind) => toWorld({ k: "pet-leave", kind }),
     rename: (kind, name) => toWorld({ k: "petname", kind, name }),
   });
   const dex = createDex(v, panels);
@@ -248,6 +282,7 @@ export function startFish(gc: GameContext): () => void {
     // 고른 색이 바뀜 = 옷가게에서 바꾼 게 받아들여짐
     if (s.color >= 0 && s.color !== save.color) myColor = s.color;
     Object.assign(save, s);
+    if (seedInHand !== null && !(save.seeds[seedInHand] > 0)) seedInHand = null;
     hud.update(dayTime(life.clock()), save);
     bag.refresh();
     shop.refresh();
@@ -255,6 +290,7 @@ export function startFish(gc: GameContext): () => void {
     boatShop.refresh();
     petShop.refresh();
     collector.refresh();
+    farm.refresh();
   };
 
   /** 잠자리채: 가장 가까운 곤충 쪽으로 휘두른다 (잡혔는지는 서버가) */
@@ -309,13 +345,27 @@ export function startFish(gc: GameContext): () => void {
     toWorld(m);
   };
   const act = () => {
-    if (panels.current() || !ready) return;
+    if (panels.current() || !ready || watering.has(me)) return;
+    if (indoors) {
+      if (!leavingTent) {
+        leavingTent = true;
+        toWorld({ k: "tent-exit" });
+      }
+      return;
+    }
     if (kind === "board") {
       const b = boats.boardable(myPos);
       return b && askBoat({ k: "board", id: b.id });
     }
-    if (kind === "place" && ghost) return toWorld({ k: "place", kind: ghost.kind, cx: ghost.cx, cy: ghost.cy });
-    if (kind === "lift") return toWorld({ k: "lift", id: liftId });
+    if (kind === "place" && editing && ghost) return toWorld({ k: "place", kind: ghost.kind, cx: ghost.cx, cy: ghost.cy });
+    if (kind === "lift" && editing) return toWorld({ k: "lift", id: liftId });
+    if (kind === "supply") return farm.supply();
+    if (!editing && plot) {
+      const { bed, slot } = plot;
+      if (kind === "plant" && seedInHand !== null) return toWorld({ k: "plant", id: bed.id, slot, crop: seedInHand });
+      if (kind === "water" || kind === "harvest") return toWorld({ k: kind, id: bed.id, slot });
+    }
+    if (kind === "tent" && structure) return toWorld({ k: "tent", id: structure.id });
     if (kind === "placeNo") return;
     if (kind === "pat") return pat();
     if (kind === "pick") return pick();
@@ -350,12 +400,12 @@ export function startFish(gc: GameContext): () => void {
     v.boatOff.hidden = !off;
   };
   const boatNo: Partial<Record<NoWhy, "noCoins" | "noBerth" | "tooFar" | "hasBoat">> = { bad: "noCoins", full: "noBerth", far: "tooFar", gone: "tooFar", own: "hasBoat" };
-  v.bagBtn.onclick = () => bag.open();
+  v.bagBtn.onclick = () => { if (!indoors) bag.open(); };
   v.dexBtn.onclick = () => dex.open();
   const input = createInput(v.canvas, {
-    tap: () => !panels.current() && fisher.tap(myPos),
+    tap: () => !editing && !indoors && !panels.current() && fisher.tap(myPos),
     act,
-    bag: () => (panels.current() === v.bagPanel ? panels.close() : bag.open()),
+    bag: () => { if (!indoors) { if (panels.current() === v.bagPanel) panels.close(); else bag.open(); } },
   });
 
   const texts = () => {
@@ -366,6 +416,7 @@ export function startFish(gc: GameContext): () => void {
     shop.refresh();
     dex.refresh();
     collector.refresh();
+    farm.refresh();
     boatBar = "";
   };
   texts();
@@ -391,6 +442,8 @@ export function startFish(gc: GameContext): () => void {
 
   function onWorld(m: WorldOut) {
     if (m.k === "hello") {
+      watering.clear();
+      indoors = leavingTent = false;
       life.sync(m);
       pets.clear();
       landing.clear();
@@ -429,11 +482,30 @@ export function startFish(gc: GameContext): () => void {
       // 내렸으면 서버가 정한 땅 (곧 pos 로 온다) 쪽으로 먼저
       if (was && !boats.mine() && spot) Object.assign(myPos, spot);
     } else if (m.k === "sail") boats.sail(m.id, m.x, m.y, m.f);
-    else if (m.k === "decos") decos.set(m.decos);
+    else if (m.k === "decos") {
+      decos.set(m.decos);
+    } else if (m.k === "garden") {
+      decos.update(m.deco);
+      if (m.water) {
+        const { who, slot } = m.water;
+        const p = who === me ? myPos : players[who] ?? plotCenter(m.deco, slot);
+        watering.set(who, { started: time, left: plotCenter(m.deco, slot).x < p.x });
+        if (m.water.who === me) input.release();
+      }
+    } else if (m.k === "tent") {
+      indoors = m.id !== null;
+      leavingTent = false;
+      lastSent = "";
+      if (indoors) {
+        fisher.reset();
+        input.release();
+      }
+    }
     else if (m.k === "me") {
       players[m.s] = m.p;
       tellColors();
     } else if (m.k === "out") {
+      watering.delete(m.s);
       players[m.s] = null;
       tellColors();
     }
@@ -476,6 +548,11 @@ export function startFish(gc: GameContext): () => void {
       caughtBy(m.who, { sp: m.sp, size: m.size, find: true });
     } else if (m.k === "no") {
       if (m.key === "quest") return collector.rejected(m.why === "far");
+      if (m.key === "pet-leave") return petShop.refresh();
+      if (m.key === "garden" || m.key === "supply" || m.key === "tent") {
+        if (m.why !== "fast" && !farm.reject(m.key)) fx.float(myPos.x, myPos.y - 40, m.why === "full" ? t().act_full : t().farmRejected, "#ffd1e3");
+        return;
+      }
       if (m.key === "deco") {
         if (m.why !== "fast") fx.float(myPos.x, myPos.y - 40, m.why === "full" ? t().act_full : t().placeNo, "#ffd1e3");
         return;
@@ -539,13 +616,17 @@ export function startFish(gc: GameContext): () => void {
     thanksT = Math.max(0, thanksT - dt);
 
     // 걷기 (창이 열려 있으면 멈춤)
-    const open = !!panels.current();
+    const open = !!panels.current() || indoors;
     if (open) {
       input.release();
       emotes.close();
       if (!v.speechPop.hidden) showSpeech(false);
     }
-    const dir = open ? { x: 0, y: 0 } : input.readDir();
+    for (const [seat, action] of watering) {
+      if (time - action.started >= WATER_ANIM_TIME) watering.delete(seat);
+    }
+    const wateringNow = watering.has(me);
+    const dir = open || wateringNow ? { x: 0, y: 0 } : input.readDir();
     const moving = Math.hypot(dir.x, dir.y) > 0.2;
     if (moving) {
       const d = Math.hypot(dir.x, dir.y);
@@ -574,6 +655,13 @@ export function startFish(gc: GameContext): () => void {
     // 행동 버튼: 가게·게임장·옷가게 앞, 발밑에 떨어진 게 있으면 줍기, 곤충이 곁에 있으면 잡기, 사람 곁이면 파티 요청, 물가면 던지기 (보는 쪽 물)
     // 배 위에서는 배가 섰을 때 낚시만
     const ashore = !boat;
+    const supplyNear = ashore && !editing && nearSupply(myPos);
+    const canTend = ashore && ready && !editing && !open && !wateringNow && !fisher.busy();
+    plot = canTend ? gardenTarget(decos.all(), myPos, lastDir) : null;
+    structure = canTend ? decos.all().find((d) => d.kind === TENT_DECO && nearStructure(d, myPos)) : undefined;
+    const plant = plot?.bed.plants?.[plot.slot];
+    const plotAction = !plot ? null : !plant ? (seedInHand !== null ? "plant" : null)
+      : !plant.watered ? "water" : cropStage(plant, life.now()) === 3 ? "harvest" : null;
     const shopNear = ashore && nearShop(myPos);
     const hallNear = ashore && !!gc.town && nearHall(myPos);
     const costumeNear = ashore && nearCostume(myPos);
@@ -581,7 +669,7 @@ export function startFish(gc: GameContext): () => void {
     const petShopNear = ashore && nearPetShop(myPos);
     const collectorNear = ashore && nearCollector(myPos);
     const boardNear = ashore && !!boats.boardable(myPos);
-    const free = ready && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !petShopNear && !collectorNear && !boardNear && (ashore || !boat.moving);
+    const free = ready && !editing && !indoors && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !petShopNear && !collectorNear && !boardNear && (ashore || !boat.moving);
     aim = free ? castTarget(myPos, lastDir, CAST_THROW + ROD_RANGE * save.rod) : null;
     mate = free && ashore ? mateNear() : -1;
     const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : petShopNear ? "petshop" : collectorNear ? "collector" : boardNear ? "board" : null;
@@ -589,14 +677,25 @@ export function startFish(gc: GameContext): () => void {
     // 쓰다듬기는 던질 수 없을 때만 (펫이 늘 곁에 있어서 물가에서는 낚시가 먼저)
     patSeat = free && ashore && !aim ? pets.near(myPos) : -1;
     kind = netWait > 0 || pickWait > 0 || !ready || boat?.moving ? "busy" : fisher.act(aim, spot, findHere, free && !!life.bugNear(f.bugs, myPos), patSeat >= 0, mate >= 0);
+    if (kind !== "busy" && !indoors && !fisher.busy()) {
+      if (supplyNear) kind = "supply";
+      else if (structure) kind = "tent";
+      else if (plotAction) kind = plotAction;
+    }
     // 꾸미기: 놓기 모드면 놓기 (다 썼거나 배에 탔으면 끝), 아니면 던질 데가 없을 때 곁의 장식 치우기
     const placing = decos.placing();
     if (placing !== null && (boat || !((save.decos[placing] ?? 0) > 0))) decos.stop();
-    ghost = !boat && kind !== "busy" ? decos.ghost(myPos, lastDir) : null;
+    ghost = editing && ashore && kind !== "busy" ? decos.ghost(myPos, lastDir) : null;
     liftId = -1;
     if (ghost) kind = ghost.ok ? "place" : "placeNo";
-    else if (kind === "none" && ashore) liftId = decos.near(myPos, lastDir)?.id ?? -1;
+    else if (editing && ashore && kind !== "busy") {
+      const target = decos.near(myPos, lastDir);
+      if (!target?.plants?.some(Boolean)) liftId = target?.id ?? -1;
+    }
+    if (editing && ashore && !ghost && liftId < 0) kind = "none";
     if (liftId >= 0) kind = "lift";
+    if (wateringNow) kind = "watering";
+    if (indoors) kind = "tentExit";
     v.placeBar.hidden = decos.placing() === null;
     hud.setAct(kind);
 
@@ -605,7 +704,7 @@ export function startFish(gc: GameContext): () => void {
     const on = boats.myOn();
     const mine: Player = { ...(boats.sentPos() ?? roundWalkable(myPos)), on: on && { x: Math.round(on.x), y: Math.round(on.y) }, bob, hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor, fk: life.target(), pet: null };
     sendIn -= dt;
-    if (ready && sendIn <= 0) {
+    if (ready && !indoors && sendIn <= 0) {
       const key = JSON.stringify(mine);
       if (key !== lastSent) {
         sendIn = 1 / SEND_HZ;
@@ -639,9 +738,14 @@ export function startFish(gc: GameContext): () => void {
       bugs: f.bugs,
       finds: f.finds,
       cam,
-      chars,
+      chars: chars.filter((c) => c.seat === me ? !indoors : players[c.seat]?.tent === undefined),
+      now: life.now(),
+      color: myColor,
+      seedInHand: editing ? null : seedInHand,
+      plotMark: plot && kind === plotAction ? { id: plot.bed.id, slot: plot.slot } : null,
       me,
       t: time,
+      watering,
       fx,
       dip: fisher.dip(),
       alert: fisher.alert(),

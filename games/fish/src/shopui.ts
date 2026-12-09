@@ -2,14 +2,14 @@ import { Backpack, Coins, FishingRod, Worm, type IconNode } from "lucide";
 import { getLang, iconEl } from "@party/ui";
 import { slotEl } from "./bag";
 import { decoCanvas } from "./decoart";
-import { DECO_KINDS } from "./decos";
-import { goodsPrice, itemPrice, type Goods, type Save } from "./economy";
+import { DECO_KINDS, GARDEN_DECO } from "./decos";
+import { bagFull, goodsPrice, itemPrice, type Goods, type Save } from "./economy";
 import type { Panels } from "./panels";
 import { DECOS, RODS } from "./shop";
 import { t } from "./texts";
 import type { FishView } from "./view";
 
-function coinBtn(price: number, cls = "btn mint"): HTMLButtonElement {
+export function coinBtn(price: number, cls = "btn mint"): HTMLButtonElement {
   const b = document.createElement("button");
   b.className = cls;
   b.append(iconEl(Coins), String(price));
@@ -91,7 +91,7 @@ export function createShop(
     if (price === null) {
       const b = document.createElement("button");
       b.className = "btn ghost";
-      b.textContent = t().max;
+      b.textContent = g.kind === "deco" && bagFull(save) ? t().act_full : t().max;
       b.disabled = true;
       return b;
     }
@@ -114,7 +114,7 @@ export function createShop(
       row(Backpack, tx.bagUp, tx.bag_fx, buyBtn({ kind: "bag" })),
       row(Worm, tx.bait, tx.bait_fx, buyBtn({ kind: "bait" })),
       // 장식품 (가방의 꾸미기에서 놓는다)
-      ...DECO_KINDS.map((_, deco) => {
+      ...DECO_KINDS.slice(0, GARDEN_DECO).map((_, deco) => {
         const n = save.decos[deco] ?? 0;
         return row(decoCanvas(deco, 34, 30), DECOS[deco][lang], n ? `${tx.have} ${n}` : "", buyBtn({ kind: "deco", deco }));
       }),

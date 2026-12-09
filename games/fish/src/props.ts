@@ -18,6 +18,7 @@ const LEAVES = [
 
 /** 나무 하나 (뒤에 있으면 캐릭터를 가린다: y 로 줄 세워 그림). kind 마다 모양·색이 다르다 */
 export function drawTree(ctx: CanvasRenderingContext2D, tr: Tree, t: number): void {
+  if (tr.kind === 3) return drawPalm(ctx, tr, t);
   const sway = Math.sin(t * 0.9 + tr.x * 0.01) * 1.5;
   const [c0, c1, c2] = LEAVES[tr.kind === 1 ? 1 : 0];
   ctx.save();
@@ -53,6 +54,49 @@ export function drawTree(ctx: CanvasRenderingContext2D, tr: Tree, t: number): vo
       for (const [dx, dy] of [[12, -2], [-14, 2], [4, -30]]) circle(ctx, sway + dx, -10 + dy, 3.6);
     }
   }
+  ctx.restore();
+}
+
+/** 야자수: 휜 줄기 + 늘어진 잎 + 코코넛 */
+function drawPalm(ctx: CanvasRenderingContext2D, tr: Tree, t: number): void {
+  const sway = Math.sin(t * 1.1 + tr.x * 0.01) * 2;
+  ctx.save();
+  ctx.translate(tr.x, tr.y);
+  ctx.scale(tr.s, tr.s);
+  ctx.fillStyle = "rgba(70,50,20,0.2)";
+  ctx.beginPath();
+  ctx.ellipse(18, 26, 34, 9, 0, 0, TAU);
+  ctx.fill();
+  // 절반은 반대쪽으로 기울게 (그림자는 그대로)
+  if (Math.round(tr.x + tr.y) & 1) ctx.scale(-1, 1);
+  ctx.strokeStyle = "#a8703f";
+  ctx.lineWidth = 10;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, 26);
+  ctx.quadraticCurveTo(14, -10, 6 + sway, -50);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(90,60,30,0.45)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (const y of [14, 0, -14, -28, -40]) {
+    const x = y > -10 ? 7 + y * -0.2 : 9 + (y + 10) * -0.05;
+    ctx.moveTo(x - 5, y);
+    ctx.lineTo(x + 5, y - 2);
+  }
+  ctx.stroke();
+  const top = { x: 6 + sway, y: -52 };
+  for (let k = 0; k < 7; k++) {
+    const a = -Math.PI / 2 + (k - 3) * 0.5 + Math.sin(t * 1.3 + k) * 0.04;
+    ctx.fillStyle = k % 2 ? "#4fae5a" : "#5fbf62";
+    ctx.beginPath();
+    ctx.moveTo(top.x, top.y);
+    ctx.quadraticCurveTo(top.x + Math.cos(a) * 30, top.y + Math.sin(a) * 30 - 10, top.x + Math.cos(a) * 44, top.y + Math.sin(a) * 30 + 14);
+    ctx.quadraticCurveTo(top.x + Math.cos(a) * 22, top.y + Math.sin(a) * 18 + 4, top.x, top.y);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#7a4f2c";
+  for (const [dx, dy] of [[-5, 4], [4, 6], [0, -1]]) circle(ctx, top.x + dx, top.y + dy, 4.5);
   ctx.restore();
 }
 

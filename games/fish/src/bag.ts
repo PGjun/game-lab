@@ -1,14 +1,39 @@
 import { ArrowDownToLine, Coins, Megaphone, Waves } from "lucide";
-import { iconEl } from "@party/ui";
+import { getLang, iconEl } from "@party/ui";
 import { itemCanvas, priceTag, rarityTag } from "./cards";
 import { itemColor, itemName } from "./catalog";
 import { decoCanvas } from "./decoart";
+import { CROPS } from "./crops";
 import { DECO_KINDS } from "./decos";
-import { itemPrice, type Save } from "./economy";
+import { DECOS } from "./shop";
+import { bagUsed, itemPrice, type Save } from "./economy";
+import { cropArt, drawPlant, drawSeedPacket } from "./gardenart";
 import type { Panels } from "./panels";
 import { t } from "./texts";
 import type { Catch } from "./types";
 import type { FishView } from "./view";
+
+type FarmSlot = { kind: "structure" | "seed" | "produce"; id: number };
+
+export function farmCanvas(item: FarmSlot, color: number): HTMLCanvasElement {
+  if (item.kind === "structure") return decoCanvas(item.id, 44, 30, color);
+  const canvas = document.createElement("canvas");
+  const dpr = devicePixelRatio || 1;
+  canvas.width = 44 * dpr;
+  canvas.height = 30 * dpr;
+  canvas.style.width = "44px";
+  canvas.style.height = "30px";
+  const ctx = canvas.getContext("2d")!;
+  ctx.setTransform(dpr, 0, 0, dpr, 22 * dpr, 18 * dpr);
+  if (item.kind === "seed") {
+    ctx.scale(1.65, 1.65);
+    drawSeedPacket(ctx, item.id, 0, 2);
+  } else {
+    ctx.scale(0.74, 0.74);
+    drawPlant(ctx, cropArt[item.id], 3, 0, 0, true);
+  }
+  return canvas;
+}
 
 /** 가방 칸 하나 (가방: 크기와 값, 상점 팔기: 값) */
 export function slotEl(c: Catch | undefined, price?: number): HTMLButtonElement {
@@ -34,13 +59,56 @@ export function slotEl(c: Catch | undefined, price?: number): HTMLButtonElement 
   return b;
 }
 
-/** 가방 창: 칸을 누르면 아래에 자세히 (자랑 · 놓아주기, 물고기는 버리기: 펫이 먹는다). 아래 꾸미기: 가진 장식품을 고르면 놓기. 서버가 하고, 바뀐 저장이 오면 refresh */
-export function createBag(v: FishView, save: Save, panels: Panels, on: { brag(c: Catch): void; release(i: number): void; place(kind: number): void }) {
+/** 가방 칸을 고르면 물건에 맞는 행동을 아래에 보여 준다. */
+export function createBag(v: FishView, save: Save, panels: Panels, on: {
+  brag(c: Catch): void; release(i: number): void; place(kind: number): boolean;
+  color(): number; seed(): number | null; holdSeed(crop: number | null): void;
+}) {
   let pick = -1;
+  let farmSlots: FarmSlot[] = [];
+  const farmName = (item: FarmSlot) => {
+    const lang = getLang();
+    if (item.kind === "structure") return DECOS[item.id][lang];
+    const name = CROPS[item.id][lang];
+    return item.kind === "seed" ? `${name} ${t().seeds}` : name;
+  };
 
   const detail = () => {
     const c = save.bag[pick];
-    v.bagDetail.hidden = !c;
+    const item = farmSlots[pick - save.bag.length];
+    v.bagDetail.hidden = !c && !item;
+    if (item) {
+      const art = document.createElement("div");
+      art.className = "detail-art";
+      art.append(farmCanvas(item, on.color()));
+      const info = document.createElement("div");
+      info.className = "detail-info";
+      const name = document.createElement("b");
+      name.className = "card-name";
+      name.textContent = farmName(item);
+      info.append(name);
+      const actions = document.createElement("div");
+      actions.className = "detail-btns";
+      if (item.kind === "produce") {
+        const price = document.createElement("span");
+        price.className = "card-size";
+        price.append(iconEl(Coins), String(CROPS[item.id].sale));
+        info.append(price);
+      } else {
+        const action = document.createElement("button");
+        action.className = "btn small";
+        const holding = on.seed() === item.id;
+        action.textContent = item.kind === "seed" ? (holding ? t().stowSeed : t().holdSeed) : t().act_place;
+        action.onclick = () => {
+          if (item.kind === "seed") on.holdSeed(holding ? null : item.id);
+          else if (!on.place(item.id)) return;
+          panels.close();
+        };
+        actions.append(action);
+      }
+      v.bagDetail.replaceChildren(art, info, actions);
+      return;
+    }
     if (!c) return;
     const tx = t();
     const art = document.createElement("div");
@@ -82,11 +150,26 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: { brag(c:
   };
 
   const render = () => {
-    v.bagTitleCount.textContent = `${save.bag.length}/${save.bagMax}`;
+    const repeat = (kind: FarmSlot["kind"], id: number, n: number) => Array.from({ length: n }, () => ({ kind, id }));
+    farmSlots = [
+      ...DECO_KINDS.flatMap((_, id) => repeat("structure", id, save.decos[id] ?? 0)),
+      ...CROPS.flatMap((_, id) => repeat("seed", id, save.seeds[id] ?? 0)),
+      ...CROPS.flatMap((_, id) => repeat("produce", id, save.produce[id] ?? 0)),
+    ];
+    const used = bagUsed(save);
+    v.bagTitleCount.textContent = `${used}/${save.bagMax}`;
     const cells: HTMLElement[] = [];
-    for (let i = 0; i < save.bagMax; i++) {
-      const s = slotEl(save.bag[i]);
-      if (save.bag[i]) {
+    for (let i = 0; i < Math.max(save.bagMax, used); i++) {
+      const item = farmSlots[i - save.bag.length];
+      const s = item ? document.createElement("button") : slotEl(save.bag[i]);
+      if (item) {
+        s.className = "slot";
+        s.setAttribute("aria-label", farmName(item));
+        const label = document.createElement("small");
+        label.textContent = farmName(item);
+        s.append(farmCanvas(item, on.color()), label);
+      }
+      if (item || save.bag[i]) {
         if (i === pick) s.classList.add("on");
         s.onclick = () => {
           pick = pick === i ? -1 : i;
@@ -96,22 +179,6 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: { brag(c:
       cells.push(s);
     }
     v.bagGrid.replaceChildren(...cells);
-    const chips = DECO_KINDS.flatMap((_, kind) => {
-      const n = save.decos[kind] ?? 0;
-      if (n <= 0) return [];
-      const b = document.createElement("button");
-      b.className = "deco-chip";
-      const count = document.createElement("small");
-      count.textContent = `×${n}`;
-      b.append(decoCanvas(kind, 48, 40), count);
-      b.onclick = () => {
-        on.place(kind);
-        panels.close();
-      };
-      return [b];
-    });
-    v.decoOwn.hidden = !chips.length;
-    v.decoChips.replaceChildren(...chips);
     detail();
   };
 

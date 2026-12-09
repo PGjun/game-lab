@@ -4,6 +4,7 @@
 .g-fish .hud { justify-content: flex-start; flex-wrap: wrap; }
 .g-fish .hud .pill { padding: 5px 14px; font-size: 19px; font-variant-numeric: tabular-nums; }
 .g-fish .hud-right { display: flex; gap: 8px; }
+.g-fish .supply-status:empty { display: none; }
 .g-fish .clock-icon { display: flex; color: var(--apricot-dark); }
 .g-fish .coins svg { color: var(--gold); }
 .g-fish .bait svg { color: #d9778f; }
@@ -86,10 +87,22 @@
   gap: 12px;
 }
 .g-fish .side .icon-btn { position: relative; width: 50px; height: 50px; font-size: 22px; }
+.g-fish .act-controls { position: relative; --place-color: #ffb35c; }
+.g-fish .side .edit-btn {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+  background: #fff;
+  box-shadow: 0 0 0 3px #fff inset, 0 3px 0 rgba(120, 80, 40, 0.3);
+}
+.g-fish .edit-btn[aria-pressed="true"] { background: var(--place-color); }
 .g-fish .quick-tools { display: grid; justify-items: center; gap: 12px; }
 .g-fish .quick-tools[hidden] { display: none; }
 .g-fish .quick-tool { position: relative; }
-.g-fish .side .quick-toggle { width: 36px; height: 36px; font-size: 18px; }
+.g-fish .side .quick-toggle { width: 36px; height: 36px; font-size: 18px; background: transparent; box-shadow: none; }
 .g-fish .quick-toggle[aria-expanded="false"] svg { transform: rotate(180deg); }
 .g-fish .bag-count {
   position: absolute;
@@ -204,7 +217,7 @@
 .g-fish .act.net { --c: #8fbf5a; }
 .g-fish .act.hall { --c: #c3a6ff; }
 .g-fish .act.party { --c: #ff8fc7; }
-.g-fish .act.pick { --c: #ffb35c; }
+.g-fish .act.pick { --c: var(--place-color); }
 .g-fish .act.costume { --c: #b48ce0; }
 .g-fish .act.boat { --c: #6fb7e0; }
 .g-fish .act.pet { --c: #ff9db5; }
@@ -267,24 +280,6 @@
 .g-fish .slot.on { box-shadow: 0 0 0 3px var(--gold) inset; background: #ffefc4; }
 .g-fish .slot .dot-r { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .g-fish .slot small { color: var(--muted); font-size: 12px; }
-/* 가방 아래 꾸미기: 가진 장식품 (누르면 놓기) */
-.g-fish .deco-own { margin-top: 14px; }
-.g-fish .deco-own-title { margin: 0 0 8px; color: var(--muted); font-size: 15px; font-weight: normal; }
-.g-fish .deco-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.g-fish .deco-chip {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 6px 8px 4px;
-  border: 3px solid var(--line);
-  border-radius: 14px;
-  background: var(--cream-dark);
-  color: var(--wood-dark);
-  font: inherit;
-  cursor: pointer;
-}
-.g-fish .deco-chip:hover { border-color: var(--mint); }
 .g-fish .slots-empty { grid-column: 1 / -1; padding: 24px; color: var(--muted); text-align: center; }
 
 .g-fish .bag-detail {

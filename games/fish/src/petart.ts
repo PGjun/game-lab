@@ -125,7 +125,7 @@ const retriever = {
 };
 
 const dachshund = {
-  fur: "#94604f", shade: "#74493f", light: "#ce9469", ear: "#795047",
+  fur: "#38363d", shade: "#29272f", light: "#be8960", ear: "#49434b",
   hip: -20, shoulder: 14, footY: -1, legScale: 0.7, headX: 20, headY: -19,
   tail: new Path2D("M-22 -16 Q-32 -16 -38 -25 Q-40 -28 -42 -26 Q-41 -16 -24 -11Z"),
   body: new Path2D("M-27 -12 C-28 -21 -20 -22 -10 -20 Q6 -19 14 -21 Q24 -22 24 -12 Q23 -6 15 -5 L-18 -6 Q-27 -7 -27 -12Z"),
@@ -154,6 +154,7 @@ const chihuahuaInnerEar = new Path2D("M-11 -14 Q-17 -23 -15 -27 Q-13 -28 -5 -22 
 function dog(ctx: CanvasRenderingContext2D, look: typeof retriever, t: number, pose: PetPose, blink: boolean) {
   const { step, stride } = pose;
   const small = look === chihuahua;
+  const isDachshund = look === dachshund;
   const bob = Math.cos(2 * step) * 0.65 * stride;
   function foot(x: number, y: number, phase: number, color: string) {
     ctx.save();
@@ -170,7 +171,7 @@ function dog(ctx: CanvasRenderingContext2D, look: typeof retriever, t: number, p
   fill(ctx, look.tail, look.shade);
   ctx.restore();
   foot(look.hip + 4, look.footY - 3, step + 1.4, look.shade);
-  foot(look.shoulder + 4, look.footY - 4, step + 4.5, look.shade);
+  foot(look.shoulder + 4, look.footY - 4, step + 4.5, isDachshund ? look.light : look.shade);
   ctx.save();
   ctx.translate(0, bob);
   fill(ctx, look.body, look.fur);
@@ -189,8 +190,9 @@ function dog(ctx: CanvasRenderingContext2D, look: typeof retriever, t: number, p
   fill(ctx, look.nearEar, look.ear);
   if (small) fill(ctx, chihuahuaInnerEar, "#dda39a");
   ctx.restore();
-  petEye(ctx, look.eyeX, -4, small ? 2.2 : 1.8, blink ? 0.45 : (small ? 2.65 : 2.05), "#503d37", pose.happy);
-  petEye(ctx, small ? 11.5 : 12.5, -6, 1.05, blink ? 0.4 : 1.45, "#503d37", pose.happy);
+  const eye = isDachshund ? "#161419" : "#503d37";
+  petEye(ctx, look.eyeX, -4, small ? 2.2 : 1.8, blink ? 0.45 : (small ? 2.65 : 2.05), eye, pose.happy);
+  petEye(ctx, small ? 11.5 : 12.5, -6, 1.05, blink ? 0.4 : 1.45, eye, pose.happy);
   oval(ctx, look.noseX, -1, small ? 1.9 : 2.7, 1.8, "#59423c");
   oval(ctx, look.noseX - 4, 4.3, 2.6, 0.85, look.ear);
   ctx.restore();

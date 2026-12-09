@@ -1,15 +1,16 @@
 import { bugByKey, dayPart, dayTime, fishByKey } from "./ambient";
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { isNightOnly } from "./fishes";
-import { buy, COINS_MAX, importSave, itemPrice, parseGoods, payStyle, sell, type Save } from "./economy";
+import { bagFull, buy, COINS_MAX, importSave, itemPrice, parseGoods, payStyle, sell, sellSupply, type Save } from "./economy";
 import { createQuietCasts } from "./quietbite";
-import type { Deco } from "./decos";
+import { GARDEN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
-import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, W, WALK_SPEED, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
-import { BOATSHOP, nearCollector, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
+import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, WALK_SPEED, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
+import { BOATSHOP, nearCollector, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, rollQuests, type QuestMessage } from "./quests";
 import { cleanName, type Pet } from "./pets";
 import { BOAT_KINDS, boatFits, BOARD_R, boatsTouch, deckWorld, freeBerth, landingSpot, nearHelm, onDeck, BOAT_LANDING, RENT_PRICE, spotOf, type Boat } from "./boats";
+import { MAP } from "./island";
 
 declare const LOCAL_DEV_GRANT: boolean;
 
@@ -59,7 +60,7 @@ const num = (v: unknown): v is number => typeof v === "number" && Number.isFinit
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 /** 0 ~ count-1 정수 (머리·눈 같은 번호) */
 const inRange = (v: unknown, count: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < count;
-const inMap = (p: Vec) => p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H;
+const inMap = (p: Vec) => p.x >= MAP.x0 && p.x <= MAP.x1 && p.y >= MAP.y0 && p.y <= H;
 /** 데리고 다니는 펫 (다른 사람 화면에 보낼 것) */
 const petOf = (s: Save): Pet | null => {
   const p = s.pets.find((o) => o.kind === s.pet);
@@ -165,7 +166,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
   function claimFish(seat: number, m: Mate, key: unknown, now: number): Out[] {
     if (typeof key !== "string") return no(seat, "bad");
     if (now - m.fishAt < FISH_GAP * 1000) return no(seat, "fast", key);
-    if (m.save.bag.length >= m.save.bagMax) return no(seat, "full", key);
+    if (bagFull(m.save)) return no(seat, "full", key);
     const t = clock(now);
     if (key.startsWith("q:")) {
       const f = quiet.claim(seat, key, t);
@@ -197,7 +198,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
   function claimBug(seat: number, m: Mate, key: unknown, now: number): Out[] {
     if (typeof key !== "string") return no(seat, "bad");
     if (now - m.bugAt < BUG_GAP * 1000) return no(seat, "fast", key);
-    if (m.save.bag.length >= m.save.bagMax) return no(seat, "full", key);
+    if (bagFull(m.save)) return no(seat, "full", key);
     const t = clock(now);
     const b = bugByKey(data.seed, key, t) ?? bugByKey(data.seed, key, t - 1);
     if (!b || caught.has(key)) return no(seat, "gone", key);
@@ -213,7 +214,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
   function claimFind(seat: number, m: Mate, key: unknown, now: number): Out[] {
     if (typeof key !== "string") return no(seat, "bad");
     if (now - m.pickAt < PICK_GAP * 1000) return no(seat, "fast", key);
-    if (m.save.bag.length >= m.save.bagMax) return no(seat, "full", key);
+    if (bagFull(m.save)) return no(seat, "full", key);
     const t = clock(now);
     const f = findByKey(data.seed, key, t) ?? findByKey(data.seed, key, t - 1);
     if (!f || caught.has(key)) return no(seat, "gone", key);
@@ -420,6 +421,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     take(seat: number, msg: WorldIn, now: number): Out[] {
       const m = mates.get(seat);
       if (!m || !msg || typeof msg !== "object") return [];
+      if (m.p.tent !== undefined && msg.k !== "tent-exit") return [];
       if (typeof LOCAL_DEV_GRANT !== "undefined" && LOCAL_DEV_GRANT && (msg as { k: string }).k === "dev-grant-coins") {
         const coins = Math.min(COINS_MAX, m.save.coins + 1_000_000);
         if (coins === m.save.coins) return [];
@@ -471,9 +473,37 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         }
         case "buy": {
           const g = parseGoods(msg.g);
-          if (!g || !buy(m.save, g, now)) return no(seat, "bad");
+          if (!g) return no(seat, "bad");
+          const supply = g.kind === "seed" || (g.kind === "deco" && g.deco >= GARDEN_DECO);
+          if (supply && (boatOf(seat) || !nearSupply(m.p))) return no(seat, "far", "supply");
+          if (!buy(m.save, g, now)) return no(seat, "bad", supply ? "supply" : undefined);
           return g.kind === "pet" ? petChanged(seat, m) : [changed(seat, m)];
         }
+        case "supply-sell":
+          if (boatOf(seat) || !nearSupply(m.p)) return no(seat, "far", "supply");
+          return sellSupply(m.save, msg) ? [changed(seat, m)] : no(seat, "bad", "supply");
+        case "plant":
+        case "water":
+        case "harvest": {
+          if (boatOf(seat)) return no(seat, "far", "garden");
+          const result = board.tend(seat, m.save, m.p, msg, now);
+          if (typeof result === "string") return no(seat, result, "garden");
+          const water = msg.k === "water" ? { who: seat, slot: msg.slot } : undefined;
+          const update: Out = { to: "all", m: { k: "garden", deco: result, water } };
+          return msg.k === "water" ? [update] : [changed(seat, m), update];
+        }
+        case "tent": {
+          const d = board.get(msg.id);
+          if (boatOf(seat) || d?.kind !== TENT_DECO || !nearStructure(d, m.p)) return no(seat, "far", "tent");
+          m.p = { ...m.p, tent: d.id, bob: null, fk: null };
+          quiet.watch(seat, null, clock(now));
+          return [{ to: seat, m: { k: "tent", id: d.id } }, { to: "others", m: { k: "me", s: seat, p: m.p } }];
+        }
+        case "tent-exit":
+          if (m.p.tent === undefined) return [];
+          m.p = { ...m.p, tent: undefined };
+          m.at = now;
+          return [{ to: seat, m: { k: "tent", id: null } }, { to: "others", m: { k: "me", s: seat, p: m.p } }];
         case "release": {
           if (!Number.isInteger(msg.i) || msg.i < 0 || msg.i >= m.save.bag.length) return no(seat, "bad");
           const [c] = m.save.bag.splice(msg.i, 1);
@@ -517,6 +547,11 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         case "pet":
         case "petname":
           return petMsg(seat, m, msg);
+        case "pet-leave":
+          if (boatOf(seat) || dist(m.p, PETSHOP.front) > PETSHOP_R + NEAR_SLACK) return no(seat, "far", "pet-leave");
+          if (m.save.pet !== msg.kind || !m.save.pets.some((p) => p.kind === msg.kind)) return no(seat, "bad", "pet-leave");
+          m.save.pet = -1;
+          return petChanged(seat, m);
         case "rent":
         case "launch":
         case "board":
@@ -528,7 +563,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         case "lift": {
           // 땅 위에서만 (배 위 X)
           if (boatOf(seat)) return no(seat, "far", "deco");
-          const why = msg.k === "place" ? board.place(seat, m.save, m.p, msg.kind, msg.cx, msg.cy, now) : board.lift(seat, m.save, m.p, msg.id, now);
+          if (msg.k === "lift" && [...mates.values()].some((other) => other.p.tent === msg.id)) return no(seat, "bad", "deco");
+          const why = msg.k === "place" ? board.place(seat, m.save, m.p, msg.kind, msg.cx, msg.cy, now, m.p.color) : board.lift(seat, m.save, m.p, msg.id, now);
           if (why) return no(seat, why, "deco");
           return [changed(seat, m), decoList()];
         }

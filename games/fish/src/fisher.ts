@@ -3,7 +3,7 @@ import {
   BITE_WINDOW, hook, nibbleGap, pressRing, spinRing, startNibble, type Fishing, type Hooked,
 } from "./fishing";
 import type { ActKind } from "./hud";
-import type { Save } from "./economy";
+import { bagFull, type Save } from "./economy";
 import { t } from "./texts";
 import type { Vec } from "./types";
 
@@ -65,7 +65,7 @@ export function createFisher(o: {
       if (f.k === "ring") return "stop";
       if (f.k === "done" || cast) return "busy";
       if (spot) return spot;
-      const full = o.save.bag.length >= o.save.bagMax;
+      const full = bagFull(o.save);
       if (find && !full) return "pick";
       if (bug && !full) return "net";
       if (pat) return "pat";
@@ -76,7 +76,7 @@ export function createFisher(o: {
     /** 낚시 행동 (던지기 · 걷기 · 챔질 · 원 멈추기). 처리했으면 true */
     press(pos: Vec, aim: Vec | null): boolean {
       if (f.k === "idle") {
-        if (!aim || o.save.bag.length >= o.save.bagMax) return false;
+        if (!aim || bagFull(o.save)) return false;
         bob = { ...aim };
         cast = { from: { x: pos.x + 10, y: pos.y - 22 }, t: 0 };
         f = { k: "wait" };

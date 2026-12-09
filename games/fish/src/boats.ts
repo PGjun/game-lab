@@ -1,4 +1,5 @@
-import { H, W, type Vec } from "./types";
+import { MAP } from "./island";
+import { H, type Vec } from "./types";
 import { BOATSHOP, nearWalkable, SAILBOAT, SEA_Y, zoneAt } from "./world";
 
 /**
@@ -61,7 +62,7 @@ export const kindOf = (b: Pick<Boat, "kind">): BoatKind => BOAT_KINDS[b.kind] ??
 /** 이 자리에 배가 들어가나 (배 밑이 모두 바다, 마을 안, 돛단배 장식과 안 겹침) */
 export function boatFits(kind: number, p: Vec): boolean {
   const k = BOAT_KINDS[kind] ?? BOAT_KINDS[0];
-  if (p.x < k.hw || p.x > W - k.hw || p.y > H - k.hh) return false;
+  if (p.x < MAP.x0 + k.hw || p.x > MAP.x1 - k.hw || p.y > H - k.hh) return false;
   if (Math.abs(p.x - SAILBOAT.x) < SAILBOAT.len / 2 + k.hw && Math.abs(p.y - SAILBOAT.y) < 24 + k.hh) return false;
   for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) {
     const z = zoneAt({ x: p.x + dx * k.hw, y: p.y + dy * k.hh });

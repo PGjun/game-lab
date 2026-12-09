@@ -13,6 +13,9 @@ export function createDecoCtl() {
       list = Array.isArray(l) ? l : [];
     },
     all: () => list,
+    update(d: Deco) {
+      list = list.map((old) => old.id === d.id ? d : old);
+    },
     placing: () => placing,
     start(kind: number) {
       placing = kind;

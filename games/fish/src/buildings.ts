@@ -1,5 +1,6 @@
 import type { Vec } from "./types";
-import { COSTUME, HALL, PETSHOP } from "./world";
+import { cropArt, drawPlant } from "./gardenart";
+import { COSTUME, HALL, PETSHOP, SUPPLY } from "./world";
 
 const TAU = Math.PI * 2;
 
@@ -37,6 +38,68 @@ function windowBox(ctx: CanvasRenderingContext2D, p: Vec, night: number, r = 0) 
 
 /** 펫샵 창 자리 (문 양옆, 밤에 불빛) */
 export const petWindows = (): Vec[] => [-1, 1].map((sx) => ({ x: PETSHOP.x + PETSHOP.w / 2 + sx * 56, y: PETSHOP.y + PETSHOP.h - 38 }));
+
+export const supplyWindows = (): Vec[] => [-43, 43].map((dx) => ({
+  x: SUPPLY.x + SUPPLY.w / 2 + dx,
+  y: SUPPLY.y + SUPPLY.h - 29,
+}));
+
+export function drawSupply(ctx: CanvasRenderingContext2D, night: number): void {
+  const { x, y, w, h } = SUPPLY;
+  const mid = x + w / 2;
+  const bottom = y + h;
+  const wallTop = y + 21;
+  ctx.fillStyle = "rgba(70,50,20,0.2)";
+  ctx.beginPath();
+  ctx.ellipse(mid + 5, bottom + 4, w * 0.56, 10, 0, 0, TAU);
+  ctx.fill();
+
+  ctx.fillStyle = "#fae8ce";
+  ctx.beginPath();
+  ctx.roundRect(x + 4, wallTop, w - 8, bottom - wallTop, 8);
+  ctx.fill();
+  ctx.fillStyle = "#dfbd94";
+  ctx.fillRect(x + 5, bottom - 7, w - 10, 7);
+
+  ctx.fillStyle = "#619d86";
+  ctx.beginPath();
+  ctx.moveTo(x - 9, wallTop + 7);
+  ctx.quadraticCurveTo(x + 9, y - 5, mid - 10, y - 28);
+  ctx.quadraticCurveTo(mid, y - 34, mid + 10, y - 28);
+  ctx.quadraticCurveTo(x + w - 9, y - 5, x + w + 9, wallTop + 7);
+  ctx.fill();
+
+  for (const p of supplyWindows()) windowBox(ctx, p, night);
+  ctx.fillStyle = "#8bbba6";
+  ctx.beginPath();
+  ctx.roundRect(mid - 15, bottom - 38, 30, 38, [15, 15, 2, 2]);
+  ctx.fill();
+  ctx.fillStyle = "#f2b53a";
+  circle(ctx, mid + 7, bottom - 16, 2.2);
+
+  const awningY = wallTop + 5;
+  for (let stripe = 0; stripe < 10; stripe++) {
+    ctx.fillStyle = stripe % 2 ? "#fffaf2" : "#f2c575";
+    ctx.beginPath();
+    ctx.roundRect(x - 3 + stripe * 15, awningY, 15, 19, [0, 0, 7, 7]);
+    ctx.fill();
+  }
+
+  ctx.save();
+  ctx.fillStyle = "#8f5f35";
+  ctx.beginPath();
+  ctx.roundRect(mid - 22, y - 17, 44, 36, 9);
+  ctx.fill();
+  ctx.fillStyle = "#fff8e6";
+  ctx.beginPath();
+  ctx.roundRect(mid - 19, y - 14, 38, 30, 6);
+  ctx.fill();
+  ctx.translate(mid, y + 1);
+  ctx.rotate(0.38);
+  ctx.scale(0.76, 0.76);
+  drawPlant(ctx, cropArt[0], 3, 0, 0, true);
+  ctx.restore();
+}
 
 /** 발자국 (가운데 큰 볼록 + 발가락 넷) */
 function paw(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {

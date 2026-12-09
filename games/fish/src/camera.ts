@@ -1,5 +1,6 @@
 import type { View } from "@party/art";
-import { H, W, type Vec } from "./types";
+import { MAP } from "./island";
+import { H, type Vec } from "./types";
 
 /** 짧은 쪽에 보이는 섬 길이 (세로 화면이면 위아래로 더 길게 보인다) */
 const VIEW_SHORT = 470;
@@ -30,8 +31,8 @@ export function createCamera(start: Vec) {
     at.x += (focus.x - at.x) * k;
     at.y += (focus.y - at.y) * k;
     const midY = TOP + (ch - TOP - BOTTOM) / 2;
-    const cx = clamp(at.x, cw / 2 / scale, W - cw / 2 / scale);
-    const cy = clamp(at.y, midY / scale, H - (ch - midY) / scale);
+    const cx = clamp(at.x, MAP.x0 + cw / 2 / scale, MAP.x1 - cw / 2 / scale);
+    const cy = clamp(at.y, MAP.y0 + midY / scale, H - (ch - midY) / scale);
     const ox = cw / 2 - cx * scale;
     const oy = midY - cy * scale;
     return { scale, ox, oy, x0: -ox / scale, y0: -oy / scale, w: cw / scale, h: ch / scale };

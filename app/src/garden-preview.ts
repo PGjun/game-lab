@@ -1,105 +1,18 @@
-import { drawFlowers, fillLawn } from "@party/art";
+import { drawFlowers, fillLawn, PLAYER_COLORS } from "@party/art";
 import { drawKid } from "../../games/fish/src/kid";
+import { cropArt as crops, drawPlant, drawTent, oval, type Stage } from "../../games/fish/src/gardenart";
 
-const crops = [
-  { name: "당근", seed: "#bc965d", skin: "#e98d4d", light: "#ffb26b", leaf: "#78a052", shade: "#4f8649",
-    roots: "M-10 -3 C-13 -11 10 -12 10 -3 Q7 7 -1 19 Q-5 22 -5 16Z", leafShape: "M0 0 Q-14 -1 -17 -13 Q-11 -11 -8 -14 Q-17 -17 -15 -22 Q-9 -23 -5 -15 Q-8 -23 -4 -26 Q1 -25 2 -14 Q4 -24 9 -23 Q13 -20 6 -12 Q14 -17 17 -12 Q20 -6 0 0Z" },
-  { name: "무", seed: "#a36c50", skin: "#f4ecd6", light: "#fff9e9", leaf: "#82a95a", shade: "#54864a",
-    roots: "M-11 -5 Q-9 -13 5 -10 C17 -8 13 3 6 10 Q1 17 -3 19 Q-10 17 -11 -5Z", leafShape: "M0 0 C-10 0 -16 -7 -13 -12 Q-23 -15 -20 -21 Q-8 -23 -4 -12 Q-12 -26 -5 -29 Q5 -31 3 -14 Q7 -23 14 -22 Q21 -21 12 -13 Q20 -15 19 -8 Q15 -1 0 0Z" },
-  { name: "양파", seed: "#675144", skin: "#d4a15a", light: "#edc681", leaf: "#79a665", shade: "#548c61",
-    roots: "M-3 -12 Q-1 -9 1 -12 Q3 -6 8 -3 C20 4 14 16 3 17 C-8 18 -18 9 -11 1 Q-5 -4 -3 -12Z", leafShape: "M0 1 Q-1 -18 -11 -26 C-13 -17 -6 -11 -3 0Z M-1 0 Q-4 -19 2 -32 Q8 -28 4 -14 L2 1Z M2 1 Q5 -19 16 -23 Q20 -18 10 -11 L5 1Z" },
-  { name: "감자", seed: "#c99861", skin: "#c8a26b", light: "#e2bf87", leaf: "#7da252", shade: "#537b49",
-    roots: "M-16 5 C-15 -5 -4 -11 11 -9 C21 -7 22 2 17 11 Q11 19 -2 17 Q-16 16 -16 5Z", leafShape: "M0 0 Q-7 1 -13 -5 Q-18 -6 -18 -12 Q-18 -18 -12 -18 Q-5 -18 -3 -10 C-9 -20 -4 -25 3 -24 Q11 -23 9 -15 Q16 -20 21 -12 Q22 -5 14 -4 Q10 0 0 0Z" },
-  { name: "고구마", seed: "#9c645d", skin: "#ad6466", light: "#d38b7d", leaf: "#85a95d", shade: "#567f4a",
-    roots: "M-19 12 Q-14 6 -12 -1 C-9 -14 4 -14 11 -9 Q17 -5 17 4 Q16 11 21 14 Q16 17 7 16 Q-2 17 -10 13 Q-13 12 -19 12Z", leafShape: "M1 0 Q-7 -9 -16 -6 Q-25 -6 -24 -14 Q-23 -20 -16 -17 Q-13 -24 -8 -17 Q-6 -14 -7 -12 L0 -7 Q1 -13 4 -16 Q0 -25 7 -26 Q13 -26 14 -21 Q23 -22 23 -15 Q20 -8 9 -9 L2 0Z" },
-] as const;
-
-type Crop = (typeof crops)[number];
-type Stage = 0 | 1 | 2 | 3;
-type Plant = { crop: Crop; stage: Stage };
+type Plant = { crop: (typeof crops)[number]; stage: Stage };
 const stages = ["씨앗", "새싹", "자라는 중", "수확 가능"] as const;
 
-function oval(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, color: string, angle = 0) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-function fill(ctx: CanvasRenderingContext2D, color: string, path: string) {
-  ctx.fillStyle = color;
-  ctx.fill(new Path2D(path));
-}
-
-function round(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, color: string) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.fill();
-}
-
-function drawRoot(ctx: CanvasRenderingContext2D, crop: Crop) {
-  fill(ctx, crop.skin, crop.roots);
-  if (crop.name === "감자" || crop.name === "고구마") {
-    oval(ctx, 1, -1, 10, 4, crop.light, -0.22);
-    for (const [x, y] of [[-7, 7], [4, 10], [11, 4]]) oval(ctx, x, y, 1.2, 0.8, crop.seed, -0.2);
-  } else if (crop.name === "양파") {
-    fill(ctx, crop.light, "M-4 -3 Q-9 5 -5 12 Q-10 10 -10 5 Q-9 0 -4 -3Z M2 -5 Q7 1 6 12 Q5 15 2 15 Q5 6 2 -5Z");
-    fill(ctx, crop.seed, "M-4 16 L-7 19 L-3 18 L-1 20 L1 17 L4 19 L5 16Z");
-  } else {
-    oval(ctx, -3, 1, 3, 6, crop.light, 0.12);
-    if (crop.name === "당근") fill(ctx, "#c8743c", "M1 1 L7 2 L6 4 L1 3Z M-6 7 L-2 8 L-2 10 L-6 9Z");
-    else fill(ctx, "#d6dcb1", "M-11 -4 Q0 -11 12 -4 Q9 1 -10 0Z");
-  }
-}
-
-function drawPlant(ctx: CanvasRenderingContext2D, crop: Crop, stage: Stage, x: number, y: number, harvested = false) {
-  ctx.save();
-  ctx.translate(x, y);
-  if (stage === 0) {
-    oval(ctx, 0, 2, 10, 5, "#ad805c");
-    oval(ctx, -2, 0, 3.3, 1.7, crop.seed, -0.4);
-    oval(ctx, 3.4, 2, 1.5, 1.1, crop.seed, 0.5);
-  } else if (stage === 1) {
-    fill(ctx, crop.shade, "M-0.7 1 Q-1 -4 1 -9 L2 -8 Q1 -4 1 1Z");
-    oval(ctx, -2.6, -6.1, 4.8, 2.3, crop.leaf, 0.52);
-    oval(ctx, 4.6, -9.2, 4.8, 2.3, crop.shade, -0.58);
-  } else {
-    if (stage === 3 && !harvested && (crop.name === "당근" || crop.name === "무" || crop.name === "양파")) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(-19, -11, 38, 15);
-      ctx.clip();
-      ctx.scale(0.72, 0.72);
-      drawRoot(ctx, crop);
-      ctx.restore();
-    } else if (harvested) drawRoot(ctx, crop);
-    ctx.save();
-    if (harvested) { ctx.translate(1, -7); ctx.scale(0.68, 0.68); }
-    else if (stage === 2) ctx.scale(0.67, 0.67);
-    fill(ctx, crop.leaf, crop.leafShape);
-    fill(ctx, crop.shade, "M-1 0 Q0 -9 3 -16 Q4 -16 4 -14 Q2 -6 1 0Z");
-    ctx.restore();
-    if (stage === 3 && !harvested && crop.name === "감자") {
-      oval(ctx, 9, -16, 3, 2.3, "#ecdfed");
-      oval(ctx, 9, -16, 1.05, 1.05, "#d6b768");
-    }
-    if (stage === 3 && !harvested && (crop.name === "감자" || crop.name === "고구마")) {
-      oval(ctx, -7, 5, 3.4, 1.2, "#a77852", 0.2);
-      oval(ctx, 8, 4, 3, 1.2, "#ac7b51", -0.22);
-    }
-  }
-  ctx.restore();
-}
-
-function scene(ctx: CanvasRenderingContext2D, x: number, y: number) {
+function scene(ctx: CanvasRenderingContext2D, x: number, y: number, color = 0) {
   fillLawn(ctx, 0, 0, 320, 168);
   drawFlowers(ctx, [
     { x: 44, y: 61, c: "#fff1b4", s: 0.8 }, { x: 74, y: 141, c: "#fff5e6", s: 0.68 },
     { x: 247, y: 46, c: "#fff1b4", s: 0.85 }, { x: 271, y: 119, c: "#ffd9d1", s: 0.86 },
     { x: 282, y: 125, c: "#fff5e6", s: 0.7 },
   ]);
-  drawKid(ctx, { x, y }, 0, 0.8, {
+  drawKid(ctx, { x, y }, color, 0.8, {
     look: { x: 0.7, y: 0.5 }, hair: 2, eye: 0, blush: 0, shape: 0, outfit: -1, hat: -1, step: 0, stride: 0,
   });
 }
@@ -213,29 +126,6 @@ function drawBed(ctx: CanvasRenderingContext2D, style: number, joined: boolean) 
   ctx.restore();
 }
 
-function drawTent(ctx: CanvasRenderingContext2D) {
-  oval(ctx, 171, 128, 89, 14, "#69875354");
-  fill(ctx, "#a08162", "M105 126 L161 27 Q163 24 168 25 L240 38 Q245 40 247 45 L266 115 Q266 121 258 123 L183 135Z");
-  fill(ctx, "#c99e73", "M164 28 L240 39 Q244 41 246 46 L264 115 L184 128Z");
-  fill(ctx, "#e9c795", "M107 123 L160 32 Q163 26 168 30 L185 128 Q185 133 179 133 L110 131 Q103 130 107 123Z");
-  fill(ctx, "#f4dcb3", "M109 121 L160 32 Q163 27 167 30 L143 77 L119 126Z");
-  fill(ctx, "#7b6054", "M123 125 L155 66 Q159 60 162 68 L176 128Z");
-  fill(ctx, "#ad8d72", "M125 126 L156 69 L147 125Z");
-  fill(ctx, "#63534c", "M148 125 L158 69 L175 128Z");
-  fill(ctx, "#d9ae80", "M158 68 Q161 95 174 109 L176 128 L166 127Z");
-  fill(ctx, "#ad8765", "M189 124 L243 114 L263 114 L260 119 L187 132Z");
-  fill(ctx, "#e4ba89", "M168 30 L241 39 L244 45 L172 37Z");
-  fill(ctx, "#b98563", "M197 68 L231 70 L240 94 L205 95Z");
-  fill(ctx, "#8e8069", "M203 73 L228 75 L234 89 L208 90Z");
-  fill(ctx, "#cda982", "M217 74 L220 74 L225 90 L222 90Z");
-  fill(ctx, "#f2d9ae", "M199 68 L230 69 L232 73 L201 73Z");
-  fill(ctx, "#a66d5b", "M159 28 L158 16 Q169 10 176 15 Q167 18 160 21 L161 28Z");
-  round(ctx, 132, 127, 28, 8, 4, "#c79b73");
-  fill(ctx, "#947b60", "M103 126 L93 138 L92 136 L102 124Z M266 117 L277 129 L275 131 L263 118Z");
-  round(ctx, 88, 134, 5, 7, 1, "#937151");
-  round(ctx, 275, 127, 5, 7, 1, "#937151");
-}
-
 function context(id: string) {
   const ctx = document.querySelector<HTMLCanvasElement>(id)!.getContext("2d")!;
   ctx.scale(2, 2);
@@ -243,8 +133,16 @@ function context(id: string) {
 }
 
 const tent = context("#tent");
-scene(tent, 75, 112);
-drawTent(tent);
+const tentColor = document.querySelector<HTMLSelectElement>("#tent-color")!;
+const colorNames = ["분홍", "하늘", "노랑", "민트", "보라", "주황", "연두", "크림"];
+PLAYER_COLORS.forEach((_, index) => tentColor.add(new Option(colorNames[index], String(index))));
+function renderTent() {
+  const color = tentColor.selectedIndex;
+  scene(tent, 94, 103, color);
+  drawTent(tent, color);
+}
+tentColor.onchange = renderTent;
+renderTent();
 
 const garden = context("#garden");
 const seed = document.querySelector<HTMLSelectElement>("#crop")!;

@@ -1,5 +1,6 @@
 import { BOAT_KINDS } from "./boats";
-import { DECO_HOLD, DECO_KINDS } from "./decos";
+import { DECO_HOLD, DECO_KINDS, GARDEN_DECO } from "./decos";
+import { CROPS, CROP_HOLD } from "./crops";
 import { cleanName, PET_KINDS, type Pet } from "./pets";
 import { BUGS, bugPrice } from "./bugs";
 import { FINDS, findPrice } from "./finds";
@@ -32,11 +33,18 @@ export type Save = {
   pets: Pet[];
   pet: number;
   decos: number[];
+  seeds: number[];
+  produce: number[];
   quests: QuestState;
 };
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, rod: 0, bait: 3, hats: [], hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], pets: [], pet: -1, decos: [], quests: freshQuests() });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, rod: 0, bait: 3, hats: [], hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], pets: [], pet: -1, decos: [], seeds: [], produce: [], quests: freshQuests() });
+
+export const bagUsed = (s: Save): number =>
+  s.bag.length + s.decos.reduce((n, count) => n + count, 0)
+  + s.seeds.reduce((n, count) => n + count, 0) + s.produce.reduce((n, count) => n + count, 0);
+export const bagFull = (s: Save): boolean => bagUsed(s) >= s.bagMax;
 
 export const itemPrice = (c: Catch) => (c.find ? findPrice(c.sp, c.size) : c.bug ? bugPrice(c.sp, c.size) : priceOf(c.sp, c.size));
 
@@ -56,16 +64,17 @@ const BAG_MAX = BAG_START + BAG_STEP * BAG_PRICE.length;
 const BAIT_MAX = 99;
 export const COINS_MAX = 9_999_999;
 
-export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "bait" } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number } | { kind: "boat"; boat: number } | { kind: "pet"; pet: number } | { kind: "deco"; deco: number };
+export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "bait" } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number } | { kind: "boat"; boat: number } | { kind: "pet"; pet: number } | { kind: "deco"; deco: number } | { kind: "seed"; crop: number };
 
 /** 값 (null = 더 살 수 없음, 머리 장식·옷·배·펫은 이미 있으면 0) */
 export function goodsPrice(s: Save, g: Goods): number | null {
+  if (g.kind === "seed") return bagFull(s) || (s.seeds[g.crop] ?? 0) >= CROP_HOLD ? null : (CROPS[g.crop]?.seed ?? null);
   if (g.kind === "rod") return ROD_PRICE[s.rod] ?? null;
   if (g.kind === "bag") return BAG_PRICE[(s.bagMax - BAG_START) / BAG_STEP] ?? null;
   if (g.kind === "bait") return s.bait + BAIT_PACK > BAIT_MAX ? null : BAIT_PRICE;
   if (g.kind === "outfit") return s.outfits.includes(g.outfit) ? 0 : (OUTFIT_PRICE[g.outfit] ?? null);
   if (g.kind === "boat") return s.boats.includes(g.boat) ? 0 : (BOAT_KINDS[g.boat]?.price ?? null);
-  if (g.kind === "deco") return (s.decos[g.deco] ?? 0) >= DECO_HOLD ? null : (DECO_KINDS[g.deco]?.price ?? null);
+  if (g.kind === "deco") return bagFull(s) || (s.decos[g.deco] ?? 0) >= DECO_HOLD ? null : (DECO_KINDS[g.deco]?.price ?? null);
   if (g.kind === "pet") return s.pets.some((p) => p.kind === g.pet) ? 0 : (PET_KINDS[g.pet]?.price ?? null);
   return s.hats.includes(g.hat) ? 0 : (HAT_PRICE[g.hat] ?? null);
 }
@@ -80,6 +89,7 @@ export function buy(s: Save, g: Goods, now = 0): boolean {
   else if (g.kind === "bait") s.bait += BAIT_PACK;
   else if (g.kind === "boat") s.boats.push(g.boat);
   else if (g.kind === "deco") s.decos[g.deco] = (s.decos[g.deco] ?? 0) + 1;
+  else if (g.kind === "seed") s.seeds[g.crop] = (s.seeds[g.crop] ?? 0) + 1;
   else if (g.kind === "pet") {
     s.pets.push({ kind: g.pet, name: "", fed: now });
     s.pet = g.pet;
@@ -123,6 +133,7 @@ export function parseGoods(v: unknown): Goods | null {
   const g = v as Goods | null;
   if (!g || typeof g !== "object") return null;
   if (g.kind === "rod" || g.kind === "bag" || g.kind === "bait") return { kind: g.kind };
+  if (g.kind === "seed" && int(g.crop, 0, CROPS.length - 1) !== null) return { kind: "seed", crop: g.crop };
   if (g.kind === "hat" && int(g.hat, 0, HAT_PRICE.length - 1) !== null) return { kind: "hat", hat: g.hat };
   if (g.kind === "outfit" && int(g.outfit, 0, OUTFIT_PRICE.length - 1) !== null) return { kind: "outfit", outfit: g.outfit };
   if (g.kind === "boat" && int(g.boat, 0, BOAT_KINDS.length - 1) !== null) return { kind: "boat", boat: g.boat };
@@ -171,7 +182,7 @@ export function importSave(v: unknown): Save {
       s.pets.push({ kind, name: cleanName(v.name) ?? "", fed: typeof v.fed === "number" && Number.isFinite(v.fed) ? v.fed : 0 });
     }
   }
-  if (Array.isArray(r.decos)) s.decos = DECO_KINDS.map((_, i) => int((r.decos as unknown[])[i], 0, DECO_HOLD) ?? 0);
+  if (Array.isArray(r.decos)) s.decos = DECO_KINDS.slice(0, GARDEN_DECO).map((_, i) => int((r.decos as unknown[])[i], 0, DECO_HOLD) ?? 0);
   const pet = int(r.pet, -1, PET_KINDS.length - 1);
   s.pet = pet !== null && s.pets.some((p) => p.kind === pet) ? pet : -1;
   if (Array.isArray(r.bag)) s.bag = r.bag.slice(0, s.bagMax).map(parseCatch).filter((c): c is Catch => !!c);
@@ -181,6 +192,51 @@ export function importSave(v: unknown): Save {
 /** 저장해 둔 것을 다시 읽을 때 (모양이 바뀌었어도 깨지지 않게) */
 export function loadedSave(v: unknown): Save {
   const save = importSave(v);
-  save.quests = loadQuests((v as Partial<Save> | null)?.quests);
+  const stored = v as Partial<Save> | null;
+  const counts = (values: unknown, n: number, cap: number) =>
+    Array.from({ length: n }, (_, i) => Array.isArray(values) ? int(values[i], 0, cap) ?? 0 : 0);
+  save.decos = counts(stored?.decos, DECO_KINDS.length, DECO_HOLD);
+  save.seeds = counts(stored?.seeds, CROPS.length, CROP_HOLD);
+  save.produce = counts(stored?.produce, CROPS.length, CROP_HOLD);
+  save.quests = loadQuests(stored?.quests);
   return save;
+}
+
+export type StockKind = "structure" | "seed" | "produce";
+export type SupplySale = { catches: number[]; stock: { kind: StockKind; id: number; count: number }[] };
+export const supplyStock = (s: Save) => [
+  { kind: "structure", counts: s.decos, prices: DECO_KINDS.map((d) => Math.floor(d.price / 2)) },
+  { kind: "seed", counts: s.seeds, prices: CROPS.map((c) => Math.floor(c.seed / 2)) },
+  { kind: "produce", counts: s.produce, prices: CROPS.map((c) => c.sale) },
+] as const;
+
+export function sellSupply(s: Save, sale: SupplySale): boolean {
+  if (!Array.isArray(sale.catches) || sale.catches.length > s.bag.length ||
+      !Array.isArray(sale.stock) || sale.stock.length > DECO_KINDS.length + CROPS.length * 2) return false;
+  const catches = new Set(sale.catches);
+  if (catches.size !== sale.catches.length) return false;
+  let total = 0;
+  for (const i of catches) {
+    if (int(i, 0, s.bag.length - 1) === null) return false;
+    total += itemPrice(s.bag[i]);
+  }
+  const groups = supplyStock(s);
+  const used = new Set<string>();
+  const changes: { counts: number[]; id: number; count: number }[] = [];
+  for (const item of sale.stock) {
+    if (!item || typeof item !== "object") return false;
+    const group = groups.find((g) => g.kind === item.kind);
+    if (!group || int(item.id, 0, group.prices.length - 1) === null ||
+        int(item.count, 1, group.counts[item.id] ?? 0) === null) return false;
+    const key = `${item.kind}:${item.id}`;
+    if (used.has(key)) return false;
+    used.add(key);
+    changes.push({ counts: group.counts, id: item.id, count: item.count });
+    total += group.prices[item.id] * item.count;
+  }
+  if (total <= 0 || s.coins + total > COINS_MAX) return false;
+  s.bag = s.bag.filter((_, i) => !catches.has(i));
+  for (const { counts, id, count } of changes) counts[id] -= count;
+  s.coins += total;
+  return true;
 }

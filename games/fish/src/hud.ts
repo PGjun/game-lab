@@ -1,7 +1,7 @@
-import { Backpack, BookOpen, Bug, CircleDot, Dices, FishingRod, Hammer, Hand, HandHeart, Moon, PackageOpen, PawPrint, Sailboat, Ship, Shirt, Store, Sun, Sunrise, Sunset, Undo2, UserPlus, Zap, type IconNode } from "lucide";
+import { Backpack, BookOpen, Bug, CircleDot, Dices, FishingRod, Hammer, Hand, HandHeart, LogOut, Moon, PackageOpen, PawPrint, Sailboat, Ship, Shirt, Store, Sun, Sunrise, Sunset, Undo2, UserPlus, Zap, type IconNode } from "lucide";
 import { bump, iconEl } from "@party/ui";
 import { dayPart } from "./ambient";
-import type { Save } from "./economy";
+import { bagFull, bagUsed, type Save } from "./economy";
 import { t } from "./texts";
 import { DAY_LEN } from "./types";
 import type { FishView } from "./view";
@@ -9,13 +9,20 @@ import type { FishView } from "./view";
 const DAY_ICONS: IconNode[] = [Sunrise, Sun, Sunset, Moon];
 
 /** 행동 버튼 모양: 던지기 · 걷기 · 챔질 · 멈추기 · 가게 · 게임장 · 옷가게 · 배 가게 · 배 타기 · 펫샵 · 펫 쓰다듬기 · 가방 꽉 · 곤충 잡기 · 줍기 · 파티 요청 · 장식 놓기(못 놓는 칸이면 못 누름) · 치우기 · 물가 아님 · 잠깐 */
-export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "hall" | "costume" | "boatshop" | "board" | "petshop" | "collector" | "pat" | "full" | "net" | "pick" | "party" | "place" | "placeNo" | "lift" | "none" | "busy";
+export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "supply" | "plant" | "water" | "watering" | "harvest" | "tent" | "tentExit" | "hall" | "costume" | "boatshop" | "board" | "petshop" | "collector" | "pat" | "full" | "net" | "pick" | "party" | "place" | "placeNo" | "lift" | "none" | "busy";
 const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: boolean }> = {
   cast: { icon: FishingRod, label: "act_cast" },
   reel: { icon: Undo2, label: "act_reel" },
   hook: { icon: Zap, label: "act_hook", cls: "hot" },
   stop: { icon: CircleDot, label: "act_stop", cls: "stop" },
   shop: { icon: Store, label: "act_shop", cls: "shop" },
+  supply: { icon: Store, label: "supply", cls: "shop" },
+  plant: { icon: Hand, label: "plant", cls: "pick" },
+  water: { icon: Hand, label: "water", cls: "pick" },
+  watering: { icon: Hand, label: "water", off: true },
+  harvest: { icon: Hand, label: "harvest", cls: "pick" },
+  tent: { icon: Hand, label: "tentEnter", cls: "pick" },
+  tentExit: { icon: LogOut, label: "tentExit", cls: "pick" },
   hall: { icon: Dices, label: "act_hall", cls: "hall" },
   costume: { icon: Shirt, label: "act_costume", cls: "costume" },
   boatshop: { icon: Sailboat, label: "act_boatshop", cls: "boat" },
@@ -83,10 +90,10 @@ export function createHud(v: FishView) {
         v.bait.hidden = bait <= 0;
         v.baitNum.textContent = String(bait);
       }
-      const b = `${save.bag.length}/${save.bagMax}`;
+      const b = `${bagUsed(save)}/${save.bagMax}`;
       if (b !== bag) {
         v.bagCount.textContent = bag = b;
-        v.bagCount.classList.toggle("full", save.bag.length >= save.bagMax);
+        v.bagCount.classList.toggle("full", bagFull(save));
       }
     },
   };
