@@ -15,6 +15,18 @@ export function defaultServerUrl(): string {
   return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
 }
 
+/** 방마다 접속 인원 (-1: 없는 방). 못 물으면 빈 것 */
+export async function roomCounts(codes: string[], url = defaultServerUrl()): Promise<Record<string, number>> {
+  if (!codes.length) return {};
+  try {
+    const http = url.replace(/^ws/, "http").replace(/\/ws$/, "/rooms");
+    const res = await fetch(`${http}?codes=${codes.join(",")}`);
+    return res.ok ? await res.json() : {};
+  } catch {
+    return {};
+  }
+}
+
 /** 방 하나에 들어가 있는 연결. 자리(seat)로 서로를 구분한다. */
 export class Room {
   /** from: 보낸 사람 자리 */

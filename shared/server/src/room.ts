@@ -20,7 +20,8 @@ const FLUSH_MS = 3000;
  * 방 번호 하나 = Room 하나. 들어온 소켓끼리 메시지를 중계하고, 마을 심판(@party/fish/village)을 둔다.
  * 반복 계산(타이머)이 없다: 메시지가 없으면 Cloudflare 가 재워서 돈이 거의 안 든다.
  * 방장은 가장 먼저 들어온 사람: 나가면 그다음 사람이 물려받고 방은 그대로 남는다.
- * 마을 씨앗은 방 만든 사람 저장(Player)에, 잡혀서 없는 것은 이 방 저장소에 둔다.
+ * 마을 주인은 방 만든 사람으로 고정: 마을 씨앗은 그 사람 저장(Player)에, 잡혀서 없는 것은 이 방 저장소에 둔다.
+ * 방은 지워지지 않는다: 다 나가도 번호로 다시 들어오면 같은 마을 (잠든 방은 저장 용량만 든다).
  */
 export class Room extends DurableObject<Env> {
   /** 나간 소켓 (닫힘·오류가 둘 다 와도 한 번만) */
@@ -57,25 +58,28 @@ export class Room extends DurableObject<Env> {
     const code = url.searchParams.get("code") ?? "";
     const pid = url.searchParams.get("pid") ?? "";
     const key = url.searchParams.get("key") ?? "";
-    if (!ID_RE.test(pid) || !KEY_RE.test(key)) return new Response(null, { status: 400 });
     const members = this.members();
+    const owned = (await this.ctx.storage.get<string>("owner")) !== undefined;
+    // 접속 인원만 묻기 (없는 방이면 -1)
+    if (mode === "count") return Response.json({ n: owned ? members.length : -1 });
+    if (!ID_RE.test(pid) || !KEY_RE.test(key)) return new Response(null, { status: 400 });
 
-    if (mode === "create" && members.length > 0) return new Response(null, { status: 409 });
+    // 이미 주인이 있는 번호는 새 방으로 쓰지 않는다 (남의 마을을 덮지 않게)
+    if (mode === "create" && (members.length > 0 || owned)) return new Response(null, { status: 409 });
 
     const [client, server] = Object.values(new WebSocketPair());
-    if (mode === "join" && (members.length === 0 || members.length >= ROOM_SIZE)) {
+    if (mode === "join" && (!owned || members.length >= ROOM_SIZE)) {
       // 방에 넣지 않고(acceptWebSocket X) 이유만 알리고 닫는다
       server.accept();
-      send(server, { t: "error", reason: members.length === 0 ? "no-room" : "full" });
+      send(server, { t: "error", reason: owned ? "full" : "no-room" });
       server.close(1000, "rejected");
       return new Response(null, { status: 101, webSocket: client });
     }
 
     if (mode === "create") {
-      // 새 방: 만든 사람 마을로, 예전 방 기록은 지움
+      // 새 방: 만든 사람 마을로
       this.village = null;
       this.loading = null;
-      await this.ctx.storage.delete("caught");
       await this.ctx.storage.put("owner", pid);
     }
     const taken = members.map((m) => tagOf(m).seat);
@@ -86,7 +90,8 @@ export class Room extends DurableObject<Env> {
     if (mode === "create") {
       send(server, { t: "created", code, seat });
     } else {
-      send(server, { t: "joined", code, seat, peers: taken, host: this.host(members) });
+      // 빈 방에 다시 들어왔으면 내가 방장
+      send(server, { t: "joined", code, seat, peers: taken, host: members.length ? this.host(members) : seat });
       for (const m of members) send(m, { t: "peer-join", seat });
     }
     return new Response(null, { status: 101, webSocket: client });

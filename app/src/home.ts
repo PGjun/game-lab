@@ -1,4 +1,6 @@
 import { createRoom, joinRoom, RoomError, type Room, type RoomErrorReason } from "@party/net";
+import { forgetRoom, rememberRoom } from "./recent";
+import { drawRecent, setRecentJoin } from "./recentui";
 import { t, type TextKey } from "./texts";
 import { show, ui } from "./ui";
 
@@ -20,13 +22,20 @@ export const refreshMsg = () => setMsg(msgKey);
 /** 방 만들기·입장. 방에 들어가면 onRoom(room) (바로 마을로) */
 export function setupHome(onRoom: (room: Room) => void): void {
   let busy = false;
+  const enter = (room: Room) => {
+    rememberRoom(room.code);
+    drawRecent();
+    onRoom(room);
+  };
 
   const fail = (err: unknown) => {
     setMsg(ERROR_KEY[err instanceof RoomError ? err.reason : "connect"]);
     show("home");
   };
 
-  const run = async (job: () => Promise<void>) => {
+  let code = "";
+  const run = async (job: () => Promise<void>, joining = "") => {
+    code = joining;
     if (busy) return;
     busy = true;
     ui.create.disabled = true;
@@ -34,6 +43,11 @@ export function setupHome(onRoom: (room: Room) => void): void {
     try {
       await job();
     } catch (err) {
+      // 없어진 방은 최근 목록에서 뺀다
+      if (err instanceof RoomError && err.reason === "no-room" && code) {
+        forgetRoom(code);
+        drawRecent();
+      }
       fail(err);
     } finally {
       busy = false;
@@ -41,7 +55,9 @@ export function setupHome(onRoom: (room: Room) => void): void {
     }
   };
 
-  ui.create.onclick = () => run(async () => onRoom(await createRoom()));
+  ui.create.onclick = () => run(async () => enter(await createRoom()));
+  const joinCode = (c: string) => run(async () => enter(await joinRoom(c)), c);
+  setRecentJoin(joinCode);
 
   ui.code.oninput = () => {
     ui.code.value = ui.code.value.replace(/\D/g, "").slice(0, 4);
@@ -50,6 +66,6 @@ export function setupHome(onRoom: (room: Room) => void): void {
   ui.joinForm.onsubmit = (e) => {
     e.preventDefault();
     if (ui.code.value.length !== 4) return;
-    run(async () => onRoom(await joinRoom(ui.code.value)));
+    joinCode(ui.code.value);
   };
 }

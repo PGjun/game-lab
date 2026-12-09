@@ -5,6 +5,7 @@ import { applyTexts, iconEl, mountIcons, mountSettings, onLangChange } from "@pa
 import "./style.css";
 import { refreshHall } from "./hall";
 import { refreshMsg, setMsg, setupHome } from "./home";
+import { drawRecent, refreshRecent } from "./recentui";
 import { t } from "./texts";
 import { currentGame, enterTown } from "./town";
 import { show, ui } from "./ui";
@@ -26,6 +27,7 @@ function applyLang() {
   applyTexts(document.body, tx);
   document.title = tx.title;
   refreshMsg();
+  drawRecent();
   refreshHall();
   if (!ui.help.hidden) renderHelp();
 }
@@ -36,8 +38,11 @@ setupHome((room) =>
   enterTown(room, (msgKey) => {
     setMsg(msgKey);
     show("home");
+    void refreshRecent();
   }, import.meta.env.DEV ? settings.panel : undefined),
 );
+
+void refreshRecent();
 
 ui.helpBtn.onclick = () => {
   renderHelp();

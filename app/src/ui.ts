@@ -9,6 +9,8 @@ export const ui = {
   joinForm: $<HTMLFormElement>("join-form"),
   code: $<HTMLInputElement>("code"),
   msg: $("msg"),
+  recent: $("recent"),
+  recentList: $("recent-list"),
   play: $("play"),
   hall: $("hall"),
   hallClose: $<HTMLButtonElement>("hall-close"),

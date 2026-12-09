@@ -2,7 +2,8 @@
  * Cloudflare Worker: /ws 로 들어온 연결을 방(Durable Object)에 이어 준다.
  * 나머지 주소는 dist/ 의 게임 파일이 그대로 나간다 (wrangler.jsonc 의 assets).
  *   /ws?pid=…&key=…           → 새 방 만들기
- *   /ws?join=1234&pid=…&key=… → 1234번 방 들어가기
+ *   /ws?join=1234&pid=…&key=… → 1234번 방 들어가기 (아무도 없어도 만든 적 있는 방이면)
+ *   /rooms?codes=1234,5678    → 방마다 접속 인원 (없는 방은 -1). 첫 화면 최근 방 목록이 열릴 때 한 번
  * pid·key: 기기가 만든 내 id 와 비밀 열쇠 (저장을 찾고 지킨다)
  */
 import type { ServerMsg } from "@party/net/protocol";
@@ -19,6 +20,7 @@ export interface Env {
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname === "/rooms") return counts(env, url.searchParams.get("codes") ?? "");
     if (url.pathname !== "/ws") return new Response("Not found", { status: 404 });
     if (req.headers.get("Upgrade") !== "websocket") return new Response("WebSocket only", { status: 426 });
 
@@ -44,6 +46,22 @@ export default {
 function roomFetch(env: Env, req: Request, mode: "create" | "join", code: string, who: string) {
   const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
   return stub.fetch(new Request(`https://room/?mode=${mode}&code=${code}&${who}`, req));
+}
+
+/** 한 번에 물을 수 있는 방 수 */
+const COUNT_MAX = 10;
+
+/** 방마다 접속 인원 { "1234": 2, "5678": -1 } (-1: 없는 방). 개발 중엔 게임 주소가 달라 누구나 읽게 둔다 (숫자뿐) */
+async function counts(env: Env, raw: string): Promise<Response> {
+  const codes = [...new Set(raw.split(",").filter((c) => /^\d{4}$/.test(c)))].slice(0, COUNT_MAX);
+  const list = await Promise.all(
+    codes.map(async (code) => {
+      const res = await env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(`https://room/?mode=count&code=${code}`);
+      const { n } = (await res.json()) as { n: number };
+      return [code, n] as const;
+    }),
+  );
+  return Response.json(Object.fromEntries(list), { headers: { "Access-Control-Allow-Origin": "*" } });
 }
 
 /** 소켓을 열자마자 이유를 보내고 닫는다 */
