@@ -3,6 +3,8 @@ import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { isNightOnly } from "./fishes";
 import { buy, COINS_MAX, importSave, itemPrice, parseGoods, payStyle, sell, type Save } from "./economy";
 import { createQuietCasts } from "./quietbite";
+import type { Deco } from "./decos";
+import { createDecoBoard } from "./villagedeco";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, W, WALK_SPEED, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
 import { BOATSHOP, nearCollector, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, rollQuests, type QuestMessage } from "./quests";
@@ -65,10 +67,12 @@ const petOf = (s: Save): Pet | null => {
 };
 
 /**
- * caught: 잡혀서 없는 이름표 → 잊을 때 (방이 저장해 두었다가 넘긴다)
+ * caught: 잡혀서 없는 이름표 → 잊을 때, decos: 놓인 장식품 (둘 다 방이 저장해 두었다가 넘긴다)
  */
-export function createVillage(data: VillageData, caught: Map<string, number>) {
+export function createVillage(data: VillageData, caught: Map<string, number>, decos: Deco[] = []) {
   const mates = new Map<number, Mate>();
+  const board = createDecoBoard(decos);
+  const decoList = (): Out => ({ to: "all", m: { k: "decos", decos: board.list() } });
   const quiet = createQuietCasts(data.seed);
   const dirty = new Set<number>();
   let caughtChanged = false;
@@ -393,7 +397,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>) {
       const boat = ride ? restoreBoat(seat, ride) : null;
       const players = [...mates].filter(([s]) => s !== seat).map(([s, o]) => ({ s, p: o.p }));
       return [
-        { to: seat, m: { k: "hello", seed: data.seed, born: data.born, now, save, fresh, p: { x: p.x, y: p.y }, color: p.color, players, caught: [...caught.keys()], boats: [...boats.values()] } },
+        { to: seat, m: { k: "hello", seed: data.seed, born: data.born, now, save, fresh, p: { x: p.x, y: p.y }, color: p.color, players, caught: [...caught.keys()], boats: [...boats.values()], decos: board.list() } },
         { to: "others", m: { k: "me", s: seat, p } },
         ...(boat ? [{ to: "others" as const, m: { k: "boats" as const, boats: [...boats.values()] } }] : []),
       ];
@@ -407,6 +411,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>) {
       if (w) boats.delete(w.id);
       mates.delete(seat);
       quiet.watch(seat, null, 0);
+      board.leave(seat);
       const out: Out[] = [{ to: "others", m: { k: "out", s: seat } }];
       if (b || w) out.push({ to: "others", m: { k: "boats", boats: [...boats.values()] } });
       return out;
@@ -519,6 +524,14 @@ export function createVillage(data: VillageData, caught: Map<string, number>) {
         case "helm":
         case "sail":
           return boatMsg(seat, m, msg, now);
+        case "place":
+        case "lift": {
+          // 땅 위에서만 (배 위 X)
+          if (boatOf(seat)) return no(seat, "far", "deco");
+          const why = msg.k === "place" ? board.place(seat, m.save, m.p, msg.kind, msg.cx, msg.cy, now) : board.lift(seat, m.save, m.p, msg.id, now);
+          if (why) return no(seat, why, "deco");
+          return [changed(seat, m), decoList()];
+        }
         case "import": {
           if (!m.fresh) return no(seat, "bad");
           m.save = importSave(msg.save);
@@ -545,6 +558,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>) {
       dirty.clear();
       return out;
     },
+    /** 놓인 장식품이 바뀌었으면 저장할 목록 (가져가면 비움) */
+    takeDecos: () => board.take(),
     /** 잡힌 목록이 바뀌었나 (가져가면 비움) */
     takeCaught(): [string, number][] | null {
       if (!caughtChanged) return null;

@@ -1,4 +1,5 @@
 import { BOAT_KINDS } from "./boats";
+import { DECO_HOLD, DECO_KINDS } from "./decos";
 import { cleanName, PET_KINDS, type Pet } from "./pets";
 import { BUGS, bugPrice } from "./bugs";
 import { FINDS, findPrice } from "./finds";
@@ -11,7 +12,7 @@ import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, HAIR_COUNT, SHAPE_COUNT, type Catc
  * 화면(DOM) 없이 돈다.
  */
 
-/** 내 것: 돈, 가방, 낚싯대 단계, 미끼, 가진 머리 장식·쓴 것, 머리 모양, 눈·볼·얼굴형, 가진 옷·입은 옷 (-1 기본 옷), 고른 색 (-1 자리 색), 산 배 (종류 번호), 가진 펫 · 데리고 다니는 펫 (종류 번호, -1 없음) */
+/** 내 것: 돈, 가방, 낚싯대 단계, 미끼, 가진 머리 장식·쓴 것, 머리 모양, 눈·볼·얼굴형, 가진 옷·입은 옷 (-1 기본 옷), 고른 색 (-1 자리 색), 산 배 (종류 번호), 가진 펫 · 데리고 다니는 펫 (종류 번호, -1 없음), 가진 장식품 수 (종류마다) */
 export type Save = {
   coins: number;
   bag: Catch[];
@@ -30,11 +31,12 @@ export type Save = {
   boats: number[];
   pets: Pet[];
   pet: number;
+  decos: number[];
   quests: QuestState;
 };
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, rod: 0, bait: 3, hats: [], hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], pets: [], pet: -1, quests: freshQuests() });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, rod: 0, bait: 3, hats: [], hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], pets: [], pet: -1, decos: [], quests: freshQuests() });
 
 export const itemPrice = (c: Catch) => (c.find ? findPrice(c.sp, c.size) : c.bug ? bugPrice(c.sp, c.size) : priceOf(c.sp, c.size));
 
@@ -54,7 +56,7 @@ const BAG_MAX = BAG_START + BAG_STEP * BAG_PRICE.length;
 const BAIT_MAX = 99;
 export const COINS_MAX = 9_999_999;
 
-export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "bait" } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number } | { kind: "boat"; boat: number } | { kind: "pet"; pet: number };
+export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "bait" } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number } | { kind: "boat"; boat: number } | { kind: "pet"; pet: number } | { kind: "deco"; deco: number };
 
 /** 값 (null = 더 살 수 없음, 머리 장식·옷·배·펫은 이미 있으면 0) */
 export function goodsPrice(s: Save, g: Goods): number | null {
@@ -63,6 +65,7 @@ export function goodsPrice(s: Save, g: Goods): number | null {
   if (g.kind === "bait") return s.bait + BAIT_PACK > BAIT_MAX ? null : BAIT_PRICE;
   if (g.kind === "outfit") return s.outfits.includes(g.outfit) ? 0 : (OUTFIT_PRICE[g.outfit] ?? null);
   if (g.kind === "boat") return s.boats.includes(g.boat) ? 0 : (BOAT_KINDS[g.boat]?.price ?? null);
+  if (g.kind === "deco") return (s.decos[g.deco] ?? 0) >= DECO_HOLD ? null : (DECO_KINDS[g.deco]?.price ?? null);
   if (g.kind === "pet") return s.pets.some((p) => p.kind === g.pet) ? 0 : (PET_KINDS[g.pet]?.price ?? null);
   return s.hats.includes(g.hat) ? 0 : (HAT_PRICE[g.hat] ?? null);
 }
@@ -76,6 +79,7 @@ export function buy(s: Save, g: Goods, now = 0): boolean {
   else if (g.kind === "bag") s.bagMax += BAG_STEP;
   else if (g.kind === "bait") s.bait += BAIT_PACK;
   else if (g.kind === "boat") s.boats.push(g.boat);
+  else if (g.kind === "deco") s.decos[g.deco] = (s.decos[g.deco] ?? 0) + 1;
   else if (g.kind === "pet") {
     s.pets.push({ kind: g.pet, name: "", fed: now });
     s.pet = g.pet;
@@ -122,6 +126,7 @@ export function parseGoods(v: unknown): Goods | null {
   if (g.kind === "hat" && int(g.hat, 0, HAT_PRICE.length - 1) !== null) return { kind: "hat", hat: g.hat };
   if (g.kind === "outfit" && int(g.outfit, 0, OUTFIT_PRICE.length - 1) !== null) return { kind: "outfit", outfit: g.outfit };
   if (g.kind === "boat" && int(g.boat, 0, BOAT_KINDS.length - 1) !== null) return { kind: "boat", boat: g.boat };
+  if (g.kind === "deco" && int(g.deco, 0, DECO_KINDS.length - 1) !== null) return { kind: "deco", deco: g.deco };
   if (g.kind === "pet" && int(g.pet, 0, PET_KINDS.length - 1) !== null) return { kind: "pet", pet: g.pet };
   return null;
 }
@@ -166,6 +171,7 @@ export function importSave(v: unknown): Save {
       s.pets.push({ kind, name: cleanName(v.name) ?? "", fed: typeof v.fed === "number" && Number.isFinite(v.fed) ? v.fed : 0 });
     }
   }
+  if (Array.isArray(r.decos)) s.decos = DECO_KINDS.map((_, i) => int((r.decos as unknown[])[i], 0, DECO_HOLD) ?? 0);
   const pet = int(r.pet, -1, PET_KINDS.length - 1);
   s.pet = pet !== null && s.pets.some((p) => p.kind === pet) ? pet : -1;
   if (Array.isArray(r.bag)) s.bag = r.bag.slice(0, s.bagMax).map(parseCatch).filter((c): c is Catch => !!c);

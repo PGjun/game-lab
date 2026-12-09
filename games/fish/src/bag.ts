@@ -2,6 +2,8 @@ import { ArrowDownToLine, Coins, Megaphone, Waves } from "lucide";
 import { iconEl } from "@party/ui";
 import { itemCanvas, priceTag, rarityTag } from "./cards";
 import { itemColor, itemName } from "./catalog";
+import { decoCanvas } from "./decoart";
+import { DECO_KINDS } from "./decos";
 import { itemPrice, type Save } from "./economy";
 import type { Panels } from "./panels";
 import { t } from "./texts";
@@ -32,8 +34,8 @@ export function slotEl(c: Catch | undefined, price?: number): HTMLButtonElement 
   return b;
 }
 
-/** 가방 창: 칸을 누르면 아래에 자세히 (자랑 · 놓아주기, 물고기는 버리기: 펫이 먹는다). 서버가 하고, 바뀐 저장이 오면 refresh */
-export function createBag(v: FishView, save: Save, panels: Panels, on: { brag(c: Catch): void; release(i: number): void }) {
+/** 가방 창: 칸을 누르면 아래에 자세히 (자랑 · 놓아주기, 물고기는 버리기: 펫이 먹는다). 아래 꾸미기: 가진 장식품을 고르면 놓기. 서버가 하고, 바뀐 저장이 오면 refresh */
+export function createBag(v: FishView, save: Save, panels: Panels, on: { brag(c: Catch): void; release(i: number): void; place(kind: number): void }) {
   let pick = -1;
 
   const detail = () => {
@@ -94,6 +96,22 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: { brag(c:
       cells.push(s);
     }
     v.bagGrid.replaceChildren(...cells);
+    const chips = DECO_KINDS.flatMap((_, kind) => {
+      const n = save.decos[kind] ?? 0;
+      if (n <= 0) return [];
+      const b = document.createElement("button");
+      b.className = "deco-chip";
+      const count = document.createElement("small");
+      count.textContent = `×${n}`;
+      b.append(decoCanvas(kind, 48, 40), count);
+      b.onclick = () => {
+        on.place(kind);
+        panels.close();
+      };
+      return [b];
+    });
+    v.decoOwn.hidden = !chips.length;
+    v.decoChips.replaceChildren(...chips);
     detail();
   };
 

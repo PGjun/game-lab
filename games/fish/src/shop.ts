@@ -76,6 +76,14 @@ export const PETS: Name[] = [
   { ko: "삼색 고양이", ja: "三毛猫" },
 ];
 
+/** 장식품 이름 (decos.ts 의 DECO_KINDS 순서) */
+export const DECOS: Name[] = [
+  { ko: "꽃 화분", ja: "花のはち" },
+  { ko: "나무 울타리", ja: "木のさく" },
+  { ko: "벤치", ja: "ベンチ" },
+  { ko: "등불", ja: "ちょうちん" },
+];
+
 /** 옷 이름 (기본 옷은 따로). 값은 economy.ts 의 OUTFIT_PRICE, 그림은 kid.ts */
 export const OUTFITS: Name[] = [
   { ko: "줄무늬 티", ja: "しましまTシャツ" },

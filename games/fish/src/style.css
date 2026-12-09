@@ -267,6 +267,24 @@
 .g-fish .slot.on { box-shadow: 0 0 0 3px var(--gold) inset; background: #ffefc4; }
 .g-fish .slot .dot-r { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .g-fish .slot small { color: var(--muted); font-size: 12px; }
+/* 가방 아래 꾸미기: 가진 장식품 (누르면 놓기) */
+.g-fish .deco-own { margin-top: 14px; }
+.g-fish .deco-own-title { margin: 0 0 8px; color: var(--muted); font-size: 15px; font-weight: normal; }
+.g-fish .deco-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.g-fish .deco-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px 4px;
+  border: 3px solid var(--line);
+  border-radius: 14px;
+  background: var(--cream-dark);
+  color: var(--wood-dark);
+  font: inherit;
+  cursor: pointer;
+}
+.g-fish .deco-chip:hover { border-color: var(--mint); }
 .g-fish .slots-empty { grid-column: 1 / -1; padding: 24px; color: var(--muted); text-align: center; }
 
 .g-fish .bag-detail {

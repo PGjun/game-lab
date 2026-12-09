@@ -374,8 +374,8 @@ const blockedByThings = (p: Vec) =>
   !!roundObstacleAt(p) ||
   BLOCKS.some((r) => p.x > r.x - R * 0.6 && p.x < r.x + r.w + R * 0.6 && p.y > r.y - R && p.y < r.y + r.h + R * 0.4);
 
-/** 걸어갈 수 있나 (물 밖, 마을 안, 나무·건물·모닥불·등불 밖. 의자는 지나간다. 다리·선착장은 된다) */
-export function walkable(p: Vec): boolean {
+/** 걸어갈 수 있나 (물 밖, 마을 안, 나무·건물·모닥불·등불 밖. 의자는 지나간다. 다리·선착장은 된다). extra: 더 막는 것 (놓인 장식품) */
+export function walkable(p: Vec, extra?: (p: Vec) => boolean): boolean {
   if (p.x < R || p.x > W - R || p.y < R) return false;
   const pierIn = (q: Vec) => onPier({ x: q.x - R * 0.5, y: q.y }) && onPier({ x: q.x + R * 0.5, y: q.y });
   if (p.y > SEA_Y - FOOT_REACH) return pierIn(p) && p.y <= PIER.end.y + PIER.end.h - FOOT_REACH;
@@ -384,11 +384,11 @@ export function walkable(p: Vec): boolean {
     const onDeck = BRIDGES.some((b) => Math.abs(p.x - b.x) < RIVER_HW + 30 && Math.abs(p.y - b.y) <= BRIDGE_HH - R * 0.5);
     if (!onDeck) return false;
   }
-  return !blockedByThings(p);
+  return !blockedByThings(p) && !extra?.(p);
 }
 
 /** 둥근 장애물과 연못 둑은 접선으로, 나머지 지형은 갈 수 있는 축으로 미끄러진다. */
-export function walk(p: Vec, dir: Vec, speed: number, dt: number): void {
+export function walk(p: Vec, dir: Vec, speed: number, dt: number, extra?: (p: Vec) => boolean): void {
   const dx = dir.x * speed * dt;
   const dy = dir.y * speed * dt;
   if (dx === 0 && dy === 0) return;
@@ -398,7 +398,7 @@ export function walk(p: Vec, dir: Vec, speed: number, dt: number): void {
   const sy = dy / steps;
   for (let i = 0; i < steps; i++) {
     const next = { x: p.x + sx, y: p.y + sy };
-    if (walkable(next)) {
+    if (walkable(next, extra)) {
       p.x = next.x;
       p.y = next.y;
       continue;
@@ -421,7 +421,7 @@ export function walk(p: Vec, dir: Vec, speed: number, dt: number): void {
         const gap = (ox * nx + oy * ny) * (1 - 1 / radial);
         const correction = Math.max(0, -(sx * nx + sy * ny) - gap);
         const slide = { x: next.x + correction * nx, y: next.y + correction * ny };
-        if (walkable(slide)) {
+        if (walkable(slide, extra)) {
           p.x = slide.x;
           p.y = slide.y;
           continue;
@@ -429,8 +429,8 @@ export function walk(p: Vec, dir: Vec, speed: number, dt: number): void {
       }
     }
 
-    if (sx && walkable({ x: next.x, y: p.y })) p.x = next.x;
-    if (sy && walkable({ x: p.x, y: next.y })) p.y = next.y;
+    if (sx && walkable({ x: next.x, y: p.y }, extra)) p.x = next.x;
+    if (sy && walkable({ x: p.x, y: next.y }, extra)) p.y = next.y;
   }
 }
 

@@ -14,6 +14,7 @@ import { bragNotice, catchNotice } from "./cards";
 import { itemColor } from "./catalog";
 import { createCostume } from "./costumeui";
 import { createCrowd, PICK_TIME } from "./crowd";
+import { createDecoCtl, type DecoGhost } from "./decoctl";
 import { record } from "./dex";
 import { createDex } from "./dexui";
 import { freshSave, ROD_RANGE, type Save } from "./economy";
@@ -46,8 +47,8 @@ const CATCH_TIME = 2.8;
 const PARTY_R = 70;
 
 const PHRASES = [
-  "sayHi", "sayLove", "sayBye", "sayCome", "sayWhat", "saySilly",
-  "sayGo", "sayLetsGo", "sayWellDone", "sayGoodNight", "sayLook", "saySleepy", "sayHungry",
+  "sayHi", "sayBye", "sayWhat", "sayWait", "sayHurry", "sayCome", "sayEat", "sayLook", "saySilly", "sayGo",
+  "sayLetsGo", "sayWellDone", "sayHungry", "sayLove", "saySleepy", "sayGoodNight", "sayHappy", "sayCute", "sayOkay", "saySorry",
 ] as const;
 const SPEECH_GAP_MS = 1000;
 
@@ -80,6 +81,10 @@ export function startFish(gc: GameContext): () => void {
   let lastDir: Vec = { x: 0, y: 1 };
   let aim: Vec | null = null;
   let kind: ActKind = "none";
+  /** 꾸미기: 놓인 장식품 · 놓기 모드 · 놓을 칸 미리 보기 · 치울 것 (없으면 -1) */
+  const decos = createDecoCtl();
+  let ghost: DecoGhost | null = null;
+  let liftId = -1;
   /** 파티 요청할 곁의 사람 (없으면 -1) */
   let mate = -1;
   let bubbles: Bubble[] = [];
@@ -144,7 +149,16 @@ export function startFish(gc: GameContext): () => void {
     gc.send({ k: "brag", c } satisfies NetMsg);
     myHeld = holdItem(c, BRAG_TIME);
   };
-  const bag = createBag(v, save, panels, { brag, release: (i) => toWorld({ k: "release", i }) });
+  const bag = createBag(v, save, panels, {
+    brag,
+    release: (i) => toWorld({ k: "release", i }),
+    // 놓기 모드: 낚시는 걷고, 발 앞 칸에 미리 보기
+    place: (k) => {
+      fisher.reset();
+      decos.start(k);
+    },
+  });
+  v.placeCancel.onclick = () => decos.stop();
   const shop = createShop(v, save, panels, {
     sell: (picks) => toWorld({ k: "sell", picks }),
     buy: (g) => toWorld({ k: "buy", g }),
@@ -300,6 +314,9 @@ export function startFish(gc: GameContext): () => void {
       const b = boats.boardable(myPos);
       return b && askBoat({ k: "board", id: b.id });
     }
+    if (kind === "place" && ghost) return toWorld({ k: "place", kind: ghost.kind, cx: ghost.cx, cy: ghost.cy });
+    if (kind === "lift") return toWorld({ k: "lift", id: liftId });
+    if (kind === "placeNo") return;
     if (kind === "pat") return pat();
     if (kind === "pick") return pick();
     if (kind === "net") return swing();
@@ -379,6 +396,7 @@ export function startFish(gc: GameContext): () => void {
       landing.clear();
       boats.clear();
       boats.set(m.boats);
+      decos.set(m.decos);
       boatAsk = false;
       myReelFrom = null;
       players.fill(null);
@@ -411,6 +429,7 @@ export function startFish(gc: GameContext): () => void {
       // 내렸으면 서버가 정한 땅 (곧 pos 로 온다) 쪽으로 먼저
       if (was && !boats.mine() && spot) Object.assign(myPos, spot);
     } else if (m.k === "sail") boats.sail(m.id, m.x, m.y, m.f);
+    else if (m.k === "decos") decos.set(m.decos);
     else if (m.k === "me") {
       players[m.s] = m.p;
       tellColors();
@@ -457,6 +476,10 @@ export function startFish(gc: GameContext): () => void {
       caughtBy(m.who, { sp: m.sp, size: m.size, find: true });
     } else if (m.k === "no") {
       if (m.key === "quest") return collector.rejected(m.why === "far");
+      if (m.key === "deco") {
+        if (m.why !== "fast") fx.float(myPos.x, myPos.y - 40, m.why === "full" ? t().act_full : t().placeNo, "#ffd1e3");
+        return;
+      }
       // 배: 빌리기·타기·내리기가 안 됨
       if (boatAsk && !m.key) {
         boatAsk = false;
@@ -537,7 +560,7 @@ export function startFish(gc: GameContext): () => void {
     if (boat && boat.helm !== me && fisher.canWalk(moving)) boats.walk(dir, WALK_SPEED, dt);
     const deck = boats.stand(myPos);
     if (deck) Object.assign(myPos, deck);
-    else if (fisher.canWalk(moving) && !crowd.picking(me)) walk(myPos, dir, WALK_SPEED, dt);
+    else if (fisher.canWalk(moving) && !crowd.picking(me)) walk(myPos, dir, WALK_SPEED, dt, decos.blocker(myPos));
     fisher.update(dt);
     showBoatBar();
 
@@ -566,6 +589,15 @@ export function startFish(gc: GameContext): () => void {
     // 쓰다듬기는 던질 수 없을 때만 (펫이 늘 곁에 있어서 물가에서는 낚시가 먼저)
     patSeat = free && ashore && !aim ? pets.near(myPos) : -1;
     kind = netWait > 0 || pickWait > 0 || !ready || boat?.moving ? "busy" : fisher.act(aim, spot, findHere, free && !!life.bugNear(f.bugs, myPos), patSeat >= 0, mate >= 0);
+    // 꾸미기: 놓기 모드면 놓기 (다 썼거나 배에 탔으면 끝), 아니면 던질 데가 없을 때 곁의 장식 치우기
+    const placing = decos.placing();
+    if (placing !== null && (boat || !((save.decos[placing] ?? 0) > 0))) decos.stop();
+    ghost = !boat && kind !== "busy" ? decos.ghost(myPos, lastDir) : null;
+    liftId = -1;
+    if (ghost) kind = ghost.ok ? "place" : "placeNo";
+    else if (kind === "none" && ashore) liftId = decos.near(myPos, lastDir)?.id ?? -1;
+    if (liftId >= 0) kind = "lift";
+    v.placeBar.hidden = decos.placing() === null;
     hud.setAct(kind);
 
     // 내 캐릭터: 바뀌었을 때만, 초당 SEND_HZ 번까지
@@ -623,6 +655,9 @@ export function startFish(gc: GameContext): () => void {
       pets: pets.all(),
       foods: pets.foods(),
       patPick: patSeat,
+      decos: decos.all(),
+      ghost,
+      lift: liftId,
     });
     hud.update(day, save);
     collector.tick();

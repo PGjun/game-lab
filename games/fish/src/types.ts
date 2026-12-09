@@ -1,4 +1,5 @@
 import type { Boat } from "./boats";
+import type { Deco } from "./decos";
 import type { Goods, Save } from "./economy";
 import type { Zone } from "./fishes";
 import type { Pet } from "./pets";
@@ -123,7 +124,10 @@ export type WorldIn =
   | { k: "off" }
   | { k: "helm" }
   /** 키 잡은 사람이 배를 몬다 (움직일 때만, 초당 SEND_HZ 번까지) */
-  | { k: "sail"; x: number; y: number; f: number };
+  | { k: "sail"; x: number; y: number; f: number }
+  /** 꾸미기: 가진 장식품을 칸에 놓기 · 놓인 것 치우기 (치운 사람 가방으로) */
+  | { k: "place"; kind: number; cx: number; cy: number }
+  | { k: "lift"; id: number };
 
 /** 받아 주지 않은 까닭: 이미 없음 · 너무 멂 · 가방 꽉 · 너무 잦음 · 돈 모자람 등 · 이미 빌린 배가 있음 */
 export type NoWhy = "gone" | "far" | "full" | "fast" | "bad" | "own";
@@ -131,7 +135,7 @@ export type NoWhy = "gone" | "far" | "full" | "fast" | "bad" | "own";
 /** 방 서버의 마을 → 내 화면 */
 export type WorldOut =
   /** 들어왔을 때: 마을 씨앗·태어난 때, 서버 시각, 내 저장, 내 자리, 내 색 (고른 색을 누가 쓰면 다른 색), 다른 사람들, 잡혀서 없는 것, 배들 */
-  | { k: "hello"; seed: number; born: number; now: number; save: Save; fresh: boolean; p: Vec; color: number; players: { s: number; p: Player }[]; caught: string[]; boats: Boat[] }
+  | { k: "hello"; seed: number; born: number; now: number; save: Save; fresh: boolean; p: Vec; color: number; players: { s: number; p: Player }[]; caught: string[]; boats: Boat[]; decos: Deco[] }
   | { k: "me"; s: number; p: Player }
   | { k: "out"; s: number }
   /** 내가 보낸 위치가 말이 안 됨 → 여기로 */
@@ -146,6 +150,8 @@ export type WorldOut =
   /** 배 목록 (생김·탐·내림·키가 바뀔 때, 내 배가 말이 안 되게 움직였을 때) · 다른 사람이 모는 배 자리 */
   | { k: "boats"; boats: Boat[] }
   | { k: "sail"; id: number; x: number; y: number; f: 1 | -1 }
+  /** 놓인 장식품 (바뀔 때 모두에게) */
+  | { k: "decos"; decos: Deco[] }
   /** 서버가 잠들었다 깨서 마을을 잊음 → 다시 들어와 달라 */
   | { k: "rejoin" }
   | { k: "no"; why: NoWhy; key?: string };

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>아워타운 텃밭·텐트 시안</title>
+  <link rel="stylesheet" href="/src/preview.css">
+</head>
+<body class="concept-page garden-preview">
+  <main>
+    <a href="/tests.html">← 테스트 목록</a>
+    <h1>텃밭·텐트 시안</h1>
+    <div class="garden-scenes">
+      <section class="concept" aria-labelledby="garden-title">
+        <h2 id="garden-title">네 칸 텃밭</h2>
+        <div class="garden-choices" role="group" aria-label="텃밭 디자인">
+          <button type="button" aria-pressed="false">밝은 모래흙</button>
+          <button type="button" aria-pressed="false">반듯한 이랑</button>
+          <button type="button" aria-pressed="false">갈아놓은 흙</button>
+          <button type="button" aria-pressed="true">고운 흙</button>
+          <button type="button" aria-pressed="false">흙덩이</button>
+          <button type="button" aria-pressed="false">촉촉한 흙</button>
+          <button type="button" aria-pressed="false">괭이 자국</button>
+          <button type="button" aria-pressed="false">낮은 고랑</button>
+          <button type="button" aria-pressed="false">자갈 섞인 흙</button>
+        </div>
+        <label class="garden-join"><input id="join-beds" type="checkbox"> 텃밭 두 개 이어 보기</label>
+        <div class="garden-stage">
+          <canvas id="garden" width="640" height="336" role="img" aria-label="마을 잔디 위에 플레이어와 네 칸 텃밭"></canvas>
+          <div class="garden-cells" role="group" aria-label="텃밭 네 칸"></div>
+        </div>
+        <div class="controls">
+          <label>씨앗 <select id="crop"></select></label>
+          <button id="grow" type="button">한 단계 자라기</button>
+          <button id="reset-garden" type="button">밭 비우기</button>
+        </div>
+        <p id="garden-status" role="status">빈 칸에 씨앗을 심고, 다 자란 칸은 눌러서 수확하세요.</p>
+      </section>
+      <section class="concept" aria-labelledby="tent-title">
+        <h2 id="tent-title">캠핑 텐트</h2>
+        <canvas id="tent" width="640" height="336" role="img" aria-label="마을 잔디 위의 베이지색 천 텐트와 플레이어"></canvas>
+      </section>
+    </div>
+    <section aria-labelledby="crops-title">
+      <h2 id="crops-title" class="concept-section-title">채소 다섯 종의 성장</h2>
+      <div class="crop-gallery"></div>
+    </section>
+  </main>
+  <script type="module" src="/src/garden-preview.ts"></script>
+</body>
+</html>

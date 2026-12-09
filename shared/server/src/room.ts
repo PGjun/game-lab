@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { freshSave, loadedSave } from "@party/fish/economy";
+import { loadDecos } from "@party/fish/decos";
 import type { WorldIn } from "@party/fish/types";
 import { createVillage, type Out, type Village, type VillageData } from "@party/fish/village";
 import { ROOM_SIZE, type ClientMsg, type ServerMsg } from "@party/net/protocol";
@@ -20,7 +21,7 @@ const FLUSH_MS = 3000;
  * 방 번호 하나 = Room 하나. 들어온 소켓끼리 메시지를 중계하고, 마을 심판(@party/fish/village)을 둔다.
  * 반복 계산(타이머)이 없다: 메시지가 없으면 Cloudflare 가 재워서 돈이 거의 안 든다.
  * 방장은 가장 먼저 들어온 사람: 나가면 그다음 사람이 물려받고 방은 그대로 남는다.
- * 마을 주인은 방 만든 사람으로 고정: 마을 씨앗은 그 사람 저장(Player)에, 잡혀서 없는 것은 이 방 저장소에 둔다.
+ * 마을 주인은 방 만든 사람으로 고정: 마을 씨앗은 그 사람 저장(Player)에, 잡혀서 없는 것·놓인 장식품은 이 방 저장소에 둔다.
  * 방은 지워지지 않는다: 다 나가도 번호로 다시 들어오면 같은 마을 (잠든 방은 저장 용량만 든다).
  */
 export class Room extends DurableObject<Env> {
@@ -158,7 +159,7 @@ export class Room extends DurableObject<Env> {
         ? await this.player(owner).village()
         : { seed: crypto.getRandomValues(new Uint32Array(1))[0], born: Date.now() };
       const caught = new Map(await this.ctx.storage.get<[string, number][]>("caught") ?? []);
-      const v = createVillage(data, caught);
+      const v = createVillage(data, caught, loadDecos(await this.ctx.storage.get("decos")));
       this.village = v;
       // 잊은 마을: 들어와 있던 사람들은 다시 들어와 달라 (처음이면 아무도 마을에 없어서 무시된다)
       for (const m of this.members()) send(m, { t: "world", data: { k: "rejoin" } });
@@ -266,6 +267,8 @@ export class Room extends DurableObject<Env> {
     for (const seat of v.takeDirty()) await this.storeSave(seat);
     const caught = v.takeCaught();
     if (caught) await this.ctx.storage.put("caught", caught);
+    const decos = v.takeDecos();
+    if (decos) await this.ctx.storage.put("decos", decos);
   }
 
   /** 한 사람 저장 쓰기. 다른 방에서 이 사람을 열었으면(새 탭) 여기선 내보낸다 */

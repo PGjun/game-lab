@@ -48,12 +48,15 @@ export function buildView(root: HTMLElement) {
       <button class="icon-btn quick-toggle" data-t-label="quickHide" aria-expanded="true" aria-controls="fish-quick-tools"><i data-icon="chevron-down"></i></button>
       <button class="act"><span class="act-icon"></span><span class="act-label"></span></button>
     </div>
+    <div class="boat-bar place-bar" hidden>
+      <button class="btn small ghost place-cancel"><i data-icon="x"></i><span data-t="cancel"></span></button>
+    </div>
     <div class="boat-bar" hidden>
       <button class="btn small boat-helm"><i data-icon="ship-wheel"></i><span class="boat-helm-label"></span></button>
       <button class="btn small mint boat-off"><i data-icon="log-out"></i><span data-t="getOff"></span></button>
     </div>
     ${sheet("bag-panel", `<span data-t="bag"></span> <small class="bag-title-count"></small>`, `
-      <div class="panel-content"><div class="slots bag-grid"></div></div>
+      <div class="panel-content"><div class="slots bag-grid"></div><section class="deco-own" hidden><h3 class="deco-own-title" data-t="decorate"></h3><div class="deco-chips"></div></section></div>
       <footer class="sheet-fixed bag-detail" hidden></footer>`)}
     ${sheet("shop-panel", `<span data-t="shop"></span>`, `
       <div class="sheet-fixed shop-top">
@@ -123,7 +126,7 @@ export function buildView(root: HTMLElement) {
     act: q<HTMLButtonElement>(".act"),
     actIcon: q(".act-icon"),
     actLabel: q(".act-label"),
-    boatBar: q(".boat-bar"),
+    boatBar: q(".boat-bar:not(.place-bar)"),
     boatHelm: q<HTMLButtonElement>(".boat-helm"),
     boatHelmLabel: q(".boat-helm-label"),
     boatOff: q<HTMLButtonElement>(".boat-off"),
@@ -131,6 +134,10 @@ export function buildView(root: HTMLElement) {
     bagTitleCount: q(".bag-title-count"),
     bagGrid: q(".bag-grid"),
     bagDetail: q(".bag-detail"),
+    decoOwn: q(".deco-own"),
+    decoChips: q(".deco-chips"),
+    placeBar: q(".place-bar"),
+    placeCancel: q<HTMLButtonElement>(".place-cancel"),
     shopPanel: q(".shop-panel"),
     shopTabs: q(".shop-tabs"),
     shopCoins: q(".shop-coins"),

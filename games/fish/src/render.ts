@@ -20,6 +20,9 @@ import { drawKid, headOf, kidColors } from "./kid";
 import type { Reeling } from "./landing";
 import { drawMeMark, drawShop, drawTree } from "./props";
 import { drawRing } from "./ring";
+import { drawDeco } from "./decoart";
+import type { DecoGhost } from "./decoctl";
+import { decoFoot, decoRect, LANTERN_DECO, type Deco } from "./decos";
 import { drawBobber, drawBubble, drawNet, drawRod, drawShadow, heldPose, type Held } from "./sprites";
 import { drawGround, drawWaterStructures } from "./terrain";
 import type { Food, ShownPet } from "./petctl";
@@ -104,6 +107,10 @@ export type Scene = {
   pets: ShownPet[];
   foods: Food[];
   patPick: number;
+  /** 놓인 장식품 · 놓을 칸 미리 보기 · 치울 것 (번호, 없으면 -1) */
+  decos: Deco[];
+  ghost: DecoGhost | null;
+  lift: number;
 };
 
 let petIcons: { heart: HTMLImageElement; bone: HTMLImageElement; fish: HTMLImageElement } | null = null;
@@ -223,6 +230,22 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     ctx.globalAlpha = 1;
   }
 
+  // 놓을 칸 (초록: 놓을 수 있음, 빨강: 못 놓음) · 치울 장식 칸
+  const cellMark = (r: { x: number; y: number; w: number; h: number }, color: string) => {
+    ctx.fillStyle = color;
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.roundRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+  if (sc.ghost) cellMark(decoRect(sc.ghost.kind, sc.ghost.cx, sc.ghost.cy), sc.ghost.ok ? "rgba(134,219,173,0.45)" : "rgba(255,107,138,0.4)");
+  const lifting = sc.decos.find((d) => d.id === sc.lift);
+  if (lifting) cellMark(decoRect(lifting.kind, lifting.cx, lifting.cy), "rgba(255,179,92,0.35)");
+
   // 앞뒤 (y) 순서로: 나무 · 건물·가게 · 모닥불 · 의자 · 등불 · 배 · 캐릭터 (배는 탄 사람 앞뒤로 나눠서)
   const items: { y: number; draw: () => void }[] = [];
   for (const tr of TREES) if (seen(cam, tr)) items.push({ y: tr.y + 28 * tr.s, draw: () => drawTree(ctx, tr, t) });
@@ -233,6 +256,18 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   if (seen(cam, CAMPFIRE, 120)) items.push({ y: CAMPFIRE.y + 14, draw: () => drawCampfire(ctx, t) });
   for (const b of BENCHES) if (seen(cam, b)) items.push({ y: b.y - 4, draw: () => drawBench(ctx, b) });
   for (const l of LANTERNS) if (seen(cam, l)) items.push({ y: l.y, draw: () => drawLantern(ctx, l, night) });
+  for (const d of sc.decos) {
+    const p = decoFoot(d);
+    if (seen(cam, p)) items.push({ y: p.y, draw: () => drawDeco(ctx, d, night, t) });
+  }
+  const g = sc.ghost;
+  if (g) {
+    items.push({ y: decoFoot(g).y, draw: () => {
+      ctx.globalAlpha = g.ok ? 0.7 : 0.35;
+      drawDeco(ctx, g, night, t);
+      ctx.globalAlpha = 1;
+    } });
+  }
   for (const b of sc.boats) {
     if (!seen(cam, b, 120)) continue;
     // 갑판 위 사람 발은 배 가운데 -14 ~ +6 사이: 갑판은 그 앞, 앞 옆판은 그 뒤에 그린다
@@ -339,6 +374,11 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     for (const w of petWindows()) glow(w, 60, 0.3 * night);
     for (const w of costumeWindows()) glow(w, 60, 0.3 * night);
     for (const l of LANTERNS) glow(lanternLight(l), 80, 0.32 * night);
+    for (const d of sc.decos) {
+      if (d.kind !== LANTERN_DECO) continue;
+      const p = decoFoot(d);
+      glow(lanternLight({ x: p.x - 4, y: p.y }), 80, 0.32 * night);
+    }
   }
   for (const b of sc.bugs) {
     if (!seen(cam, b)) continue;

@@ -1,9 +1,11 @@
 import { Backpack, Coins, FishingRod, Worm, type IconNode } from "lucide";
 import { getLang, iconEl } from "@party/ui";
 import { slotEl } from "./bag";
+import { decoCanvas } from "./decoart";
+import { DECO_KINDS } from "./decos";
 import { goodsPrice, itemPrice, type Goods, type Save } from "./economy";
 import type { Panels } from "./panels";
-import { RODS } from "./shop";
+import { DECOS, RODS } from "./shop";
 import { t } from "./texts";
 import type { FishView } from "./view";
 
@@ -15,7 +17,7 @@ function coinBtn(price: number, cls = "btn mint"): HTMLButtonElement {
 }
 
 /**
- * 냥이 상점 창: 팔기(골라서) · 사기(낚싯대 · 가방 · 미끼). 머리 장식은 옷가게 (costumeui.ts)
+ * 냥이 상점 창: 팔기(골라서) · 사기(낚싯대 · 가방 · 미끼 · 장식품). 머리 장식은 옷가게 (costumeui.ts)
  * 셈은 서버가 한다: 누르면 on.* 로 보내고, 바뀐 저장이 오면 refresh 로 다시 그린다
  */
 export function createShop(
@@ -63,12 +65,12 @@ export function createShop(
     render();
   };
 
-  const row = (icon: IconNode, name: string, fx: string, btn: HTMLButtonElement) => {
+  const row = (icon: IconNode | HTMLElement, name: string, fx: string, btn: HTMLButtonElement) => {
     const r = document.createElement("div");
     r.className = "buy-row";
     const ic = document.createElement("span");
     ic.className = "buy-icon";
-    ic.append(iconEl(icon));
+    ic.append(icon instanceof HTMLElement ? icon : iconEl(icon));
     const text = document.createElement("span");
     text.className = "buy-text";
     const b = document.createElement("b");
@@ -111,6 +113,11 @@ export function createShop(
       row(FishingRod, rodName, tx.rod_fx, buyBtn({ kind: "rod" })),
       row(Backpack, tx.bagUp, tx.bag_fx, buyBtn({ kind: "bag" })),
       row(Worm, tx.bait, tx.bait_fx, buyBtn({ kind: "bait" })),
+      // 장식품 (가방의 꾸미기에서 놓는다)
+      ...DECO_KINDS.map((_, deco) => {
+        const n = save.decos[deco] ?? 0;
+        return row(decoCanvas(deco, 34, 30), DECOS[deco][lang], n ? `${tx.have} ${n}` : "", buyBtn({ kind: "deco", deco }));
+      }),
     ];
     v.shopBuy.replaceChildren(...rows);
   };
