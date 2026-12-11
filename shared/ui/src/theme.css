@@ -130,6 +130,9 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
   overflow: hidden;
   box-shadow: 0 4px 16px rgba(90, 70, 40, 0.14);
 }
+/* 고정 크기 창 (가방·상점·도감·도움말 등): 탭을 바꾸거나 물건을 골라도 창 크기가 그대로, 목록은 안에서 스크롤 */
+.panel.panel-window.fixed { height: min(100%, 72dvh, 500px); }
+.panel-window.fixed .panel-content { flex: 1; }
 .panel-window .panel-header {
   display: flex;
   flex: none;

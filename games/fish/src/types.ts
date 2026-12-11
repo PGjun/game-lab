@@ -1,6 +1,6 @@
 import type { Boat } from "./boats";
 import type { Deco } from "./decos";
-import type { Goods, Save, SupplySale } from "./economy";
+import type { Goods, Sale, Save } from "./economy";
 import type { Zone } from "./fishes";
 import type { Pet } from "./pets";
 import type { QuestMessage } from "./quests";
@@ -100,11 +100,13 @@ export type WorldIn =
   | { k: "net"; key: string }
   /** 주웠다 (사과·조개) */
   | { k: "pick"; key: string }
-  /** 가방·상점 (서버가 계산) */
-  | { k: "sell"; picks: number[] }
+  /** 팔기 (냥이 상점·잡화점 앞, 서버가 계산) · 사기 */
+  | ({ k: "sell" } & Sale)
   | { k: "buy"; g: Goods }
-  /** 가방에서 하나 놓아주기 (물고기는 바닥에 버린다: 데리고 다니는 펫이 먹는다) */
-  | { k: "release"; i: number }
+  /** 가방 칸 i 버리기 (물고기는 발밑에 떨어진다: 데리고 다니는 펫이 먹는다) */
+  | { k: "drop"; i: number }
+  /** 개인 창고: 가방 i번째를 맡기기 · 창고 i번째를 꺼내기 (창고 곁에서만) */
+  | { k: "stash" | "unstash"; i: number }
   /** 펫샵: 가진 펫 데리고 다니기 · 이름 짓기 ("" = 종류 이름) */
   | { k: "pet"; kind: number }
   | { k: "petname"; kind: number; name: string }
@@ -131,7 +133,6 @@ export type WorldIn =
   | { k: "lift"; id: number }
   | { k: "plant"; id: number; slot: number; crop: number }
   | { k: "water" | "harvest"; id: number; slot: number }
-  | ({ k: "supply-sell" } & SupplySale)
   | { k: "tent-exit" }
   | { k: "tent"; id: number };
 

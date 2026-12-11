@@ -280,9 +280,19 @@
 .g-fish .slot.on { box-shadow: 0 0 0 3px var(--gold) inset; background: #ffefc4; }
 .g-fish .slot .dot-r { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .g-fish .slot small { color: var(--muted); font-size: 12px; }
+/* 창고 창: 창고·가방 칸을 두 줄씩 (스크롤은 공용 panel-content) */
+.g-fish .stash-box { flex: none; max-height: 152px; }
+.g-fish .stash-box .slots { grid-auto-rows: 70px; }
+.g-fish .stash-box .slot { aspect-ratio: auto; }
+.g-fish .stash-head { margin-block: 12px 6px; font-size: 16px; color: var(--wood-dark); }
+.g-fish .stash-head small { color: var(--muted); font-size: 14px; }
 .g-fish .slots-empty { grid-column: 1 / -1; padding: 24px; color: var(--muted); text-align: center; }
 
 .g-fish .bag-detail {
+  /* 늘 같은 크기 (안 골라도 흰 칸으로 보인다): 가장 큰 설명(곤충·물고기: 이름·크기 + 표 두 줄 + 버튼)에 맞춘 높이 */
+  height: 74px;
+  overflow: hidden;
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: 54px minmax(0, 1fr) auto;
   align-items: center;
@@ -296,7 +306,7 @@
 }
 .g-fish .detail-art { display: grid; place-items: center; min-height: 42px; border-radius: 10px; background: var(--cream-dark); }
 .g-fish .detail-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
-.g-fish .bag-detail .card-name { font-size: 16px; color: var(--wood-dark); overflow-wrap: anywhere; }
+.g-fish .bag-detail .card-name { min-width: 0; font-size: 16px; color: var(--wood-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .g-fish .bag-detail .card-size { font-size: 13px; color: var(--apricot-dark); white-space: nowrap; }
 .g-fish .detail-info .tags { flex-basis: 100%; justify-content: flex-start; gap: 6px; margin: 0; }
 .g-fish .bag-detail .tag { padding: 2px 7px; font-size: 12px; white-space: nowrap; }
@@ -315,6 +325,11 @@
 .g-fish .sheet-body { --sheet-inset: 14px; padding-block: 6px 14px; }
 .g-fish .sheet-fixed { flex: none; margin-inline: var(--sheet-inset); }
 .g-fish .sheet-body .panel-content { margin-block: 0 6px; }
+
+/* 고정 크기 창 (공용 .fixed) 안: 목록이 남는 높이를 채우고, 아래 줄(팔기·설명·버튼)은 바닥에 */
+.g-fish .sheet.fixed :is(.sheet-body, .shop-sell) { flex: 1; }
+/* 수집가 의뢰는 내용이 적어서 더 낮게 */
+.g-fish .collector-panel .sheet.fixed { height: min(100%, 72dvh, 460px); }
 
 /* 상점 */
 .g-fish .shop-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
@@ -448,7 +463,7 @@
   .g-fish .sheet .seg button { min-height: 44px; padding-inline: 10px; font-size: 15px; }
   .g-fish .sheet .btn.small { min-height: 44px; padding-inline: 12px; font-size: 15px; }
   .g-fish .speech-phrase { font-size: 15px; }
-  .g-fish .bag-detail { grid-template-columns: 54px minmax(0, 1fr); }
+  .g-fish .bag-detail { grid-template-columns: 54px minmax(0, 1fr); height: 128px; }
   .g-fish .bag-detail .detail-btns { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g-fish .buy-row { grid-template-columns: 46px minmax(0, 1fr) auto; }
   .g-fish .buy-text { overflow-wrap: anywhere; }

@@ -17,6 +17,8 @@
 - 조용한 입질: `quietbite.ts` / 찌·입질·챔질: `fisher.ts`, `fishing.ts`, `life.ts`
 - 줍는 것(사과·조개·낙지): `finds.ts`
 - 배: 규칙 `boats.ts`, 조종 `boatctl.ts`, 그림 `boat.ts`
+- 개인 창고: 규칙 `economy.ts`(`stashPut`·`stashTake`), 자리 `world.ts`(`STASH`), 그림 `stashart.ts`, 창 `stashui.ts`
+- 가방 물건 (물고기·곤충·주운 것 + 장식품·씨앗·작물) 팔기·버리기·창고: 규칙 `economy.ts`(`sellItems`·`dropItem`, 칸 번호 순서 `slotOf`), 팔기 칸 `sellui.ts` (냥이 상점·잡화점 같이)
 - 펫: 규칙 `pets.ts`, 움직임 `petctl.ts` / 장식 놓기: `decos.ts`
 - 서버 심판 (방 서버가 가져다 씀): `village.ts`, 돈·가방 셈 `economy.ts`
 - 캐릭터 그림: `kid.ts`, `kidface.ts`, `kidhair.ts` / 다른 사람 따라가기: `crowd.ts`
@@ -25,6 +27,16 @@
 ## 시안 페이지 (`app/src`)
 
 - 섬 전체 보기: `island-view.ts` / 섬 시안: `island-preview.ts`
+
+## 공용 UI (새로 만들지 말고 이걸 쓴다)
+
+- 스크롤 영역: `panel-content` (나무색 스크롤바·터치, `shared/ui/src/theme.css`). 높이만 따로 준다
+- 창: `view.ts`의 `sheet(...)` + 여닫기 `panels.ts` / 창 안 고정 줄: `sheet-fixed`, 위 줄 `shop-top`, 아래 줄 `sell-bar`
+- 칸 목록: `slots` + `slot`(`empty`·`on`) / 가방 칸 만들기 `bag.ts`의 `slotEl`·`farmSlotEl` / 팔기 칸 `sellui.ts`
+- 물건 그림·표: `cards.ts`(`itemCanvas`·`rarityTag`·`priceTag`) / 고른 물건 아래 칸: `bag-detail`(`detail-art`·`detail-info`·`detail-btns`)
+- 사는 목록 한 줄: `shop-buy` 안 `buy-row`(`buy-icon`·`buy-text`), 예: `shopui.ts`
+- 버튼: `btn`(`small`·`ghost`·`mint`), `icon-btn`. 버튼 줄은 부정(버리기·취소)을 왼쪽, 긍정을 오른쪽에 / 탭: `seg` / 돈: `pill coins` / 빈 목록 글: `slots-empty`
+- 아이콘: `@party/ui`의 `iconEl`·`mountIcons` / 머리 위 짧은 알림: `fx.float` / 도움말: `index.ts`의 `helpSection`
 
 ## 함정
 

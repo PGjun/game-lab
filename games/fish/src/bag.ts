@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Coins, Megaphone, Waves } from "lucide";
+import { Coins, Megaphone } from "lucide";
 import { getLang, iconEl } from "@party/ui";
 import { itemCanvas, priceTag, rarityTag } from "./cards";
 import { itemColor, itemName } from "./catalog";
@@ -6,14 +6,14 @@ import { decoCanvas } from "./decoart";
 import { CROPS } from "./crops";
 import { DECO_KINDS } from "./decos";
 import { DECOS } from "./shop";
-import { bagUsed, itemPrice, type Save } from "./economy";
+import { bagUsed, itemPrice, type Save, type Stock, type StockKind } from "./economy";
 import { cropArt, drawPlant, drawSeedPacket } from "./gardenart";
 import type { Panels } from "./panels";
 import { t } from "./texts";
 import type { Catch } from "./types";
 import type { FishView } from "./view";
 
-type FarmSlot = { kind: "structure" | "seed" | "produce"; id: number };
+export type FarmSlot = { kind: StockKind; id: number };
 
 export function farmCanvas(item: FarmSlot, color: number): HTMLCanvasElement {
   if (item.kind === "structure") return decoCanvas(item.id, 44, 30, color);
@@ -33,6 +33,40 @@ export function farmCanvas(item: FarmSlot, color: number): HTMLCanvasElement {
     drawPlant(ctx, cropArt[item.id], 3, 0, 0, true);
   }
   return canvas;
+}
+
+/** 장식품·씨앗·작물 칸 이름 */
+export function farmName(item: FarmSlot): string {
+  const lang = getLang();
+  if (item.kind === "structure") return DECOS[item.id][lang];
+  const name = CROPS[item.id][lang];
+  return item.kind === "seed" ? `${name} ${t().seeds}` : name;
+}
+
+/** 가방·창고에서 물고기·곤충·주운 것 다음 칸들: 장식품·씨앗·작물 (종류마다 개수만큼, 서버 칸 번호와 같은 순서) */
+export function farmSlotsOf(st: Stock): FarmSlot[] {
+  const repeat = (kind: FarmSlot["kind"], id: number, n: number) => Array.from({ length: n }, () => ({ kind, id }));
+  return [
+    ...DECO_KINDS.flatMap((_, id) => repeat("structure", id, st.decos[id] ?? 0)),
+    ...CROPS.flatMap((_, id) => repeat("seed", id, st.seeds[id] ?? 0)),
+    ...CROPS.flatMap((_, id) => repeat("produce", id, st.produce[id] ?? 0)),
+  ];
+}
+
+/** 장식품·씨앗·작물 칸 하나 (팔기: 값도) */
+export function farmSlotEl(item: FarmSlot, color: number, price?: number): HTMLButtonElement {
+  const s = document.createElement("button");
+  s.className = "slot";
+  s.setAttribute("aria-label", farmName(item));
+  const label = document.createElement("small");
+  label.textContent = farmName(item);
+  s.append(farmCanvas(item, color), label);
+  if (price !== undefined) {
+    const coins = document.createElement("small");
+    coins.append(iconEl(Coins), String(price));
+    s.append(coins);
+  }
+  return s;
 }
 
 /** 가방 칸 하나 (가방: 크기와 값, 상점 팔기: 값) */
@@ -61,22 +95,30 @@ export function slotEl(c: Catch | undefined, price?: number): HTMLButtonElement 
 
 /** 가방 칸을 고르면 물건에 맞는 행동을 아래에 보여 준다. */
 export function createBag(v: FishView, save: Save, panels: Panels, on: {
-  brag(c: Catch): void; release(i: number): void; place(kind: number): boolean;
+  brag(c: Catch): void; drop(i: number): void; place(kind: number): boolean;
   color(): number; seed(): number | null; holdSeed(crop: number | null): void;
 }) {
   let pick = -1;
   let farmSlots: FarmSlot[] = [];
-  const farmName = (item: FarmSlot) => {
-    const lang = getLang();
-    if (item.kind === "structure") return DECOS[item.id][lang];
-    const name = CROPS[item.id][lang];
-    return item.kind === "seed" ? `${name} ${t().seeds}` : name;
+
+  /** 버리기 (모든 물건, 버튼 줄 맨 왼쪽, 글자만): 누르면 이 줄 버튼을 다 막고 새 저장을 기다린다 */
+  const dropBtn = (btns: HTMLElement) => {
+    const b = document.createElement("button");
+    b.className = "btn ghost small";
+    b.textContent = t().drop;
+    b.onclick = () => {
+      on.drop(pick);
+      pick = -1;
+      btns.querySelectorAll("button").forEach((x) => (x.disabled = true));
+    };
+    return b;
   };
 
   const detail = () => {
     const c = save.bag[pick];
     const item = farmSlots[pick - save.bag.length];
-    v.bagDetail.hidden = !c && !item;
+    // 안 골랐으면 빈 칸 (칸은 늘 같은 크기로 보인다)
+    if (!c && !item) v.bagDetail.replaceChildren();
     if (item) {
       const art = document.createElement("div");
       art.className = "detail-art";
@@ -89,6 +131,7 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
       info.append(name);
       const actions = document.createElement("div");
       actions.className = "detail-btns";
+      actions.append(dropBtn(actions));
       if (item.kind === "produce") {
         const price = document.createElement("span");
         price.className = "card-size";
@@ -136,39 +179,18 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
       on.brag(c);
       panels.close();
     };
-    const free = document.createElement("button");
-    free.className = "btn ghost small";
-    const fish = !c.bug && !c.find;
-    free.append(iconEl(fish ? ArrowDownToLine : Waves), fish ? tx.drop : tx.release);
-    free.onclick = () => {
-      on.release(pick);
-      pick = -1;
-      free.disabled = brag.disabled = true;
-    };
-    btns.append(brag, free);
+    btns.append(dropBtn(btns), brag);
     v.bagDetail.replaceChildren(art, info, btns);
   };
 
   const render = () => {
-    const repeat = (kind: FarmSlot["kind"], id: number, n: number) => Array.from({ length: n }, () => ({ kind, id }));
-    farmSlots = [
-      ...DECO_KINDS.flatMap((_, id) => repeat("structure", id, save.decos[id] ?? 0)),
-      ...CROPS.flatMap((_, id) => repeat("seed", id, save.seeds[id] ?? 0)),
-      ...CROPS.flatMap((_, id) => repeat("produce", id, save.produce[id] ?? 0)),
-    ];
+    farmSlots = farmSlotsOf(save);
     const used = bagUsed(save);
     v.bagTitleCount.textContent = `${used}/${save.bagMax}`;
     const cells: HTMLElement[] = [];
     for (let i = 0; i < Math.max(save.bagMax, used); i++) {
       const item = farmSlots[i - save.bag.length];
-      const s = item ? document.createElement("button") : slotEl(save.bag[i]);
-      if (item) {
-        s.className = "slot";
-        s.setAttribute("aria-label", farmName(item));
-        const label = document.createElement("small");
-        label.textContent = farmName(item);
-        s.append(farmCanvas(item, on.color()), label);
-      }
+      const s = item ? farmSlotEl(item, on.color()) : slotEl(save.bag[i]);
       if (item || save.bag[i]) {
         if (i === pick) s.classList.add("on");
         s.onclick = () => {

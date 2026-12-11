@@ -82,8 +82,8 @@ export function createCollector(v: FishView, save: Save, panels: Panels, now: ()
         message.textContent = tx.questCancelWarning;
         v.collectorList.append(message);
         v.collectorActions.append(
-          button(tx.questKeep, () => { confirming = false; render(); }),
           button(tx.questCancel, () => { confirming = false; request({ k: "quest-cancel", rev }); }),
+          button(tx.questKeep, () => { confirming = false; render(); }),
         );
       } else {
         const canDeliver = pick >= 0 && save.coins + itemPrice(save.bag[pick]) + quest.bonus <= COINS_MAX;

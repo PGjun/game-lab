@@ -15,6 +15,6 @@ export const fish: GameModule = {
   help(el) {
     const tx = t();
     helpSection(el, Gamepad2, tx.controls, [tx.key_move, tx.key_act, tx.key_hook, tx.key_ring, tx.key_panel]);
-    helpSection(el, Leaf, tx.rules, [tx.rule1, tx.rule2, tx.rule3, tx.rule4, tx.rule5, tx.rule6, tx.rule7, tx.rule8, tx.rule9, tx.rule10, tx.rule11, tx.rule12, tx.rule13, tx.rule14, tx.rule15]);
+    helpSection(el, Leaf, tx.rules, [tx.rule1, tx.rule2, tx.rule3, tx.rule4, tx.rule5, tx.rule6, tx.rule7, tx.rule8, tx.rule9, tx.rule10, tx.rule11, tx.rule12, tx.rule13, tx.rule14, tx.rule15, tx.rule16]);
   },
 };

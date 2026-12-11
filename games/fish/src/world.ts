@@ -64,6 +64,9 @@ export const COLLECTOR = { x: 795, y: 1304 };
 export const COLLECTOR_BAG = { x: COLLECTOR.x + 43, y: COLLECTOR.y + BLOB_R };
 export const nearCollector = (p: Vec, slack = 0) => Math.hypot(p.x - COLLECTOR.x, p.y - COLLECTOR.y) <= 60 + slack;
 export const CAMPFIRE = { x: 1000, y: 1150, r: 24 };
+/** 개인 창고 상자 (모닥불 8시 쪽 풀밭, 수집가 왼쪽) */
+export const STASH = { x: 685, y: 1305 };
+export const nearStash = (p: Vec, slack = 0) => Math.hypot(p.x - STASH.x, p.y - STASH.y) <= 48 + slack;
 /** 고양이 상점 (모래사장 위쪽 경계): 가판대(막힘)와 말 거는 자리 */
 export const SHOP = { x: 700, y: BEACH_Y - 65, w: 160, h: 65, front: { x: 780, y: BEACH_Y + 28 } };
 /** 배 가게 (동쪽 모래사장, 뱃사공): 가판대(막힘)와 말 거는 자리. 빌리거나 띄운 배는 그 앞바다에 나온다 (boats.ts) */
@@ -453,6 +456,7 @@ type Round = Vec & { r: number };
 const ROUND_OBSTACLES: Round[] = [
   { ...COLLECTOR, r: 20 },
   { x: COLLECTOR_BAG.x, y: COLLECTOR_BAG.y - 6, r: 22 },
+  { x: STASH.x, y: STASH.y - 8, r: 24 },
   ...TREES.map((t) => ({ x: t.x, y: t.y + 14, r: (t.kind === 3 ? 9 : 14) * t.s + R * 0.7 })),
   { x: CAMPFIRE.x, y: CAMPFIRE.y, r: CAMPFIRE.r + R * 0.6 },
   ...LANTERNS.map((l) => ({ x: l.x, y: l.y, r: LANTERN_R + R * 0.6 })),

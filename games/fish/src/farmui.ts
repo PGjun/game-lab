@@ -1,12 +1,11 @@
-import { Coins } from "lucide";
-import { getLang, iconEl } from "@party/ui";
+import { getLang } from "@party/ui";
 import { CROPS } from "./crops";
-import { farmCanvas, slotEl } from "./bag";
-import { itemName } from "./catalog";
+import { farmCanvas } from "./bag";
 import { GARDEN_DECO, TENT_DECO } from "./decos";
-import { bagFull, COINS_MAX, goodsPrice, itemPrice, supplyStock, type Goods, type Save, type StockKind, type SupplySale } from "./economy";
+import { bagFull, goodsPrice, type Goods, type Save } from "./economy";
 import type { Panels } from "./panels";
 import { DECOS } from "./shop";
+import { createSell } from "./sellui";
 import { coinBtn } from "./shopui";
 import { t } from "./texts";
 import type { WorldIn } from "./types";
@@ -15,10 +14,10 @@ import type { FishView } from "./view";
 export function createFarmUI(v: FishView, save: Save, panels: Panels, color: () => number, send: (msg: WorldIn) => void) {
   let tab: "buy" | "sell" = "buy";
   const tabs = [...v.supplyTabs.querySelectorAll<HTMLButtonElement>("button")];
-  type SaleItem = { kind: "catch" | StockKind; id: number; price: number };
-  let saleItems: SaleItem[] = [];
-  const picks = new Set<number>();
-  let selling = false;
+  const sell = createSell({ grid: v.supplySellGrid, sum: v.supplySellSum, all: v.supplySellAll, go: v.supplySellGo }, save, color, (m) => {
+    v.supplyStatus.textContent = "";
+    send(m);
+  });
   const button = (price: number | string, label: string, action: () => void, disabled: boolean) => {
     const b = typeof price === "number" ? coinBtn(price) : document.createElement("button");
     b.type = "button";
@@ -53,83 +52,6 @@ export function createFarmUI(v: FishView, save: Save, panels: Panels, color: () 
     r.append(picture, text, action);
     return r;
   };
-  const renderSell = () => {
-    const lang = getLang();
-    const tx = t();
-    saleItems = [
-      ...save.bag.map((c, id) => ({ kind: "catch" as const, id, price: itemPrice(c) })),
-      ...supplyStock(save).flatMap(({ kind, counts, prices }) => prices.flatMap((price, id) =>
-        Array.from({ length: counts[id] ?? 0 }, () => ({ kind, id, price })))),
-    ];
-    const cells = saleItems.map((item, i) => {
-      let cell: HTMLButtonElement;
-      let name: string;
-      if (item.kind === "catch") {
-        const c = save.bag[item.id];
-        cell = slotEl(c, item.price);
-        name = itemName(c);
-      } else {
-        cell = document.createElement("button");
-        cell.className = "slot";
-        name = item.kind === "structure" ? DECOS[item.id][lang] : CROPS[item.id][lang];
-        if (item.kind === "seed") name += ` ${tx.seeds}`;
-        const label = document.createElement("small");
-        label.textContent = name;
-        const price = document.createElement("small");
-        price.append(iconEl(Coins), String(item.price));
-        cell.append(farmCanvas({ kind: item.kind, id: item.id }, color()), label, price);
-      }
-      cell.type = "button";
-      cell.setAttribute("aria-label", `${name} · ${item.price}`);
-      cell.setAttribute("aria-pressed", String(picks.has(i)));
-      cell.classList.toggle("on", picks.has(i));
-      cell.disabled = selling;
-      cell.onclick = () => {
-        if (picks.has(i)) picks.delete(i);
-        else picks.add(i);
-        renderSell();
-        v.supplySellGrid.querySelectorAll("button")[i]?.focus({ preventScroll: true });
-      };
-      return cell;
-    });
-    if (cells.length) v.supplySellGrid.replaceChildren(...cells);
-    else {
-      const empty = document.createElement("p");
-      empty.className = "slots-empty";
-      empty.textContent = tx.empty;
-      v.supplySellGrid.replaceChildren(empty);
-    }
-    const total = [...picks].reduce((sum, i) => sum + (saleItems[i]?.price ?? 0), 0);
-    v.supplySellSum.replaceChildren(...(picks.size ? [iconEl(Coins), String(total)] : [tx.pick]));
-    v.supplySellAll.disabled = selling || !saleItems.length;
-    v.supplySellGo.disabled = selling || !picks.size || save.coins + total > COINS_MAX;
-  };
-  v.supplySellAll.onclick = () => {
-    const all = picks.size === saleItems.length;
-    picks.clear();
-    if (!all) saleItems.forEach((_, i) => picks.add(i));
-    renderSell();
-  };
-  v.supplySellGo.onclick = () => {
-    const catches: number[] = [];
-    const stock = new Map<string, SupplySale["stock"][number]>();
-    for (const i of picks) {
-      const item = saleItems[i];
-      if (!item) continue;
-      const { kind, id } = item;
-      if (kind === "catch") catches.push(id);
-      else {
-        const key = `${kind}:${id}`;
-        const line = stock.get(key);
-        if (line) line.count++;
-        else stock.set(key, { kind, id, count: 1 });
-      }
-    }
-    selling = true;
-    v.supplyStatus.textContent = "";
-    renderSell();
-    send({ k: "supply-sell", catches, stock: [...stock.values()] });
-  };
   const renderSupply = () => {
     const lang = getLang();
     const tx = t();
@@ -141,7 +63,7 @@ export function createFarmUI(v: FishView, save: Save, panels: Panels, color: () 
     }
     v.supplySell.hidden = tab !== "sell";
     v.supplyList.hidden = tab !== "buy";
-    if (tab === "sell") return renderSell();
+    if (tab === "sell") return sell.render();
     const full = bagFull(save);
     const buyRow = (label: string, count: number, g: Goods, icon: HTMLCanvasElement) => {
       const price = goodsPrice(save, g);
@@ -161,22 +83,20 @@ export function createFarmUI(v: FishView, save: Save, panels: Panels, color: () 
   return {
     refresh() {
       v.supplyStatus.textContent = "";
-      picks.clear();
-      selling = false;
+      sell.reset();
       if (panels.current() === v.supplyPanel) renderSupply();
     },
+    /** 서버가 안 받아 줌: 잡화점 창이 열려 있으면 창에 알린다 (true) */
     reject(key: string) {
-      if (key !== "supply" || panels.current() !== v.supplyPanel) return false;
-      picks.clear();
-      selling = false;
+      if ((key !== "supply" && key !== "sell") || panels.current() !== v.supplyPanel) return false;
+      sell.reset();
       renderSupply();
       v.supplyStatus.textContent = t().farmRejected;
       return true;
     },
     supply() {
       tab = "buy";
-      picks.clear();
-      selling = false;
+      sell.reset();
       renderSupply();
       panels.open(v.supplyPanel);
     },

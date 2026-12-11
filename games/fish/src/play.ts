@@ -8,6 +8,7 @@ import { createBoatShop } from "./boatshopui";
 import { createPets } from "./petctl";
 import { createPetShop } from "./petshopui";
 import { createCollector } from "./collectorui";
+import { createStash } from "./stashui";
 import { createCamera } from "./camera";
 import { BUGS } from "./bugs";
 import { bragNotice, catchNotice } from "./cards";
@@ -41,7 +42,7 @@ import {
   type Bug, type Catch, type NetMsg, type NoWhy, type Player, type Shadow, type Vec, type WorldIn, type WorldOut,
 } from "./types";
 import { buildView } from "./view";
-import { castTarget, nearBoatShop, nearCollector, nearCostume, nearHall, nearPetShop, nearShop, nearSupply, roundWalkable, SPAWN, walk } from "./world";
+import { castTarget, nearBoatShop, nearCollector, nearCostume, nearHall, nearPetShop, nearShop, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
 
 const BUBBLE_TIME = 2.6;
 const BRAG_GAP = 4;
@@ -139,7 +140,7 @@ export function startFish(gc: GameContext): () => void {
   };
 
   const hud = createHud(v);
-  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.petShopPanel, v.collectorPanel, v.dexPanel, v.supplyPanel]);
+  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.supplyPanel]);
   const farm = createFarmUI(v, save, panels, () => myColor, toWorld);
 
   const fisher = createFisher({
@@ -179,7 +180,7 @@ export function startFish(gc: GameContext): () => void {
       myHeld = null;
       fisher.reset();
     },
-    release: (i) => toWorld({ k: "release", i }),
+    drop: (i) => toWorld({ k: "drop", i }),
     // 놓기 모드: 낚시는 걷고, 발 앞 칸에 미리 보기
     place: (k) => {
       if (!canEdit()) return false;
@@ -192,8 +193,7 @@ export function startFish(gc: GameContext): () => void {
   v.editBtn.onclick = () => {
     if (canEdit() && !panels.current()) setEditing(!editing);
   };
-  const shop = createShop(v, save, panels, {
-    sell: (picks) => toWorld({ k: "sell", picks }),
+  const shop = createShop(v, save, panels, () => myColor, toWorld, {
     buy: (g) => toWorld({ k: "buy", g }),
     thanks: () => (thanksT = 1.6),
   });
@@ -222,6 +222,7 @@ export function startFish(gc: GameContext): () => void {
   });
   const dex = createDex(v, panels);
   const collector = createCollector(v, save, panels, life.now, toWorld);
+  const stash = createStash(v, save, panels, () => myColor, toWorld);
   const emotes = createEmotePicker(v.emoteBtn, v.emotePop, (e) => {
     crowd.emote(me, e);
     gc.send({ k: "emote", e } satisfies NetMsg);
@@ -290,6 +291,7 @@ export function startFish(gc: GameContext): () => void {
     boatShop.refresh();
     petShop.refresh();
     collector.refresh();
+    stash.refresh();
     farm.refresh();
   };
 
@@ -379,6 +381,7 @@ export function startFish(gc: GameContext): () => void {
     else if (kind === "boatshop") boatShop.open();
     else if (kind === "petshop") petShop.open();
     else if (kind === "collector") collector.open();
+    else if (kind === "stash") stash.open();
     else if (kind === "full") bag.open();
   };
   v.act.onclick = act;
@@ -416,6 +419,7 @@ export function startFish(gc: GameContext): () => void {
     shop.refresh();
     dex.refresh();
     collector.refresh();
+    stash.refresh();
     farm.refresh();
     boatBar = "";
   };
@@ -549,6 +553,16 @@ export function startFish(gc: GameContext): () => void {
     } else if (m.k === "no") {
       if (m.key === "quest") return collector.rejected(m.why === "far");
       if (m.key === "pet-leave") return petShop.refresh();
+      if (m.key === "sell") {
+        shop.refresh();
+        if (!farm.reject(m.key)) fx.float(myPos.x, myPos.y - 40, t().farmRejected, "#ffd1e3");
+        return;
+      }
+      if (m.key === "stash") {
+        stash.rejected();
+        if (m.why === "full") fx.float(myPos.x, myPos.y - 40, t().act_full, "#ffd1e3");
+        return;
+      }
       if (m.key === "garden" || m.key === "supply" || m.key === "tent") {
         if (m.why !== "fast" && !farm.reject(m.key)) fx.float(myPos.x, myPos.y - 40, m.why === "full" ? t().act_full : t().farmRejected, "#ffd1e3");
         return;
@@ -668,11 +682,12 @@ export function startFish(gc: GameContext): () => void {
     const boatShopNear = ashore && nearBoatShop(myPos);
     const petShopNear = ashore && nearPetShop(myPos);
     const collectorNear = ashore && nearCollector(myPos);
+    const stashNear = ashore && nearStash(myPos);
     const boardNear = ashore && !!boats.boardable(myPos);
-    const free = ready && !editing && !indoors && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !petShopNear && !collectorNear && !boardNear && (ashore || !boat.moving);
+    const free = ready && !editing && !indoors && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !petShopNear && !collectorNear && !stashNear && !boardNear && (ashore || !boat.moving);
     aim = free ? castTarget(myPos, lastDir, CAST_THROW + ROD_RANGE * save.rod) : null;
     mate = free && ashore ? mateNear() : -1;
-    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : petShopNear ? "petshop" : collectorNear ? "collector" : boardNear ? "board" : null;
+    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : boardNear ? "board" : null;
     const findHere = free && !!life.findNear(f.finds, myPos);
     // 쓰다듬기는 던질 수 없을 때만 (펫이 늘 곁에 있어서 물가에서는 낚시가 먼저)
     patSeat = free && ashore && !aim ? pets.near(myPos) : -1;

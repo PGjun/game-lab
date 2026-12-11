@@ -1,12 +1,13 @@
 import { Backpack, Coins, FishingRod, Worm, type IconNode } from "lucide";
 import { getLang, iconEl } from "@party/ui";
-import { slotEl } from "./bag";
 import { decoCanvas } from "./decoart";
 import { DECO_KINDS, GARDEN_DECO } from "./decos";
-import { bagFull, goodsPrice, itemPrice, type Goods, type Save } from "./economy";
+import { bagFull, bagUsed, goodsPrice, type Goods, type Save } from "./economy";
 import type { Panels } from "./panels";
+import { createSell } from "./sellui";
 import { DECOS, RODS } from "./shop";
 import { t } from "./texts";
+import type { WorldIn } from "./types";
 import type { FishView } from "./view";
 
 export function coinBtn(price: number, cls = "btn mint"): HTMLButtonElement {
@@ -17,53 +18,19 @@ export function coinBtn(price: number, cls = "btn mint"): HTMLButtonElement {
 }
 
 /**
- * 냥이 상점 창: 팔기(골라서) · 사기(낚싯대 · 가방 · 미끼 · 장식품). 머리 장식은 옷가게 (costumeui.ts)
+ * 냥이 상점 창: 팔기(가방의 모든 물건, sellui.ts) · 사기(낚싯대 · 가방 · 미끼 · 장식품). 머리 장식은 옷가게 (costumeui.ts)
  * 셈은 서버가 한다: 누르면 on.* 로 보내고, 바뀐 저장이 오면 refresh 로 다시 그린다
  */
 export function createShop(
   v: FishView,
   save: Save,
   panels: Panels,
-  on: { sell(picks: number[]): void; buy(g: Goods): void; thanks(): void },
+  color: () => number,
+  send: (m: WorldIn) => void,
+  on: { buy(g: Goods): void; thanks(): void },
 ) {
   let tab: "sell" | "buy" = "sell";
-  const picks = new Set<number>();
-
-  const renderSell = () => {
-    const tx = t();
-    const cells = save.bag.map((c, i) => {
-      const s = slotEl(c, itemPrice(c));
-      if (picks.has(i)) s.classList.add("on");
-      s.onclick = () => {
-        if (picks.has(i)) picks.delete(i);
-        else picks.add(i);
-        renderSell();
-      };
-      return s;
-    });
-    if (!cells.length) {
-      const e = document.createElement("p");
-      e.className = "slots-empty";
-      e.textContent = tx.empty;
-      v.sellGrid.replaceChildren(e);
-    } else v.sellGrid.replaceChildren(...cells);
-    const sum = [...picks].reduce((a, i) => a + itemPrice(save.bag[i]), 0);
-    v.sellSum.replaceChildren(...(picks.size ? [iconEl(Coins), String(sum)] : [tx.pick]));
-    v.sellGo.disabled = !picks.size;
-    v.sellAll.disabled = !save.bag.length;
-  };
-  v.sellAll.onclick = () => {
-    if (picks.size === save.bag.length) picks.clear();
-    else save.bag.forEach((_, i) => picks.add(i));
-    renderSell();
-  };
-  v.sellGo.onclick = () => {
-    if (!picks.size) return;
-    on.sell([...picks]);
-    picks.clear();
-    on.thanks();
-    render();
-  };
+  const sell = createSell({ grid: v.sellGrid, sum: v.sellSum, all: v.sellAll, go: v.sellGo }, save, color, send, on.thanks);
 
   const row = (icon: IconNode | HTMLElement, name: string, fx: string, btn: HTMLButtonElement) => {
     const r = document.createElement("div");
@@ -127,7 +94,7 @@ export function createShop(
     v.shopTabs.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
     v.shopSell.hidden = tab !== "sell";
     v.shopBuy.hidden = tab !== "buy";
-    if (tab === "sell") renderSell();
+    if (tab === "sell") sell.render();
     else renderBuy();
   };
   v.shopTabs.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
@@ -139,11 +106,15 @@ export function createShop(
 
   return {
     open() {
-      picks.clear();
-      tab = save.bag.length ? "sell" : "buy";
+      sell.reset();
+      tab = bagUsed(save) ? "sell" : "buy";
       render();
       panels.open(v.shopPanel);
     },
-    refresh: () => !v.shopPanel.hidden && render(),
+    /** 새 저장이 왔거나 팔기가 거절됨 (언어가 바뀌어도) */
+    refresh() {
+      sell.reset();
+      if (!v.shopPanel.hidden) render();
+    },
   };
 }

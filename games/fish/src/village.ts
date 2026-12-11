@@ -1,12 +1,12 @@
 import { bugByKey, dayPart, dayTime, fishByKey } from "./ambient";
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { isNightOnly } from "./fishes";
-import { bagFull, buy, COINS_MAX, importSave, itemPrice, parseGoods, payStyle, sell, sellSupply, type Save } from "./economy";
+import { bagFull, buy, COINS_MAX, dropItem, importSave, itemPrice, parseGoods, payStyle, sellItems, STASH_MAX, stashPut, stashTake, stashUsed, type Save } from "./economy";
 import { createQuietCasts } from "./quietbite";
 import { GARDEN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, WALK_SPEED, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
-import { BOATSHOP, nearCollector, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
+import { BOATSHOP, nearCollector, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, rollQuests, type QuestMessage } from "./quests";
 import { cleanName, type Pet } from "./pets";
 import { BOAT_KINDS, boatFits, BOARD_R, boatsTouch, deckWorld, freeBerth, landingSpot, nearHelm, onDeck, BOAT_LANDING, RENT_PRICE, spotOf, type Boat } from "./boats";
@@ -463,14 +463,9 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
           return claimBug(seat, m, msg.key, now);
         case "pick":
           return claimFind(seat, m, msg.key, now);
-        case "sell": {
-          const picks = msg.picks;
-          if (!Array.isArray(picks) || picks.length > 200) return no(seat, "bad");
-          const ok = picks.every((i) => Number.isInteger(i) && i >= 0 && i < m.save.bag.length);
-          if (!ok || !picks.length) return no(seat, "bad");
-          sell(m.save, picks);
-          return [changed(seat, m)];
-        }
+        case "sell":
+          if (boatOf(seat) || !(nearShop(m.p) || nearSupply(m.p))) return no(seat, "far", "sell");
+          return sellItems(m.save, msg) ? [changed(seat, m)] : no(seat, "bad", "sell");
         case "buy": {
           const g = parseGoods(msg.g);
           if (!g) return no(seat, "bad");
@@ -479,9 +474,6 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
           if (!buy(m.save, g, now)) return no(seat, "bad", supply ? "supply" : undefined);
           return g.kind === "pet" ? petChanged(seat, m) : [changed(seat, m)];
         }
-        case "supply-sell":
-          if (boatOf(seat) || !nearSupply(m.p)) return no(seat, "far", "supply");
-          return sellSupply(m.save, msg) ? [changed(seat, m)] : no(seat, "bad", "supply");
         case "plant":
         case "water":
         case "harvest": {
@@ -504,10 +496,18 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
           m.p = { ...m.p, tent: undefined };
           m.at = now;
           return [{ to: seat, m: { k: "tent", id: null } }, { to: "others", m: { k: "me", s: seat, p: m.p } }];
-        case "release": {
-          if (!Number.isInteger(msg.i) || msg.i < 0 || msg.i >= m.save.bag.length) return no(seat, "bad");
-          const [c] = m.save.bag.splice(msg.i, 1);
-          if (c.bug || c.find) return [changed(seat, m)];
+        case "stash":
+        case "unstash": {
+          if (boatOf(seat) || !nearStash(m.p, NEAR_SLACK)) return no(seat, "far", "stash");
+          const ok = msg.k === "stash" ? stashPut(m.save, msg.i) : stashTake(m.save, msg.i);
+          if (ok) return [changed(seat, m)];
+          const full = msg.k === "stash" ? stashUsed(m.save) >= STASH_MAX : bagFull(m.save);
+          return no(seat, full ? "full" : "bad", "stash");
+        }
+        case "drop": {
+          const c = dropItem(m.save, msg.i);
+          if (!c) return no(seat, "bad");
+          if (c === "stock" || c.bug || c.find) return [changed(seat, m)];
           // 물고기는 발밑에 버린다: 데리고 다니는 펫이 먹는다
           const pet = m.save.pets.find((p) => p.kind === m.save.pet);
           if (pet) pet.fed = now;

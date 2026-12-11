@@ -12,6 +12,7 @@ import { FINDS, type Find } from "./finds";
 import { drawBoatBack, drawBoatFront } from "./boat";
 import { drawBoatShop } from "./boatshop";
 import { drawBriefcase, drawCollector } from "./collectorart";
+import { drawStash } from "./stashart";
 import type { ShownBoat } from "./boatctl";
 import { BOATMAN } from "./boats";
 import { costumeWindows, drawCostumeShop, drawHall, drawPetShop, drawSupply, hallWindows, petWindows, supplyWindows } from "./buildings";
@@ -32,7 +33,7 @@ import type { Food, ShownPet } from "./petctl";
 import { drawPet, petTop } from "./petart";
 import { PET_KINDS } from "./pets";
 import { PART_TIME, type Bug, type Shadow, type Vec } from "./types";
-import { BENCHES, BOATSHOP, CAMPFIRE, COLLECTOR, COLLECTOR_BAG, COSTUME, HALL, LANTERNS, PETSHOP, SHOP, SUPPLY, TREES } from "./world";
+import { BENCHES, BOATSHOP, CAMPFIRE, COLLECTOR, COLLECTOR_BAG, COSTUME, HALL, LANTERNS, PETSHOP, SHOP, STASH, SUPPLY, TREES } from "./world";
 
 /** 하루 빛: 아침(살구) · 낮 · 저녁(주황) · 밤(남색). 각 부분 끝 25% 동안 다음 빛으로 (밤 → 아침도) */
 const TINTS: [number, number, number, number][] = [
@@ -298,6 +299,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
       drawBriefcase(ctx, COLLECTOR_BAG.x, COLLECTOR_BAG.y, 1);
     } });
   }
+  if (seen(cam, STASH)) items.push({ y: STASH.y, draw: () => drawStash(ctx, STASH.x, STASH.y, 1) });
   for (const p of sc.pets) {
     if (seen(cam, p)) items.push({ y: p.y, draw: () => drawPet(ctx, p.kind, p.x, p.y, p.f, t, p) });
   }

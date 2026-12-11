@@ -2,10 +2,10 @@ import { Backpack, BookOpen, ChevronDown, Coins, Grid2x2Plus, LogOut, MessageCir
 import { mountIcons } from "@party/ui";
 import "./style.css";
 
-/** 창 하나 (가방·상점·옷가게·도감 같은 모양) */
-const sheet = (cls: string, title: string, body: string) => `
+/** 창 하나 (가방·상점·옷가게·도감 같은 모양). fixed: 내용이 바뀌는 창은 크기 고정 (공용 .fixed) */
+const sheet = (cls: string, title: string, body: string, fixed = true) => `
   <section class="overlay under panel-overlay ${cls}" hidden>
-    <div class="panel panel-window sheet" role="dialog" aria-labelledby="fish-${cls}-title">
+    <div class="panel panel-window sheet${fixed ? " fixed" : ""}" role="dialog" aria-labelledby="fish-${cls}-title">
       <header class="panel-header">
         <h2 class="panel-title" id="fish-${cls}-title">${title}</h2>
         <button class="icon-btn panel-close" data-t-label="shut"><i data-icon="x"></i></button>
@@ -60,7 +60,7 @@ export function buildView(root: HTMLElement) {
     </div>
     ${sheet("bag-panel", `<span data-t="bag"></span> <small class="bag-title-count"></small>`, `
       <div class="panel-content"><div class="slots bag-grid"></div></div>
-      <footer class="sheet-fixed bag-detail" hidden></footer>`)}
+      <footer class="sheet-fixed bag-detail"></footer>`)}
     ${sheet("shop-panel", `<span data-t="shop"></span>`, `
       <div class="sheet-fixed shop-top">
         <div class="seg shop-tabs"><button class="on" data-tab="sell" data-t="sell"></button><button data-tab="buy" data-t="buy"></button></div>
@@ -105,12 +105,12 @@ export function buildView(root: HTMLElement) {
       <div class="sheet-fixed shop-top end">
         <div class="pill coins small"><i data-icon="coins"></i><span class="boatshop-coins"></span></div>
       </div>
-      <div class="panel-content shop-buy boatshop-list"></div>`)}
+      <div class="panel-content shop-buy boatshop-list"></div>`, false)}
     ${sheet("petshop-panel", `<span data-t="act_petshop"></span>`, `
       <div class="sheet-fixed shop-top end">
         <div class="pill coins small"><i data-icon="coins"></i><span class="petshop-coins"></span></div>
       </div>
-      <div class="panel-content shop-buy petshop-list"></div>`)}
+      <div class="panel-content shop-buy petshop-list"></div>`, false)}
     ${sheet("collector-panel", `<span data-t="collector"></span>`, `
       <div class="sheet-fixed shop-top end">
         <div class="pill coins small"><i data-icon="coins"></i><span class="collector-coins"></span></div>
@@ -118,6 +118,10 @@ export function buildView(root: HTMLElement) {
       <div class="panel-content shop-buy collector-list"></div>
       <div class="sheet-fixed collector-status" role="status"></div>
       <footer class="sheet-fixed collector-actions"></footer>`)}
+    ${sheet("stash-panel", `<span data-t="stash"></span> <small class="stash-count"></small>`, `
+      <div class="panel-content stash-box"><div class="slots stash-grid"></div></div>
+      <h3 class="sheet-fixed stash-head"><span data-t="bag"></span> <small class="stash-bag-count"></small></h3>
+      <div class="panel-content stash-box"><div class="slots stash-bag"></div></div>`, false)}
     ${sheet("dex-panel", `<span data-t="dex"></span> <small class="dex-count"></small>`, `
       <div class="sheet-fixed seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button></div>
       <div class="panel-content"><div class="dex-grid"></div></div>`)}`;
@@ -192,6 +196,11 @@ export function buildView(root: HTMLElement) {
     collectorList: q(".collector-list"),
     collectorStatus: q(".collector-status"),
     collectorActions: q(".collector-actions"),
+    stashPanel: q(".stash-panel"),
+    stashCount: q(".stash-count"),
+    stashGrid: q(".stash-grid"),
+    stashBagCount: q(".stash-bag-count"),
+    stashBag: q(".stash-bag"),
     dexPanel: q(".dex-panel"),
     dexCount: q(".dex-count"),
     dexTabs: q(".dex-tabs"),
