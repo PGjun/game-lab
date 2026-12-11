@@ -245,56 +245,55 @@ export function insideZone(z: Zone, p: Vec): boolean {
 }
 
 type MarineZone = "sea" | "deep" | "open";
-const marineSpots: Partial<Record<MarineZone, Vec[]>> = {};
 
 /**
- * 물고기 자리를 놓는 줄: inner 경계에서 guide 경계 쪽으로 fraction 만큼 (음수면 반대쪽 바깥).
- * 얕은·중간 바다는 던져서 닿는 한 줄, 먼바다는 배가 다니는 넓은 곳이라 여러 줄로 채운다.
+ * 물고기 자리를 흩는 띠: inner 경계에서 guide 경계 쪽으로 from ~ to 만큼 (음수면 반대쪽 바깥).
+ * 얕은 바다는 던져서 닿는 물가 쪽, 먼바다는 배가 다니는 넓은 바깥. 띠 안 어디든 고르게 무작위로 (줄·간격 없이).
  */
-const MARINE_ROWS: Record<MarineZone, { inner: Vec[]; guide: Vec[]; fractions: number[] }> = {
-  sea: { inner: COAST, guide: SHALLOW[0], fractions: [0.85] },
-  deep: { inner: DEEP_RING, guide: OPEN_RING, fractions: [0.5] },
-  open: { inner: OPEN_RING, guide: DEEP_RING, fractions: [-0.55, -1.3, -2.05, -2.8] },
+const MARINE_BANDS: Record<MarineZone, { inner: Vec[]; guide: Vec[]; from: number; to: number }> = {
+  sea: { inner: COAST, guide: SHALLOW[0], from: 0.35, to: 1.4 },
+  deep: { inner: DEEP_RING, guide: OPEN_RING, from: 0.15, to: 0.85 },
+  open: { inner: OPEN_RING, guide: DEEP_RING, from: -0.4, to: -3 },
 };
-
-/** 수심 경계의 길이를 따라, 같은 수심 안에 물고기 자리를 고르게 마련한다. */
-function marineFishSpots(zone: MarineZone): Vec[] {
-  const { inner, guide, fractions } = MARINE_ROWS[zone];
-  const spots: Vec[] = [];
-  for (const fraction of fractions) spots.push(...marineRow(zone, inner, guide, fraction));
-  return spots;
-}
-
-function marineRow(zone: MarineZone, inner: Vec[], guide: Vec[], fraction: number): Vec[] {
-  const spots: Vec[] = [];
-  let along = 0;
-  let next = 0;
+/** 띠 안쪽 경계의 꼭짓점까지 누적 길이 (처음 쓸 때 한 번) */
+const bandLens: Partial<Record<MarineZone, number[]>> = {};
+function bandLengths(zone: MarineZone): number[] {
+  const { inner } = MARINE_BANDS[zone];
+  const out = [0];
   for (let i = 0; i < inner.length; i++) {
-    const j = (i + 1) % inner.length;
-    const a = inner[i], b = inner[j];
-    const outerA = guide[i], outerB = guide[j];
-    const dx = b.x - a.x, dy = b.y - a.y;
-    const length = Math.sqrt(dx * dx + dy * dy);
-    if (!length) continue;
-    while (next < along + length) {
-      const u = (next - along) / length;
-      const x = a.x + dx * u;
-      const y = a.y + dy * u;
-      const outerX = outerA.x + (outerB.x - outerA.x) * u;
-      const outerY = outerA.y + (outerB.y - outerA.y) * u;
-      const p = { x: Math.round(x + (outerX - x) * fraction), y: Math.round(y + (outerY - y) * fraction) };
-      if (insideZone(zone, p)) spots.push(p);
-      next += 64;
-    }
-    along += length;
+    const a = inner[i], b = inner[(i + 1) % inner.length];
+    out.push(out[i] + Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)));
   }
-  return spots;
+  return out;
+}
+/** 띠 위 한 점: 둘레를 따라 s (0~1), 띠를 가로질러 f (0~1) */
+function bandPoint(zone: MarineZone, s: number, f: number): Vec {
+  const { inner, guide, from, to } = MARINE_BANDS[zone];
+  const lens = (bandLens[zone] ??= bandLengths(zone));
+  const at = s * lens[inner.length];
+  let lo = 0, hi = inner.length;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (lens[mid] <= at) lo = mid;
+    else hi = mid;
+  }
+  const j = (lo + 1) % inner.length;
+  const u = (at - lens[lo]) / (lens[lo + 1] - lens[lo] || 1);
+  const x = inner[lo].x + (inner[j].x - inner[lo].x) * u;
+  const y = inner[lo].y + (inner[j].y - inner[lo].y) * u;
+  const gx = guide[lo].x + (guide[j].x - guide[lo].x) * u;
+  const gy = guide[lo].y + (guide[j].y - guide[lo].y) * u;
+  const k = from + (to - from) * f;
+  return { x: Math.round(x + (gx - x) * k), y: Math.round(y + (gy - y) * k) };
 }
 
-export function marineFishStart(zone: MarineZone, slot: number, count: number, rnd: () => number): Vec {
-  const spots = marineSpots[zone] ??= marineFishSpots(zone);
-  const i = Math.floor((slot + 0.2 + rnd() * 0.6) * spots.length / count);
-  return spots[i] ?? randomIn(zone, undefined, rnd);
+/** 바다 물고기가 맴돌 자리: 띠 안 아무 데나 (모이는 곳도 비는 곳도 생긴다) */
+export function marineFishStart(zone: MarineZone, rnd: () => number): Vec {
+  for (let i = 0; i < 12; i++) {
+    const p = bandPoint(zone, rnd(), rnd());
+    if (insideZone(zone, p)) return p;
+  }
+  return randomIn(zone, undefined, rnd);
 }
 
 export function marineFishStep(zone: MarineZone, anchor: Vec, from: Vec, rnd: () => number): Vec {

@@ -42,10 +42,10 @@ export const NET_R = 52;
 export const SWING_TIME = 0.4;
 
 /**
- * 곳마다 물고기 자리 수. 바다는 섬을 두른 띠라, 화면 하나에 보이는 수가 섬을 넓히기 전(아래쪽 바다만: 16·9·16)과 같게 맞췄다
- * (화면 크기 835×470 으로 재면 얕은 바다 5 · 중간 바다 2.9 · 먼바다 2.5 마리쯤)
+ * 곳마다 물고기 자리 수. 바다는 섬을 두른 띠 안에 무작위로 흩어서, 화면 크기 835×470 에
+ * 평균 얕은 바다 3.9 · 중간 바다 2.6 · 먼바다 1.6 마리쯤 (곳마다 들쭉날쭉: 얕은 바다 1 ~ 7)
  */
-export const FISH_COUNT: Record<Zone, number> = { river: 13, pond: 12, sea: 100, deep: 74, open: 142 };
+export const FISH_COUNT: Record<Zone, number> = { river: 13, pond: 11, sea: 83, deep: 61, open: 116 };
 
 /** 물속 그림자 (ambient.ts 가 정한다). key: 이름표, n: 꼬리 흔들기 위상 */
 export type Shadow = {

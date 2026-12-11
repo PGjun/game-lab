@@ -69,7 +69,7 @@ function makeFishLife(seed: number, zi: number, k: number, c: number): FishLife 
   const sp = rollSpecies(zone, dayPart(dayTime(c * L - off)), rnd);
   const size = rollSize(sp, rnd);
   const marine = zone === "sea" || zone === "deep" || zone === "open";
-  const start = marine ? marineFishStart(zone, k, FISH_COUNT[zone], rnd) : randomIn(zone, undefined, rnd);
+  const start = marine ? marineFishStart(zone, rnd) : randomIn(zone, undefined, rnd);
   const pts = [start];
   const n = Math.ceil((L - FISH_GAP) / LEG) + 1;
   for (let i = 0; i < n; i++) {
