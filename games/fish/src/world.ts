@@ -245,11 +245,25 @@ export function insideZone(z: Zone, p: Vec): boolean {
 type MarineZone = "sea" | "deep" | "open";
 const marineSpots: Partial<Record<MarineZone, Vec[]>> = {};
 
+/**
+ * 물고기 자리를 놓는 줄: inner 경계에서 guide 경계 쪽으로 fraction 만큼 (음수면 반대쪽 바깥).
+ * 얕은·중간 바다는 던져서 닿는 한 줄, 먼바다는 배가 다니는 넓은 곳이라 여러 줄로 채운다.
+ */
+const MARINE_ROWS: Record<MarineZone, { inner: Vec[]; guide: Vec[]; fractions: number[] }> = {
+  sea: { inner: COAST, guide: SHALLOW[0], fractions: [0.85] },
+  deep: { inner: DEEP_RING, guide: OPEN_RING, fractions: [0.5] },
+  open: { inner: OPEN_RING, guide: DEEP_RING, fractions: [-0.55, -1.3, -2.05, -2.8] },
+};
+
 /** 수심 경계의 길이를 따라, 같은 수심 안에 물고기 자리를 고르게 마련한다. */
 function marineFishSpots(zone: MarineZone): Vec[] {
-  const inner = zone === "sea" ? COAST : zone === "deep" ? DEEP_RING : OPEN_RING;
-  const guide = zone === "sea" ? SHALLOW[0] : zone === "deep" ? OPEN_RING : DEEP_RING;
-  const fraction = zone === "sea" ? 0.85 : zone === "deep" ? 0.5 : -0.55;
+  const { inner, guide, fractions } = MARINE_ROWS[zone];
+  const spots: Vec[] = [];
+  for (const fraction of fractions) spots.push(...marineRow(zone, inner, guide, fraction));
+  return spots;
+}
+
+function marineRow(zone: MarineZone, inner: Vec[], guide: Vec[], fraction: number): Vec[] {
   const spots: Vec[] = [];
   let along = 0;
   let next = 0;
@@ -575,9 +589,13 @@ export function nearWalkable(p: Vec, max: number): Vec | null {
   return null;
 }
 
+const MARINE = new Set<Zone | null>(["sea", "deep", "open"]);
+/** 같은 물인가: 바다는 깊이가 달라도 이어진 한 물 */
+const sameWater = (a: Zone | null, b: Zone | null) => a === b || (MARINE.has(a) && MARINE.has(b));
+
 /**
  * 던질 자리 (모두 내 위치에서 잼): 보는 쪽(±30°)으로 CAST_REACH 안에 물이 있어야 한다 (물가에 서기).
- * 찌는 그 방향으로 내게서 throw 만큼 앞. 물이 좁아서(강) 그 전에 끝나면 물 한가운데.
+ * 찌는 그 방향으로 내게서 throw 만큼 앞. 물이 좁아서(강) 그 전에 끝나면 물 한가운데. 바다는 깊이가 바뀌어도 그대로 날아간다.
  */
 export function castTarget(p: Vec, dir: Vec, throw_: number): Vec | null {
   const base = Math.atan2(dir.y, dir.x);
@@ -595,7 +613,7 @@ export function castTarget(p: Vec, dir: Vec, throw_: number): Vec | null {
     if (s0 < 0) continue;
     const z = zoneAt(at(s0));
     let s1 = s0;
-    while (s1 < throw_ + 40 && zoneAt(at(s1 + 4)) === z) s1 += 4;
+    while (s1 < throw_ + 40 && sameWater(zoneAt(at(s1 + 4)), z)) s1 += 4;
     const narrow = s1 < throw_ + 40;
     return at(narrow ? Math.min(throw_, (s0 + s1) / 2) : Math.max(throw_, s0 + 20));
   }

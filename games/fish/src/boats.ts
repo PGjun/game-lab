@@ -78,6 +78,13 @@ export function boatsTouch(a: Pick<Boat, "kind">, p: Vec, b: Boat): boolean {
   return Math.abs(p.x - b.x) < ka.hw + kb.hw && Math.abs(p.y - b.y) < ka.hh + kb.hh;
 }
 
+/** 두 배가 겹친 깊이 (덜 겹친 쪽 축으로, 안 겹치면 0) */
+export function boatOverlap(a: Pick<Boat, "kind">, p: Vec, b: Boat): number {
+  const ka = kindOf(a);
+  const kb = kindOf(b);
+  return Math.max(0, Math.min(ka.hw + kb.hw - Math.abs(p.x - b.x), ka.hh + kb.hh - Math.abs(p.y - b.y)));
+}
+
 /** 갑판 자리 (배 기준) → 마을 자리. 배가 왼쪽을 보면 앞뒤가 뒤집힌다 */
 export const deckWorld = (b: Boat, on: Vec): Vec => ({ x: b.x + on.x * b.f, y: b.y + on.y });
 /** 마을 자리 → 갑판 자리 (갑판 밖이면 가장 가까운 갑판 끝) */

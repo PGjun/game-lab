@@ -128,8 +128,11 @@ export const LAWN = ring(sandW, BEACH_Y, lawnWave);
 /** 깊은 바다 · 먼바다 경계 (물가에서 DEEP_Y-SEA_Y, OPEN_Y-SEA_Y 만큼 밖: 남쪽 띠와 같은 폭으로 섬을 두른다) */
 export const DEEP_RING = ring(SEA_Y - DEEP_Y, DEEP_Y);
 export const OPEN_RING = ring(SEA_Y - OPEN_Y, OPEN_Y);
-/** 바다 깊이 (섬 밖에서) */
-export const seaDepth = (p: Vec): "sea" | "deep" | "open" => (inPoly(p, DEEP_RING) ? "sea" : inPoly(p, OPEN_RING) ? "deep" : "open");
+/** 바다 깊이 (섬 밖에서). 테두리 네모 밖이면 다각형을 안 돌아 본다 (물고기 길을 만들 때 많이 불린다) */
+const DEEP_BOX = bbox(DEEP_RING);
+const OPEN_BOX = bbox(OPEN_RING);
+export const seaDepth = (p: Vec): "sea" | "deep" | "open" =>
+  inBox(p, DEEP_BOX, 1) && inPoly(p, DEEP_RING) ? "sea" : inBox(p, OPEN_BOX, 1) && inPoly(p, OPEN_RING) ? "deep" : "open";
 /** 모래사장 가운데 줄 · 젖은 물가 줄 (줍는 것 자리: 꼭짓점이 정수라 기기마다 같다) */
 export const SAND_MID = ring((a) => Math.min(50, sandW(a) / 2), SEA_Y - 50);
 export const WET_EDGE = ring(18, SEA_Y - 18);

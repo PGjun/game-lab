@@ -28,13 +28,16 @@ export function mix(...ns: number[]): number {
 export const unit = (...ns: number[]) => mix(...ns) / 4294967296;
 const dist = (a: Vec, b: Vec) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
 
-/** 오래된 생은 버리는 작은 기억 (같은 생을 매 프레임 다시 만들지 않게) */
-export function memo<T>(make: (key: string) => T) {
+/**
+ * 오래된 생은 버리는 작은 기억 (같은 생을 매 프레임 다시 만들지 않게).
+ * 넘치면 가장 먼저 만든 것부터 하나씩 버린다 (한꺼번에 비우면 지금 사는 것을 한 프레임에 다 다시 만들어 화면이 멈칫한다)
+ */
+export function memo<T>(make: (key: string) => T, max = 600) {
   const m = new Map<string, T>();
   return (key: string) => {
     let v = m.get(key);
     if (v === undefined) {
-      if (m.size > 600) m.clear();
+      if (m.size >= max) m.delete(m.keys().next().value!);
       m.set(key, (v = make(key)));
     }
     return v;
@@ -85,6 +88,8 @@ function makeFishLife(seed: number, zi: number, k: number, c: number): FishLife 
 }
 
 const fishLives = new Map<number, (key: string) => FishLife>();
+/** 지금 사는 생(자리마다 하나)과 막 끝난 생까지 넉넉히 */
+const FISH_KEEP = ZONES.reduce((n, z) => n + FISH_COUNT[z], 0) * 3;
 function fishLife(seed: number, zi: number, k: number, c: number): FishLife {
   let get = fishLives.get(seed);
   if (!get) {
@@ -92,7 +97,7 @@ function fishLife(seed: number, zi: number, k: number, c: number): FishLife {
     fishLives.set(seed, (get = memo((key) => {
       const [, a, b, d] = key.split(":").map(Number);
       return makeFishLife(seed, a, b, d);
-    })));
+    }, FISH_KEEP)));
   }
   return get(`f:${zi}:${k}:${c}`);
 }
@@ -158,7 +163,7 @@ export function fishesAt(seed: number, t: number): Shadow[] {
 
 /** 이름표의 물고기가 지금 살아 있으면 그 모습 (생이 끝났거나 이상한 이름표면 null) */
 export function fishByKey(seed: number, key: string, t: number): Shadow | null {
-  const m = /^f:(\d):(\d{1,2}):(-?\d{1,9})$/.exec(key);
+  const m = /^f:(\d):(\d{1,3}):(-?\d{1,9})$/.exec(key);
   if (!m) return null;
   const [zi, k] = [Number(m[1]), Number(m[2])];
   if (zi >= ZONES.length || k >= FISH_COUNT[ZONES[zi]]) return null;

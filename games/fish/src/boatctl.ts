@@ -1,4 +1,4 @@
-import { BOAT_KINDS, boatFits, boatsTouch, canBoard, clampDeck, deckLocal, deckWorld, landingSpot, nearHelm, spotOf, type Boat } from "./boats";
+import { BOAT_KINDS, boatFits, boatOverlap, canBoard, clampDeck, deckLocal, deckWorld, landingSpot, nearHelm, spotOf, type Boat } from "./boats";
 import { slideStep } from "./slide";
 import { SEND_HZ, type Vec, type WorldIn } from "./types";
 
@@ -138,7 +138,10 @@ export function createBoats(me: number) {
       my.vx += (dir.x * kind.speed - my.vx) * a;
       my.vy += (dir.y * kind.speed - my.vy) * a;
       // 막히면 벽을 따라 미끄러지고, 그것도 안 되면 그 쪽으로는 멈춘다 (땅·선착장·다른 배)
-      const free = (p: Vec) => boatFits(my.kind, p) && [...shown.values()].every((o) => o === my || !boatsTouch(my, p, o));
+      // 다른 배와는 지금보다 더 겹치지만 않으면 된다: 반올림된 자리·늦게 받은 자리로 살짝 겹쳐 있어도 빠져나갈 수 있게
+      const others = [...shown.values()].filter((o) => o !== my);
+      const deep = others.map((o) => boatOverlap(my, my, o));
+      const free = (p: Vec) => boatFits(my.kind, p) && others.every((o, i) => boatOverlap(my, p, o) <= deep[i]);
       const sx = my.vx * dt;
       const sy = my.vy * dt;
       const slid = (sx || sy) && !free({ x: my.x + sx, y: my.y + sy }) ? slideStep(my, sx, sy, free, Math.hypot(sx, sy) + 6) : null;
