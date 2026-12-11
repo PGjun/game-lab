@@ -1,4 +1,4 @@
-import { Languages, Settings, X } from "lucide";
+import { Languages, X } from "lucide";
 import { iconEl } from "./icons";
 import { LANGS, getLang, makeTexts, onLangChange, setLang } from "./lang";
 
@@ -8,15 +8,10 @@ const t = makeTexts({
 });
 
 /**
- * 톱니 버튼을 parent 에 붙이고, 누르면 설정 창(언어 바꾸기)을 연다.
- * panel: 줄을 더 붙일 창, close: 창 닫기
+ * 설정 창(언어 바꾸기)을 만든다. 여는 버튼은 부르는 쪽이 둔다.
+ * panel: 줄을 더 붙일 창, open·close: 창 열고 닫기
  */
-export function mountSettings(parent: HTMLElement): { panel: HTMLElement; close: () => void } {
-  const btn = document.createElement("button");
-  btn.className = "icon-btn";
-  btn.append(iconEl(Settings));
-  parent.append(btn);
-
+export function mountSettings(): { panel: HTMLElement; open: () => void; close: () => void } {
   const overlay = document.createElement("div");
   overlay.className = "overlay panel-overlay";
   overlay.hidden = true;
@@ -54,7 +49,6 @@ export function mountSettings(parent: HTMLElement): { panel: HTMLElement; close:
 
   const render = () => {
     const tx = t();
-    btn.setAttribute("aria-label", tx.settings);
     close.setAttribute("aria-label", tx.close);
     q(".panel-title").textContent = tx.settings;
     labelText.textContent = tx.language;
@@ -63,7 +57,7 @@ export function mountSettings(parent: HTMLElement): { panel: HTMLElement; close:
   render();
   onLangChange(render);
 
-  btn.onclick = () => {
+  const open = () => {
     overlay.hidden = false;
     content.scrollTop = 0;
   };
@@ -71,5 +65,5 @@ export function mountSettings(parent: HTMLElement): { panel: HTMLElement; close:
   overlay.onclick = (e) => {
     if (e.target === overlay) overlay.hidden = true;
   };
-  return { panel: content, close: () => (overlay.hidden = true) };
+  return { panel: content, open, close: () => (overlay.hidden = true) };
 }

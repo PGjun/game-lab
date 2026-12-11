@@ -5,6 +5,8 @@
 .g-fish .hud .pill { padding: 5px 14px; font-size: 19px; font-variant-numeric: tabular-nums; }
 .g-fish .hud-right { display: flex; gap: 8px; }
 .g-fish .supply-status:empty { display: none; }
+.g-fish .hud .clock { pointer-events: auto; padding-inline: 10px; }
+.g-fish .hud .clock:active { transform: translateY(2px); }
 .g-fish .clock-icon { display: flex; color: var(--apricot-dark); }
 .g-fish .coins svg { color: var(--gold); }
 .g-fish .bait svg { color: #d9778f; }
@@ -75,7 +77,7 @@
   .g-fish .discovery-notice { animation-name: discovery-fade; }
 }
 
-/* ---------- 오른쪽 아래: 감정 · 도감 · 가방 · 행동 ---------- */
+/* ---------- 오른쪽 아래: 말풍선 · 감정 (접기) · 가방 · 행동 ---------- */
 .g-fish .side {
   position: fixed;
   right: 16px;
@@ -87,7 +89,8 @@
   gap: 12px;
 }
 .g-fish .side .icon-btn { position: relative; width: 50px; height: 50px; font-size: 22px; }
-.g-fish .act-controls { position: relative; --place-color: #ffb35c; }
+/* 위 가방과 사이를 띄워 배치 버튼(edit-btn) 자리를 둔다 */
+.g-fish .act-controls { position: relative; margin-top: 36px; --place-color: #ffb35c; }
 .g-fish .side .edit-btn {
   position: absolute;
   top: -30px;
@@ -102,7 +105,10 @@
 .g-fish .quick-tools { display: grid; justify-items: center; gap: 12px; }
 .g-fish .quick-tools[hidden] { display: none; }
 .g-fish .quick-tool { position: relative; }
-.g-fish .side .quick-toggle { width: 36px; height: 36px; font-size: 18px; background: transparent; box-shadow: none; }
+/* 접기: 동그라미 없이 화살표 모양 그대로 테두리 (굵은 아이보리 선 위에 가는 갈색 선) */
+.g-fish .side .quick-toggle { width: 36px; height: 36px; font-size: 22px; background: transparent; box-shadow: none; }
+.g-fish .quick-toggle svg { position: absolute; inset: 0; margin: auto; stroke-width: 3; }
+.g-fish .quick-toggle svg:first-child { color: var(--line); stroke-width: 7; }
 .g-fish .quick-toggle[aria-expanded="false"] svg { transform: rotate(180deg); }
 .g-fish .bag-count {
   position: absolute;
@@ -167,7 +173,7 @@
   .g-fish .quick-tools { grid-template-columns: repeat(2, 44px); }
   .g-fish .quick-tools .icon-btn { width: 44px; height: 44px; }
   .g-fish .side .act { width: 64px; height: 64px; }
-  /* 낮은 화면은 접기 버튼이 바로 위라 오른쪽으로 비킨다 */
+  /* 낮은 화면은 가방이 가까워 오른쪽으로 비킨다 */
   .g-fish .side .edit-btn { top: -27px; right: -16px; }
 }
 .g-fish .emote {
@@ -439,7 +445,7 @@
   .g-fish .boat-bar { left: max(12px, env(safe-area-inset-left)); flex-direction: column; align-items: flex-start; transform: none; }
   .g-fish .hud {
     left: max(12px, env(safe-area-inset-left));
-    right: max(112px, calc(100px + env(safe-area-inset-right)));
+    right: 68px;
     gap: 6px;
   }
   .g-fish .hud-right { min-width: 0; flex-wrap: wrap; gap: 6px; }

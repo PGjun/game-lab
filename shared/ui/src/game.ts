@@ -8,6 +8,8 @@ import type { Lang } from "./lang";
 export type GameContext = {
   /** 게임이 그릴 자리 (화면 전체) */
   root: HTMLElement;
+  /** 오른쪽 위 메뉴에서 게임이 채우는 자리 (가이드·설정 위, 게임마다 비워서 준다). 안의 .menu-item 을 누르면 메뉴가 닫힌다 */
+  menu: HTMLElement;
   isHost: boolean;
   /** 내 자리 번호 (방 자리 0~7) */
   me: number;

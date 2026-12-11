@@ -26,6 +26,33 @@
 .corner { right: 12px; }
 .corner-left { left: 12px; }
 
+/* 오른쪽 위 메뉴 (게임이 넣는 줄 · 가이드 · 설정) */
+.panel.menu-pop {
+  position: absolute;
+  top: 54px;
+  right: 0;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px;
+  border-radius: 18px;
+  animation: pop-in 0.15s ease-out;
+  transform-origin: top right;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px 10px 12px;
+  border-radius: 12px;
+  background: none;
+  font-size: 19px;
+  white-space: nowrap;
+  color: var(--wood-dark);
+}
+.menu-item:active { background: var(--cream-dark); }
+.menu-game { display: contents; }
+
 /* ---------- 첫 화면 ---------- */
 .title {
   margin: 0;

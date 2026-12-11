@@ -14,13 +14,16 @@ const sheet = (cls: string, title: string, body: string, fixed = true) => `
     </div>
   </section>`;
 
-/** 게임 화면 DOM: 캔버스, 위 시계·돈·미끼, 오른쪽 아래 감정·도감·가방·행동 버튼, 배에 타면 아래 가운데 배 버튼 (키 · 내리기), 알림 카드, 창들 */
-export function buildView(root: HTMLElement) {
+/**
+ * 게임 화면 DOM: 캔버스, 위 시계·돈·미끼, 오른쪽 아래 말풍선·감정(접기)·가방·행동 버튼, 배에 타면 아래 가운데 배 버튼 (키 · 내리기), 알림 카드, 창들.
+ * menu: 오른쪽 위 메뉴의 게임 자리 (도감)
+ */
+export function buildView(root: HTMLElement, menu: HTMLElement) {
   root.classList.add("g-fish");
   root.innerHTML = `
     <canvas class="stage"></canvas>
     <div class="hud">
-      <div class="pill clock"><span class="clock-icon"><i data-icon="sun"></i></span><span class="clock-text"></span></div>
+      <button class="pill clock" data-t-label="clock" aria-expanded="false"><span class="clock-icon"><i data-icon="sun"></i></span><span class="clock-text" hidden></span></button>
       <div class="hud-right">
         <div class="pill coins"><i data-icon="coins"></i><span class="coins-num">0</span></div>
         <div class="pill bait" hidden><i data-icon="worm"></i><span class="bait-num">0</span></div>
@@ -42,10 +45,9 @@ export function buildView(root: HTMLElement) {
           <div class="emote-pop" hidden></div>
           <button class="icon-btn emote-btn" data-t-label="emote"><i data-icon="smile"></i></button>
         </div>
-        <button class="icon-btn dex-btn" data-t-label="dex"><i data-icon="book-open"></i></button>
-        <button class="icon-btn bag-btn" data-t-label="bag"><i data-icon="backpack"></i><span class="bag-count"></span></button>
       </div>
-      <button class="icon-btn quick-toggle" data-t-label="quickHide" aria-expanded="true" aria-controls="fish-quick-tools"><i data-icon="chevron-down"></i></button>
+      <button class="icon-btn quick-toggle" data-t-label="quickHide" aria-expanded="true" aria-controls="fish-quick-tools"><i data-icon="chevron-down"></i><i data-icon="chevron-down"></i></button>
+      <button class="icon-btn bag-btn" data-t-label="bag"><i data-icon="backpack"></i><span class="bag-count"></span></button>
       <div class="act-controls">
         <button class="act"><span class="act-icon"></span><span class="act-label"></span></button>
         <button type="button" class="icon-btn edit-btn" aria-pressed="false" data-t-label="editMode"><i data-icon="placement"></i></button>
@@ -125,7 +127,12 @@ export function buildView(root: HTMLElement) {
     ${sheet("dex-panel", `<span data-t="dex"></span> <small class="dex-count"></small>`, `
       <div class="sheet-fixed seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button></div>
       <div class="panel-content"><div class="dex-grid"></div></div>`)}`;
-  mountIcons(root, { Backpack, BookOpen, ChevronDown, Coins, LogOut, MessageCircle, Placement: Grid2x2Plus, ShipWheel, Smile, Sun, Worm, X });
+  mountIcons(root, { Backpack, ChevronDown, Coins, LogOut, MessageCircle, Placement: Grid2x2Plus, ShipWheel, Smile, Sun, Worm, X });
+  const dexBtn = document.createElement("button");
+  dexBtn.className = "menu-item";
+  dexBtn.innerHTML = `<i data-icon="book-open"></i><span data-t="dex"></span>`;
+  mountIcons(dexBtn, { BookOpen });
+  menu.append(dexBtn);
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   return {
     root,
@@ -141,6 +148,7 @@ export function buildView(root: HTMLElement) {
     supplySellSum: q(".supply-sell-sum"),
     supplyCoins: q(".supply-coins"),
     supplyStatus: q(".supply-status"),
+    clock: q<HTMLButtonElement>(".hud .clock"),
     clockIcon: q(".clock-icon"),
     clockText: q(".clock-text"),
     coins: q(".coins-num"),
@@ -156,7 +164,7 @@ export function buildView(root: HTMLElement) {
     speechList: q(".speech-list"),
     quickTools: q(".quick-tools"),
     quickToggle: q<HTMLButtonElement>(".quick-toggle"),
-    dexBtn: q<HTMLButtonElement>(".dex-btn"),
+    dexBtn,
     bagBtn: q<HTMLButtonElement>(".bag-btn"),
     bagCount: q(".bag-count"),
     act: q<HTMLButtonElement>(".act"),

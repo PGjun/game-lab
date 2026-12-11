@@ -3,7 +3,11 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 export const ui = {
   back: $<HTMLButtonElement>("back"),
   corner: $("corner"),
+  menuBtn: $<HTMLButtonElement>("menu-btn"),
+  menuPop: $("menu-pop"),
+  menuGame: $("menu-game"),
   helpBtn: $<HTMLButtonElement>("help-btn"),
+  settingsBtn: $<HTMLButtonElement>("settings-btn"),
   home: $("home"),
   create: $<HTMLButtonElement>("create"),
   joinForm: $<HTMLFormElement>("join-form"),
@@ -35,7 +39,7 @@ export const ui = {
 
 export type Screen = "home" | "play";
 
-/** 화면 하나만 보이게. 도움말·방 줄은 방에 있을 때만, 뒤로(마을로) 버튼은 따로 켠다 */
+/** 화면 하나만 보이게. 메뉴의 가이드·방 줄은 방에 있을 때만, 뒤로(마을로) 버튼은 따로 켠다 */
 export function show(screen: Screen): void {
   ui.home.hidden = screen !== "home";
   ui.play.hidden = screen !== "play";

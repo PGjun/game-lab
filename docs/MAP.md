@@ -24,6 +24,10 @@
 - 캐릭터 그림: `kid.ts`, `kidface.ts`, `kidhair.ts` / 다른 사람 따라가기: `crowd.ts`
 - 문구 (한국어·일본어): `texts.ts`
 
+## 앱 틀 (`app`)
+
+- 오른쪽 위 메뉴(가이드·설정): `index.html`의 `#corner`, 여닫기 `src/main.ts` / 설정 창: `shared/ui/src/settings.ts`
+
 ## 시안 페이지 (`app/src`)
 
 - 섬 전체 보기: `island-view.ts` / 섬 시안: `island-preview.ts`

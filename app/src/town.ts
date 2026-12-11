@@ -67,7 +67,7 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
   });
   const hallState = () => ({ size: Math.max(1, party.members().length), leader: party.isLeader() });
 
-  const mount = (mod: GameModule, ctx: Omit<GameContext, "root">) => {
+  const mount = (mod: GameModule, ctx: Omit<GameContext, "root" | "menu">) => {
     stop?.();
     onTown = onGame = onWorld = null;
     closeHall();
@@ -76,8 +76,9 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
     const root = document.createElement("div");
     root.className = "game-root";
     ui.play.replaceChildren(root);
+    ui.menuGame.replaceChildren();
     show("play");
-    stop = mod.start({ root, ...ctx });
+    stop = mod.start({ root, menu: ui.menuGame, ...ctx });
   };
 
   const startTown = () => {
@@ -180,6 +181,7 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
       stopDevGrantLanguage?.();
     }
     ui.play.replaceChildren();
+    ui.menuGame.replaceChildren();
     pui.reset();
     window.removeEventListener("popstate", onPop);
     history.back();

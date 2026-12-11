@@ -9,7 +9,7 @@ import type { FishView } from "./view";
 const DAY_ICONS: IconNode[] = [Sunrise, Sun, Sunset, Moon];
 
 /** 행동 버튼 모양: 던지기 · 걷기 · 챔질 · 멈추기 · 가게 · 게임장 · 옷가게 · 배 가게 · 배 타기 · 펫샵 · 창고 · 펫 쓰다듬기 · 가방 꽉 · 곤충 잡기 · 줍기 · 파티 요청 · 장식 놓기(못 놓는 칸이면 못 누름) · 치우기 · 물가 아님 · 잠깐 */
-export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "supply" | "plant" | "water" | "watering" | "harvest" | "tent" | "tentExit" | "hall" | "costume" | "boatshop" | "board" | "petshop" | "collector" | "stash" | "pat" | "full" | "net" | "pick" | "party" | "place" | "placeNo" | "lift" | "none" | "busy";
+export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "supply" | "plant" | "water" | "watering" | "harvest" | "tent" | "tentExit" | "hall" | "costume" | "boatshop" | "board" | "petshop" | "collector" | "stash" | "pat" | "full" | "net" | "pick" | "party" | "place" | "placeNo" | "lift" | "edit" | "none" | "busy";
 const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: boolean }> = {
   cast: { icon: FishingRod, label: "act_cast" },
   reel: { icon: Undo2, label: "act_reel" },
@@ -38,9 +38,14 @@ const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: 
   place: { icon: Hammer, label: "act_place", cls: "pick" },
   placeNo: { icon: Hammer, label: "act_place", off: true },
   lift: { icon: PackageOpen, label: "act_lift", cls: "pick" },
+  /** 배치 모드인데 놓을 것도 치울 것도 없을 때 (치우기와 같은 상자 아이콘) */
+  edit: { icon: PackageOpen, label: "editMode", off: true },
   none: { icon: FishingRod, label: "act_none", off: true },
   busy: { icon: FishingRod, label: "act_cast", off: true },
 };
+
+/** 시계를 누르면 시각이 보이는 시간 (ms) */
+const CLOCK_SHOW = 3000;
 
 /** 시계 글자: 하루 0 = 아침 7시 반 */
 export function clockText(time: number): string {
@@ -56,6 +61,16 @@ export function createHud(v: FishView) {
   let bait = -1;
   let bag = "";
   let act = "";
+
+  // 시계는 아이콘만: 누르면 시각을 잠깐 보인다
+  let clockShut = 0;
+  const showClock = (open: boolean) => {
+    v.clockText.hidden = !open;
+    v.clock.setAttribute("aria-expanded", String(open));
+    clearTimeout(clockShut);
+    if (open) clockShut = window.setTimeout(() => showClock(false), CLOCK_SHOW);
+  };
+  v.clock.onclick = () => showClock(v.clockText.hidden);
 
   return {
     /** 행동 버튼 바꾸기 (언어가 바뀌어도 다시) */

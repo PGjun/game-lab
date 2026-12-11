@@ -1,5 +1,5 @@
 import {
-  ArrowLeft, Check, CircleQuestionMark, Copy, DoorOpen, House, LogIn, Plus, X,
+  ArrowLeft, Check, CircleQuestionMark, Copy, DoorOpen, House, LogIn, Menu, Plus, Settings, X,
 } from "lucide";
 import { applyTexts, iconEl, mountIcons, mountSettings, onLangChange } from "@party/ui";
 import "./style.css";
@@ -10,10 +10,24 @@ import { t } from "./texts";
 import { currentGame, enterTown } from "./town";
 import { show, ui } from "./ui";
 
-const settings = mountSettings(ui.corner);
+const settings = mountSettings();
 // 방 번호 · 나가기는 설정 창 안에 (방에 있을 때만 보인다)
 settings.panel.append(ui.roomRows);
-mountIcons(document, { ArrowLeft, Check, CircleQuestionMark, Copy, DoorOpen, House, LogIn, Plus, X });
+mountIcons(document, { ArrowLeft, Check, CircleQuestionMark, Copy, DoorOpen, House, LogIn, Menu, Plus, Settings, X });
+
+// 오른쪽 위 메뉴: 게임이 넣는 줄 · 가이드 · 설정. 줄을 고르거나 밖을 누르면 닫힌다
+const showMenu = (open: boolean) => {
+  ui.menuPop.hidden = !open;
+  ui.menuBtn.setAttribute("aria-expanded", String(open));
+};
+ui.menuBtn.onclick = () => showMenu(ui.menuPop.hidden);
+ui.menuPop.addEventListener("click", (e) => {
+  if ((e.target as Element).closest(".menu-item")) showMenu(false);
+});
+document.addEventListener("pointerdown", (e) => {
+  if (!ui.menuPop.hidden && !ui.corner.contains(e.target as Node)) showMenu(false);
+});
+ui.settingsBtn.onclick = settings.open;
 
 function renderHelp() {
   const game = currentGame();

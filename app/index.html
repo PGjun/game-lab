@@ -11,7 +11,12 @@
       <button id="back" class="icon-btn" data-t-label="back" hidden><i data-icon="arrow-left"></i></button>
     </div>
     <div id="corner" class="corner">
-      <button id="help-btn" class="icon-btn" data-t-label="help" hidden><i data-icon="circle-question-mark"></i></button>
+      <button id="menu-btn" class="icon-btn" data-t-label="menu" aria-expanded="false" aria-controls="menu-pop"><i data-icon="menu"></i></button>
+      <div id="menu-pop" class="panel menu-pop" hidden>
+        <div id="menu-game" class="menu-game"></div>
+        <button id="help-btn" class="menu-item" hidden><i data-icon="circle-question-mark"></i><span data-t="help"></span></button>
+        <button id="settings-btn" class="menu-item"><i data-icon="settings"></i><span data-t="settings"></span></button>
+      </div>
     </div>
 
     <section id="home" class="screen">

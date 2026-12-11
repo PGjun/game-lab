@@ -65,7 +65,7 @@ const SPEECH_GAP_MS = 1000;
  * 내 캐릭터·찌·입질·원 맞추기는 내 화면에서. 자랑·하트·감정 표현은 사람끼리 바로 주고받는다.
  */
 export function startFish(gc: GameContext): () => void {
-  const v = buildView(gc.root);
+  const v = buildView(gc.root, gc.menu);
   const ctx = v.canvas.getContext("2d")!;
   const fx = new Fx();
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -415,6 +415,7 @@ export function startFish(gc: GameContext): () => void {
 
   const texts = () => {
     applyTexts(gc.root, t());
+    applyTexts(gc.menu, t());
     fx.font = getComputedStyle(document.documentElement).getPropertyValue("--font");
     hud.refreshLang();
     bag.refresh();
@@ -711,7 +712,7 @@ export function startFish(gc: GameContext): () => void {
       const target = decos.near(myPos, lastDir);
       if (!target?.plants?.some(Boolean)) liftId = target?.id ?? -1;
     }
-    if (editing && ashore && !ghost && liftId < 0) kind = "none";
+    if (editing && ashore && !ghost && liftId < 0) kind = "edit";
     if (liftId >= 0) kind = "lift";
     if (wateringNow) kind = "watering";
     if (indoors) kind = "tentExit";
