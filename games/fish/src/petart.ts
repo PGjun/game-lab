@@ -62,14 +62,14 @@ function petEye(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number,
   ctx.stroke();
 }
 
-function paw(ctx: CanvasRenderingContext2D, x: number, y: number, step: number, stride: number, color: string) {
+function paw(ctx: CanvasRenderingContext2D, x: number, y: number, step: number, stride: number, color: string, footColor = color) {
   const swing = Math.cos(step) * 4 * stride;
   const lift = Math.max(0, Math.sin(step)) * 3 * stride;
   ctx.save();
   ctx.translate(x + swing / 2, y - lift);
   ctx.rotate(-swing * 0.085);
   oval(ctx, 0, -3, 2.6, 5.7, color);
-  oval(ctx, 1, 0.5, 3.3, 2.3, color);
+  oval(ctx, 1, 0.5, 3.3, 2.3, footColor);
   ctx.restore();
 }
 
@@ -126,10 +126,10 @@ const retriever = {
 
 const dachshund = {
   fur: "#38363d", shade: "#29272f", light: "#be8960", ear: "#49434b",
-  hip: -20, shoulder: 14, footY: -1, legScale: 0.7, headX: 20, headY: -19,
+  hip: -18, shoulder: 11, footY: -1, legScale: 0.7, headX: 17, headY: -19,
   tail: new Path2D("M-22 -16 Q-32 -16 -38 -25 Q-40 -28 -42 -26 Q-41 -16 -24 -11Z"),
-  body: new Path2D("M-27 -12 C-28 -21 -20 -22 -10 -20 Q6 -19 14 -21 Q24 -22 24 -12 Q23 -6 15 -5 L-18 -6 Q-27 -7 -27 -12Z"),
-  chest: new Path2D("M16 -19 Q24 -20 24 -13 Q23 -7 16 -6 L13 -9Z"),
+  body: new Path2D("M-25 -12 C-26 -21 -19 -22 -9 -20 Q4 -19 11 -21 Q21 -22 21 -12 Q20 -6 12 -5 Q7 -8 -2 -8 Q-11 -8 -16 -6 Q-25 -7 -25 -12Z"),
+  chest: new Path2D("M13 -19 Q21 -20 21 -13 Q20 -7 13 -6 L10 -9Z"),
   head: new Path2D("M-11 -4 C-13 -12 -6 -16 3 -14 Q9 -13 13 -6 Q18 -4 24 -3 Q28 -2 25 3 Q21 7 13 7 L1 6 Q-8 7 -11 -4Z"),
   muzzle: new Path2D("M7 0 Q13 -4 24 -3 Q28 -2 25 3 Q21 7 13 7 Q7 6 7 0Z"),
   nearEar: new Path2D("M-7 -12 C-15 -11 -14 -2 -13 6 Q-11 14 -5 11 Q0 8 -1 -5 Q-1 -12 -7 -12Z"),
@@ -160,22 +160,23 @@ function dog(ctx: CanvasRenderingContext2D, look: typeof retriever, t: number, p
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(1, look.legScale);
-    paw(ctx, 0, 0, phase, stride, color);
+    paw(ctx, 0, 0, phase, stride, isDachshund ? look.fur : color, isDachshund ? look.light : color);
     ctx.restore();
   }
 
   ctx.save();
+  if (isDachshund) ctx.translate(2, 0);
   ctx.translate(-18, -15 + bob);
   ctx.rotate(tailWag(t, pose, 0.14));
   ctx.translate(18, 15);
   fill(ctx, look.tail, look.shade);
   ctx.restore();
   foot(look.hip + 4, look.footY - 3, step + 1.4, look.shade);
-  foot(look.shoulder + 4, look.footY - 4, step + 4.5, isDachshund ? look.light : look.shade);
+  foot(look.shoulder + 4, look.footY - 4, step + 4.5, look.shade);
   ctx.save();
   ctx.translate(0, bob);
   fill(ctx, look.body, look.fur);
-  fill(ctx, look.chest, look.light);
+  fill(ctx, look.chest, isDachshund ? look.fur : look.light);
   ctx.restore();
   foot(look.hip, look.footY, step + Math.PI, look.fur);
   foot(look.shoulder, look.footY, step, look.light);
@@ -191,6 +192,10 @@ function dog(ctx: CanvasRenderingContext2D, look: typeof retriever, t: number, p
   if (small) fill(ctx, chihuahuaInnerEar, "#dda39a");
   ctx.restore();
   const eye = isDachshund ? "#161419" : "#503d37";
+  if (isDachshund) {
+    oval(ctx, look.eyeX, -9, 2.15, 1.75, look.light);
+    oval(ctx, 10.8, -9.2, 1.3, 1.1, look.light);
+  }
   petEye(ctx, look.eyeX, -4, small ? 2.2 : 1.8, blink ? 0.45 : (small ? 2.65 : 2.05), eye, pose.happy);
   petEye(ctx, small ? 11.5 : 12.5, -6, 1.05, blink ? 0.4 : 1.45, eye, pose.happy);
   oval(ctx, look.noseX, -1, small ? 1.9 : 2.7, 1.8, "#59423c");
@@ -202,7 +207,7 @@ function dog(ctx: CanvasRenderingContext2D, look: typeof retriever, t: number, p
 const looks = [
   { dog: retriever, scale: 1, width: 86, height: 44 },
   { dog: chihuahua, scale: 0.7, width: 62, height: 53 },
-  { dog: dachshund, scale: 1, width: 93, height: 36 },
+  { dog: dachshund, scale: 1, width: 88, height: 36 },
   { cat: ragdoll, scale: 0.82, width: 89, height: 47 },
   { cat: fluffy, scale: 0.8, width: 77, height: 47 },
   { cat: calico, scale: 0.76, width: 66, height: 44 },
@@ -219,7 +224,9 @@ export function drawPet(ctx: CanvasRenderingContext2D, kind: number, x: number, 
 
   ctx.save();
   ctx.translate(x, y);
-  oval(ctx, 0, 1, 22 * look.scale, 4 * look.scale, "rgba(68,87,42,0.16)");
+  if (!("dog" in look && look.dog === dachshund)) {
+    oval(ctx, 0, 1, 22 * look.scale, 4 * look.scale, "rgba(68,87,42,0.16)");
+  }
   ctx.translate(0, hop);
   ctx.scale(f * look.scale, look.scale);
   if ("cat" in look) cat(ctx, look.cat, t, pose, blink);
