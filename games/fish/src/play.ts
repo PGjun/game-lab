@@ -1,4 +1,4 @@
-import { Fx, PETALS, PLAYER_COLORS } from "@party/art";
+import { BLOB_R, Fx, PETALS, PLAYER_COLORS } from "@party/art";
 import { startLoop } from "@party/core";
 import { applyTexts, onLangChange, type GameContext } from "@party/ui";
 import { bugByKey, dayTime } from "./ambient";
@@ -49,8 +49,8 @@ const BUBBLE_TIME = 2.6;
 const BRAG_GAP = 4;
 const BRAG_TIME = 4.5;
 const CATCH_TIME = 2.8;
-/** 이만큼 곁에 있는 사람에게 파티 요청 */
-const PARTY_R = 70;
+/** 파티 요청은 나란히 붙어 섰을 때만 (몸 반폭 둘 사이에 틈이 거의 없다) */
+const PARTY_R = BLOB_R * 2 + 2;
 
 const PHRASES = [
   "sayHi", "sayBye", "sayWhat", "sayWait", "sayHurry", "sayCome", "sayEat", "sayLook", "saySilly", "sayGo",
