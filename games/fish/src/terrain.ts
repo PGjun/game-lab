@@ -412,7 +412,7 @@ function seaWaves(ctx: CanvasRenderingContext2D, c: Cam, t: number) {
       continue;
     }
     // 물가를 따라 부드럽게 이어지는 물결 (밀려왔다 빠짐)
-    const k = 2 + 9 * (0.5 + 0.5 * Math.sin(t * 1.5 - q.s * 0.012));
+    const k = 2 + 9 * (0.5 + 0.5 * Math.sin(t * 1.5 - q.s * SHORE_WAVE));
     const x = q.x + q.nx * k;
     const y = q.y + q.ny * k;
     if (pen) ctx.lineTo(x, y);
@@ -443,18 +443,21 @@ function seaWaves(ctx: CanvasRenderingContext2D, c: Cam, t: number) {
 }
 /** 물에 닿은 갯바위 (물보라) */
 const SPLASH_SLABS = HEAD_SLABS.filter((r) => !onIsland(r, r.rx * 0.3));
-/** 물가 거품 줄: 해안선을 12 마다 촘촘히 나눈 점 · 바다 쪽 방향 · 둘레 거리 (갯바위가 덮은 곳은 rocky: 거품 대신 물보라) */
+/**
+ * 물가 거품 줄: 해안선을 12 마다 촘촘히 나눈 점 · 바다 쪽 방향 · 둘레 거리 (갯바위가 덮은 곳은 rocky: 거품 대신 물보라).
+ * 한 바퀴를 닫으려고 끝에 첫 점을 둘레 거리로 한 번 더 둔다 (해안선은 동쪽에서 시작한다)
+ */
 const SHORE = (() => {
   const out: { x: number; y: number; nx: number; ny: number; s: number; rocky: boolean }[] = [];
   let s = 0;
-  for (let i = 0; i <= COAST.length; i++) {
+  for (let i = 0; i < COAST.length; i++) {
     const a = COAST[i % COAST.length];
     const b = COAST[(i + 1) % COAST.length];
     const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     let nx = (b.y - a.y) / len;
     let ny = -(b.x - a.x) / len;
     if (onIsland({ x: a.x + nx * 20, y: a.y + ny * 20 })) [nx, ny] = [-nx, -ny];
-    const n = i === COAST.length ? 1 : Math.max(1, Math.ceil(len / 12));
+    const n = Math.max(1, Math.ceil(len / 12));
     for (let k = 0; k < n; k++) {
       const x = a.x + ((b.x - a.x) * k) / n;
       const y = a.y + ((b.y - a.y) * k) / n;
@@ -463,7 +466,7 @@ const SHORE = (() => {
     s += len;
   }
   // 꺾이는 곳의 방향을 이웃과 평균 (거품이 모서리에서 튀지 않게)
-  return out.map((q, i) => {
+  const ring = out.map((q, i) => {
     const p = out[(i - 1 + out.length) % out.length];
     const r = out[(i + 1) % out.length];
     const nx = p.nx + q.nx + r.nx;
@@ -471,7 +474,11 @@ const SHORE = (() => {
     const l = Math.hypot(nx, ny) || 1;
     return { ...q, nx: nx / l, ny: ny / l };
   });
+  return [...ring, { ...ring[0], s }];
 })();
+/** 물결 위상 (둘레 1 당): 한 바퀴에 물결이 딱 정수 개라 시작점(동쪽)에서 줄이 끊기지 않는다 */
+const SHORE_LEN = SHORE[SHORE.length - 1].s;
+const SHORE_WAVE = (2 * Math.PI * Math.round((SHORE_LEN * 0.012) / (2 * Math.PI))) / SHORE_LEN;
 /** 잔물결 자리 (바다 위에만, 한 번만 정한다: 매 프레임 뭍 판정 안 하게) */
 const RIPPLES = Array.from({ length: 900 }, (_, k) => ({
   x: MAP.x0 + ((k * 131) % (MAP.x1 - MAP.x0)),
