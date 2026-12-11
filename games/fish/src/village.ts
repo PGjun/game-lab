@@ -1,8 +1,8 @@
-import { bugByKey, dayPart, dayTime, fishByKey } from "./ambient";
+import { bugByKey, dayPart, dayTime, fishByKey, heldByKey } from "./ambient";
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { isNightOnly } from "./fishes";
 import { bagFull, buy, COINS_MAX, dropItem, importSave, itemPrice, parseGoods, payStyle, sellItems, STASH_MAX, stashPut, stashTake, stashUsed, type Save } from "./economy";
-import { createQuietCasts } from "./quietbite";
+import { createQuietCasts, type Cast } from "./quietbite";
 import { GARDEN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, WALK_SPEED, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
@@ -25,6 +25,7 @@ declare const LOCAL_DEV_GRANT: boolean;
 
 /** 마을 씨앗과 태어난 때 (마을 주인 저장에 남는다) */
 export type VillageData = { seed: number; born: number };
+export type { Cast };
 /** 보낼 것: 한 사람 · 모두 · 보낸 사람 빼고 모두 (마을에 있는 사람만) */
 export type Out = { to: number | "all" | "others"; m: WorldOut };
 
@@ -173,11 +174,13 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       if (!f || caught.has(key)) return no(seat, "gone", key);
       return awardFish(seat, m, f, now);
     }
-    // 싸우는 사이 생이 막 끝났어도 봐준다
-    const f = fishByKey(data.seed, key, t) ?? fishByKey(data.seed, key, t - 6);
+    // 싸우는 사이 생이 막 끝났어도 봐준다. 생이 끝났어도 이 사람 찌 곁이라 남은 물고기면 받는다
+    const bob = quiet.bob(seat);
+    const f = fishByKey(data.seed, key, t) ?? fishByKey(data.seed, key, t - 6)
+      ?? (bob && (heldByKey(data.seed, key, t, bob) ?? heldByKey(data.seed, key, t - 6, bob)));
     if (!f || caught.has(key)) return no(seat, "gone", key);
     if (isNightOnly(f.sp) && dayPart(dayTime(t)) !== 3) return no(seat, "gone", key);
-    let near = Infinity;
+    let near = dist(f, m.p);
     for (let k = 0; k <= FISH_LOOK; k++) {
       const g = fishByKey(data.seed, key, t - k);
       if (g) near = Math.min(near, dist(g, m.p));
@@ -385,9 +388,10 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     has: (seat: number) => mates.has(seat),
     /**
      * 마을에 들어옴 (저장은 방이 불러 와서 넘긴다). fresh: 서버에 아직 저장이 없음
-     * at: 서버가 잠들기 전 마지막 위치 (있으면 거기서, 없으면 시작 자리), ride: 그때 타고 있던 배 (있으면 다시 태운다)
+     * at: 서버가 잠들기 전 마지막 위치 (있으면 거기서, 없으면 시작 자리), ride: 그때 타고 있던 배 (있으면 다시 태운다),
+     * cast: 그때 물에 있던 찌와 놓은 때 (잠든 사이에도 낚시는 이어진다)
      */
-    join(seat: number, save: Save, fresh: boolean, now: number, at?: Vec | null, ride?: Boat | null): Out[] {
+    join(seat: number, save: Save, fresh: boolean, now: number, at?: Vec | null, ride?: Boat | null, cast?: Cast | null): Out[] {
       if (seat < 0 || seat >= MAX_PLAYERS) return [];
       // 마지막 자리가 막혔으면(물가에 딱 붙어 있던 것) 바로 곁으로, 그래도 없으면 시작 자리
       const near = at && inMap(at) ? nearWalkable(at, AT_NEAR) : null;
@@ -396,9 +400,11 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       const p: Player = { ...start, on: null, bob: null, hat: save.hats.includes(save.hat) ? save.hat : -1, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfits.includes(save.outfit) ? save.outfit : -1, color: pickColor(save.color, seat), fk: null, pet: petOf(save) };
       mates.set(seat, { p, at: now, save, fresh, fishAt: 0, bugAt: 0, pickAt: 0, questAt: -Infinity });
       const boat = ride ? restoreBoat(seat, ride) : null;
+      if (cast) quiet.restore(seat, cast);
       const players = [...mates].filter(([s]) => s !== seat).map(([s, o]) => ({ s, p: o.p }));
+      const bob = cast ? { x: cast.x, y: cast.y } : null;
       return [
-        { to: seat, m: { k: "hello", seed: data.seed, born: data.born, now, save, fresh, p: { x: p.x, y: p.y }, color: p.color, players, caught: [...caught.keys()], boats: [...boats.values()], decos: board.list() } },
+        { to: seat, m: { k: "hello", seed: data.seed, born: data.born, now, save, fresh, p: { x: p.x, y: p.y }, color: p.color, players, caught: [...caught.keys()], boats: [...boats.values()], decos: board.list(), bob } },
         { to: "others", m: { k: "me", s: seat, p } },
         ...(boat ? [{ to: "others" as const, m: { k: "boats" as const, boats: [...boats.values()] } }] : []),
       ];
@@ -588,6 +594,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       const p = mates.get(seat)?.p;
       return p ? { x: p.x, y: p.y } : null;
     },
+    /** 물에 있는 찌와 놓은 때 (방이 연결에 붙여 둔다) */
+    castOf: (seat: number): Cast | null => quiet.get(seat),
     /** 바뀐 저장이 있는 자리들 (가져가면 비움) */
     takeDirty(): number[] {
       const out = [...dirty].filter((s) => mates.has(s));

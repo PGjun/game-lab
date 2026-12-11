@@ -448,7 +448,7 @@ export function startFish(gc: GameContext): () => void {
     if (m.k === "hello") {
       watering.clear();
       indoors = leavingTent = false;
-      life.sync(m);
+      life.sync(m, fisher.bob());
       pets.clear();
       landing.clear();
       boats.clear();

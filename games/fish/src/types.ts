@@ -145,7 +145,7 @@ export type NoWhy = "gone" | "far" | "full" | "fast" | "bad" | "own";
 /** 방 서버의 마을 → 내 화면 */
 export type WorldOut =
   /** 들어왔을 때: 마을 씨앗·태어난 때, 서버 시각, 내 저장, 내 자리, 내 색 (고른 색을 누가 쓰면 다른 색), 다른 사람들, 잡혀서 없는 것, 배들 */
-  | { k: "hello"; seed: number; born: number; now: number; save: Save; fresh: boolean; p: Vec; color: number; players: { s: number; p: Player }[]; caught: string[]; boats: Boat[]; decos: Deco[] }
+  | { k: "hello"; seed: number; born: number; now: number; save: Save; fresh: boolean; p: Vec; color: number; players: { s: number; p: Player }[]; caught: string[]; boats: Boat[]; decos: Deco[]; bob: Vec | null }
   | { k: "me"; s: number; p: Player }
   | { k: "out"; s: number }
   /** 내가 보낸 위치가 말이 안 됨 → 여기로 */

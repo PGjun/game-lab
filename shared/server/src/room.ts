@@ -2,15 +2,15 @@ import { DurableObject } from "cloudflare:workers";
 import { freshSave, loadedSave } from "@party/fish/economy";
 import { loadDecos } from "@party/fish/decos";
 import type { WorldIn } from "@party/fish/types";
-import { createVillage, type Out, type Village, type VillageData } from "@party/fish/village";
+import { createVillage, type Cast, type Out, type Village, type VillageData } from "@party/fish/village";
 import { ROOM_SIZE, type ClientMsg, type ServerMsg } from "@party/net/protocol";
 import type { Env } from "./index";
 import { MAX_MSG, newBucket, spend, type Bucket } from "./limit";
 
 type Boat = NonNullable<ReturnType<Village["rideOf"]>>;
 const send = (ws: WebSocket, msg: ServerMsg) => ws.send(JSON.stringify(msg));
-/** 소켓마다 붙여 둔 것 (잠들었다 깨도 남는다): 자리, 들어온 때, 사람 id·열쇠, 마을의 마지막 위치, 타고 있던 배 */
-type Tag = { seat: number; at: number; pid: string; key: string; x?: number; y?: number; ride?: Boat | null };
+/** 소켓마다 붙여 둔 것 (잠들었다 깨도 남는다): 자리, 들어온 때, 사람 id·열쇠, 마을의 마지막 위치, 타고 있던 배, 물에 있던 찌 */
+type Tag = { seat: number; at: number; pid: string; key: string; x?: number; y?: number; ride?: Boat | null; cast?: Cast | null };
 const tagOf = (ws: WebSocket) => (ws.deserializeAttachment() as Tag | null) ?? { seat: -1, at: Infinity, pid: "", key: "" };
 export const ID_RE = /^[0-9a-f-]{36}$/;
 export const KEY_RE = /^[0-9a-f]{32,64}$/;
@@ -179,8 +179,8 @@ export class Room extends DurableObject<Env> {
       if (m.k === "join" || !v.has(tag.seat)) return;
     } else if (m.k === "join") return;
     this.dispatch(v.take(tag.seat, m, Date.now()), tag.seat);
-    if (m.k === "me") this.keepPos(ws, v);
-    else this.keepRides(v);
+    this.keepPos(ws, v);
+    if (m.k !== "me") this.keepRides(v);
     this.scheduleFlush();
   }
 
@@ -201,7 +201,7 @@ export class Room extends DurableObject<Env> {
         if (this.gone.has(ws) || this.leases.get(tag.seat)?.lease !== lease) return;
         const save = r.save ? loadedSave(JSON.parse(r.save)) : freshSave();
         const at = tag.x !== undefined && tag.y !== undefined ? { x: tag.x, y: tag.y } : null;
-        this.dispatch(v.join(tag.seat, save, r.fresh, Date.now(), at, tag.ride), tag.seat);
+        this.dispatch(v.join(tag.seat, save, r.fresh, Date.now(), at, tag.ride, tag.cast), tag.seat);
         this.keepRides(v);
       })().finally(() => this.joining.delete(tag.seat));
       this.joining.set(tag.seat, p);
@@ -210,13 +210,17 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * 받아 준 위치를 소켓에 붙여 둔다: 오래 가만히 있어 서버가 잠들었다 깨도 그 자리에서 다시 들어온다
+   * 받아 준 위치와 물에 있는 찌를 소켓에 붙여 둔다 (바뀌었을 때만): 오래 가만히 있어 서버가 잠들었다 깨도
+   * 그 자리에서 다시 들어오고, 찌를 놓은 때도 그대로라 조용한 입질·찌 곁에 남은 물고기를 받아 준다
    * (저장소 쓰기가 아니라 소켓에 딸린 것)
    */
   private keepPos(ws: WebSocket, v: Village) {
     const tag = tagOf(ws);
     const p = v.posOf(tag.seat);
-    if (p && (p.x !== tag.x || p.y !== tag.y)) ws.serializeAttachment({ ...tag, x: p.x, y: p.y } satisfies Tag);
+    const cast = v.castOf(tag.seat);
+    const moved = !!p && (p.x !== tag.x || p.y !== tag.y);
+    const recast = JSON.stringify(cast) !== JSON.stringify(tag.cast ?? null);
+    if (moved || recast) ws.serializeAttachment({ ...tag, ...(p && { x: p.x, y: p.y }), cast } satisfies Tag);
   }
 
   /**

@@ -52,6 +52,9 @@ export function quietFish(seed: number, bob: Vec, slot: number): QuietFish | nul
   return null;
 }
 
+/** 서버가 기억하는 찌: 자리와 처음 본 때 (마을 시계). 방이 잠들어도 남게 연결에 붙여 둔다 */
+export type Cast = { x: number; y: number; at: number };
+
 /** 서버: 사람마다 찌를 놓은 때를 기억하고, 잡았다고 할 때 맞는지 본다 */
 export function createQuietCasts(seed: number) {
   const casts = new Map<number, { bob: Vec; at: number }>();
@@ -60,6 +63,19 @@ export function createQuietCasts(seed: number) {
       const c = casts.get(seat);
       if (!bob) casts.delete(seat);
       else if (!c || !sameBob(c.bob, bob)) casts.set(seat, { bob: { ...bob }, at: t });
+    },
+    /** 연결에 붙여 둘 것 · 방이 깨어나 되찾기 */
+    get(seat: number): Cast | null {
+      const c = casts.get(seat);
+      return c ? { x: c.bob.x, y: c.bob.y, at: c.at } : null;
+    },
+    restore(seat: number, c: Cast) {
+      casts.set(seat, { bob: { x: c.x, y: c.y }, at: c.at });
+    },
+    /** 찌 곁이라 남은 물고기를 확인할 때: 찌와 놓은 때 (서버가 늦게 받으니 조금 봐준다) */
+    bob(seat: number): (Vec & { since: number }) | null {
+      const c = casts.get(seat);
+      return c ? { x: c.bob.x, y: c.bob.y, since: c.at - CAST_SLACK } : null;
     },
     claim(seat: number, key: string, t: number): QuietFish | null {
       const c = casts.get(seat);

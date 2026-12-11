@@ -1,4 +1,4 @@
-import { bugsAt, FISH_FADE, fishesAt } from "./ambient";
+import { bugsAt, FISH_FADE, fishesAt, type Bob } from "./ambient";
 import { QUIET_GAP, QUIET_LIFE, QUIET_WAIT, quietFish, quietSlot, sameBob, slotOfKey, type QuietFish } from "./quietbite";
 import { findsAt, type Find } from "./finds";
 import { BUGS } from "./bugs";
@@ -66,6 +66,8 @@ export function createLife() {
   /** 조용한 입질 물고기 (자리마다) · 내 찌를 놓은 때와 마지막으로 본 칸 (찌가 바뀌면 처음부터) */
   const quiet = new Map<number, QuietFish>();
   let cast: { bob: Vec; at: number; slot: number } | null = null;
+  /** 물에 있는 찌마다 처음 본 때 (자리마다): 생이 끝난 물고기가 찌 곁이라 남는지 셈한다 */
+  const bobs = new Map<number, Bob>();
 
   const flee = (b: Bug, from: Vec, t: number) => {
     if (fled.has(b.key)) return;
@@ -74,18 +76,24 @@ export function createLife() {
   };
 
   return {
-    /** 들어왔을 때 서버가 준 것 */
-    sync(s: { seed: number; born: number; now: number; caught: string[] }) {
+    /**
+     * 들어왔을 때 서버가 준 것. myBob: 지금 내 찌.
+     * 같은 마을이고 서버가 내 찌를 기억하면(서버가 잠들었다 깼을 뿐) 낚시 중이던 화면을 그대로 둔다
+     */
+    sync(s: { seed: number; born: number; now: number; caught: string[]; bob: Vec | null }, myBob: Vec | null) {
+      const same = s.seed === seed && s.born === born && sameBob(s.bob, myBob);
       seed = s.seed;
       born = s.born;
       offset = s.now - Date.now();
       caught.clear();
       s.caught.forEach((k) => caught.add(k));
+      if (same) return;
       mine = null;
       steered.clear();
       leaving.clear();
       quiet.clear();
       cast = null;
+      bobs.clear();
     },
     /** 마을 시계 (초) */
     clock: () => (Date.now() + offset - born) / 1000,
@@ -168,7 +176,13 @@ export function createLife() {
         });
       }
 
-      const present = fishesAt(seed, t);
+      // 물에 있는 찌들 (처음 본 때부터): 찌 곁에서 생이 끝난 물고기는 남는다
+      players.forEach((p, s) => {
+        const b = s === me ? bob : (p?.bob ?? null);
+        if (!b) bobs.delete(s);
+        else if (!sameBob(bobs.get(s) ?? null, b)) bobs.set(s, { x: b.x, y: b.y, since: t });
+      });
+      const present = fishesAt(seed, t, [...bobs.values()]);
       if (mine && !mine.key.startsWith("q:") && !present.some((f) => f.key === mine?.key && !caught.has(f.key))) {
         release(mine.key);
         mine = null;
