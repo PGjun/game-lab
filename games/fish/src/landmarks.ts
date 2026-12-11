@@ -1,7 +1,7 @@
 import { BOULDERS, LIGHTHOUSE, WRECK } from "./island";
 import type { Vec } from "./types";
 
-/** 섬 곳곳 큰 볼거리 그림: 등대 · 난파선 · 바위 언덕 큰 바위 */
+/** 섬 곳곳 큰 볼거리 그림: 등대 · 난파선 · 갯바위 곁 큰 바위 */
 const TAU = Math.PI * 2;
 
 /** 등대 꼭대기 불빛 자리 (밤에 빛난다) */
@@ -113,7 +113,7 @@ export function drawWreck(ctx: CanvasRenderingContext2D): void {
   ctx.restore();
 }
 
-/** 바위 언덕 위 큰 바위 */
+/** 갯바위 곁 큰 바위 */
 export function drawBoulder(ctx: CanvasRenderingContext2D, b: (typeof BOULDERS)[number]): void {
   ctx.fillStyle = "rgba(60,45,30,0.25)";
   ctx.beginPath();
