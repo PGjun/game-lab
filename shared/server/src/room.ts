@@ -30,7 +30,7 @@ export class Room extends DurableObject<Env> {
   private buckets = new WeakMap<WebSocket, Bucket>();
   private village: Village | null = null;
   private loading: Promise<Village> | null = null;
-  /** 자리마다 저장을 쓸 권리 (Player.open 이 준 것) */
+  /** 자리마다 저장을 쓸 권리 (열 때 이 방이 정해 Player 에 맡긴 것) */
   private leases = new Map<number, { pid: string; lease: string }>();
   private joining = new Map<number, Promise<void>>();
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -171,6 +171,8 @@ export class Room extends DurableObject<Env> {
   private async world(ws: WebSocket, tag: Tag, m: WorldIn) {
     if (!m || typeof m !== "object" || tag.seat < 0) return;
     const v = await this.ensureVillage();
+    // 기다리는 사이 내보내졌으면(다른 곳에서 열림) 받지 않는다
+    if (this.gone.has(ws)) return;
     if (m.k === "leave") return this.leaveVillage(tag.seat);
     if (!v.has(tag.seat)) {
       await this.joinVillage(ws, tag, v);
@@ -188,10 +190,15 @@ export class Room extends DurableObject<Env> {
     if (!p) {
       p = (async () => {
         if (!tag.pid) return;
-        const r = await this.player(tag.pid).open(tag.key);
-        if (!r) return ws.close(4001, "auth");
-        if (this.gone.has(ws)) return;
-        this.leases.set(tag.seat, { pid: tag.pid, lease: r.lease });
+        // 쓰기 권리를 열기 전에 적어 둔다: 여는 사이에 다른 곳이 이 사람을 열어 release 가 와도 이 자리를 찾아 내보낸다
+        const lease = crypto.randomUUID();
+        this.leases.set(tag.seat, { pid: tag.pid, lease });
+        const r = await this.player(tag.pid).open(tag.key, this.ctx.id.toString(), lease);
+        if (!r) {
+          this.leases.delete(tag.seat);
+          return ws.close(4001, "auth");
+        }
+        if (this.gone.has(ws) || this.leases.get(tag.seat)?.lease !== lease) return;
         const save = r.save ? loadedSave(JSON.parse(r.save)) : freshSave();
         const at = tag.x !== undefined && tag.y !== undefined ? { x: tag.x, y: tag.y } : null;
         this.dispatch(v.join(tag.seat, save, r.fresh, Date.now(), at, tag.ride), tag.seat);
@@ -227,7 +234,11 @@ export class Room extends DurableObject<Env> {
 
   private async leaveVillage(seat: number) {
     const v = this.village;
-    if (!v?.has(seat)) return;
+    if (!v?.has(seat)) {
+      // 여는 중에 나갔으면 권리만 버린다 (마을엔 아직 없음)
+      this.leases.delete(seat);
+      return;
+    }
     await this.storeSave(seat);
     this.leases.delete(seat);
     this.dispatch(v.leave(seat), seat);
@@ -264,21 +275,47 @@ export class Room extends DurableObject<Env> {
   private async flush() {
     const v = this.village;
     if (!v) return;
-    for (const seat of v.takeDirty()) await this.storeSave(seat);
+    // 사람 저장 먼저 (가방이 먼저 써져야 맵만 앞서 써져서 물건이 복사되는 일이 없다)
+    for (const seat of v.takeDirty()) {
+      // 못 썼으면(잠깐 오류) 다음 저장 때 다시. 다른 사람·맵 저장은 계속한다
+      if (!(await this.storeSave(seat))) v.markDirty(seat);
+    }
     const caught = v.takeCaught();
     if (caught) await this.ctx.storage.put("caught", caught);
     const decos = v.takeDecos();
     if (decos) await this.ctx.storage.put("decos", decos);
   }
 
-  /** 한 사람 저장 쓰기. 다른 방에서 이 사람을 열었으면(새 탭) 여기선 내보낸다 */
-  private async storeSave(seat: number) {
+  /**
+   * Player 가 부른다: 이 권리(lease)로 맡은 사람을 다른 곳(다른 방·이 방의 다른 탭)에서 열려 한다.
+   * 남은 저장을 지금 쓰고 그 사람을 내보낸다 → 새 곳은 마지막 저장을 받는다
+   */
+  async release(lease: string): Promise<void> {
+    let found = false;
+    for (const m of this.members()) {
+      if (this.leases.get(tagOf(m).seat)?.lease !== lease) continue;
+      found = true;
+      await this.leave(m);
+      m.close(4002, "elsewhere");
+    }
+    if (found) await this.flush();
+  }
+
+  /** 한 사람 저장 쓰기 (false: 잠깐 오류로 못 씀). 다른 곳에서 이 사람을 열었으면(새 탭) 여기선 내보낸다 */
+  private async storeSave(seat: number): Promise<boolean> {
     const v = this.village;
     const lease = this.leases.get(seat);
     const save = v?.saveOf(seat);
-    if (!v || !lease || !save) return;
-    if (await this.player(lease.pid).store(lease.lease, JSON.stringify(save))) return;
+    if (!v || !lease || !save) return true;
+    let ok: boolean;
+    try {
+      ok = await this.player(lease.pid).store(lease.lease, JSON.stringify(save));
+    } catch {
+      return false;
+    }
+    if (ok) return true;
     this.leases.delete(seat);
     for (const m of this.members()) if (tagOf(m).seat === seat) m.close(4002, "elsewhere");
+    return true;
   }
 }

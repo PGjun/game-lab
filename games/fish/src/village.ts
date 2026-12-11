@@ -594,6 +594,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       dirty.clear();
       return out;
     },
+    /** 저장을 못 쓴 자리를 다시 '바뀜'으로 (다음 저장 때 또 쓴다) */
+    markDirty: (seat: number) => void dirty.add(seat),
     /** 놓인 장식품이 바뀌었으면 저장할 목록 (가져가면 비움) */
     takeDecos: () => board.take(),
     /** 잡힌 목록이 바뀌었나 (가져가면 비움) */
