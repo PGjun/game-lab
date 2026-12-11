@@ -7,7 +7,7 @@ import { GARDEN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, WALK_SPEED, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
 import { BOATSHOP, nearCollector, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
-import { QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, rollQuests, type QuestMessage } from "./quests";
+import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { cleanName, type Pet } from "./pets";
 import { BOAT_KINDS, boatFits, BOARD_R, boatsTouch, deckWorld, freeBerth, landingSpot, nearHelm, onDeck, BOAT_LANDING, RENT_PRICE, spotOf, type Boat } from "./boats";
 import { MAP } from "./island";
@@ -110,7 +110,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     if (msg.k === "quest-accept" || msg.k === "quest-reroll") {
       if (state.active !== null || !state.offers.length) return no(seat, "bad", "quest");
       if (msg.k === "quest-accept") {
-        if (!state.offers.includes(msg.id)) return no(seat, "bad", "quest");
+        if (!state.offers.includes(msg.id) || !questOpen(state, msg.id, now)) return no(seat, "bad", "quest");
         state.active = msg.id;
         state.offers = [];
       } else {
@@ -133,6 +133,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     if (m.save.coins + amount > COINS_MAX) return no(seat, "bad", "quest");
     m.save.bag.splice(pick, 1);
     m.save.coins += amount;
+    countQuest(state, state.active, now);
     state.offers = rollQuests([state.active]);
     state.active = null;
     return [...saveChange(), { to: seat, m: { k: "quest-paid", amount } }];

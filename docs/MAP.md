@@ -20,6 +20,7 @@
 - 개인 창고: 규칙 `economy.ts`(`stashPut`·`stashTake`), 자리 `world.ts`(`STASH`), 그림 `stashart.ts`, 창 `stashui.ts`
 - 가방 물건 (물고기·곤충·주운 것 + 장식품·씨앗·작물) 팔기·버리기·창고: 규칙 `economy.ts`(`sellItems`·`dropItem`, 칸 번호 순서 `slotOf`), 팔기 칸 `sellui.ts` (냥이 상점·잡화점 같이)
 - 펫: 규칙 `pets.ts`, 움직임 `petctl.ts` / 장식 놓기: `decos.ts`
+- 수집가 의뢰: 표·하루 횟수 `quests.ts`, 심판 `village.ts`(`questMsg`), 창 `collectorui.ts`
 - 서버 심판 (방 서버가 가져다 씀): `village.ts`, 돈·가방 셈 `economy.ts`
 - 캐릭터 그림: `kid.ts`, `kidface.ts`, `kidhair.ts` / 다른 사람 따라가기: `crowd.ts`
 - 문구 (한국어·일본어): `texts.ts`

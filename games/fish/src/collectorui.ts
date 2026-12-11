@@ -3,7 +3,7 @@ import { getLang, iconEl } from "@party/ui";
 import { itemName } from "./catalog";
 import { COINS_MAX, itemPrice, type Save } from "./economy";
 import type { Panels } from "./panels";
-import { QUEST_REROLL_PRICE, QUESTS, questItemIndex, type QuestMessage } from "./quests";
+import { isDaily, QUEST_DAILY, QUEST_REROLL_PRICE, questDoneToday, QUESTS, questItemIndex, questOpen, type QuestMessage } from "./quests";
 import { t } from "./texts";
 import type { FishView } from "./view";
 
@@ -48,7 +48,12 @@ export function createCollector(v: FishView, save: Save, panels: Panels, now: ()
     const details = document.createElement("div");
     details.className = "buy-text";
     const label = document.createElement("small");
-    label.textContent = active ? tx.questActive : { easy: tx.questEasy, size: tx.questSize, rare: tx.questRare }[quest.tier];
+    const tierName = { easy: tx.questEasy, size: tx.questSize, rare: tx.questRare }[quest.tier];
+    // 크기·희귀는 오늘 납품한 수 (하루 QUEST_DAILY 번까지)
+    const today = isDaily(quest.tier)
+      ? ` · ${tx.questToday.replace("{n}", String(questDoneToday(save.quests, quest.tier, now()))).replace("{max}", String(QUEST_DAILY))}`
+      : "";
+    label.textContent = active ? tx.questActive : tierName + today;
     const name = document.createElement("b");
     const minimum = quest.min ? ` · ${tx.questMin.replace("{size}", String(quest.min))}` : "";
     name.textContent = itemName(quest.item) + minimum;
@@ -58,7 +63,8 @@ export function createCollector(v: FishView, save: Save, panels: Panels, now: ()
     row.append(icon, details);
     if (!active) {
       const rev = save.quests.rev;
-      row.append(button(tx.questPick, () => request({ k: "quest-accept", rev, id }), "mint"));
+      const open = questOpen(save.quests, id, now());
+      row.append(button(open ? tx.questPick : tx.questTomorrow, () => request({ k: "quest-accept", rev, id }), "mint", !open));
     }
     return row;
   }
