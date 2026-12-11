@@ -15,9 +15,17 @@ export const SEND_HZ = 10;
 /** 한 마을에 최대 (방 자리 수와 같다) */
 export const MAX_PLAYERS = 8;
 
-/** 하루 한 바퀴 (초). 끝나지 않고 계속 돈다 */
-export const DAY_LEN = 480;
-export const PART_TIME = DAY_LEN / 4;
+/** 하루 한 바퀴 (초, 실제 12분). 끝나지 않고 계속 돈다 */
+export const DAY_LEN = 720;
+/** 게임 1시간 (초) */
+export const HOUR = DAY_LEN / 24;
+/** 하루 0 의 시계 시각 (아침이 시작하는 7시 반) */
+export const DAY_START_HOUR = 7.5;
+/**
+ * 때가 시작하는 시각 (하루 0 부터): 아침 7시 반 · 낮 12시 · 저녁 6시 · 밤 9시 반.
+ * 빛은 때가 끝나기 1시간 반 전부터 다음 때로 넘어간다: 8시부터 어두워지고 6시부터 밝아진다 (여름 해)
+ */
+export const PART_START = [0, 4.5 * HOUR, 10.5 * HOUR, 14 * HOUR] as const;
 
 export const WALK_SPEED = 190;
 /** 던지기: 보는 쪽 물이 이만큼 안이어야(물가에 서야) 하고, 찌는 내 위치에서 이만큼 앞에 (낚싯대가 좋으면 더) */

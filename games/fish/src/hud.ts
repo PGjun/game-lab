@@ -3,7 +3,7 @@ import { bump, iconEl } from "@party/ui";
 import { dayPart } from "./ambient";
 import { bagFull, bagUsed, type Save } from "./economy";
 import { t } from "./texts";
-import { DAY_LEN } from "./types";
+import { DAY_LEN, DAY_START_HOUR } from "./types";
 import type { FishView } from "./view";
 
 const DAY_ICONS: IconNode[] = [Sunrise, Sun, Sunset, Moon];
@@ -42,9 +42,9 @@ const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: 
   busy: { icon: FishingRod, label: "act_cast", off: true },
 };
 
-/** 시계 글자: 하루 0 = 아침 6시 */
+/** 시계 글자: 하루 0 = 아침 7시 반 */
 export function clockText(time: number): string {
-  const min = Math.floor(((time / DAY_LEN) * 24 * 60 + 6 * 60) / 10) * 10 % (24 * 60);
+  const min = Math.floor(((time / DAY_LEN) * 24 * 60 + DAY_START_HOUR * 60) / 10) * 10 % (24 * 60);
   return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
 }
 

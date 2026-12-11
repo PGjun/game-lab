@@ -1,6 +1,7 @@
 import { Bone, Fish, Heart } from "lucide";
 import { applyView, BLOB_R, fillOutside, type Fx } from "@party/art";
 import { iconImage } from "@party/ui";
+import { dayPart } from "./ambient";
 import type { Cam } from "./camera";
 import type { Ring } from "./fishing";
 import { bugLen, drawBug, drawGlow } from "./bugart";
@@ -32,7 +33,7 @@ import { BOULDERS, LIGHTHOUSE, WRECK } from "./island";
 import type { Food, ShownPet } from "./petctl";
 import { drawPet, petTop } from "./petart";
 import { PET_KINDS } from "./pets";
-import { PART_TIME, type Bug, type Shadow, type Vec } from "./types";
+import { DAY_LEN, HOUR, PART_START, type Bug, type Shadow, type Vec } from "./types";
 import { BENCHES, BOATSHOP, CAMPFIRE, COLLECTOR, COLLECTOR_BAG, COSTUME, HALL, LANTERNS, PETSHOP, SHOP, STASH, SUPPLY, TREES } from "./world";
 
 /** 하루 빛: 아침(살구) · 낮 · 저녁(주황) · 밤(남색). 각 부분 끝 25% 동안 다음 빛으로 (밤 → 아침도) */
@@ -44,10 +45,13 @@ const TINTS: [number, number, number, number][] = [
 ];
 const NIGHT = [0, 0, 0.35, 1];
 
+/** 때가 끝나는 시각 · 다음 때 빛으로 넘어가는 동안 (게임 1시간 반: 밤 8시부터 어두워지고 새벽 6시부터 밝아진다) */
+const PART_END = [PART_START[1], PART_START[2], PART_START[3], DAY_LEN] as const;
+const FADE = HOUR * 1.5;
+
 function light(time: number) {
-  const p = time / PART_TIME;
-  const i = Math.floor(p) % 4;
-  const k = Math.max(0, (p - Math.floor(p) - 0.75) / 0.25);
+  const i = dayPart(time);
+  const k = Math.max(0, 1 - (PART_END[i] - time) / FADE);
   const j = (i + 1) % 4;
   const m = (n: number) => TINTS[i][n] + (TINTS[j][n] - TINTS[i][n]) * k;
   return { tint: `rgba(${m(0) | 0},${m(1) | 0},${m(2) | 0},${m(3)})`, night: NIGHT[i] + (NIGHT[j] - NIGHT[i]) * k };
