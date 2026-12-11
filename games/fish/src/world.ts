@@ -3,7 +3,7 @@ import type { Habitat } from "./bugs";
 import type { Zone } from "./fishes";
 import {
   BEACH_Y, BOULDERS, BREAKWATER, COAST, DEEP_RING, DEEP_Y, LIGHTHOUSE, LOTS, MAP, NEW_LANTERNS, NEW_PATHS,
-  NORTH_BAY, NORTH_FOREST, NORTH_PIER, OLD_TREE, onIsland, onLawn, OPEN_RING, OPEN_Y, PALMS, SAND_MID, SEA_Y, seaDepth, SHALLOW, WET_EDGE, WRECK,
+  LAWN, NORTH_BAY, NORTH_FOREST, NORTH_PIER, OLD_TREE, onIsland, onLawn, OPEN_RING, OPEN_Y, PALMS, SEA_Y, seaDepth, SHALLOW, WET_EDGE, WRECK,
 } from "./island";
 import { slideStep } from "./slide";
 import { CAST_REACH, H, MAX_PLAYERS, PICK_R, W, type Vec } from "./types";
@@ -681,8 +681,26 @@ export function bugSpot(home: Habitat, near: Vec | undefined, rnd: () => number)
 
 const AROUND = [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.5], [0, -0.5], [0.7, -0.5]] as const;
 
-/** 줍는 것 놓을 자리: 과수원 나무 밑 (그늘 둘레) · 모래사장 (선착장·가게 앞 빼고: 가게 버튼에 가려 못 줍는다). 못 찾으면 null */
-export function findSpot(home: "orchard" | "beach" | "shore", rnd: () => number): Vec | null {
+/** 해변을 나누는 쪽 수: 0 동 · 1 남 · 2 서 · 3 북 */
+export const FIND_SIDES = 4;
+/** 해안 줄 위 한 곳 (꼭짓점 사이 아무 데). 줄은 섬 가운데 둘레 각도 순(0 동 · 1/4 남 …)이라, side 를 주면 그쪽 1/4 안에서만 */
+function shoreAt(side: number, rnd: () => number) {
+  const n = COAST.length;
+  const q = n / FIND_SIDES;
+  const at = side < 0 ? rnd() * n : (side - 0.5) * q + rnd() * q;
+  const i = ((Math.floor(at) % n) + n) % n;
+  return { i, j: (i + 1) % n, u: at - Math.floor(at) };
+}
+const lerpRing = (ring: Vec[], i: number, j: number, u: number): Vec => ({
+  x: ring[i].x + (ring[j].x - ring[i].x) * u,
+  y: ring[i].y + (ring[j].y - ring[i].y) * u,
+});
+
+/**
+ * 줍는 것 놓을 자리: 과수원 나무 밑 (그늘 둘레) · 모래사장 (선착장·가게 앞 빼고: 가게 버튼에 가려 못 줍는다). 못 찾으면 null.
+ * side: 해변의 어느 쪽 (FIND_SIDES 중 하나, -1 이면 아무 쪽)
+ */
+export function findSpot(home: "orchard" | "beach" | "shore", rnd: () => number, side = -1): Vec | null {
   for (let i = 0; i < 20; i++) {
     let p: Vec;
     if (home === "orchard") {
@@ -693,18 +711,20 @@ export function findSpot(home: "orchard" | "beach" | "shore", rnd: () => number)
       // 여덟 방향 중 하나 (sin·cos 는 기기마다 끝자리가 다를 수 있어 표로)
       const [dx, dy] = AROUND[Math.floor(rnd() * 8)];
       p = { x: Math.round(tr.x + dx * r), y: Math.round(tr.y + 22 + dy * r) };
-    } else if (rnd() < 0.5) {
-      // 지금 남쪽 해변
-      const x = Math.round(40 + rnd() * (W - 80));
-      const y = home === "shore" ? SEA_Y - 35 + rnd() * 15 : BEACH_Y + 28 + rnd() * (SEA_Y - BEACH_Y - 44);
-      p = { x, y: Math.round(y) };
-      if (Math.abs(p.x - (PIER.x + PIER.w / 2)) < 70 || onPier(p)) continue;
     } else {
-      // 섬 둘레 모래사장 (꼭짓점 하나 + 조금 흔들기)
-      const ring = home === "shore" ? WET_EDGE : SAND_MID;
-      const v = ring[Math.floor(rnd() * ring.length)];
-      p = { x: Math.round(v.x + (rnd() * 2 - 1) * 16), y: Math.round(v.y + (rnd() * 2 - 1) * 16) };
-      if (onPier(p) || onLawn(p) || DECKS.some((r) => inRect(p, r, 50))) continue;
+      const { i: a, j: b, u } = shoreAt(side, rnd);
+      if (home === "shore") {
+        // 젖은 물가 줄 + 조금 흔들기
+        const v = lerpRing(WET_EDGE, a, b, u);
+        p = { x: Math.round(v.x + (rnd() * 2 - 1) * 16), y: Math.round(v.y + (rnd() * 2 - 1) * 16) };
+      } else {
+        // 물가와 풀밭 사이 모래 아무 깊이
+        const sea = lerpRing(COAST, a, b, u);
+        const lawn = lerpRing(LAWN, a, b, u);
+        const f = 0.2 + rnd() * 0.6;
+        p = { x: Math.round(sea.x + (lawn.x - sea.x) * f), y: Math.round(sea.y + (lawn.y - sea.y) * f) };
+      }
+      if (onLawn(p) || DECKS.some((r) => inRect(p, r, 50))) continue;
     }
     if (BLOCKS.some((b) => dist(p, b.front) < NEAR_R + PICK_R)) continue;
     if (walkable(p)) return p;

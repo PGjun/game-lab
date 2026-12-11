@@ -1,7 +1,7 @@
 import { dayPart, dayTime, memo, mix, unit } from "./ambient";
 import { RARITY, type Rarity } from "./fishes";
 import { DAY_LEN, type Vec } from "./types";
-import { findSpot, seeded } from "./world";
+import { FIND_SIDES, findSpot, seeded } from "./world";
 
 /** 줍는 것이 떨어지는 곳: 과수원 나무 밑 · 모래사장 · 밤의 물가 */
 export type FindHome = "orchard" | "beach" | "shore";
@@ -50,10 +50,11 @@ export type Find = Vec & { key: string; sp: number; size: number; age: number; l
  * 물고기·곤충처럼 마을 씨앗과 시계만으로 정해진다. 이름표: p:곳:자리:생
  */
 const HOMES: FindHome[] = ["orchard", "beach", "shore"];
-const SLOTS: Record<FindHome, number> = { orchard: 3, beach: 4, shore: 1 };
+/** 해변은 동·남·서·북 쪽마다 4자리 (자리 번호 % 4 = 쪽): 놓여 있는 몫 0.5 라 쪽마다 동시에 2개쯤 */
+const SLOTS: Record<FindHome, number> = { orchard: 3, beach: FIND_SIDES * 4, shore: 2 };
 /** 한 생 길이 (초), 그중 놓여 있는 몫 */
 const LIFE: [number, number] = [150, 240];
-const STAY = 0.45;
+const STAY: Record<FindHome, number> = { orchard: 0.45, beach: 0.5, shore: 0.45 };
 /** 잡힌 걸 서버가 기억할 시간 (한 생보다 길게, ms) */
 export const FIND_KEEP = LIFE[1] * 1000 + 10_000;
 
@@ -82,7 +83,7 @@ function lifeOf(seed: number, hi: number, k: number, c: number): FindLife {
       const f = FINDS[sp];
       const r = rnd();
       const size = Math.round(f.min + (f.max - f.min) * r * Math.sqrt(r));
-      const at = findSpot(HOMES[a], rnd);
+      const at = findSpot(HOMES[a], rnd, HOMES[a] === "beach" ? b % FIND_SIDES : -1);
       return at ? { sp, size, at } : null;
     })));
   }
@@ -96,7 +97,7 @@ function findAt(seed: number, hi: number, k: number, t: number): Find | null {
   const { L, off } = slotOf(seed, hi, k);
   const c = Math.floor((t + off) / L);
   const u = t + off - c * L;
-  const stay = L * STAY;
+  const stay = L * STAY[HOMES[hi]];
   if (u > stay) return null;
   const life = lifeOf(seed, hi, k, c);
   if (!life) return null;

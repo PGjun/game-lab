@@ -133,8 +133,7 @@ const DEEP_BOX = bbox(DEEP_RING);
 const OPEN_BOX = bbox(OPEN_RING);
 export const seaDepth = (p: Vec): "sea" | "deep" | "open" =>
   inBox(p, DEEP_BOX, 1) && inPoly(p, DEEP_RING) ? "sea" : inBox(p, OPEN_BOX, 1) && inPoly(p, OPEN_RING) ? "deep" : "open";
-/** 모래사장 가운데 줄 · 젖은 물가 줄 (줍는 것 자리: 꼭짓점이 정수라 기기마다 같다) */
-export const SAND_MID = ring((a) => Math.min(50, sandW(a) / 2), SEA_Y - 50);
+/** 젖은 물가 줄 (줍는 것 자리: 꼭짓점이 정수라 기기마다 같다) */
 export const WET_EDGE = ring(18, SEA_Y - 18);
 /** 얕은 물 둘 (그림) */
 export const SHALLOW = [ring(-90, SEA_Y + 90), ring(-40, SEA_Y + 40)];
