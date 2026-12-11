@@ -6,7 +6,7 @@ import {
 } from "./island";
 import { H, type Vec } from "./types";
 import {
-  BEACH_Y, BRIDGE_HH, BRIDGES, HALL, LILY_PONDS, MEADOW, PATHS, PETSHOP, PIER, PLAZA, PONDS, RIVER_HW, RIVER_LEN, RIVER_PTS, SAILBOAT, SEA_Y,
+  BEACH_Y, BRIDGE_HH, BRIDGES, HALL, LILY_PONDS, MEADOW, PATHS, PETSHOP, PIER, PLAZA, POND_RIM, PONDS, RIVER_HW, RIVER_LEN, RIVER_PTS, SAILBOAT, SEA_Y,
   WEST_PIER, onPath, riverAt, walkable,
 } from "./world";
 
@@ -194,7 +194,7 @@ function bakeChunk(cx: number, cy: number, res: number): HTMLCanvasElement {
   ctx.fillStyle = "#cfc6b4";
   for (const p of ponds) {
     ctx.beginPath();
-    ctx.ellipse(p.x, p.y, p.rx + 9, p.ry + 9, 0, 0, TAU);
+    ctx.ellipse(p.x, p.y, p.rx + POND_RIM, p.ry + POND_RIM, 0, 0, TAU);
     ctx.fill();
   }
   if (side.get(COAST)! >= 0) {

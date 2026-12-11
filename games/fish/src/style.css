@@ -90,7 +90,7 @@
 .g-fish .act-controls { position: relative; --place-color: #ffb35c; }
 .g-fish .side .edit-btn {
   position: absolute;
-  top: -7px;
+  top: -30px;
   right: -5px;
   width: 34px;
   height: 34px;
@@ -167,6 +167,8 @@
   .g-fish .quick-tools { grid-template-columns: repeat(2, 44px); }
   .g-fish .quick-tools .icon-btn { width: 44px; height: 44px; }
   .g-fish .side .act { width: 64px; height: 64px; }
+  /* 낮은 화면은 접기 버튼이 바로 위라 오른쪽으로 비킨다 */
+  .g-fish .side .edit-btn { top: -27px; right: -16px; }
 }
 .g-fish .emote {
   display: flex;
@@ -234,7 +236,9 @@
 }
 .g-fish .boat-bar[hidden], .g-fish .boat-bar .btn[hidden] { display: none; }
 .g-fish .boat-bar .btn { gap: 6px; white-space: nowrap; }
-.g-fish .boat-bar .btn.on { background: var(--gold); }
+/* 키 잡은 동안(키 놓기)은 파랑: 키 잡기(살구)와 헷갈리지 않게 */
+.g-fish .boat-bar .btn.on { background: var(--sky); box-shadow: 0 6px 0 var(--sky-dark); text-shadow: 0 2px 0 rgba(30, 80, 140, 0.35); }
+.g-fish .boat-bar .btn.on:active { box-shadow: 0 2px 0 var(--sky-dark); }
 .g-fish .act:disabled { --c: #c9b89a; cursor: default; }
 @keyframes act-pulse { to { transform: scale(1.1); } }
 

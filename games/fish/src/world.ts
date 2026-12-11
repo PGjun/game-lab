@@ -29,6 +29,8 @@ export const PONDS: Ellipse[] = [
   { x: 1360, y: 470, rx: 130, ry: 85 },
   { x: 380, y: 1620, rx: 110, ry: 70 },
 ];
+/** 연못 둘레 돌 테두리 폭 */
+export const POND_RIM = 9;
 /** 연잎을 띄우는 연못 수 (앞에서부터) */
 export const LILY_PONDS = 3;
 /** 강: 북쪽 만에서 숲을 지나 남쪽 바다로 (앞뒤 끝은 바다 속) */
@@ -64,8 +66,8 @@ export const COLLECTOR = { x: 795, y: 1304 };
 export const COLLECTOR_BAG = { x: COLLECTOR.x + 43, y: COLLECTOR.y + BLOB_R };
 export const nearCollector = (p: Vec, slack = 0) => Math.hypot(p.x - COLLECTOR.x, p.y - COLLECTOR.y) <= 60 + slack;
 export const CAMPFIRE = { x: 1000, y: 1150, r: 24 };
-/** 개인 창고 상자 (모닥불 8시 쪽 풀밭, 수집가 왼쪽) */
-export const STASH = { x: 685, y: 1305 };
+/** 개인 창고 상자 (모닥불 11시 쪽, 광장 돌바닥 밖 풀밭) */
+export const STASH = { x: 897, y: 972 };
 export const nearStash = (p: Vec, slack = 0) => Math.hypot(p.x - STASH.x, p.y - STASH.y) <= 48 + slack;
 /** 고양이 상점 (모래사장 위쪽 경계): 가판대(막힘)와 말 거는 자리 */
 export const SHOP = { x: 700, y: BEACH_Y - 65, w: 160, h: 65, front: { x: 780, y: BEACH_Y + 28 } };
@@ -414,6 +416,10 @@ const inEllipseRaw = (p: Vec, e: Ellipse) => ((p.x - e.x) / e.rx) ** 2 + ((p.y -
 /** 두 점 거리 (기기마다 같게 sqrt 로) */
 const dist = (a: Vec, b: Vec) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
 
+/** 나무 그림 (잎 반폭 34, 위아래 반높이 40 에 크기를 곱함) 이 연못 돌 테두리에 닿는가 */
+const touchesPond = (t: Tree) =>
+  PONDS.some((o) => inEllipseRaw(t, { x: o.x, y: o.y, rx: o.rx + POND_RIM + 34 * t.s, ry: o.ry + POND_RIM + 40 * t.s }));
+
 /** 나무를 심어도 되는 곳: 물·길·건물·광장·의자·등불에서 떨어진 뭍 (꽃밭 가운데는 비움) */
 function roomForTree(p: Vec, trees: Tree[]): boolean {
   if (!onLawn(p, 50)) return false;
@@ -457,15 +463,23 @@ export const TREES: Tree[] = (() => {
       placed++;
     }
   }
-  return out;
+  // 다 심은 뒤에 연못에 닿는 나무만 뺀다 (심는 중에 빼면 rnd 순서가 바뀌어 다른 나무까지 옮겨진다)
+  return out.filter((t) => !touchesPond(t));
 })();
 
 // ---------- 걷기 ----------
 const R = BLOB_R;
-// 발은 캐릭터 중심보다 R 아래에 있고, 신발 끝은 그보다 조금 더 내려온다.
-const FOOT_REACH = R + 2;
-const POND_WALK_MARGIN = 1.08;
-const POND_BANKS = PONDS.map((p) => ({ ...p, rx: p.rx * POND_WALK_MARGIN, ry: p.ry * POND_WALK_MARGIN }));
+// 물가 판정은 발로 한다: 발은 캐릭터 중심보다 R 아래. 물이 위에 있든 아래에 있든 발이 물가에 닿게.
+// 발 둘레: 위아래는 신발 끝 FOOT_H, 옆은 몸 반폭 FOOT_W
+const FOOT_H = 2;
+const FOOT_W = R + 2;
+const FOOT_REACH = R + FOOT_H;
+const feetOnIsland = (p: Vec) => {
+  const y = p.y + R;
+  return onIsland({ x: p.x, y: y + FOOT_H }) && onIsland({ x: p.x, y: y - FOOT_H }) && onIsland({ x: p.x - FOOT_W, y }) && onIsland({ x: p.x + FOOT_W, y });
+};
+/** 연못 둑 (캐릭터 중심 기준): 물 타원을 R 만큼 위로 올리고 발 둘레만큼 넓힌 것 */
+const POND_BANKS = PONDS.map((p) => ({ x: p.x, y: p.y - R, rx: p.rx + FOOT_W, ry: p.ry + FOOT_H }));
 type Round = Vec & { r: number };
 const ROUND_OBSTACLES: Round[] = [
   { ...COLLECTOR, r: 20 },
@@ -500,7 +514,7 @@ const blockedByThings = (p: Vec) =>
 export function walkable(p: Vec, extra?: (p: Vec) => boolean): boolean {
   if (p.x < MAP.x0 + R || p.x > MAP.x1 - R || p.y < MAP.y0 + R) return false;
   const pierIn = (q: Vec) => onPier({ x: q.x - R * 0.5, y: q.y }) && onPier({ x: q.x + R * 0.5, y: q.y });
-  if (!onIsland(p, FOOT_REACH)) return pierIn(p) && onPier({ x: p.x, y: p.y + FOOT_REACH }) && !blockedByThings(p) && !extra?.(p);
+  if (!feetOnIsland(p)) return pierIn(p) && onPier({ x: p.x, y: p.y + FOOT_REACH }) && !blockedByThings(p) && !extra?.(p);
   if (pondBankAt(p)) return false;
   if (riverNear(p).d < RIVER_HW + R * 0.6) {
     const onDeck = BRIDGES.some((b) => Math.abs(p.x - b.x) < RIVER_HW + 30 && Math.abs(p.y - b.y) <= BRIDGE_HH - R * 0.5);
