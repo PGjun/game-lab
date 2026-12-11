@@ -1,8 +1,8 @@
 import { getLang } from "@party/ui";
-import { CROPS } from "./crops";
+import { CROP_HOLD, CROPS } from "./crops";
 import { farmCanvas } from "./bag";
 import { GARDEN_DECO, TENT_DECO } from "./decos";
-import { bagFull, goodsPrice, type Goods, type Save } from "./economy";
+import { bagFull, goodsPrice, SEED_PACK, seedFits, type Goods, type Save } from "./economy";
 import type { Panels } from "./panels";
 import { DECOS } from "./shop";
 import { createSell } from "./sellui";
@@ -64,14 +64,19 @@ export function createFarmUI(v: FishView, save: Save, panels: Panels, color: () 
     v.supplySell.hidden = tab !== "sell";
     v.supplyList.hidden = tab !== "buy";
     if (tab === "sell") return sell.render();
-    const full = bagFull(save);
-    const buyRow = (label: string, count: number, g: Goods, icon: HTMLCanvasElement) => {
+    /** full: 가방에 자리가 없다 (더 못 드는 것과 따로: "가득") */
+    const buyRow = (label: string, count: number, g: Goods, icon: HTMLCanvasElement, full: boolean) => {
       const price = goodsPrice(save, g);
       return row(label, count ? `${tx.have} ${count}` : "", button(full ? tx.act_full : price ?? tx.max, `${label} ${tx.buy}`, () => send({ k: "buy", g }), price === null || save.coins < price), icon);
     };
     const structures = [GARDEN_DECO, TENT_DECO].map((deco) =>
-      buyRow(DECOS[deco][lang], save.decos[deco] ?? 0, { kind: "deco", deco }, farmCanvas({ kind: "structure", id: deco }, color())));
-    const seeds = CROPS.map((crop, i) => buyRow(`${crop[lang]} ${tx.seeds}`, save.seeds[i] ?? 0, { kind: "seed", crop: i }, farmCanvas({ kind: "seed", id: i }, color())));
+      buyRow(DECOS[deco][lang], save.decos[deco] ?? 0, { kind: "deco", deco }, farmCanvas({ kind: "structure", id: deco }, color()), bagFull(save)));
+    // 씨앗은 4개 묶음: 같은 씨앗 칸에 겹칠 자리가 있으면 가방이 차도 산다
+    const seeds = CROPS.map((crop, i) => {
+      const n = save.seeds[i] ?? 0;
+      const full = n + SEED_PACK <= CROP_HOLD && !seedFits(save, i, SEED_PACK);
+      return buyRow(`${crop[lang]} ${tx.seeds} ×${SEED_PACK}`, n, { kind: "seed", crop: i }, farmCanvas({ kind: "seed", id: i }, color()), full);
+    });
     v.supplyList.replaceChildren(...structures, ...seeds);
   };
   for (const b of tabs) b.onclick = () => {

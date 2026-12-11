@@ -2,7 +2,7 @@ import { Coins } from "lucide";
 import { iconEl } from "@party/ui";
 import { farmName, farmSlotEl, slotEl } from "./bag";
 import { itemName } from "./catalog";
-import { COINS_MAX, itemPrice, saleStock, type Sale, type Save, type StockKind } from "./economy";
+import { COINS_MAX, itemPrice, saleStock, stacksOf, STOCK_KEY, type Sale, type Save, type StockKind } from "./economy";
 import { t } from "./texts";
 import type { WorldIn } from "./types";
 
@@ -14,7 +14,8 @@ export function createSell(
   send: (m: WorldIn) => void,
   sold?: () => void,
 ) {
-  type SaleItem = { kind: "catch" | StockKind; id: number; price: number };
+  /** 팔기 칸 하나 (n: 그 칸에 겹친 개수, price: 칸 전체 값) */
+  type SaleItem = { kind: "catch" | StockKind; id: number; price: number; n: number };
   let items: SaleItem[] = [];
   const picks = new Set<number>();
   /** 보낸 뒤 새 저장(또는 거절)이 올 때까지 */
@@ -23,13 +24,13 @@ export function createSell(
   const render = () => {
     const tx = t();
     items = [
-      ...save.bag.map((c, id) => ({ kind: "catch" as const, id, price: itemPrice(c) })),
+      ...save.bag.map((c, id) => ({ kind: "catch" as const, id, price: itemPrice(c), n: 1 })),
       ...saleStock(save).flatMap(({ kind, counts, prices }) => prices.flatMap((price, id) =>
-        Array.from({ length: counts[id] ?? 0 }, () => ({ kind, id, price })))),
+        stacksOf(STOCK_KEY[kind], counts[id] ?? 0).map((n) => ({ kind, id, price: price * n, n })))),
     ];
     const cells = items.map((item, i) => {
       const c = item.kind === "catch" ? save.bag[item.id] : null;
-      const cell = c ? slotEl(c, item.price) : farmSlotEl({ kind: item.kind as StockKind, id: item.id }, color(), item.price);
+      const cell = c ? slotEl(c, item.price) : farmSlotEl({ kind: item.kind as StockKind, id: item.id, n: item.n }, color(), item.price);
       cell.type = "button";
       cell.setAttribute("aria-label", `${c ? itemName(c) : farmName({ kind: item.kind as StockKind, id: item.id })} · ${item.price}`);
       cell.setAttribute("aria-pressed", String(picks.has(i)));
@@ -72,8 +73,8 @@ export function createSell(
       else {
         const key = `${item.kind}:${item.id}`;
         const line = stock.get(key);
-        if (line) line.count++;
-        else stock.set(key, { kind: item.kind, id: item.id, count: 1 });
+        if (line) line.count += item.n;
+        else stock.set(key, { kind: item.kind, id: item.id, count: item.n });
       }
     }
     selling = true;

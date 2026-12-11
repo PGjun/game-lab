@@ -6,14 +6,15 @@ import { decoCanvas } from "./decoart";
 import { CROPS } from "./crops";
 import { DECO_KINDS } from "./decos";
 import { DECOS } from "./shop";
-import { bagUsed, itemPrice, type Save, type Stock, type StockKind } from "./economy";
+import { bagUsed, itemPrice, stacksOf, type Save, type Stock, type StockKey, type StockKind } from "./economy";
 import { cropArt, drawPlant, drawSeedPacket } from "./gardenart";
 import type { Panels } from "./panels";
 import { t } from "./texts";
 import type { Catch } from "./types";
 import type { FishView } from "./view";
 
-export type FarmSlot = { kind: StockKind; id: number };
+/** 장식품·씨앗·작물 칸 (n: 그 칸에 겹친 개수, 씨앗만 여럿) */
+export type FarmSlot = { kind: StockKind; id: number; n?: number };
 
 export function farmCanvas(item: FarmSlot, color: number): HTMLCanvasElement {
   if (item.kind === "structure") return decoCanvas(item.id, 44, 30, color);
@@ -43,13 +44,13 @@ export function farmName(item: FarmSlot): string {
   return item.kind === "seed" ? `${name} ${t().seeds}` : name;
 }
 
-/** 가방·창고에서 물고기·곤충·주운 것 다음 칸들: 장식품·씨앗·작물 (종류마다 개수만큼, 서버 칸 번호와 같은 순서) */
+/** 가방·창고에서 물고기·곤충·주운 것 다음 칸들: 장식품·씨앗·작물 (씨앗은 겹쳐서, 서버 칸 번호와 같은 순서) */
 export function farmSlotsOf(st: Stock): FarmSlot[] {
-  const repeat = (kind: FarmSlot["kind"], id: number, n: number) => Array.from({ length: n }, () => ({ kind, id }));
+  const stacks = (kind: StockKind, key: StockKey, id: number) => stacksOf(key, st[key][id] ?? 0).map((n) => ({ kind, id, n }));
   return [
-    ...DECO_KINDS.flatMap((_, id) => repeat("structure", id, st.decos[id] ?? 0)),
-    ...CROPS.flatMap((_, id) => repeat("seed", id, st.seeds[id] ?? 0)),
-    ...CROPS.flatMap((_, id) => repeat("produce", id, st.produce[id] ?? 0)),
+    ...DECO_KINDS.flatMap((_, id) => stacks("structure", "decos", id)),
+    ...CROPS.flatMap((_, id) => stacks("seed", "seeds", id)),
+    ...CROPS.flatMap((_, id) => stacks("produce", "produce", id)),
   ];
 }
 
@@ -57,10 +58,17 @@ export function farmSlotsOf(st: Stock): FarmSlot[] {
 export function farmSlotEl(item: FarmSlot, color: number, price?: number): HTMLButtonElement {
   const s = document.createElement("button");
   s.className = "slot";
-  s.setAttribute("aria-label", farmName(item));
+  const stack = item.kind === "seed" ? `×${item.n ?? 1}` : "";
+  s.setAttribute("aria-label", `${farmName(item)} ${stack}`.trim());
   const label = document.createElement("small");
   label.textContent = farmName(item);
   s.append(farmCanvas(item, color), label);
+  if (stack) {
+    const n = document.createElement("b");
+    n.className = "stack-n";
+    n.textContent = stack;
+    s.append(n);
+  }
   if (price !== undefined) {
     const coins = document.createElement("small");
     coins.append(iconEl(Coins), String(price));
@@ -129,6 +137,12 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
       name.className = "card-name";
       name.textContent = farmName(item);
       info.append(name);
+      if (item.kind === "seed") {
+        const n = document.createElement("span");
+        n.className = "card-size";
+        n.textContent = `×${item.n ?? 1}`;
+        info.append(n);
+      }
       const actions = document.createElement("div");
       actions.className = "detail-btns";
       actions.append(dropBtn(actions));

@@ -283,6 +283,8 @@
 .g-fish .slot.empty { background: none; box-shadow: 0 0 0 2px var(--line) inset; }
 .g-fish .slot.on { box-shadow: 0 0 0 3px var(--gold) inset; background: #ffefc4; }
 .g-fish .slot .dot-r { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+/* 겹친 씨앗 개수 */
+.g-fish .slot .stack-n { position: absolute; top: 4px; right: 7px; font-size: 13px; color: var(--wood-dark); }
 .g-fish .slot small { color: var(--muted); font-size: 12px; }
 /* 창고 창: 창고·가방 칸을 두 줄씩 (스크롤은 공용 panel-content) */
 .g-fish .stash-box { flex: none; max-height: 152px; }
