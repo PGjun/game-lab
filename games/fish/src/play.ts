@@ -27,6 +27,7 @@ import { FINDS, findByKey, type Find } from "./finds";
 import { SPECIES } from "./fishes";
 import { createFarmUI } from "./farmui";
 import { createFisher } from "./fisher";
+import { createWakeLock } from "./wakelock";
 import { createHud, type ActKind } from "./hud";
 import { createInput } from "./input";
 import { createLife } from "./life";
@@ -140,6 +141,7 @@ export function startFish(gc: GameContext): () => void {
   };
 
   const hud = createHud(v);
+  const wake = createWakeLock();
   const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.supplyPanel]);
   const farm = createFarmUI(v, save, panels, () => myColor, toWorld);
 
@@ -657,6 +659,8 @@ export function startFish(gc: GameContext): () => void {
     if (deck) Object.assign(myPos, deck);
     else if (fisher.canWalk(moving) && !crowd.picking(me)) walk(myPos, dir, WALK_SPEED, dt, decos.blocker(myPos));
     fisher.update(dt);
+    // 찌가 물에 있는 동안은 화면이 꺼지지 않게
+    wake.set(!!fisher.bob());
     showBoatBar();
 
     // 마을: 같이 보는 물고기·곤충 + 내 화면에서만 생기는 일 (내 찌를 문 물고기)
@@ -784,6 +788,7 @@ export function startFish(gc: GameContext): () => void {
 
   return () => {
     fisher.reset();
+    wake.destroy();
     toWorld({ k: "leave" });
     stopLoop();
     input.destroy();

@@ -14,7 +14,7 @@
 - 나무·야자·상점 그림: `props.ts` / 등대·난파선: `landmarks.ts` / 건물: `buildings.ts`
 - 그리는 순서·낮밤 빛: `render.ts` / 카메라: `camera.ts`
 - 물고기·곤충 (씨앗+시계로 정해짐): `ambient.ts`, 종류 표 `fishes.ts`·`bugs.ts`
-- 조용한 입질: `quietbite.ts` / 찌·입질·챔질: `fisher.ts`, `fishing.ts`, `life.ts`
+- 조용한 입질: `quietbite.ts` / 찌·입질·챔질: `fisher.ts`, `fishing.ts`, `life.ts` / 낚시 중 화면 안 꺼지게: `wakelock.ts`
 - 줍는 것(사과·조개·낙지): `finds.ts`
 - 배: 규칙 `boats.ts`, 조종 `boatctl.ts`, 그림 `boat.ts`
 - 개인 창고: 규칙 `economy.ts`(`stashPut`·`stashTake`), 자리 `world.ts`(`STASH`), 그림 `stashart.ts`, 창 `stashui.ts`
