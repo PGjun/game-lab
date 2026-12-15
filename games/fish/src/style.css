@@ -1,5 +1,71 @@
 /* 느긋한 낚시 전용 (공용 조각은 @party/ui theme.css) */
 
+/* ---------- 첫 입장 로딩: 내 저장이 올 때까지 가린다 (메뉴 버튼 48 아래) ---------- */
+.g-fish .loading {
+  position: fixed;
+  inset: 0;
+  z-index: 47;
+  display: grid;
+  place-items: center;
+  padding: 0 20px;
+  background: #2d64a3;
+  color: #f5faff;
+  transition: opacity 0.3s;
+}
+.g-fish .loading.done { opacity: 0; pointer-events: none; }
+.g-fish .loading p { margin: 0; translate: 0 78px; font-size: 14px; letter-spacing: 0.02em; text-align: center; }
+.g-fish .loading-float {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: 76px;
+  height: 28px;
+  translate: -50% -50%;
+}
+.g-fish .loading-float::before, .g-fish .loading-float::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #dcf6ff;
+  border-radius: 50%;
+  animation: loading-ripple 2.5s ease-out infinite;
+  content: "";
+}
+.g-fish .loading-float::after { animation-delay: -1.25s; }
+.g-fish .loading-float span {
+  position: absolute;
+  z-index: 1;
+  left: calc(50% - 12px);
+  bottom: 13px;
+  width: 24px;
+  height: 29px;
+  border-radius: 48% 48% 50% 50%;
+  background: linear-gradient(#fff1d8 45%, #ed846f 45%);
+  box-shadow: inset 0 -4px 0 #cb6f62;
+  animation: loading-bob 2.5s ease-in-out infinite;
+}
+.g-fish .loading-float span::before {
+  position: absolute;
+  bottom: 100%;
+  left: 10px;
+  width: 4px;
+  height: 7px;
+  border-radius: 3px 3px 0 0;
+  background: #ed846f;
+  content: "";
+}
+@keyframes loading-ripple {
+  from { opacity: 0.8; transform: scale(0.34); }
+  to { opacity: 0; transform: scale(1.18); }
+}
+@keyframes loading-bob {
+  0%, 100% { transform: translateY(1px) rotate(-7deg); }
+  50% { transform: translateY(-4px) rotate(5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-fish .loading-float span, .g-fish .loading-float::before { animation: none; }
+  .g-fish .loading-float::after { display: none; }
+}
+
 /* ---------- 위: 시계 · 돈 · 미끼 ---------- */
 .g-fish .hud { justify-content: flex-start; flex-wrap: wrap; }
 .g-fish .hud .pill { padding: 5px 14px; font-size: 19px; font-variant-numeric: tabular-nums; }

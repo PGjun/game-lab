@@ -22,6 +22,10 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
   root.classList.add("g-fish");
   root.innerHTML = `
     <canvas class="stage"></canvas>
+    <div class="loading" role="status">
+      <div class="loading-float" aria-hidden="true"><span></span></div>
+      <p data-t="loading"></p>
+    </div>
     <div class="hud">
       <button class="pill clock" data-t-label="clock" aria-expanded="false"><span class="clock-icon"><i data-icon="sun"></i></span><span class="clock-text" hidden></span></button>
       <div class="hud-right">
@@ -137,6 +141,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
   return {
     root,
     canvas: q<HTMLCanvasElement>(".stage"),
+    loading: q(".loading"),
     editBtn: q<HTMLButtonElement>(".edit-btn"),
     supplyPanel: q(".supply-panel"),
     supplyList: q(".supply-list"),

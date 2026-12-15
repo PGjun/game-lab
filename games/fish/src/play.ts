@@ -49,6 +49,9 @@ const BUBBLE_TIME = 2.6;
 const BRAG_GAP = 4;
 const BRAG_TIME = 4.5;
 const CATCH_TIME = 2.8;
+/** 로딩창: 최소 보이는 시간 (번쩍 지나가지 않게, 서버가 더 늦으면 오자마자) · 걷히는 시간 (style.css 의 .loading transition 과 같게) (ms) */
+const LOADING_MIN = 600;
+const LOADING_FADE = 300;
 /** 파티 요청은 나란히 붙어 섰을 때만 (몸 반폭 둘 사이에 틈이 거의 없다) */
 const PARTY_R = BLOB_R * 2 + 2;
 
@@ -66,6 +69,8 @@ const SPEECH_GAP_MS = 1000;
  */
 export function startFish(gc: GameContext): () => void {
   const v = buildView(gc.root, gc.menu);
+  const loadingAt = performance.now();
+  let loadingTimer = 0;
   const ctx = v.canvas.getContext("2d")!;
   const fx = new Fx();
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -447,6 +452,15 @@ export function startFish(gc: GameContext): () => void {
     } else if (players[who]) crowd.hold(who, holdItem(c, CATCH_TIME), players[who]);
   }
 
+  /** 첫 입장 로딩창: 내 저장(모습·자리)이 처음 오면 걷는다 (다시 연결될 때는 안 띄운다) */
+  function hideLoading() {
+    const wait = Math.max(0, LOADING_MIN - (performance.now() - loadingAt));
+    loadingTimer = window.setTimeout(() => {
+      v.loading.classList.add("done");
+      loadingTimer = window.setTimeout(() => (v.loading.hidden = true), LOADING_FADE);
+    }, wait);
+  }
+
   function onWorld(m: WorldOut) {
     if (m.k === "hello") {
       watering.clear();
@@ -468,6 +482,7 @@ export function startFish(gc: GameContext): () => void {
       myPos.x = m.p.x;
       myPos.y = m.p.y;
       if (!ready || far) camera = createCamera(myPos);
+      if (!ready) hideLoading();
       ready = true;
       setSave(m.save);
       myColor = m.color;
@@ -788,6 +803,7 @@ export function startFish(gc: GameContext): () => void {
   });
 
   return () => {
+    clearTimeout(loadingTimer);
     fisher.reset();
     wake.destroy();
     toWorld({ k: "leave" });

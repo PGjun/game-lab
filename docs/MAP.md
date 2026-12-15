@@ -7,6 +7,7 @@
 ## 낚시 마을 (`games/fish/src`)
 
 - 실행 연결·매 프레임 흐름: `play.ts` (입력 → 이동 → 그리기)
+- 첫 입장 로딩창 (내 저장이 처음 올 때까지): 틀 `view.ts`(`.loading`), 걷기 `play.ts`(`hideLoading`), 시안 `app/loading-preview.html`
 - 섬 모양·해안선·바다 띠·잔교·방파제·등대·난파선·야자 자리: `island.ts`
 - 길·연못·강·나무 배치, 걷기 판정·충돌(`walkable`, `walk`), 낚시 던질 자리, 줍는 자리: `world.ts`
 - 벽 따라 미끄러지기: `slide.ts` (사람·펫·배 공용)

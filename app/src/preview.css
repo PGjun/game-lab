@@ -11,6 +11,85 @@ canvas { display: block; width: 100%; height: auto; border-radius: 16px; backgro
 button, select { min-height: 44px; padding: 6px 10px; border: 1px solid #c8a992; border-radius: 10px; background: #fff9ef; font: inherit; color: inherit; }
 button { cursor: pointer; }
 
+.loading-preview { background: #2d64a3; color: #fff9ef; }
+.loading-screen {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  min-height: 100svh;
+  max-width: none;
+  overflow: hidden;
+  margin: 0;
+  padding: 0 20px;
+}
+.loading-back {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(18px, env(safe-area-inset-left));
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  text-underline-offset: 4px;
+}
+.loading-copy { translate: 0 78px; text-align: center; }
+.loading-copy p { margin: 0; color: #f5faff; font-size: 14px; letter-spacing: .02em; }
+.loading-float {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: 76px;
+  height: 28px;
+  translate: -50% -50%;
+}
+.loading-float::before, .loading-float::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #dcf6ff;
+  border-radius: 50%;
+  animation: loading-ripple 2.5s ease-out infinite;
+  content: "";
+}
+.loading-float::after { animation-delay: -1.25s; }
+.loading-float span {
+  position: absolute;
+  z-index: 1;
+  left: calc(50% - 12px);
+  bottom: 13px;
+  width: 24px;
+  height: 29px;
+  border-radius: 48% 48% 50% 50%;
+  background: linear-gradient(#fff1d8 45%, #ed846f 45%);
+  box-shadow: inset 0 -4px 0 #cb6f62;
+  animation: loading-bob 2.5s ease-in-out infinite;
+}
+.loading-float span::before {
+  position: absolute;
+  bottom: 100%;
+  left: 10px;
+  width: 4px;
+  height: 7px;
+  border-radius: 3px 3px 0 0;
+  background: #ed846f;
+  content: "";
+}
+@keyframes loading-ripple {
+  from { opacity: .8; transform: scale(.34); }
+  to { opacity: 0; transform: scale(1.18); }
+}
+@keyframes loading-bob {
+  0%, 100% { transform: translateY(1px) rotate(-7deg); }
+  50% { transform: translateY(-4px) rotate(5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-float span, .loading-float::before { animation: none; }
+  .loading-float::after { display: none; }
+}
+
 .catch-stage { position: relative; }
 .catch-stats { position: absolute; left: 50%; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; color: #49382f; font-size: clamp(13px, 3.6vw, 16px); font-weight: 650; font-variant-numeric: tabular-nums; pointer-events: none; }
 .catch-values { display: flex; gap: 12px; align-items: center; }
