@@ -1,4 +1,4 @@
-import { BOAT_KINDS, boatFits, boatOverlap, canBoard, clampDeck, deckLocal, deckWorld, landingSpot, nearHelm, spotOf, type Boat } from "./boats";
+import { boatFits, boatOverlap, canBoard, clampDeck, deckLocal, deckWorld, landingSpot, nearHelm, speedOf, spotOf, type Boat } from "./boats";
 import { slideStep } from "./slide";
 import { SEND_HZ, type Vec, type WorldIn } from "./types";
 
@@ -133,10 +133,10 @@ export function createBoats(me: number) {
         b.moving = Math.hypot(dx, dy) > 3;
       }
       if (!driving(my)) return null;
-      const kind = BOAT_KINDS[my.kind] ?? BOAT_KINDS[0];
+      const speed = speedOf(my);
       const a = 1 - Math.exp(-dt * ACCEL);
-      my.vx += (dir.x * kind.speed - my.vx) * a;
-      my.vy += (dir.y * kind.speed - my.vy) * a;
+      my.vx += (dir.x * speed - my.vx) * a;
+      my.vy += (dir.y * speed - my.vy) * a;
       // 막히면 벽을 따라 미끄러지고, 그것도 안 되면 그 쪽으로는 멈춘다 (땅·선착장·다른 배)
       // 다른 배와는 지금보다 더 겹치지만 않으면 된다: 반올림된 자리·늦게 받은 자리로 살짝 겹쳐 있어도 빠져나갈 수 있게
       const others = [...shown.values()].filter((o) => o !== my);

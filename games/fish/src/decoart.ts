@@ -1,4 +1,5 @@
-import { BENCH_DECO, decoFoot, decoRect, GARDEN_DECO, LANTERN_DECO, TENT_DECO, type Deco } from "./decos";
+import { BENCH_DECO, decoFoot, decoRect, FURN_DECO, GARDEN_DECO, LANTERN_DECO, TENT_DECO, type Deco } from "./decos";
+import { furnCanvas } from "./furnart";
 import { cropStage } from "./crops";
 import { cropArt, drawPlant, drawTent, oval } from "./gardenart";
 import { drawBench, drawLantern } from "./plaza";
@@ -143,6 +144,7 @@ export function drawDeco(ctx: CanvasRenderingContext2D, d: Pick<Deco, "kind" | "
 
 /** 상점·가방에 쓸 작은 그림 (가운데 맞춤) */
 export function decoCanvas(kind: number, w: number, h: number, color = 0): HTMLCanvasElement {
+  if (kind >= FURN_DECO) return furnCanvas(kind - FURN_DECO, w, h);
   const c = document.createElement("canvas");
   const dpr = devicePixelRatio || 1;
   c.width = w * dpr;

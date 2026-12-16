@@ -2,6 +2,7 @@ import { BLOB_R } from "@party/art/size";
 import { BOAT_LANDING } from "./boats";
 import { CROPS, GARDEN_SLOTS, type Planting } from "./crops";
 import { MAP } from "./island";
+import { FURN } from "./ships";
 import { H, type Vec } from "./types";
 import { BOATSHOP, COLLECTOR, COSTUME, HALL, onPier, PETSHOP, SEATS, SHOP, SPAWN, SUPPLY, walkable } from "./world";
 
@@ -20,14 +21,17 @@ export const DECO_HOLD = 99;
 export const DECO_REACH = 90;
 
 /** 종류: 값, 가로 칸 수 (이름은 shop.ts 의 DECOS, 그림은 decoart.ts) */
-export const DECO_KINDS = [
+const BASE_KINDS = [
   { price: 300, w: 1 }, // 꽃 화분
   { price: 200, w: 1 }, // 나무 울타리
   { price: 800, w: 2 }, // 벤치
   { price: 1200, w: 1 }, // 등불
   { price: 300, w: 2, h: 2 }, // 텃밭
   { price: 800, w: 3, h: 2 }, // 텐트
-] as const;
+];
+/** 선실 가구 (어항 3종 · 개인 창고)도 장식품 뒤에 이어 붙는다: 가방·창고·팔기는 장식품과 같고, 섬에는 못 놓고 선실에만 놓는다 (ships.ts 의 FURN 순서) */
+export const FURN_DECO = BASE_KINDS.length;
+export const DECO_KINDS: { price: number; w: number; h?: number }[] = [...BASE_KINDS, ...FURN.map((f) => ({ price: f.price, w: f.w, h: f.h }))];
 export const LANTERN_DECO = 3;
 export const BENCH_DECO = 2;
 export const GARDEN_DECO = 4;
@@ -37,7 +41,7 @@ export const TENT_DECO = 5;
 export type Deco = { id: number; kind: number; cx: number; cy: number; color?: number; plants?: (Planting | null)[] };
 
 const widthOf = (kind: number) => DECO_KINDS[kind]?.w ?? 1;
-const heightOf = (kind: number) => kind === GARDEN_DECO || kind === TENT_DECO ? DECO_KINDS[kind].h : 1;
+const heightOf = (kind: number) => DECO_KINDS[kind]?.h ?? 1;
 /** 칸 영역 (마을 px) */
 export const decoRect = (kind: number, cx: number, cy: number) => ({ x: cx * CELL, y: cy * CELL, w: widthOf(kind) * CELL, h: heightOf(kind) * CELL });
 /** 그릴 자리: 칸 아래쪽 가운데 (발 닿는 곳) */
@@ -77,7 +81,7 @@ const overlaps = (a: { kind: number; cx: number; cy: number }, b: { kind: number
 
 /** 놓을 수 있나: 종류·칸이 말이 되고, 걸을 수 있는 땅이고, 비켜야 할 곳·다른 장식과 안 겹치고, 놓는 사람 곁 */
 export function canPlace(list: readonly Deco[], kind: number, cx: number, cy: number, who: Vec): boolean {
-  if (!Number.isInteger(kind) || !DECO_KINDS[kind] || !Number.isInteger(cx) || !Number.isInteger(cy)) return false;
+  if (!Number.isInteger(kind) || !DECO_KINDS[kind] || kind >= FURN_DECO || !Number.isInteger(cx) || !Number.isInteger(cy)) return false;
   const r = decoRect(kind, cx, cy);
   if (r.x < MAP.x0 || r.y < MAP.y0 || r.x + r.w > MAP.x1 || r.y + r.h > H) return false;
   const mid = { x: r.x + r.w / 2, y: r.y + r.h / 2 };

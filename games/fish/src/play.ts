@@ -5,6 +5,11 @@ import { bugByKey, dayTime } from "./ambient";
 import { createBag } from "./bag";
 import { createBoats } from "./boatctl";
 import { createBoatShop } from "./boatshopui";
+import { createCabinRoom } from "./cabinroom";
+import { createShipDress } from "./shipdressui";
+import { createTank } from "./tankui";
+import { shipIndex } from "./boats";
+import { launchSpot, recallReach } from "./boats";
 import { createPets } from "./petctl";
 import { createPetShop } from "./petshopui";
 import { createCollector } from "./collectorui";
@@ -147,7 +152,7 @@ export function startFish(gc: GameContext): () => void {
 
   const hud = createHud(v);
   const wake = createWakeLock();
-  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.supplyPanel]);
+  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.supplyPanel]);
   const farm = createFarmUI(v, save, panels, () => myColor, toWorld);
 
   const fisher = createFisher({
@@ -177,7 +182,7 @@ export function startFish(gc: GameContext): () => void {
     fisher.reset();
     if (!active) decos.stop();
   };
-  const canEdit = () => ready && !boats.mine() && !indoors;
+  const canEdit = () => ready && !boats.mine() && !indoors && !inCabin;
   const bag = createBag(v, save, panels, {
     brag,
     color: () => myColor,
@@ -188,6 +193,13 @@ export function startFish(gc: GameContext): () => void {
       fisher.reset();
     },
     drop: (i) => toWorld({ k: "drop", i }),
+    inCabin: () => inCabin,
+    furn: (f) => {
+      if (!inCabin) return false;
+      setCabinEdit(true);
+      cabinRoom.place(f);
+      return true;
+    },
     // 놓기 모드: 낚시는 걷고, 발 앞 칸에 미리 보기
     place: (k) => {
       if (!canEdit()) return false;
@@ -197,8 +209,17 @@ export function startFish(gc: GameContext): () => void {
     },
   });
   v.placeCancel.onclick = () => decos.stop();
+  /** 선실 배치 모드 켜고 끄기 (치우기·가방에서 고른 가구 놓기) */
+  const setCabinEdit = (on: boolean) => {
+    cabinRoom.setEditing(on);
+    v.editBtn.setAttribute("aria-pressed", String(on));
+    v.editBtn.dataset.tLabel = on ? "doneEditing" : "editMode";
+    v.editBtn.setAttribute("aria-label", t()[on ? "doneEditing" : "editMode"]);
+  };
   v.editBtn.onclick = () => {
-    if (canEdit() && !panels.current()) setEditing(!editing);
+    if (inCabin && !panels.current()) {
+      setCabinEdit(!cabinRoom.editing());
+    } else if (canEdit() && !panels.current()) setEditing(!editing);
   };
   const shop = createShop(v, save, panels, () => myColor, toWorld, {
     buy: (g) => toWorld({ k: "buy", g }),
@@ -215,12 +236,37 @@ export function startFish(gc: GameContext): () => void {
     dress: (outfit) => toWorld({ k: "dress", outfit }),
     wear: (hat) => toWorld({ k: "wear", hat }),
   });
-  const boatShop = createBoatShop(v, save, panels, {
+  const boatShop = createBoatShop(v, save, panels, () => myColor, toWorld, {
     rent: () => askBoat({ k: "rent" }),
-    launch: (kind) => askBoat({ k: "launch", kind }),
+    use: (kind) => toWorld({ k: "boat-use", kind }),
     buy: (g) => toWorld({ k: "buy", g }),
     out: () => boats.all().some((b) => b.owner === me),
+    dress: (kind) => shipDress.open(kind),
   });
+  const shipDress = createShipDress(v, save, panels, {
+    dress: (kind, look) => toWorld({ k: "ship-dress", kind, look }),
+    speed: (kind) => toWorld({ k: "ship-speed", kind }),
+  });
+  /** 내가 탄 내 중형·대형 배의 꾸미기 자리 (아니면 -1) */
+  const myShip = () => {
+    const b = boats.mine();
+    return b && b.owner === me ? shipIndex(b.kind) : -1;
+  };
+  const tank = createTank(v, save, panels, myShip, toWorld);
+  const cabinRoom = createCabinRoom(save, myShip);
+  /** 걷는 선실 안에 있나 (내 중형·대형 배에 탄 채로, 마을과 따로 이 방에서만 걷는다) */
+  let inCabin = false;
+  const setCabin = (on: boolean) => {
+    if (inCabin === on) return;
+    inCabin = on;
+    if (on) cabinRoom.enter();
+    else setCabinEdit(false);
+    setEditing(false);
+    fisher.reset();
+    input.release();
+    lastSent = "";
+    boatBar = "";
+  };
   const petShop = createPetShop(v, save, panels, {
     buy: (g) => toWorld({ k: "buy", g }),
     take: (kind) => toWorld({ k: "pet", kind }),
@@ -296,6 +342,8 @@ export function startFish(gc: GameContext): () => void {
     shop.refresh();
     costume.refresh();
     boatShop.refresh();
+    shipDress.refresh();
+    tank.refresh();
     petShop.refresh();
     collector.refresh();
     stash.refresh();
@@ -355,6 +403,19 @@ export function startFish(gc: GameContext): () => void {
   };
   const act = () => {
     if (panels.current() || !ready || watering.has(me)) return;
+    if (inCabin) {
+      const target = cabinRoom.target();
+      if (!target) return;
+      if (target.kind === "door") {
+        setCabin(false);
+        return toWorld({ k: "cabin-out" });
+      }
+      if (target.kind === "stash") return stash.open();
+      if (target.kind === "tank") return tank.open(target.cx, target.cy);
+      if (target.kind === "lift") return toWorld({ k: "cabin-lift", cx: target.cx, cy: target.cy });
+      if (target.kind === "place") return toWorld({ k: "cabin-place", f: cabinRoom.placing(), cx: target.cx, cy: target.cy });
+      return;
+    }
     if (indoors) {
       if (!leavingTent) {
         leavingTent = true;
@@ -394,26 +455,63 @@ export function startFish(gc: GameContext): () => void {
   v.act.onclick = act;
   v.boatHelm.onclick = () => toWorld({ k: "helm" });
   v.boatOff.onclick = () => askBoat({ k: "off" });
-  /** 배 버튼: 탔을 때만. 키는 내가 잡았거나, 아무도 안 잡았고 내가 키 곁에 섰을 때. 내리기는 배가 섰고 내가 선 곳 곁에 땅이 있을 때 */
+  v.boatCabin.onclick = () => {
+    if (!ready || myShip() < 0 || panels.current()) return;
+    setCabin(true);
+    toWorld({ k: "cabin-in" });
+  };
+  v.boatLaunch.onclick = () => askBoat({ k: "launch" });
+  v.boatRecall.onclick = () => askBoat({ k: "recall" });
+  /** 물가에서 배를 띄울 자리가 있나 (자리·배 목록이 바뀔 때만 다시 센다) */
+  let launchKey = "";
+  let launchOk = false;
+  const canLaunch = () => {
+    const key = `${save.boat},${Math.round(myPos.x / 8)},${Math.round(myPos.y / 8)},${boats.all().length}`;
+    if (key !== launchKey) {
+      launchKey = key;
+      launchOk = save.boat >= 0 && !!launchSpot(save.boat, myPos, boats.all());
+    }
+    return launchOk;
+  };
+  /**
+   * 배 버튼. 탔을 때: 키는 내가 잡았거나, 아무도 안 잡았고 내가 키 곁에 섰을 때, 내리기는 배가 섰고 내가 선 곳 곁에 땅이 있을 때.
+   * 땅에서: 띄우기는 적용한 배가 있고 곁에 띄울 바다가 있을 때, 회수는 안 탄 내 배가 곁에 있을 때
+   */
   const showBoatBar = () => {
     const b = boats.mine();
+    if (inCabin) {
+      if (boatBar !== "cabin") {
+        boatBar = "cabin";
+        v.boatBar.hidden = true;
+      }
+      return;
+    }
     const off = !!boats.landing();
     const helm = b ? (b.helm === me ? "me" : b.helm < 0 && boats.atHelm() ? "free" : "no") : "";
-    const key = b ? `${helm},${off}` : "";
+    const mineOut = b ? undefined : boats.all().find((x) => x.owner === me);
+    const idle = !b && ready && !indoors && !fisher.busy();
+    const recall = idle && !!mineOut && !mineOut.riders.length && !mineOut.moving && Math.hypot(mineOut.x - myPos.x, mineOut.y - myPos.y) <= recallReach(mineOut);
+    const launch = idle && !mineOut && canLaunch();
+    const cabinBtn = !!b && myShip() >= 0;
+    const key = b ? `${helm},${off},${cabinBtn}` : `${launch},${recall}`;
     if (key === boatBar) return;
     boatBar = key;
-    v.boatBar.hidden = !b;
+    v.boatBar.hidden = !(b || launch || recall);
+    v.boatHelm.hidden = !b;
+    v.boatOff.hidden = !(b && off);
+    v.boatCabin.hidden = !cabinBtn;
+    v.boatLaunch.hidden = !launch;
+    v.boatRecall.hidden = !recall;
     if (!b) return;
     v.boatHelm.disabled = helm === "no";
     v.boatHelm.classList.toggle("on", b.helm === me);
     v.boatHelmLabel.textContent = t()[b.helm === me ? "helmOff" : "helmOn"];
-    v.boatOff.hidden = !off;
   };
   const boatNo: Partial<Record<NoWhy, "noCoins" | "noBerth" | "tooFar" | "hasBoat">> = { bad: "noCoins", full: "noBerth", far: "tooFar", gone: "tooFar", own: "hasBoat" };
   v.bagBtn.onclick = () => { if (!indoors) bag.open(); };
   v.dexBtn.onclick = () => dex.open();
   const input = createInput(v.canvas, {
-    tap: () => !editing && !indoors && !panels.current() && fisher.tap(myPos),
+    tap: () => !editing && !indoors && !inCabin && !panels.current() && fisher.tap(myPos),
     act,
     bag: () => { if (!indoors) { if (panels.current() === v.bagPanel) panels.close(); else bag.open(); } },
   });
@@ -571,8 +669,18 @@ export function startFish(gc: GameContext): () => void {
     } else if (m.k === "no") {
       if (m.key === "quest") return collector.rejected(m.why === "far");
       if (m.key === "pet-leave") return petShop.refresh();
+      if (m.key === "boat-use") return boatShop.refresh();
+      if (m.key === "ship") return shipDress.refresh();
+      if (m.key === "cabin") return tank.refresh();
+      if (m.key === "cabin-in") return setCabin(false);
+      if (m.key === "furn") {
+        boatShop.refresh();
+        fx.float(myPos.x, myPos.y - 40, m.why === "full" ? t().act_full : t().farmRejected, "#ffd1e3");
+        return;
+      }
       if (m.key === "sell") {
         shop.refresh();
+        boatShop.refresh();
         if (!farm.reject(m.key)) fx.float(myPos.x, myPos.y - 40, t().farmRejected, "#ffd1e3");
         return;
       }
@@ -658,7 +766,9 @@ export function startFish(gc: GameContext): () => void {
       if (time - action.started >= WATER_ANIM_TIME) watering.delete(seat);
     }
     const wateringNow = watering.has(me);
-    const dir = open || wateringNow ? { x: 0, y: 0 } : input.readDir();
+    if (inCabin && myShip() < 0) setCabin(false);
+    if (inCabin && !open) cabinRoom.update(dt, input.readDir());
+    const dir = open || wateringNow || inCabin ? { x: 0, y: 0 } : input.readDir();
     const moving = Math.hypot(dir.x, dir.y) > 0.2;
     if (moving) {
       const d = Math.hypot(dir.x, dir.y);
@@ -704,7 +814,7 @@ export function startFish(gc: GameContext): () => void {
     const collectorNear = ashore && nearCollector(myPos);
     const stashNear = ashore && nearStash(myPos);
     const boardNear = ashore && !!boats.boardable(myPos);
-    const free = ready && !editing && !indoors && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !petShopNear && !collectorNear && !stashNear && !boardNear && (ashore || !boat.moving);
+    const free = ready && !editing && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !petShopNear && !collectorNear && !stashNear && !boardNear && (ashore || !boat.moving);
     aim = free ? castTarget(myPos, lastDir, CAST_THROW + ROD_RANGE * save.rod) : null;
     mate = free && ashore ? mateNear() : -1;
     const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : boardNear ? "board" : null;
@@ -731,6 +841,10 @@ export function startFish(gc: GameContext): () => void {
     if (liftId >= 0) kind = "lift";
     if (wateringNow) kind = "watering";
     if (indoors) kind = "tentExit";
+    if (inCabin) {
+      const target = cabinRoom.target();
+      kind = !target ? "none" : target.kind === "door" ? "tentExit" : target.kind;
+    }
     v.placeBar.hidden = decos.placing() === null;
     hud.setAct(kind);
 
@@ -739,7 +853,7 @@ export function startFish(gc: GameContext): () => void {
     const on = boats.myOn();
     const mine: Player = { ...(boats.sentPos() ?? roundWalkable(myPos)), on: on && { x: Math.round(on.x), y: Math.round(on.y) }, bob, hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor, fk: life.target(), pet: null };
     sendIn -= dt;
-    if (ready && !indoors && sendIn <= 0) {
+    if (ready && !indoors && !inCabin && sendIn <= 0) {
       const key = JSON.stringify(mine);
       if (key !== lastSent) {
         sendIn = 1 / SEND_HZ;
@@ -762,7 +876,8 @@ export function startFish(gc: GameContext): () => void {
     const focus = bob ? { x: (myPos.x * 2 + bob.x) / 3, y: (myPos.y * 2 + bob.y) / 3 } : myPos;
     const cam = camera(v.canvas, focus, dt);
     const day = dayTime(clock);
-    draw(ctx, {
+    if (inCabin) cabinRoom.draw(ctx, v.canvas, time, { hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, hat: save.hat }, myColor);
+    else draw(ctx, {
       time: day,
       reducedMotion: reducedMotion.matches,
       fish: f.fish,
@@ -773,7 +888,7 @@ export function startFish(gc: GameContext): () => void {
       bugs: f.bugs,
       finds: f.finds,
       cam,
-      chars: chars.filter((c) => c.seat === me ? !indoors : players[c.seat]?.tent === undefined),
+      chars: chars.filter((c) => c.seat === me ? !indoors : players[c.seat]?.tent === undefined && !players[c.seat]?.cabin),
       now: life.now(),
       color: myColor,
       seedInHand: editing ? null : seedInHand,

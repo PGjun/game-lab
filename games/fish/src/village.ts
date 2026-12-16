@@ -3,13 +3,15 @@ import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { isNightOnly } from "./fishes";
 import { bagFull, buy, COINS_MAX, dropItem, importSave, itemPrice, parseGoods, payStyle, sellItems, STASH_MAX, stashPut, stashTake, stashUsed, type Save } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
-import { GARDEN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
+import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, WALK_SPEED, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
-import { BOATSHOP, nearCollector, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
+import { BOATSHOP, nearBoatShop, nearCollector, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { cleanName, type Pet } from "./pets";
-import { BOAT_KINDS, boatFits, BOARD_R, boatsTouch, deckWorld, freeBerth, landingSpot, nearHelm, onDeck, BOAT_LANDING, RENT_PRICE, spotOf, type Boat } from "./boats";
+import { BOAT_KINDS, boatFits, BOARD_R, boatsTouch, deckWorld, freeBerth, landingSpot, launchSpot, nearHelm, onDeck, BOAT_LANDING, recallReach, RENT_PRICE, shipIndex, speedOf, spotOf, type Boat } from "./boats";
+import { furnLift, furnPlace, hasCabinStash, tankPut, tankTake } from "./cabin";
+import { dressShip, upgradeSpeed } from "./ships";
 import { MAP } from "./island";
 
 declare const LOCAL_DEV_GRANT: boolean;
@@ -162,7 +164,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     const fk = typeof p.fk === "string" && p.fk.length <= 24 ? p.fk : null;
     const on = p.on && num(p.on.x) && num(p.on.y) ? { x: p.on.x, y: p.on.y } : null;
     // 색은 서버가 정한 것 그대로 (기기가 보낸 값은 안 믿는다)
-    return { x: p.x, y: p.y, on, bob, hat, hair, eye, blush, shape, outfit, color: m.p.color, fk, pet: petOf(m.save) };
+    return { x: p.x, y: p.y, on, bob, hat, hair, eye, blush, shape, outfit, color: m.p.color, fk, pet: petOf(m.save), cabin: m.p.cabin };
   }
 
   function claimFish(seat: number, m: Mate, key: unknown, now: number): Out[] {
@@ -280,28 +282,88 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     return b;
   }
 
+  /** 꾸밀 수 있는 배면 주인 저장의 모양과 속도 단계 (띄울 때 한 번 가져온다) */
+  const shipOf = (save: Save, kind: number): Boat["ship"] => {
+    const s = save.ships[shipIndex(kind)];
+    return s ? { look: { ...s.look }, lv: s.speed } : undefined;
+  };
+
   function boatMsg(seat: number, m: Mate, msg: WorldIn, now: number): Out[] {
     const mine = boatOf(seat);
     switch (msg.k) {
-      case "rent":
-      case "launch": {
-        // 빌리기 (통통배, 한 번 값) · 사 둔 배 띄우기 (공짜). 앞바다에 배만 나온다 (다가가서 탄다). 한 사람이 한 척만
-        const kind = msg.k === "rent" ? 0 : msg.kind;
-        if (!Number.isInteger(kind) || !BOAT_KINDS[kind]) return no(seat, "bad");
+      case "boat-use": {
+        // 배 가게 앞에서 가진 배 적용·해제 (-1 = 해제)
+        if (mine || dist(m.p, BOATSHOP.front) > TALK_R + NEAR_SLACK) return no(seat, "far", "boat-use");
+        if (msg.kind !== -1 && !m.save.boats.includes(msg.kind)) return no(seat, "bad", "boat-use");
+        m.save.boat = msg.kind;
+        return [changed(seat, m)];
+      }
+      case "rent": {
+        // 빌리기 (통통배, 한 번 값): 배 가게 앞바다에 배만 나온다 (다가가서 탄다). 한 사람이 한 척만
         if (mine || dist(m.p, BOATSHOP.front) > TALK_R + NEAR_SLACK) return no(seat, "far");
         if ([...boats.values()].some((o) => o.owner === seat)) return no(seat, "own");
-        if (msg.k === "launch" && !m.save.boats.includes(kind)) return no(seat, "bad");
-        const at = freeBerth(kind, boats.values());
+        const at = freeBerth(0, boats.values());
         if (!at) return no(seat, "full");
-        if (msg.k === "rent" && m.save.coins < RENT_PRICE) return no(seat, "bad");
-        const out: Out[] = [];
-        if (msg.k === "rent") {
-          m.save.coins -= RENT_PRICE;
-          out.push(changed(seat, m));
-        }
-        const b: Boat = { id: nextBoat++, kind, owner: seat, x: at.x, y: at.y, f: 1, helm: -1, riders: [] };
+        if (m.save.coins < RENT_PRICE) return no(seat, "bad");
+        m.save.coins -= RENT_PRICE;
+        const b: Boat = { id: nextBoat++, kind: 0, owner: seat, x: at.x, y: at.y, f: 1, helm: -1, riders: [] };
         boats.set(b.id, b);
-        return [...out, boatList()];
+        return [changed(seat, m), boatList()];
+      }
+      case "ship-dress":
+      case "ship-speed": {
+        // 배 가게 앞에서만, 내 배가 나와 있지 않을 때 (나온 배의 모양이 어긋나지 않게)
+        const i = shipIndex(msg.kind);
+        if (mine || dist(m.p, BOATSHOP.front) > TALK_R + NEAR_SLACK) return no(seat, "far", "ship");
+        if (i < 0 || !m.save.boats.includes(msg.kind)) return no(seat, "bad", "ship");
+        if ([...boats.values()].some((o) => o.owner === seat)) return no(seat, "own", "ship");
+        const ok = msg.k === "ship-dress" ? dressShip(m.save, i, msg.look) : upgradeSpeed(m.save, i);
+        return ok ? [changed(seat, m)] : no(seat, "bad", "ship");
+      }
+      case "cabin-in":
+      case "cabin-out": {
+        // 선실은 내 중형·대형 배에 탄 채로만 (나갈 때는 어디서든)
+        if (msg.k === "cabin-out") {
+          if (!m.p.cabin) return [];
+          m.p = { ...m.p, cabin: undefined };
+        } else {
+          if (!mine || mine.owner !== seat || shipIndex(mine.kind) < 0) return no(seat, "far", "cabin-in");
+          m.p = { ...m.p, cabin: true, bob: null, fk: null };
+        }
+        return [{ to: "others", m: { k: "me", s: seat, p: m.p } }];
+      }
+      case "cabin-place":
+      case "cabin-lift":
+      case "tank-put":
+      case "tank-take": {
+        // 내 중형·대형 배에 탄 채로만 (선실은 내 것)
+        const i = mine && mine.owner === seat ? shipIndex(mine.kind) : -1;
+        if (i < 0 || !m.p.cabin) return no(seat, "far", "cabin");
+        const ok = msg.k === "cabin-place" ? furnPlace(m.save, i, msg.f, msg.cx, msg.cy)
+          : msg.k === "cabin-lift" ? furnLift(m.save, i, msg.cx, msg.cy)
+          : msg.k === "tank-put" ? tankPut(m.save, i, msg.cx, msg.cy, msg.i)
+          : tankTake(m.save, i, msg.cx, msg.cy, msg.i);
+        return ok ? [changed(seat, m)] : no(seat, "bad", "cabin");
+      }
+      case "launch": {
+        // 적용한 배를 내 곁 물가에 띄운다 (공짜). 한 사람이 한 척만
+        const kind = m.save.boat;
+        if (mine || !BOAT_KINDS[kind] || !m.save.boats.includes(kind)) return no(seat, "bad");
+        if ([...boats.values()].some((o) => o.owner === seat)) return no(seat, "own");
+        const at = launchSpot(kind, m.p, boats.values());
+        if (!at) return no(seat, "far");
+        const b: Boat = { id: nextBoat++, kind, owner: seat, x: at.x, y: at.y, f: 1, helm: -1, riders: [], ship: shipOf(m.save, kind) };
+        boats.set(b.id, b);
+        return [boatList()];
+      }
+      case "recall": {
+        // 안 탄 내 배 회수 (곁에서만)
+        const w = waitingOf(seat);
+        if (mine || !w) return no(seat, "gone");
+        if (dist(m.p, w) > recallReach(w) + NEAR_SLACK) return no(seat, "far");
+        boats.delete(w.id);
+        sailAt.delete(w.id);
+        return [boatList()];
       }
       case "board": {
         const b = boats.get(msg.id);
@@ -316,7 +378,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       case "off": {
         // 갑판에 선 자리 곁의 땅 (보낸 자리가 조금 늦어도 봐준다)
         const spot = mine ? landingSpot(m.p, NEAR_SLACK) : null;
-        if (!mine || !spot) return no(seat, "far");
+        if (!mine || !spot || m.p.cabin) return no(seat, "far");
         unseat(mine, seat);
         m.p.x = spot.x;
         m.p.y = spot.y;
@@ -342,7 +404,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         const k = BOAT_KINDS[b.kind] ?? BOAT_KINDS[0];
         const span = Math.min(1, (now - last) / 1000);
         const ok =
-          num(p.x) && num(p.y) && dist(p, b) <= k.speed * SPEED_SLACK * span + JUMP_SLACK && boatFits(b.kind, p) &&
+          num(p.x) && num(p.y) && dist(p, b) <= speedOf(b) * SPEED_SLACK * span + JUMP_SLACK && boatFits(b.kind, p) &&
           [...boats.values()].every((o) => o === b || !boatsTouch(b, p, o));
         // 말이 안 되면 서버가 아는 자리로 되돌린다
         if (!ok) return [{ to: seat, m: { k: "boats", boats: [...boats.values()] } }];
@@ -471,14 +533,17 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         case "pick":
           return claimFind(seat, m, msg.key, now);
         case "sell":
-          if (boatOf(seat) || !(nearShop(m.p) || nearSupply(m.p))) return no(seat, "far", "sell");
+          if (boatOf(seat) || !(nearShop(m.p) || nearSupply(m.p) || nearBoatShop(m.p))) return no(seat, "far", "sell");
           return sellItems(m.save, msg) ? [changed(seat, m)] : no(seat, "bad", "sell");
         case "buy": {
           const g = parseGoods(msg.g);
           if (!g) return no(seat, "bad");
-          const supply = g.kind === "seed" || (g.kind === "deco" && g.deco >= GARDEN_DECO);
+          // 씨앗·장식품은 잡화점, 선실 가구(어항·창고)는 배 가게 아저씨
+          const furn = g.kind === "deco" && g.deco >= FURN_DECO;
+          const supply = g.kind === "seed" || (g.kind === "deco" && !furn);
           if (supply && (boatOf(seat) || !nearSupply(m.p))) return no(seat, "far", "supply");
-          if (!buy(m.save, g, now)) return no(seat, "bad", supply ? "supply" : undefined);
+          if (furn && (boatOf(seat) || !nearBoatShop(m.p))) return no(seat, "far", "furn");
+          if (!buy(m.save, g, now)) return no(seat, "bad", supply ? "supply" : furn ? "furn" : undefined);
           return g.kind === "pet" ? petChanged(seat, m) : [changed(seat, m)];
         }
         case "plant":
@@ -505,7 +570,10 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
           return [{ to: seat, m: { k: "tent", id: null } }, { to: "others", m: { k: "me", s: seat, p: m.p } }];
         case "stash":
         case "unstash": {
-          if (boatOf(seat) || !nearStash(m.p, NEAR_SLACK)) return no(seat, "far", "stash");
+          // 마을 창고 곁이거나, 내 배 선실에 개인 창고가 놓여 있을 때 (배 창고는 마을 창고와 같은 보관함)
+          const ride = boatOf(seat);
+          const wormhole = !!m.p.cabin && !!ride && ride.owner === seat && shipIndex(ride.kind) >= 0 && hasCabinStash(m.save, shipIndex(ride.kind));
+          if (!wormhole && (ride || !nearStash(m.p, NEAR_SLACK))) return no(seat, "far", "stash");
           const ok = msg.k === "stash" ? stashPut(m.save, msg.i) : stashTake(m.save, msg.i);
           if (ok) return [changed(seat, m)];
           const full = msg.k === "stash" ? stashUsed(m.save) >= STASH_MAX : bagFull(m.save);
@@ -560,7 +628,17 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
           m.save.pet = -1;
           return petChanged(seat, m);
         case "rent":
+        case "cabin-in":
+        case "cabin-out":
+        case "cabin-place":
+        case "cabin-lift":
+        case "tank-put":
+        case "tank-take":
+        case "ship-dress":
+        case "ship-speed":
+        case "boat-use":
         case "launch":
+        case "recall":
         case "board":
         case "off":
         case "helm":

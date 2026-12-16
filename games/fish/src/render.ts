@@ -15,7 +15,7 @@ import { drawBoatShop } from "./boatshop";
 import { drawBriefcase, drawCollector } from "./collectorart";
 import { drawStash } from "./stashart";
 import type { ShownBoat } from "./boatctl";
-import { BOATMAN } from "./boats";
+import { BOATMAN, shipIndex } from "./boats";
 import { costumeWindows, drawCostumeShop, drawHall, drawPetShop, drawSupply, hallWindows, petWindows, supplyWindows } from "./buildings";
 import { drawBench, drawCampfire, drawLantern, lanternLight } from "./plaza";
 import { drawKid, headOf, kidColors } from "./kid";
@@ -294,7 +294,8 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   for (const b of sc.boats) {
     if (!seen(cam, b, 120)) continue;
     // 갑판 위 사람 발은 배 가운데 -14 ~ +6 사이: 갑판은 그 앞, 앞 옆판은 그 뒤에 그린다
-    items.push({ y: b.y - 60, draw: () => drawBoatBack(ctx, b, t) }, { y: b.y + 7, draw: () => drawBoatFront(ctx, b, t) });
+    // 중형·대형 선박은 통째로 맨 먼저 (선실 앞 갑판에 선 사람이 가려지지 않게)
+    items.push({ y: b.y - (shipIndex(b.kind) >= 0 ? 200 : 60), draw: () => drawBoatBack(ctx, b, t) }, { y: b.y + 7, draw: () => drawBoatFront(ctx, b, t) });
   }
   if (seen(cam, BOATSHOP, 160)) items.push({ y: BOATSHOP.y + BOATSHOP.h, draw: () => drawBoatShop(ctx, t) });
   if (seen(cam, COLLECTOR)) {

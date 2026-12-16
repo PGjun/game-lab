@@ -2,12 +2,12 @@ import { getLang } from "@party/ui";
 import { BUGS } from "./bugs";
 import { itemCanvas } from "./cards";
 import { loadDex } from "./dex";
-import { SPECIES } from "./fishes";
+import { RARITY, SPECIES } from "./fishes";
 import type { Panels } from "./panels";
 import { t } from "./texts";
 import type { FishView } from "./view";
 
-/** 도감 창 (물고기 · 곤충 탭): 잡아 본 것과 가장 큰 크기 (못 잡은 건 그림자 + 등급) */
+/** 도감 창 (물고기 · 곤충 탭): 잡아 본 것과 가장 큰 크기 (등급 · 못 잡은 건 그림자) */
 export function createDex(v: FishView, panels: Panels) {
   let bug = false;
 
@@ -27,7 +27,10 @@ export function createDex(v: FishView, panels: Panels) {
         name.textContent = got ? s.name[lang] : "???";
         const best = document.createElement("small");
         best.textContent = got ? `${dex[i]}cm` : tx[`r${s.rarity}` as "r0"];
-        cell.append(itemCanvas({ sp: i, bug }, 80, 40, !got), name, best);
+        const dot = document.createElement("span");
+        dot.className = "dot-r";
+        dot.style.setProperty("--c", RARITY[s.rarity].color);
+        cell.append(dot, itemCanvas({ sp: i, bug }, 80, 40, !got), name, best);
         return cell;
       }),
     );

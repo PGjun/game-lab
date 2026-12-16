@@ -6,6 +6,7 @@ import { BUGS, bugPrice } from "./bugs";
 import { FINDS, findPrice } from "./finds";
 import { priceOf, SPECIES } from "./fishes";
 import { freshQuests, loadQuests, type QuestState } from "./quests";
+import { loadShips, type ShipSave } from "./ships";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, HAIR_COUNT, SHAPE_COUNT, type Catch } from "./types";
 
 /**
@@ -18,7 +19,7 @@ export type Stock = { decos: number[]; seeds: number[]; produce: number[] };
 /** 개인 창고: 물고기·곤충·주운 것 + 장식품·씨앗·작물 */
 export type Stash = { items: Catch[] } & Stock;
 
-/** 내 것: 돈, 가방, 창고, 낚싯대 단계, 미끼, 가진 머리 장식·쓴 것, 머리 모양, 눈·볼·얼굴형, 가진 옷·입은 옷 (-1 기본 옷), 고른 색 (-1 자리 색), 산 배 (종류 번호), 가진 펫 · 데리고 다니는 펫 (종류 번호, -1 없음), 가방의 장식품·씨앗·작물 수 (Stock) */
+/** 내 것: 돈, 가방, 창고, 낚싯대 단계, 미끼, 가진 머리 장식·쓴 것, 머리 모양, 눈·볼·얼굴형, 가진 옷·입은 옷 (-1 기본 옷), 고른 색 (-1 자리 색), 산 배 (종류 번호) · 적용한 배 (-1 없음) · 꾸밀 수 있는 배(중형·대형)의 모양·소장·속도 (ships.ts), 가진 펫 · 데리고 다니는 펫 (종류 번호, -1 없음), 가방의 장식품·씨앗·작물 수 (Stock) */
 export type Save = Stock & {
   coins: number;
   bag: Catch[];
@@ -36,13 +37,15 @@ export type Save = Stock & {
   outfit: number;
   color: number;
   boats: number[];
+  boat: number;
+  ships: ShipSave[];
   pets: Pet[];
   pet: number;
   quests: QuestState;
 };
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [] }, rod: 0, bait: 3, hats: [], hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], pets: [], pet: -1, decos: [], seeds: [], produce: [], quests: freshQuests() });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [] }, rod: 0, bait: 3, hats: [], hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], quests: freshQuests() });
 
 const STOCK_KEYS = ["decos", "seeds", "produce"] as const;
 export type StockKey = (typeof STOCK_KEYS)[number];
@@ -122,7 +125,10 @@ export function buy(s: Save, g: Goods, now = 0): boolean {
   if (g.kind === "rod") s.rod++;
   else if (g.kind === "bag") s.bagMax += BAG_STEP;
   else if (g.kind === "bait") s.bait += BAIT_PACK;
-  else if (g.kind === "boat") s.boats.push(g.boat);
+  else if (g.kind === "boat") {
+    s.boats.push(g.boat);
+    s.boat = g.boat;
+  }
   else if (g.kind === "deco") s.decos[g.deco] = (s.decos[g.deco] ?? 0) + 1;
   else if (g.kind === "seed") s.seeds[g.crop] = (s.seeds[g.crop] ?? 0) + SEED_PACK;
   else if (g.kind === "pet") {
@@ -243,6 +249,8 @@ export function importSave(v: unknown): Save {
   s.outfit = outfit !== null && (outfit < 0 || s.outfits.includes(outfit)) ? outfit : -1;
   s.color = int(r.color, -1, COLOR_COUNT - 1) ?? -1;
   if (Array.isArray(r.boats)) s.boats = [...new Set(r.boats.filter((b) => int(b, 0, BOAT_KINDS.length - 1) !== null) as number[])];
+  const boat = int(r.boat, -1, BOAT_KINDS.length - 1);
+  s.boat = boat !== null && s.boats.includes(boat) ? boat : -1;
   if (Array.isArray(r.pets)) {
     for (const v of r.pets as Partial<Pet>[]) {
       const kind = int(v?.kind, 0, PET_KINDS.length - 1);
@@ -267,6 +275,7 @@ export function loadedSave(v: unknown): Save {
   save.seeds = counts(stored?.seeds, CROPS.length, CROP_HOLD);
   save.produce = counts(stored?.produce, CROPS.length, CROP_HOLD);
   save.quests = loadQuests(stored?.quests);
+  save.ships = loadShips(stored?.ships);
   const stash = stored?.stash as Partial<Stash> | undefined;
   save.stash = {
     items: Array.isArray(stash?.items) ? stash.items.slice(0, STASH_MAX).map(parseCatch).filter((c): c is Catch => !!c) : [],

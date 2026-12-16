@@ -4,6 +4,7 @@ import type { Goods, Sale, Save } from "./economy";
 import type { Zone } from "./fishes";
 import type { Pet } from "./pets";
 import type { QuestMessage } from "./quests";
+import type { Look } from "./ships";
 
 export type Vec = { x: number; y: number };
 
@@ -97,7 +98,7 @@ export const SHAPE_COUNT = 4;
 /** 캐릭터 색 수 (@party/art 의 PLAYER_COLORS). 마을 안에서는 겹치지 않는다 */
 export const COLOR_COUNT = 8;
 /** 캐릭터: 위치, 찌, 머리 장식(-1 없음), 머리 모양, 눈·볼·얼굴형, 옷(-1 기본), 색 (서버가 정한다), 찌에 오는 물고기 이름표, 배에 탔으면 갑판 자리 (배 기준), 데리고 다니는 펫 (서버가 저장에서 넣는다) */
-export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair: number; eye: number; blush: number; shape: number; outfit: number; color: number; fk: string | null; pet: Pet | null; tent?: number };
+export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair: number; eye: number; blush: number; shape: number; outfit: number; color: number; fk: string | null; pet: Pet | null; tent?: number; cabin?: true };
 
 /** 내 화면 → 방 서버의 마을 */
 export type WorldIn =
@@ -131,9 +132,20 @@ export type WorldIn =
   | { k: "color"; color: number }
   /** 예전 기기 저장을 처음 한 번만 옮기기 */
   | { k: "import"; save: unknown }
-  /** 배: 배 가게에서 빌리기 · 사 둔 배 띄우기 · 선 배에 타기 · 내리기 · 키 잡기/놓기 */
+  /** 배: 배 가게에서 빌리기 · 가진 배 적용·해제 (kind -1 = 해제) · 물가에서 적용한 배 띄우기 · 내 빈 배 회수 · 선 배에 타기 · 내리기 · 키 잡기/놓기 */
   | { k: "rent" }
-  | { k: "launch"; kind: number }
+  | { k: "boat-use"; kind: number }
+  /** 중형·대형 선박: 배 가게 앞에서 꾸미기 적용 (값은 서버가 셈) · 속도 한 단계 올리기 */
+  | { k: "ship-dress"; kind: number; look: Look }
+  | { k: "ship-speed"; kind: number }
+  /** 선실 가구 사기·되팔기 (배 가게 앞) */
+  /** 선실 (내 중형·대형 배에 탄 채로): 가구 놓기·치우기 · 어항에 물고기 넣기(가방 칸 i)·꺼내기(어항 속 번호 i) */
+  | { k: "cabin-in" | "cabin-out" }
+  | { k: "cabin-place"; f: number; cx: number; cy: number }
+  | { k: "cabin-lift"; cx: number; cy: number }
+  | { k: "tank-put" | "tank-take"; cx: number; cy: number; i: number }
+  | { k: "launch" }
+  | { k: "recall" }
   | { k: "board"; id: number }
   | { k: "off" }
   | { k: "helm" }

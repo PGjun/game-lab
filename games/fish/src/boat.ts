@@ -1,4 +1,6 @@
-import { kindOf } from "./boats";
+import { colorsOf, kindOf, shipIndex } from "./boats";
+import { drawShip } from "./shipart";
+import { freshShip } from "./ships";
 import type { ShownBoat } from "./boatctl";
 
 const TAU = Math.PI * 2;
@@ -72,7 +74,7 @@ function wheel(ctx: CanvasRenderingContext2D, b: ShownBoat, t: number, hx: numbe
 /** 쾌속선 뒤: 갑판 · 뒤 모터 · 앞 유리 · 키 (키 앞에 선 받침과 작은 바퀴) */
 function speedBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: number) {
   const k = kindOf(b);
-  const c = k.colors;
+  const c = colorsOf(b);
   ctx.fillStyle = "#4a4a58";
   ctx.beginPath();
   ctx.roundRect(-52, -14, 10, 22, 3);
@@ -119,7 +121,7 @@ function speedBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: number) {
 
 /** 쾌속선 앞 옆판 */
 function speedFront(ctx: CanvasRenderingContext2D, b: ShownBoat) {
-  const c = kindOf(b).colors;
+  const c = colorsOf(b);
   const wall = () => {
     ctx.beginPath();
     ctx.moveTo(-45, -2);
@@ -178,9 +180,9 @@ function yachtRim(ctx: CanvasRenderingContext2D, s: number) {
 const YACHT_LINE = "#8a9bb0";
 
 /** 요트 뒤: 갑판 · 먼 쪽 난간 · 뒤 선실 (창 · 구명환 · 깃발) · 키 */
-function yachtBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: number) {
+function yachtBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: number, showHelm: boolean) {
   const k = kindOf(b);
-  const c = k.colors;
+  const c = colorsOf(b);
   ctx.fillStyle = c.wall;
   yachtRim(ctx, 1);
   ctx.fill();
@@ -247,6 +249,7 @@ function yachtBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: number) {
   ctx.closePath();
   ctx.fill();
   // 키 (선실 앞)
+  if (!showHelm) return;
   const hx = (k.helm.x - 10) / k.art;
   ctx.fillStyle = "#8f5f35";
   ctx.fillRect(hx - 1.5, -26, 3, 18);
@@ -255,7 +258,7 @@ function yachtBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: number) {
 
 /** 요트 앞 옆판: 흰 바탕 · 둥근 창 · 금줄 · 남색 밑단 · 뱃머리에 고래 */
 function yachtFront(ctx: CanvasRenderingContext2D, b: ShownBoat) {
-  const c = kindOf(b).colors;
+  const c = colorsOf(b);
   const wall = () => {
     ctx.beginPath();
     ctx.moveTo(-46, -4);
@@ -316,7 +319,17 @@ function yachtFront(ctx: CanvasRenderingContext2D, b: ShownBoat) {
   ctx.lineCap = "butt";
 }
 
-export function drawBoatBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: number): void {
+export function drawBoatBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: number, showYachtHelm = true): void {
+  const ship = shipIndex(b.kind);
+  if (ship >= 0) {
+    // 중형·대형: 한 번에 그린다 (사람은 그 위에 선다)
+    ctx.save();
+    ctx.translate(b.x, b.y + bobOf(b, t));
+    ctx.scale(b.f, 1);
+    drawShip(ctx, (b.ship?.look ?? freshShip().look), ship, b.moving, t);
+    ctx.restore();
+    return;
+  }
   // 물결 (가면 뒤로 하얀 줄, 서 있으면 둘레에 살랑)
   ctx.save();
   ctx.translate(b.x, b.y);
@@ -349,11 +362,11 @@ export function drawBoatBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: num
   const style = kindOf(b).style;
   if (style !== "tug") {
     if (style === "speed") speedBack(ctx, b, t);
-    else yachtBack(ctx, b, t);
+    else yachtBack(ctx, b, t, showYachtHelm);
     ctx.restore();
     return;
   }
-  const c = kindOf(b).colors;
+  const c = colorsOf(b);
   // 테두리 + 갑판
   ctx.fillStyle = c.wall;
   rim(ctx, 1);
@@ -405,6 +418,7 @@ export function drawBoatBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: num
 }
 
 export function drawBoatFront(ctx: CanvasRenderingContext2D, b: ShownBoat, t: number): void {
+  if (shipIndex(b.kind) >= 0) return;
   frame(ctx, b, t);
   const style = kindOf(b).style;
   if (style !== "tug") {
@@ -413,7 +427,7 @@ export function drawBoatFront(ctx: CanvasRenderingContext2D, b: ShownBoat, t: nu
     ctx.restore();
     return;
   }
-  const c = kindOf(b).colors;
+  const c = colorsOf(b);
   // 앞 옆판 (바탕 · 밑단 · 줄) + 테두리 앞쪽
   const wall = () => {
     ctx.beginPath();

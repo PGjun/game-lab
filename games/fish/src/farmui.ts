@@ -1,7 +1,7 @@
 import { getLang } from "@party/ui";
 import { CROP_HOLD, CROPS } from "./crops";
 import { farmCanvas } from "./bag";
-import { GARDEN_DECO, TENT_DECO } from "./decos";
+import { FURN_DECO } from "./decos";
 import { bagFull, goodsPrice, SEED_PACK, seedFits, type Goods, type Save } from "./economy";
 import type { Panels } from "./panels";
 import { DECOS } from "./shop";
@@ -69,7 +69,7 @@ export function createFarmUI(v: FishView, save: Save, panels: Panels, color: () 
       const price = goodsPrice(save, g);
       return row(label, count ? `${tx.have} ${count}` : "", button(full ? tx.act_full : price ?? tx.max, `${label} ${tx.buy}`, () => send({ k: "buy", g }), price === null || save.coins < price), icon);
     };
-    const structures = [GARDEN_DECO, TENT_DECO].map((deco) =>
+    const structures = Array.from({ length: FURN_DECO }, (_, deco) =>
       buyRow(DECOS[deco][lang], save.decos[deco] ?? 0, { kind: "deco", deco }, farmCanvas({ kind: "structure", id: deco }, color()), bagFull(save)));
     // 씨앗은 4개 묶음: 같은 씨앗 칸에 겹칠 자리가 있으면 가방이 차도 산다
     const seeds = CROPS.map((crop, i) => {

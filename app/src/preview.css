@@ -136,6 +136,22 @@ html:has(.outfit-page), .outfit-page { height: auto; overflow: auto; user-select
 .outfit-shop .panel.panel-window { position: static; max-height: 460px; width: 100%; }
 .outfit-shop .costume-tabs { flex-wrap: wrap; }
 
+/* 배 꾸미기 UI 시안: 가게 창과 꾸미기 창을 나란히 */
+.boat-ui-page main { max-width: 980px; }
+.boat-ui-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; align-items: start; }
+.boat-ui-grid h2 { margin: 12px 0 6px; font-size: 16px; }
+.boat-ui .panel.panel-window { position: static; width: 100%; height: 600px; max-height: none; }
+.boat-ui .row-btns { display: flex; gap: 6px; align-items: center; }
+.boat-ui .tank-sizes { margin-bottom: 8px; flex-wrap: wrap; }
+.boat-ui .boat-view { padding: 0; }
+.boat-ui .boat-canvas { display: block; width: 100%; height: 130px; border-radius: 14px; background: linear-gradient(#cfe9f5 0 38%, #7fc0dc 38% 100%); }
+.boat-ui .speed-pips { display: flex; gap: 4px; margin: 2px 0; }
+.boat-ui .speed-pips i { width: 16px; height: 8px; border-radius: 4px; background: var(--line); }
+.boat-ui .speed-pips i.on { background: var(--mint-dark, #5fb98c); }
+.boat-ui .thumb { display: block; width: 34px; height: 24px; margin-bottom: 2px; background: var(--c); border-radius: 8px; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.08) inset; }
+.boat-ui .thumb.boat { border-radius: 4px 4px 16px 16px; }
+.boat-ui .thumb.sail { background: none; border-bottom: 22px solid var(--c); border-left: 8px solid transparent; border-right: 14px solid transparent; width: 0; height: 0; border-radius: 0; box-shadow: none; }
+.boat-ui .thumb.cabin { border-radius: 8px 8px 3px 3px; height: 20px; }
 .fish-preview main { max-width: 780px; }
 .fish-preview-grid {
   display: grid;
@@ -183,3 +199,29 @@ html:has(.outfit-page), .outfit-page { height: auto; overflow: auto; user-select
 .zone-list b { margin-right: 4px; }
 .map-scroll { overflow: auto; max-height: 80vh; margin-top: 10px; border-radius: 12px; }
 .map-scroll canvas { display: block; max-width: none; }
+
+.boat-preview main { max-width: 1140px; }
+.boat-index { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 12px 0 24px; }
+.boat-index a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 9px; background: #fff9ef; text-decoration: none; }
+.boat-group { padding: 16px 0; border-top: 1px solid #deceb9; scroll-margin-top: 12px; }
+.boat-group + .boat-group { margin-top: 16px; }
+.boat-group h2 { margin: 0 0 6px; font-size: 22px; }
+.boat-scenes figure { min-width: 0; margin: 0; scroll-margin-top: 12px; }
+.boat-scenes figcaption { margin-bottom: 6px; font-weight: 650; }
+.boat-scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); gap: 16px; }
+.aquarium-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 12px; }
+.aquarium-gallery figure { margin: 0; min-width: 0; }
+.aquarium-gallery figcaption { margin-top: 6px; font-size: 14px; font-weight: 650; }
+.aquarium-gallery canvas { background: #e9ded0; }
+.boat-scenes .aquarium-caption { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.aquarium-caption label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; }
+.boat-scenes figure:has(+ figure .aquarium-caption) figcaption { display: flex; align-items: center; min-height: 44px; }
+.custom-boat-scenes h3, #archived-boats h3 { margin: 14px 0 8px; font-size: 17px; }
+.custom-boat-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 0 8px; font-size: 14px; }
+.custom-boat-controls label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.custom-cabin { position: relative; }
+.custom-cabin-move { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+.custom-cabin-move button { min-width: 44px; }
+.custom-bag-panel { padding: 10px; border: 1px solid #deceb9; border-radius: 10px; }
+.custom-edit[aria-pressed="true"] { background: #dce9cf; }
+.custom-cabin-status { min-height: 1.5em; font-size: 14px; }

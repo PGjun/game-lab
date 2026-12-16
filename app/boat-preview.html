@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>아워타운 내 배 시안</title>
+  <link rel="stylesheet" href="/src/preview.css">
+</head>
+<body class="concept-page boat-preview">
+  <main>
+    <a href="/tests.html">← 테스트 목록</a>
+    <h1>배 목록</h1>
+    <nav class="boat-index" aria-label="배 바로 보기">
+      <a href="#custom-medium">중형선박 꾸미기</a>
+      <a href="#custom-large">대형선박 꾸미기</a>
+      <a href="#tug">통통배</a>
+      <a href="#speed">쾌속선</a>
+      <a href="#whale">고래호</a>
+      <a href="#aquariums">어항 디자인</a>
+      <a href="#archived-boats">보관한 디자인</a>
+    </nav>
+    <section class="boat-group" id="custom-medium" aria-labelledby="custom-medium-title">
+      <h2 id="custom-medium-title">내 선박 꾸미기 · 중형</h2>
+      <p>고래호와 비슷한 크기 · 어항 최대 2단계</p>
+    </section>
+    <section class="boat-group" id="custom-large" aria-labelledby="custom-large-title">
+      <h2 id="custom-large-title">내 선박 꾸미기 · 대형</h2>
+      <p>어항 최대 3단계</p>
+    </section>
+    <template id="custom-boat-template">
+      <div class="boat-scenes custom-boat-scenes">
+        <section aria-label="선박 외관">
+          <h3>선박 외관</h3>
+          <canvas class="custom-exterior" width="1080" height="552" role="img" aria-label="꾸미고 있는 선박의 외관"></canvas>
+          <form class="custom-boat-controls custom-boat-style" aria-label="외관 꾸미기">
+            <label>선체 디자인 <select name="hullDesign"></select></label>
+            <label>선실 외관 디자인 <select name="cabinDesign"></select></label>
+            <label>선체 색 <select name="color"></select></label>
+            <label>지붕 색 <select name="roofColor"><option value="">선체와 같은 색</option></select></label>
+            <label><span class="sail-label"></span><select name="sail"></select></label>
+            <label>갑판 <select name="deck"><option value="light">밝은 나무</option><option value="dark">짙은 나무</option><option value="striped">나무 줄무늬</option></select></label>
+          </form>
+        </section>
+        <section aria-label="선박 선실">
+          <h3>선실</h3>
+          <div class="custom-cabin" tabindex="0" role="group" aria-label="선실 이동, 방향키 사용">
+            <canvas class="custom-interior" width="1080" height="552" role="img" aria-label="개인선박의 선실과 배치된 물건"></canvas>
+            <div class="custom-cabin-move" role="group" aria-label="방향 조작">
+              <button type="button" data-move="left" aria-label="왼쪽으로 이동">←</button>
+              <button type="button" data-move="up" aria-label="위로 이동">↑</button>
+              <button type="button" data-move="down" aria-label="아래로 이동">↓</button>
+              <button type="button" data-move="right" aria-label="오른쪽으로 이동">→</button>
+            </div>
+          </div>
+          <form class="custom-boat-controls custom-cabin-style" aria-label="선실 마감 꾸미기">
+            <label>벽지 <select name="wallpaper"></select></label>
+            <label>바닥 <select name="floor"></select></label>
+          </form>
+          <div class="custom-boat-controls">
+            <button class="custom-tank-buy" type="button">어항 구매</button>
+            <button class="custom-edit" type="button" aria-pressed="false">배치</button>
+            <button class="custom-bag" type="button" aria-expanded="false">가방</button>
+            <button class="custom-place-cancel" type="button" hidden>취소</button>
+            <button class="custom-place-action" type="button" hidden>놓기</button>
+          </div>
+          <div class="custom-bag-panel" hidden>
+            <label>가방 속 장식품 <select class="custom-item"></select></label>
+            <button class="custom-item-start" type="button">놓기</button>
+          </div>
+          <p class="custom-cabin-status" role="status">가방에서 장식품을 골라 ‘놓기’를 눌러요.</p>
+        </section>
+      </div>
+    </template>
+    <section class="boat-group" id="aquariums" aria-labelledby="aquarium-title">
+      <h2 id="aquarium-title">공통 어항 디자인</h2>
+      <div class="aquarium-gallery" id="aquarium-gallery"></div>
+    </section>
+    <section class="boat-group" aria-labelledby="small-boats">
+      <h2 id="small-boats">기본 선박 · 소형</h2>
+      <p>선실·어항·보관함 없음</p>
+      <div class="boat-scenes">
+        <figure id="tug">
+          <figcaption>통통배</figcaption>
+          <canvas id="tug-exterior" width="1080" height="552" role="img" aria-label="캐릭터가 탄 기존 통통배 외관"></canvas>
+        </figure>
+        <figure id="speed">
+          <figcaption>쾌속선</figcaption>
+          <canvas id="speed-exterior" width="1080" height="552" role="img" aria-label="캐릭터가 탄 기존 쾌속선 외관"></canvas>
+        </figure>
+      </div>
+    </section>
+    <section class="boat-group" id="whale" aria-labelledby="whale-title">
+      <h2 id="whale-title">기본 선박 · 중형 고래호</h2>
+      <p>어항 최대 2단계 · 보관함 12칸</p>
+      <div class="boat-scenes">
+        <figure>
+          <figcaption>배 외관</figcaption>
+          <canvas id="whale-exterior" width="1080" height="552" role="img" aria-label="작은 남색 선실 문과 금색 띠가 둘린 조종대가 있는 고래호 외관"></canvas>
+        </figure>
+        <figure>
+          <figcaption class="aquarium-caption">좁은 선실 <label>어항 <select id="whale-tank" aria-label="고래호 어항 단계"></select></label></figcaption>
+          <canvas id="whale-interior" width="1080" height="552" role="img" aria-label="작은 어항 하나와 벽 쪽 벤치를 둔 고래호의 좁은 선실"></canvas>
+        </figure>
+      </div>
+    </section>
+    <section class="boat-group" id="archived-boats" aria-labelledby="archive-title">
+      <h2 id="archive-title">보관한 디자인</h2>
+      <article id="wave">
+        <h3>물결호</h3>
+        <div class="boat-scenes">
+          <figure>
+            <figcaption>배 외관</figcaption>
+            <canvas id="boat-exterior" width="1080" height="552" role="img" aria-label="선착장 옆에 댄 청록색 큰 배. 선실 옆 갑판에 조종키가 있다."></canvas>
+          </figure>
+          <figure>
+            <figcaption>배 내부</figcaption>
+            <canvas id="boat-interior" width="1080" height="552" role="img" aria-label="둥근 배 창문 아래 어항을 놓고, 소파와 화분 옆 바닥을 넓게 비운 나무 선실"></canvas>
+          </figure>
+        </div>
+      </article>
+      <article id="lighthouse">
+        <h3>등대호</h3>
+        <div class="boat-scenes">
+          <figure>
+            <figcaption>배 외관</figcaption>
+            <canvas id="lighthouse-exterior" width="1080" height="552" role="img" aria-label="남색 선체와 산호색 지붕의 초대형 배. 뱃머리 쪽에 남색과 산호색 조종대가 있다."></canvas>
+          </figure>
+          <figure>
+            <figcaption>배 내부</figcaption>
+            <canvas id="lighthouse-interior" width="1080" height="552" role="img" aria-label="긴 창과 벤치가 있는 등대호 선실"></canvas>
+          </figure>
+        </div>
+      </article>
+    </section>
+  </main>
+  <script type="module" src="/src/boat-preview.ts"></script>
+</body>
+</html>

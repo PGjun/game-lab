@@ -1,4 +1,4 @@
-import { Backpack, BookOpen, ChevronDown, Coins, Grid2x2Plus, LogOut, MessageCircle, ShipWheel, Smile, Sun, Worm, X } from "lucide";
+import { Anchor, Backpack, House, BookOpen, ChevronDown, Coins, Grid2x2Plus, LogOut, MessageCircle, Sailboat, ShipWheel, Smile, Sun, Worm, X } from "lucide";
 import { mountIcons } from "@party/ui";
 import "./style.css";
 
@@ -62,7 +62,10 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     </div>
     <div class="boat-bar" hidden>
       <button class="btn small boat-helm"><i data-icon="ship-wheel"></i><span class="boat-helm-label"></span></button>
+      <button class="btn small boat-cabin" hidden><i data-icon="house"></i><span data-t="cabin"></span></button>
       <button class="btn small mint boat-off"><i data-icon="log-out"></i><span data-t="getOff"></span></button>
+      <button class="btn small boat-launch" hidden><i data-icon="sailboat"></i><span data-t="launchBoat"></span></button>
+      <button class="btn small ghost boat-recall" hidden><i data-icon="anchor"></i><span data-t="recallBoat"></span></button>
     </div>
     ${sheet("bag-panel", `<span data-t="bag"></span> <small class="bag-title-count"></small>`, `
       <div class="panel-content"><div class="slots bag-grid"></div></div>
@@ -108,10 +111,37 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       </div>
       <div class="panel-content shop-buy costume-list"></div>`)}
     ${sheet("boatshop-panel", `<span data-t="boatShop"></span>`, `
-      <div class="sheet-fixed shop-top end">
+      <div class="sheet-fixed shop-top">
+        <div class="seg boatshop-tabs">
+          <button type="button" class="on" aria-pressed="true" data-tab="boat" data-t="tabBoat"></button>
+          <button type="button" aria-pressed="false" data-tab="furn" data-t="tabInner"></button>
+          <button type="button" aria-pressed="false" data-tab="sell" data-t="sell"></button>
+        </div>
         <div class="pill coins small"><i data-icon="coins"></i><span class="boatshop-coins"></span></div>
       </div>
-      <div class="panel-content shop-buy boatshop-list"></div>`, false)}
+      <div class="panel-content shop-buy boatshop-list"></div>
+      <div class="shop-sell boatshop-sell" hidden>
+        <div class="panel-content"><div class="slots boatshop-sell-grid"></div></div>
+        <footer class="sheet-fixed sell-bar">
+          <button type="button" class="btn ghost small boatshop-sell-all" data-t="all"></button>
+          <span class="sell-sum boatshop-sell-sum"></span>
+          <button type="button" class="btn mint small boatshop-sell-go" data-t="sell"></button>
+        </footer>
+      </div>`, false)}
+    ${sheet("dress-panel", `<span class="dress-title"></span>`, `
+      <div class="sheet-fixed boat-view"><canvas class="boat-canvas"></canvas></div>
+      <div class="sheet-fixed dress-nav"><div class="seg dress-tabs"></div><div class="dress-subs"></div></div>
+      <div class="panel-content dress-content"></div>
+      <div class="sheet-fixed sell-bar dress-bar">
+        <button class="btn ghost small dress-undo" data-t="dressUndo"></button>
+        <span class="sell-sum dress-sum"></span>
+        <button class="btn mint small dress-apply" data-t="dressApply"></button>
+      </div>`, false)}
+    ${sheet("tank-panel", `<span class="tank-title"></span>`, `
+      <div class="panel-content stash-box"><div class="slots tank-grid"></div></div>
+      <h3 class="sheet-fixed stash-head tank-bag-head"></h3>
+      <div class="panel-content stash-box"><div class="slots tank-bag"></div></div>
+      <footer class="sheet-fixed bag-detail tank-detail"></footer>`, false)}
     ${sheet("petshop-panel", `<span data-t="act_petshop"></span>`, `
       <div class="sheet-fixed shop-top end">
         <div class="pill coins small"><i data-icon="coins"></i><span class="petshop-coins"></span></div>
@@ -131,7 +161,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     ${sheet("dex-panel", `<span data-t="dex"></span> <small class="dex-count"></small>`, `
       <div class="sheet-fixed seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button></div>
       <div class="panel-content"><div class="dex-grid"></div></div>`)}`;
-  mountIcons(root, { Backpack, ChevronDown, Coins, LogOut, MessageCircle, Placement: Grid2x2Plus, ShipWheel, Smile, Sun, Worm, X });
+  mountIcons(root, { Anchor, Backpack, House, ChevronDown, Coins, LogOut, MessageCircle, Placement: Grid2x2Plus, Sailboat, ShipWheel, Smile, Sun, Worm, X });
   const dexBtn = document.createElement("button");
   dexBtn.className = "menu-item";
   dexBtn.innerHTML = `<i data-icon="book-open"></i><span data-t="dex"></span>`;
@@ -179,6 +209,8 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     boatHelm: q<HTMLButtonElement>(".boat-helm"),
     boatHelmLabel: q(".boat-helm-label"),
     boatOff: q<HTMLButtonElement>(".boat-off"),
+    boatLaunch: q<HTMLButtonElement>(".boat-launch"),
+    boatRecall: q<HTMLButtonElement>(".boat-recall"),
     bagPanel: q(".bag-panel"),
     bagTitleCount: q(".bag-title-count"),
     bagGrid: q(".bag-grid"),
@@ -201,6 +233,28 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     boatShopPanel: q(".boatshop-panel"),
     boatShopCoins: q(".boatshop-coins"),
     boatShopList: q(".boatshop-list"),
+    boatShopTabs: q(".boatshop-tabs"),
+    boatShopSell: q(".boatshop-sell"),
+    boatShopSellGrid: q(".boatshop-sell-grid"),
+    boatShopSellAll: q<HTMLButtonElement>(".boatshop-sell-all"),
+    boatShopSellGo: q<HTMLButtonElement>(".boatshop-sell-go"),
+    boatShopSellSum: q(".boatshop-sell-sum"),
+    boatCabin: q<HTMLButtonElement>(".boat-cabin"),
+    tankPanel: q(".tank-panel"),
+    tankTitle: q(".tank-title"),
+    tankGrid: q(".tank-grid"),
+    tankBagHead: q(".tank-bag-head"),
+    tankBag: q(".tank-bag"),
+    tankDetail: q(".tank-detail"),
+    dressPanel: q(".dress-panel"),
+    dressCanvas: q<HTMLCanvasElement>(".dress-panel .boat-canvas"),
+    dressTabs: q(".dress-tabs"),
+    dressSubs: q(".dress-subs"),
+    dressContent: q(".dress-content"),
+    dressBar: q(".dress-bar"),
+    dressUndo: q<HTMLButtonElement>(".dress-undo"),
+    dressSum: q(".dress-sum"),
+    dressApply: q<HTMLButtonElement>(".dress-apply"),
     petShopPanel: q(".petshop-panel"),
     petShopCoins: q(".petshop-coins"),
     petShopList: q(".petshop-list"),

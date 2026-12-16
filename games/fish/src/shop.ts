@@ -64,7 +64,35 @@ export const BOATS: Name[] = [
   { ko: "통통배", ja: "ポンポン船" },
   { ko: "쾌속선", ja: "スピードボート" },
   { ko: "고래호", ja: "くじら号" },
+  { ko: "중형 선박", ja: "中型船" },
+  { ko: "대형 선박", ja: "大型船" },
 ];
+
+/** 중형·대형 선박 꾸미기 이름 (선체·선실·돛은 번호만): ships.ts 의 번호 순서 */
+export const SHIP_DECKS: Name[] = [{ ko: "나무", ja: "木" }, { ko: "짙은 나무", ja: "こい木" }, { ko: "줄무늬", ja: "しま" }];
+export const SHIP_COLOR_NAMES: Name[] = [
+  { ko: "청록", ja: "ターコイズ" }, { ko: "남색", ja: "ネイビー" }, { ko: "산호", ja: "コーラル" }, { ko: "하늘", ja: "そら" },
+  { ko: "민트", ja: "ミント" }, { ko: "올리브", ja: "オリーブ" }, { ko: "겨자", ja: "からし" }, { ko: "벽돌", ja: "レンガ" },
+  { ko: "장미", ja: "ばら" }, { ko: "라벤더", ja: "ラベンダー" }, { ko: "모래", ja: "すな" }, { ko: "먹색", ja: "すみ" },
+];
+/** 선실 벽지 (색 = 바탕, accent = 줄·점·띠, pattern) · 바닥 (바탕, seam = 이음선, tile = 타일 두 번째 색): 시안 그대로 */
+export const SHIP_WALLS: { name: Name; color: string; accent: string; pattern?: "stripe" | "dot" }[] = [
+  { name: { ko: "크림", ja: "クリーム" }, color: "#fff0d2", accent: "#dcb38a" },
+  { name: { ko: "세이지", ja: "セージ" }, color: "#cad6b6", accent: "#97a784" },
+  { name: { ko: "하늘 줄무늬", ja: "そらしま" }, color: "#d7e8ea", accent: "#b5d1d8", pattern: "stripe" },
+  { name: { ko: "살구 도트", ja: "あんずドット" }, color: "#f0d8c6", accent: "#d4a58c", pattern: "dot" },
+  { name: { ko: "연보라 줄무늬", ja: "うすむらさきしま" }, color: "#e5deed", accent: "#cfc2da", pattern: "stripe" },
+];
+export const SHIP_FLOORS: { name: Name; color: string; seam: string; tile?: string }[] = [
+  { name: { ko: "밝은 나무", ja: "あかるい木" }, color: "#efd0a4", seam: "#dab185" },
+  { name: { ko: "꿀빛 나무", ja: "はちみつ木" }, color: "#d5a574", seam: "#b4875f" },
+  { name: { ko: "회갈색 나무", ja: "グレージュ木" }, color: "#bea795", seam: "#a08b7a" },
+  { name: { ko: "청록 타일", ja: "ターコイズタイル" }, color: "#c4d6ce", seam: "#a6beb4", tile: "#abc5bd" },
+  { name: { ko: "크림 타일", ja: "クリームタイル" }, color: "#ecdbc0", seam: "#d4bca0", tile: "#e1c7a8" },
+];
+
+/** 선실 가구 이름 (ships.ts 의 FURN 순서) */
+export const FURN_NAMES: Name[] = [{ ko: "소형 어항", ja: "小型水槽" }, { ko: "가로형 어항", ja: "横長水槽" }, { ko: "전시 어항", ja: "展示水槽" }, { ko: "개인 창고", ja: "こじん倉庫" }];
 
 /** 펫 종류 이름 (pets.ts 의 PET_KINDS 순서) */
 export const PETS: Name[] = [
@@ -84,6 +112,7 @@ export const DECOS: Name[] = [
   { ko: "등불", ja: "ちょうちん" },
   { ko: "텃밭", ja: "菜園" },
   { ko: "텐트", ja: "テント" },
+  ...FURN_NAMES,
 ];
 
 /** 옷 이름 (기본 옷은 따로). 값은 economy.ts 의 OUTFIT_PRICE, 그림은 kid.ts */

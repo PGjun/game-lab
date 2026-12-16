@@ -6,6 +6,10 @@
 import {
   BOULDERS, BREAKWATER, HEADLAND, inPoly, LAWN, NORTH_PIER, OLD_TREE, onIsland, polyDist, SAFE, WRECK,
 } from "../src/island";
+import { bagUsed, buy, freshSave, sellItems } from "../src/economy";
+import { canPlace, FURN_DECO } from "../src/decos";
+import { furnLift, furnPlace, tankPut, tankTake } from "../src/cabin";
+import { dressShip, loadShips, lookCost, lookPrice, SPEED_STEPS, upgradeSpeed } from "../src/ships";
 import type { Vec } from "../src/types";
 import { SPAWN, TREES, walk, walkable } from "../src/world";
 
@@ -69,6 +73,35 @@ for (const [name, start, dir] of slides) {
   for (let f = 0; f < 120; f++) walk(p, dir, 160, 1 / 60);
   const moved = Math.hypot(p.x - start.x, p.y - start.y);
   check(`벽 따라 미끄러짐: ${name}`, walkable(start) && moved > 200, `시작 ${walkable(start) ? "" : "자리가 막힘, "}2초에 ${Math.round(moved)}px`);
+}
+
+// 배 꾸미기 (ships.ts): 기본 모양은 공짜 · 산 옵션은 다시 써도 공짜, 색은 바꿀 때마다 값 · 깨진 값은 거절 · 저장 읽기가 깨지지 않음
+const wallet = { coins: 100000, ships: loadShips(null) };
+const dressed = { ...wallet.ships[0].look, hull: 7, color: 3 };
+check("배 꾸미기: 기본 모양은 공짜", lookCost(wallet.ships[0], wallet.ships[0].look) === 0);
+check("배 꾸미기: 적용하면 값이 나간다", dressShip(wallet, 0, dressed) && wallet.coins === 100000 - lookPrice("hull", 7) - lookPrice("color", 3), `남은 돈 ${wallet.coins}`);
+check("배 꾸미기: 산 선체는 바꿔 써도 공짜", lookCost(wallet.ships[0], { ...dressed, hull: 0 }) === 0);
+check("배 꾸미기: 색은 바꿀 때마다 값", lookCost(wallet.ships[0], { ...dressed, color: 0 }) === lookPrice("color", 0) && lookCost(wallet.ships[0], dressed) === 0);
+check("배 꾸미기: 범위 밖 값은 거절", !dressShip(wallet, 0, { ...dressed, hull: 99 }) && !dressShip(wallet, 0, { ...dressed, sail: 1.5 }) && !dressShip(wallet, 5, dressed));
+check("배 꾸미기: 돈이 모자라면 거절", !dressShip({ coins: 10, ships: loadShips(null) }, 0, dressed));
+check("배 꾸미기: 속도 단계는 끝까지", (() => { const w = { coins: 1e9, ships: loadShips(null) }; for (let i = 0; i < SPEED_STEPS.length; i++) if (!upgradeSpeed(w, 1)) return false; return !upgradeSpeed(w, 1) && w.ships[1].speed === SPEED_STEPS.length; })());
+check("배 꾸미기: 깨진 저장도 읽힌다", loadShips({ nope: 1 }).length === 2 && loadShips([{ look: { hull: -3 }, own: { hull: "x" }, speed: 99 }])[0].speed === 0);
+
+// 선실 가구 (cabin.ts): 장식품 종류로 사고팔고, 가방 ↔ 선실 칸(섬 장식품처럼 칸)·어항 넣고 빼기·치우기
+{
+  const w = freshSave();
+  w.coins = 200000;
+  w.bag = [{ sp: 3, size: 20 }, { sp: 1, size: 5, bug: true }, { sp: 4, size: 30 }];
+  const tank = FURN_DECO + 1;
+  const small = FURN_DECO;
+  check("선실: 사면 값이 나가고 장식품 칸에 담긴다", buy(w, { kind: "deco", deco: tank }) && w.coins === 185000 && w.decos[tank] === 1 && bagUsed(w) === 4);
+  check("선실: 놓으면 가방에서 빠진다", furnPlace(w, 0, 1, 5, 3) && w.decos[tank] === 0 && !furnPlace(w, 0, 1, 5, 3) && !furnPlace(w, 0, 0, 99, 99));
+  check("선실: 방 밖·문 앞 줄·겹침은 못 놓는다", buy(w, { kind: "deco", deco: small }) && !furnPlace(w, 0, 0, 1, 3) && !furnPlace(w, 0, 0, 7, 6) && !furnPlace(w, 0, 0, 6, 3) && furnPlace(w, 0, 0, 4, 5));
+  check("선실: 전시 어항은 대형 선박만 놓는다", buy(w, { kind: "deco", deco: FURN_DECO + 2 }) && !furnPlace(w, 0, 2, 9, 3) && furnPlace(w, 1, 2, 9, 3));
+  check("선실: 곤충은 어항에 못 넣고 물고기는 넣는다", !tankPut(w, 0, 5, 3, 1) && tankPut(w, 0, 5, 3, 0) && w.bag.length === 2);
+  check("선실: 물고기가 든 어항은 못 치운다", !furnLift(w, 0, 5, 3) && tankTake(w, 0, 5, 3, 0) && furnLift(w, 0, 5, 3) && w.decos[tank] === 1);
+  check("선실: 섬에는 못 놓고, 팔면 반값", !canPlace([], tank, 30, 30, { x: 960, y: 960 }) && (() => { const c = w.coins; return sellItems(w, { catches: [], stock: [{ kind: "structure", id: tank, count: 1 }] }) && w.coins === c + 7500 && w.decos[tank] === 0; })());
+  check("선실: 없는 배·가구는 거절", !tankPut(w, 9, 5, 3, 0) && !furnPlace(w, 0, 7, 4, 3));
 }
 
 console.log(failed ? `\n실패 ${failed}개` : "\n모두 통과");

@@ -358,6 +358,10 @@
 /* 겹친 씨앗 개수 */
 .g-fish .slot .stack-n { position: absolute; top: 4px; right: 7px; font-size: 13px; color: var(--wood-dark); }
 .g-fish .slot small { color: var(--muted); font-size: 12px; }
+/* 칸 글자: 1행 이름, 2행 크기·값. 넘치면 fit.ts 가 글자를 줄인다 */
+.g-fish .slot .fit-line { display: block; width: 100%; padding-inline: 3px; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; line-height: 1.25; }
+.g-fish .slot .slot-name { color: var(--wood-dark); }
+.g-fish .slot .slot-meta span + span { margin-left: 5px; }
 /* 창고 창: 창고·가방 칸을 두 줄씩 (스크롤은 공용 panel-content) */
 .g-fish .stash-box { flex: none; max-height: 152px; }
 .g-fish .stash-box .slots { grid-auto-rows: 70px; }
@@ -494,6 +498,7 @@
   gap: 8px;
 }
 .g-fish .dex-cell {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -504,6 +509,7 @@
   text-align: center;
 }
 .g-fish .dex-cell small { color: var(--muted); }
+.g-fish .dex-cell .dot-r { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .g-fish .dex-cell.none { color: var(--muted); }
 .g-fish .slot small svg { width: 1em; height: 1em; margin-right: 1px; color: var(--gold); vertical-align: -2px; }
 
@@ -558,3 +564,21 @@
 @media (max-width: 320px) {
   .g-fish .speech-list { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 배 꾸미기 창 (중형·대형 선박) */
+.g-fish .row-btns { display: flex; gap: 6px; align-items: center; }
+.g-fish .dress-panel .panel-window { height: min(640px, 92vh); }
+/* 꾸미기 창 이중 탭: 큰 탭(외관·내부·성능) 아래에 같은 틀 안에서 작은 탭이 이어진다 */
+.g-fish .dress-nav { display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 22px; background: var(--cream-dark); }
+.g-fish .dress-nav .dress-tabs { padding: 0; background: none; }
+.g-fish .dress-nav .dress-tabs button { flex: 1; }
+.g-fish .dress-subs { display: flex; padding: 2px 4px; border-radius: 16px; background: rgba(255, 255, 255, 0.55); overflow-x: auto; scrollbar-width: none; }
+.g-fish .dress-subs button { position: relative; flex: 1 0 auto; min-height: 40px; padding: 6px 10px; background: none; color: var(--muted); font-size: 15px; font-weight: 700; white-space: nowrap; }
+.g-fish .dress-subs button.on { color: var(--apricot); }
+.g-fish .dress-subs button.on::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 3px; height: 3px; border-radius: 3px; background: var(--apricot); }
+.g-fish .boat-view { padding: 0; }
+.g-fish .boat-canvas { display: block; width: 100%; height: 190px; border-radius: 14px; background: linear-gradient(#cfe9f5 0 38%, #7fc0dc 38% 100%); }
+.g-fish .speed-pips { display: flex; gap: 4px; margin: 2px 0; }
+.g-fish .speed-pips i { width: 16px; height: 8px; border-radius: 4px; background: var(--line); }
+.g-fish .speed-pips i.on { background: var(--mint-dark, #5fb98c); }
+.g-fish .coins-tag { display: inline-flex; align-items: center; gap: 3px; }

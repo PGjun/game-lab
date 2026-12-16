@@ -4,7 +4,8 @@ import { itemCanvas, priceTag, rarityTag } from "./cards";
 import { itemColor, itemName } from "./catalog";
 import { decoCanvas } from "./decoart";
 import { CROPS } from "./crops";
-import { DECO_KINDS } from "./decos";
+import { DECO_KINDS, FURN_DECO } from "./decos";
+import { fitLine } from "./fit";
 import { DECOS } from "./shop";
 import { bagUsed, itemPrice, stacksOf, type Save, type Stock, type StockKey, type StockKind } from "./economy";
 import { cropArt, drawPlant, drawSeedPacket } from "./gardenart";
@@ -54,26 +55,42 @@ export function farmSlotsOf(st: Stock): FarmSlot[] {
   ];
 }
 
+/** 칸 1행: 이름 (넘치면 글자를 줄인다) */
+function nameEl(text: string): HTMLElement {
+  const n = document.createElement("small");
+  n.className = "slot-name";
+  n.textContent = text;
+  return fitLine(n);
+}
+
+/** 칸 2행: 크기·값 (넘치면 글자를 줄인다) */
+function metaEl(...parts: HTMLElement[]): HTMLElement {
+  const m = document.createElement("small");
+  m.className = "slot-meta";
+  m.append(...parts);
+  return fitLine(m);
+}
+
+function coinsEl(price: number): HTMLElement {
+  const c = document.createElement("span");
+  c.append(iconEl(Coins), String(price));
+  return c;
+}
+
 /** 장식품·씨앗·작물 칸 하나 (팔기: 값도) */
 export function farmSlotEl(item: FarmSlot, color: number, price?: number): HTMLButtonElement {
   const s = document.createElement("button");
   s.className = "slot";
   const stack = item.kind === "seed" ? `×${item.n ?? 1}` : "";
   s.setAttribute("aria-label", `${farmName(item)} ${stack}`.trim());
-  const label = document.createElement("small");
-  label.textContent = farmName(item);
-  s.append(farmCanvas(item, color), label);
+  s.append(farmCanvas(item, color), nameEl(farmName(item)));
   if (stack) {
     const n = document.createElement("b");
     n.className = "stack-n";
     n.textContent = stack;
     s.append(n);
   }
-  if (price !== undefined) {
-    const coins = document.createElement("small");
-    coins.append(iconEl(Coins), String(price));
-    s.append(coins);
-  }
+  if (price !== undefined) s.append(metaEl(coinsEl(price)));
   return s;
 }
 
@@ -89,21 +106,23 @@ export function slotEl(c: Catch | undefined, price?: number): HTMLButtonElement 
   const dot = document.createElement("span");
   dot.className = "dot-r";
   dot.style.setProperty("--c", itemColor(c));
-  const coins = document.createElement("small");
-  coins.append(iconEl(Coins), String(price ?? itemPrice(c)));
-  b.append(dot, itemCanvas(c, 58, 30));
+  b.append(dot, itemCanvas(c, 58, 30), nameEl(itemName(c)));
+  const coins = coinsEl(price ?? itemPrice(c));
   if (price === undefined) {
-    const size = document.createElement("small");
+    const size = document.createElement("span");
     size.textContent = `${c.size}cm`;
-    b.append(size);
+    b.append(metaEl(size, coins));
+  } else {
+    b.append(metaEl(coins));
   }
-  b.append(coins);
   return b;
 }
 
 /** 가방 칸을 고르면 물건에 맞는 행동을 아래에 보여 준다. */
 export function createBag(v: FishView, save: Save, panels: Panels, on: {
   brag(c: Catch): void; drop(i: number): void; place(kind: number): boolean;
+  /** 선실 가구(어항·창고) 놓기: 선실 안이 아니면 false */
+  furn(f: number): boolean; inCabin(): boolean;
   color(): number; seed(): number | null; holdSeed(crop: number | null): void;
 }) {
   let pick = -1;
@@ -156,9 +175,14 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
         action.className = "btn small";
         const holding = on.seed() === item.id;
         action.textContent = item.kind === "seed" ? (holding ? t().stowSeed : t().holdSeed) : t().act_place;
+        // 선실 가구는 선실 안에서만 놓는다
+        const furn = item.kind === "structure" && item.id >= FURN_DECO;
+        action.disabled = furn && !on.inCabin();
         action.onclick = () => {
           if (item.kind === "seed") on.holdSeed(holding ? null : item.id);
-          else if (!on.place(item.id)) return;
+          else if (furn) {
+            if (!on.furn(item.id - FURN_DECO)) return;
+          } else if (!on.place(item.id)) return;
           panels.close();
         };
         actions.append(action);
