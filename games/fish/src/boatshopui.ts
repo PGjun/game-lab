@@ -4,7 +4,7 @@ import { drawBoatBack, drawBoatFront } from "./boat";
 import type { ShownBoat } from "./boatctl";
 import { BOAT_KINDS, RENT_PRICE, RETIRED_BOAT } from "./boats";
 import { FURN_DECO } from "./decos";
-import { FURN, SHIP_FIRST } from "./ships";
+import { FURN, SHIP_FIRST, type Look } from "./ships";
 import { bagFull, goodsPrice, type Goods, type Save } from "./economy";
 import { furnCanvas } from "./furnart";
 import type { Panels } from "./panels";
@@ -17,7 +17,7 @@ import type { FishView } from "./view";
 const ICON = 46;
 
 /** 배 그림 (가게 줄 왼쪽 동그라미 안에 맞춰서) */
-function boatIcon(kind: number): HTMLCanvasElement {
+function boatIcon(kind: number, look?: Look): HTMLCanvasElement {
   const c = document.createElement("canvas");
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   c.width = c.height = ICON * dpr;
@@ -27,7 +27,7 @@ function boatIcon(kind: number): HTMLCanvasElement {
   const ship = kind >= SHIP_FIRST;
   const k = ((ship ? 44 / (2 * hw) : 40 / (110 * BOAT_KINDS[kind].art))) * dpr;
   ctx.setTransform(k, 0, 0, k, (ICON / 2) * dpr, (ICON / 2 + (ship ? 14 : 8)) * dpr);
-  const b: ShownBoat = { id: 0, kind, owner: -1, x: 0, y: 0, f: 1, helm: -1, riders: [], vx: 0, vy: 0, moving: false };
+  const b: ShownBoat = { id: 0, kind, owner: -1, x: 0, y: 0, f: 1, helm: -1, riders: [], vx: 0, vy: 0, moving: false, ship: look ? { look, lv: 0 } : undefined };
   drawBoatBack(ctx, b, 0);
   drawBoatFront(ctx, b, 0);
   return c;
@@ -132,7 +132,7 @@ export function createBoatShop(
           on.buy(g);
         };
       }
-      rows.push(row(boatIcon(i), BOATS[i][lang], fx, btn));
+      rows.push(row(boatIcon(i, i >= SHIP_FIRST && save.boats.includes(i) ? save.ships[i - SHIP_FIRST]?.look : undefined), BOATS[i][lang], fx, btn));
     });
     // 선실 가구: 장식품처럼 가방에 담긴다 (놓기는 선실 안에서)
     if (tab === "furn") FURN.forEach((f, i) => {

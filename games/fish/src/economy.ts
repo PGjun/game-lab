@@ -1,4 +1,4 @@
-import { BOAT_KINDS, RETIRED_BOAT, RETIRED_BOAT_TO } from "./boats";
+import { BOAT_KINDS, RETIRED_BOAT, RETIRED_BOAT_TO, shipIndex } from "./boats";
 import { DECO_HOLD, DECO_KINDS, GARDEN_DECO } from "./decos";
 import { CROPS, CROP_HOLD } from "./crops";
 import { cleanName, PET_KINDS, type Pet } from "./pets";
@@ -6,7 +6,7 @@ import { BUGS, bugPrice } from "./bugs";
 import { FINDS, findPrice } from "./finds";
 import { priceOf, SPECIES } from "./fishes";
 import { freshQuests, loadQuests, type QuestState } from "./quests";
-import { loadShips, type ShipSave } from "./ships";
+import { freshShip, loadShips, SHIP_COLORS, type ShipSave } from "./ships";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, HAIR_COUNT, SHAPE_COUNT, type Catch } from "./types";
 
 /**
@@ -118,7 +118,7 @@ export function goodsPrice(s: Save, g: Goods): number | null {
 }
 
 /** 사기. 산 머리 장식·옷은 바로 쓴다/입는다. 배는 가지기만 한다 (띄우기는 배 가게에서). 산 펫은 바로 데리고 다닌다 (now: 먹은 때로) */
-export function buy(s: Save, g: Goods, now = 0): boolean {
+export function buy(s: Save, g: Goods, now = 0, rand: () => number = Math.random): boolean {
   const price = goodsPrice(s, g);
   if (price === null || price === 0 || s.coins < price) return false;
   s.coins -= price;
@@ -128,6 +128,15 @@ export function buy(s: Save, g: Goods, now = 0): boolean {
   else if (g.kind === "boat") {
     s.boats.push(g.boat);
     s.boat = g.boat;
+    // 처음 산 중형·대형 선박은 선체색·선실색이 제각각 (서버가 한 번 정해 저장한다: 마을 계산에 쓰는 씨앗 값이 아니다)
+    const i = shipIndex(g.boat);
+    if (i >= 0) {
+      const ship = freshShip();
+      const n = SHIP_COLORS.length;
+      ship.look.color = Math.floor(rand() * n) % n;
+      ship.look.roof = (ship.look.color + 1 + (Math.floor(rand() * (n - 1)) % (n - 1))) % n;
+      s.ships[i] = ship;
+    }
   }
   else if (g.kind === "deco") s.decos[g.deco] = (s.decos[g.deco] ?? 0) + 1;
   else if (g.kind === "seed") s.seeds[g.crop] = (s.seeds[g.crop] ?? 0) + SEED_PACK;

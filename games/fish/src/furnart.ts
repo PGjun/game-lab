@@ -18,6 +18,6 @@ export function furnCanvas(kind: number, w: number, h: number): HTMLCanvasElemen
   }
   const tank = AQUARIUMS[kind];
   const k = Math.min(w / (tank.width + 6), h / (tank.height + 34));
-  drawAquarium(ctx, tank, w / 2, h / 2 + ((tank.height + 28) * k) / 2, k, false);
+  drawAquarium(ctx, tank, w / 2, h / 2 + ((tank.height + 14) * k) / 2, k, false);
   return c;
 }

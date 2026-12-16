@@ -1,6 +1,6 @@
 import { coral, cream, darkTeal, fill, line, navy, oval, plant, porthole, round, wood, type BoatColor } from "./shiputil";
 
-/** 중형·대형 선박 선실 24가지 (번호 순서가 look.cabin) 외관 그림 */
+/** 중형·대형 선박 선실 24가지 (배열 순서가 look.cabin, number 는 그림 번호: 기본 선실이 맨 앞) 외관 그림 */
 export type CabinDesign = {
   number: number;
   wall: string;
@@ -14,10 +14,10 @@ export type CabinDesign = {
 
 export const cabinDesigns: CabinDesign[] = [
   {
-    number: 1, wall: "M160 109 Q160 95 179 95 H250 Q276 95 285 130 L290 146 Q292 154 282 154 H170 Q160 154 160 144Z",
-    roof: "M153 101 L158 95 Q160 93 166 93 H264 L288 98 Q292 99 288 102 L278 105 H156 Q150 105 153 101Z",
-    doorX: 174, rightEdge: 290,
-    windows: [[215, 114, 27, 23], [246, 114, 26, 23]],
+    number: 9, wall: "M175 104 H264 Q271 104 271 112 V148 Q271 154 264 154 H180 Q174 154 174 148Z",
+    roof: "M166 104 Q166 98 174 98 H267 Q276 98 280 105 Q281 108 275 108 H170 Q166 108 166 104Z",
+    doorX: 184, rightEdge: 271,
+    windows: [[220, 116, 41, 24]],
   },
   {
     number: 2, wall: "M165 145 L169 112 H244 Q263 110 296 145 Q303 154 290 154 H175 Q165 154 165 145Z",
@@ -62,10 +62,10 @@ export const cabinDesigns: CabinDesign[] = [
     windows: [[208, 114, 33, 23]],
   },
   {
-    number: 9, wall: "M175 104 H264 Q271 104 271 112 V148 Q271 154 264 154 H180 Q174 154 174 148Z",
-    roof: "M166 104 Q166 98 174 98 H267 Q276 98 280 105 Q281 108 275 108 H170 Q166 108 166 104Z",
-    doorX: 184, rightEdge: 271,
-    windows: [[220, 116, 41, 24]],
+    number: 1, wall: "M160 109 Q160 95 179 95 H250 Q276 95 285 130 L290 146 Q292 154 282 154 H170 Q160 154 160 144Z",
+    roof: "M153 101 L158 95 Q160 93 166 93 H264 L288 98 Q292 99 288 102 L278 105 H156 Q150 105 153 101Z",
+    doorX: 174, rightEdge: 290,
+    windows: [[215, 114, 27, 23], [246, 114, 26, 23]],
   },
   {
     number: 10, wall: "M150 150 L162 100 H288 L281 139 Q280 154 269 154 H155 Q150 154 150 150Z",

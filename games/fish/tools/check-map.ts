@@ -97,6 +97,23 @@ check("고래 선체 번호", hullDesigns[WHALE_HULL]?.number === 8);
 // 선실 문 자리 표(shipgeom.ts DOOR_X)는 선실 그림과 같다 (문 따로 없는 14·19·22번은 가운데 218)
 check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doorX !== undefined ? c.doorX + 13 : 218)) && DOOR_X.length === cabinDesigns.length);
 
+// 처음 산 중형·대형 선박은 색이 제각각 (선체색 ≠ 선실색), 두 번 사지 못한다
+{
+  const w = freshSave();
+  w.coins = 999999;
+  const rolls = [0.5, 0.2];
+  check("선박 첫 구매: 색 정함", buy(w, { kind: "boat", boat: RETIRED_BOAT_TO }, 0, () => rolls.shift() ?? 0) && w.ships[0].look.color === 6 && w.ships[0].look.roof !== 6);
+  const all = new Set<string>();
+  for (let n = 0; n < 200; n++) {
+    const x = freshSave();
+    x.coins = 999999;
+    buy(x, { kind: "boat", boat: RETIRED_BOAT_TO });
+    all.add(`${x.ships[0].look.color},${x.ships[0].look.roof}`);
+    if (x.ships[0].look.color === x.ships[0].look.roof) all.add("same");
+  }
+  check("선박 색은 여러 가지, 선체색과 선실색은 다름", all.size > 20 && !all.has("same"));
+}
+
 // 없앤 고래호: 불러올 때 중형 선박이 되고 (이미 있으면 하나만), 더 팔지 않는다
 {
   const a = loadedSave({ ...freshSave(), boats: [0, RETIRED_BOAT], boat: RETIRED_BOAT });

@@ -29,7 +29,7 @@ export const RETIRED_BOAT = 2;
 export const RETIRED_BOAT_TO = 3;
 export const BOAT_KINDS: BoatKind[] = [
   {
-    seats: 2, speed: 150, price: 10000, hw: 60, hh: 26, style: "tug", art: 1.3,
+    seats: 2, speed: 150, price: 7000, hw: 60, hh: 26, style: "tug", art: 1.3,
     colors: { wall: "#fffaf2", stripe: "#ff8a7a", bottom: "#3f7fa6", cabin: "#ff9a8a" },
     deck: { x0: -28, x1: 42, y0: -30, y1: -10 },
     helm: { x: -18, y: -24 },
@@ -54,14 +54,14 @@ export const BOAT_KINDS: BoatKind[] = [
     seats: 4, speed: 180, price: 100000, hw: 125, hh: 45, style: "yacht", art: 1,
     colors: { wall: "#fffaf2", stripe: "#7fb7b0", bottom: "#2f6f78", cabin: "#7fb7b0" },
     deck: { x0: -100, x1: 100, y0: -68, y1: -48 },
-    helm: shipHelm(8, 0),
+    helm: shipHelm(0, 0),
     spots: [{ x: -70, y: -58 }, { x: -25, y: -52 }, { x: 25, y: -64 }, { x: 70, y: -58 }],
   },
   {
-    seats: 6, speed: 170, price: 400000, hw: 172, hh: 70, style: "yacht", art: 1,
+    seats: 6, speed: 170, price: 200000, hw: 172, hh: 70, style: "yacht", art: 1,
     colors: { wall: "#fffaf2", stripe: "#3f5f8f", bottom: "#243f66", cabin: "#8fb3d9" },
     deck: { x0: -150, x1: 150, y0: -92, y1: -68 },
-    helm: shipHelm(4, 1),
+    helm: shipHelm(0, 1),
     spots: [{ x: -110, y: -80 }, { x: -66, y: -74 }, { x: -22, y: -86 }, { x: 22, y: -74 }, { x: 66, y: -86 }, { x: 110, y: -80 }],
   },
 ];
