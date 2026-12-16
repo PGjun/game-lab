@@ -32,7 +32,7 @@ import { drawBubble, drawShadow, drawTalk, type Bubble } from "./sprites";
 import { drawGround, drawWaterStructures } from "./terrain";
 import { snowfall, type createSnowTracks } from "./winter";
 import { drawBoulder, drawLighthouse, drawWreck, LIGHTHOUSE_LAMP } from "./landmarks";
-import { BOULDERS, LIGHTHOUSE, WRECK } from "./island";
+import { BOULDERS, LIGHTHOUSE, OLD_TREE, WRECK } from "./island";
 import type { Food, ShownPet } from "./petctl";
 import { drawPet, petTop } from "./petart";
 import { PET_KINDS } from "./pets";
@@ -47,6 +47,7 @@ const TINTS: [number, number, number, number][] = [
   [30, 40, 100, 0.4],
 ];
 const NIGHT = [0, 0, 0.35, 1];
+const forestTree = TREES.find(tr => tr.x === OLD_TREE.x && tr.y === OLD_TREE.y)!;
 
 /** 때가 끝나는 시각 · 다음 때 빛으로 넘어가는 동안 (게임 1시간 반: 밤 8시부터 어두워지고 새벽 6시부터 밝아진다) */
 const PART_END = [PART_START[1], PART_START[2], PART_START[3], DAY_LEN] as const;
@@ -356,6 +357,18 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     glow({ x: SHOP.x + SHOP.w / 2, y: SHOP.y }, 150, 0.22 * night);
     glow({ x: BOATSHOP.x + BOATSHOP.w / 2, y: BOATSHOP.y }, 150, 0.22 * night);
     glow(LIGHTHOUSE_LAMP, 120, 0.4 * night);
+    if (CHRISTMAS.enabled) {
+      // 밤색을 입힌 뒤 별과 전구, 눈밭에 번지는 빛을 합성한다.
+      const { x, y, s } = forestTree;
+      const foot = y + 28 * s;
+      const pulse = sc.reducedMotion ? 0 : Math.sin(t * 1.25);
+      glow({ x, y: foot - 193 }, 100, (0.45 + 0.05 * pulse) * night);
+      glow({ x, y: foot - 101 }, 124, 0.24 * night);
+      for (const side of [-1, 1]) {
+        glow({ x: x + side * 48, y: foot - 42 }, 95, 0.17 * night);
+      }
+      glow({ x, y: foot + 8 }, 195, 0.28 * night);
+    }
     for (const w of hallWindows()) glow(w, 70, 0.3 * night);
     for (const w of petWindows()) glow(w, 60, 0.3 * night);
     for (const w of costumeWindows()) glow(w, 60, 0.3 * night);
