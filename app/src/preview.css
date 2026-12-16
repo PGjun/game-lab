@@ -153,6 +153,19 @@ html:has(.outfit-page), .outfit-page { height: auto; overflow: auto; user-select
 .boat-ui .thumb.sail { background: none; border-bottom: 22px solid var(--c); border-left: 8px solid transparent; border-right: 14px solid transparent; width: 0; height: 0; border-radius: 0; box-shadow: none; }
 .boat-ui .thumb.cabin { border-radius: 8px 8px 3px 3px; height: 20px; }
 .fish-preview main { max-width: 780px; }
+.bug-scale {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center;
+  flex-direction: column; gap: 6px; padding: 8px; margin-bottom: 14px;
+  background: #fff9ef; border-radius: 14px; box-shadow: 0 3px 10px #62473e20;
+}
+.bug-scale output { font-weight: 700; white-space: pre-line; }
+.bug-scale canvas { width: 100%; height: clamp(88px, 16svh, 144px); }
+.bug-preview .concept { position: relative; scroll-margin-top: 200px; }
+.bug-preview .concept button {
+  position: absolute; inset: 0; width: 100%; height: 100%; background: transparent;
+  border: 2px solid transparent; border-radius: inherit; scroll-margin-top: 200px;
+}
+.bug-preview .concept button[aria-pressed="true"] { border-color: #438575; }
 .fish-preview-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
