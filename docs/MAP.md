@@ -24,6 +24,7 @@
 - 수집가 의뢰: 표·하루 횟수 `quests.ts`, 심판 `village.ts`(`questMsg`), 창 `collectorui.ts`
 - 서버 심판 (방 서버가 가져다 씀): `village.ts`, 돈·가방 셈 `economy.ts`
 - 캐릭터 그림: `kid.ts`, `kidface.ts`, `kidhair.ts` / 다른 사람 따라가기: `crowd.ts`
+- 머리 위 말풍선·감정 그리기 (섬·선실 같이 씀): `sprites.ts`의 `drawTalk` / 보내기·받기 `play.ts` (`emote`·`say`, 서버 안 거치고 방 사람에게 바로)
 - 문구 (한국어·일본어): `texts.ts`
 
 ## 앱 틀 (`app`)

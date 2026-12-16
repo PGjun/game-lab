@@ -6,7 +6,6 @@ import type { Cam } from "./camera";
 import type { Ring } from "./fishing";
 import { bugLen, drawBug, drawGlow } from "./bugart";
 import { BUGS } from "./bugs";
-import { drawEmote } from "./emote";
 import { drawFind, findLen } from "./findart";
 import { drawFish } from "./fishart";
 import { FINDS, type Find } from "./finds";
@@ -15,10 +14,10 @@ import { drawBoatShop } from "./boatshop";
 import { drawBriefcase, drawCollector } from "./collectorart";
 import { drawStash } from "./stashart";
 import type { ShownBoat } from "./boatctl";
-import { BOATMAN, shipIndex } from "./boats";
+import { BOATMAN, kindOf } from "./boats";
 import { costumeWindows, drawCostumeShop, drawHall, drawPetShop, drawSupply, hallWindows, petWindows, supplyWindows } from "./buildings";
 import { drawBench, drawCampfire, drawLantern, lanternLight } from "./plaza";
-import { drawKid, headOf, kidColors } from "./kid";
+import { drawKid, headOf } from "./kid";
 import type { Reeling } from "./landing";
 import { drawMeMark, drawShop, drawTree } from "./props";
 import { drawRing } from "./ring";
@@ -26,7 +25,7 @@ import { drawDeco } from "./decoart";
 import { drawSeedPacket, drawWatering, type Watering } from "./gardenart";
 import type { DecoGhost } from "./decoctl";
 import { decoFoot, decoRect, GARDEN_DECO, LANTERN_DECO, type Deco } from "./decos";
-import { drawBobber, drawBubble, drawNet, drawRod, drawShadow, heldPose, type Held } from "./sprites";
+import { drawBobber, drawBubble, drawNet, drawRod, drawShadow, drawTalk, heldPose, type Bubble, type Held } from "./sprites";
 import { drawGround, drawWaterStructures } from "./terrain";
 import { drawBoulder, drawLighthouse, drawWreck, LIGHTHOUSE_LAMP } from "./landmarks";
 import { BOULDERS, LIGHTHOUSE, WRECK } from "./island";
@@ -57,7 +56,6 @@ function light(time: number) {
   return { tint: `rgba(${m(0) | 0},${m(1) | 0},${m(2) | 0},${m(3)})`, night: NIGHT[i] + (NIGHT[j] - NIGHT[i]) * k };
 }
 
-export type Bubble = { who: number; text: string; t: number };
 /** 그릴 캐릭터 하나 (자리 번호, 색, 보이는 위치, 보는 쪽, 머리 장식·머리 모양·얼굴·옷, 걸음, 찌, 든 것, 잠자리채, 감정) */
 export type Char = {
   seat: number;
@@ -264,7 +262,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   const lifting = sc.decos.find((d) => d.id === sc.lift);
   if (lifting) cellMark(decoRect(lifting.kind, lifting.cx, lifting.cy), "rgba(255,179,92,0.35)");
 
-  // 앞뒤 (y) 순서로: 나무 · 건물·가게 · 모닥불 · 의자 · 등불 · 배 · 캐릭터 (배는 탄 사람 앞뒤로 나눠서)
+  // 앞뒤 (y) 순서로: 나무 · 건물·가게 · 모닥불 · 의자 · 등불 · 배 · 캐릭터 (배는 탄 사람과 한 덩어리)
   const items: { y: number; draw: () => void }[] = [];
   for (const tr of TREES) if (seen(cam, tr)) items.push({ y: tr.y + 28 * tr.s, draw: () => drawTree(ctx, tr, t) });
   if (seen(cam, SHOP, 160)) items.push({ y: SHOP.y + SHOP.h, draw: () => drawShop(ctx, t) });
@@ -291,11 +289,19 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
       ctx.globalAlpha = 1;
     } });
   }
+  // 배는 탄 사람과 한 덩어리로 물에 닿는 앞쪽 자리에서 그린다: 뒤판 → 탄 사람 (앞뒤 순서로) → 앞 옆판.
+  // 안 탄 사람·벤치·장식이 배 뒤쪽 뭍에 있으면 배에 가려지고, 배 앞쪽에 있으면 배를 가린다
+  const aboard = new Map<number, { y: number; draw: () => void }[]>();
   for (const b of sc.boats) {
-    if (!seen(cam, b, 120)) continue;
-    // 갑판 위 사람 발은 배 가운데 -14 ~ +6 사이: 갑판은 그 앞, 앞 옆판은 그 뒤에 그린다
-    // 중형·대형 선박은 통째로 맨 먼저 (선실 앞 갑판에 선 사람이 가려지지 않게)
-    items.push({ y: b.y - (shipIndex(b.kind) >= 0 ? 200 : 60), draw: () => drawBoatBack(ctx, b, t) }, { y: b.y + 7, draw: () => drawBoatFront(ctx, b, t) });
+    // 큰 배는 가운데가 화면 밖이어도 몸통이 보인다: 배 반 너비만큼 넉넉히 본다
+    if (!seen(cam, b, Math.max(120, kindOf(b).hw + 60))) continue;
+    const riders: { y: number; draw: () => void }[] = [];
+    for (const s of b.riders) aboard.set(s, riders);
+    items.push({ y: b.y + 7, draw: () => {
+      drawBoatBack(ctx, b, t);
+      riders.sort((a, c) => a.y - c.y).forEach((it) => it.draw());
+      drawBoatFront(ctx, b, t);
+    } });
   }
   if (seen(cam, BOATSHOP, 160)) items.push({ y: BOATSHOP.y + BOATSHOP.h, draw: () => drawBoatShop(ctx, t) });
   if (seen(cam, COLLECTOR)) {
@@ -311,7 +317,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   for (const c of sc.chars) {
     if (!seen(cam, c.pos)) continue;
     const mine = c.seat === sc.me;
-    items.push({
+    (aboard.get(c.seat) ?? items).push({
       y: c.pos.y + BLOB_R,
       draw: () => {
         if (c.seat === sc.pick) drawPick(ctx, c.pos, t);
@@ -426,13 +432,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   }
   ctx.restore();
 
-  for (const b of sc.bubbles) {
-    const c = sc.chars.find((c) => c.seat === b.who);
-    if (c) drawBubble(ctx, headOf(c.pos), b.text, kidColors(c.color)[1], fx.font, Math.min(1, b.t * 2));
-  }
-  for (const c of sc.chars) {
-    if (c.emote) drawEmote(ctx, headOf(c.pos), c.emote.e, c.emote.age, c.emote.left, sc.bubbles.some((b) => b.who === c.seat) ? 34 : 0);
-  }
+  drawTalk(ctx, sc.chars, sc.bubbles, fx.font);
   for (const p of sc.pets) {
     if (!seen(cam, p)) continue;
     if (p.happy || p.hungry) drawPetMark(ctx, p, t);

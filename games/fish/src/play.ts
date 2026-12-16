@@ -38,9 +38,9 @@ import { createHud, type ActKind } from "./hud";
 import { createInput } from "./input";
 import { createLife } from "./life";
 import { createPanels } from "./panels";
-import { draw, type Bubble } from "./render";
+import { draw } from "./render";
 import { createLanding } from "./landing";
-import { holdItem, type Held } from "./sprites";
+import { holdItem, type Bubble, type Held } from "./sprites";
 import { dropOldSave, takeOldSave } from "./save";
 import { createShop } from "./shopui";
 import { t } from "./texts";
@@ -602,6 +602,12 @@ export function startFish(gc: GameContext): () => void {
       setSave(m.save);
       myColor = m.color;
       tellColors();
+      // 서버가 잠들었다 깨면 선실에 있던 것과 선실 안 자리를 잊는다: 아직 선실 배에 타 있으면 다시 들어간다고 알리고 내 자리도 다시 보낸다
+      if (inCabin && rideShip() >= 0) {
+        cabinRoom.clearOthers();
+        cabinSent = "";
+        toWorld({ k: "cabin-in" });
+      } else setCabin(false);
       const old = m.fresh ? takeOldSave() : null;
       if (old) {
         importing = true;
@@ -910,10 +916,12 @@ export function startFish(gc: GameContext): () => void {
     const focus = bob ? { x: (myPos.x * 2 + bob.x) / 3, y: (myPos.y * 2 + bob.y) / 3 } : myPos;
     const cam = camera(v.canvas, focus, dt);
     const day = dayTime(clock);
-    if (inCabin) cabinRoom.draw(ctx, v.canvas, time, { hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, hat: save.hat }, myColor, (s) => {
+    if (inCabin) cabinRoom.draw(ctx, v.canvas, time, me, (s) => {
+      const emote = chars.find((c) => c.seat === s)?.emote ?? null;
+      if (s === me) return { kid: { hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, hat: save.hat }, color: myColor, emote };
       const o = players[s];
-      return o ? { kid: { hair: o.hair, eye: o.eye, blush: o.blush, shape: o.shape, outfit: o.outfit, hat: o.hat }, color: o.color } : null;
-    });
+      return o ? { kid: { hair: o.hair, eye: o.eye, blush: o.blush, shape: o.shape, outfit: o.outfit, hat: o.hat }, color: o.color, emote } : null;
+    }, bubbles, fx.font);
     else draw(ctx, {
       time: day,
       reducedMotion: reducedMotion.matches,

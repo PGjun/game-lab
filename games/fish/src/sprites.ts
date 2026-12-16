@@ -5,7 +5,8 @@ import { itemName } from "./catalog";
 import { drawFind } from "./findart";
 import { itemPrice } from "./economy";
 import { drawFish } from "./fishart";
-import { usesOneHand, type KidLook } from "./kid";
+import { drawEmote } from "./emote";
+import { headOf, kidColors, usesOneHand, type KidLook } from "./kid";
 import { shadowLen, type Catch, type Shadow, type Vec } from "./types";
 
 const TAU = Math.PI * 2;
@@ -85,6 +86,22 @@ export function drawBobber(ctx: CanvasRenderingContext2D, bob: Vec, t: number, d
   ctx.beginPath();
   ctx.arc(bob.x, y, r, Math.PI, TAU);
   ctx.fill();
+}
+
+/** 머리 위 짧은 말 (who: 자리 번호, t: 남은 초) */
+export type Bubble = { who: number; text: string; t: number };
+/** 말풍선 붙일 사람: 자리 번호, 서 있는 곳, 색, 감정 */
+export type Talker = { seat: number; pos: Vec; color: number; emote: { e: number; age: number; left: number } | null };
+
+/** 사람들 머리 위 말풍선과 감정 (섬과 선실이 같이 쓴다. 감정은 말풍선이 있으면 그 위로) */
+export function drawTalk(ctx: CanvasRenderingContext2D, people: readonly Talker[], bubbles: readonly Bubble[], font: string): void {
+  for (const b of bubbles) {
+    const c = people.find((c) => c.seat === b.who);
+    if (c) drawBubble(ctx, headOf(c.pos), b.text, kidColors(c.color)[1], font, Math.min(1, b.t * 2));
+  }
+  for (const c of people) {
+    if (c.emote) drawEmote(ctx, headOf(c.pos), c.emote.e, c.emote.age, c.emote.left, bubbles.some((b) => b.who === c.seat) ? 34 : 0);
+  }
 }
 
 /** 머리 위 말풍선 */

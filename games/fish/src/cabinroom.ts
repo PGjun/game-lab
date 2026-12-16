@@ -6,6 +6,7 @@ import { drawStash } from "./stashart";
 import type { Save } from "./economy";
 import { drawKid, type KidLook } from "./kid";
 import { FURN_STASH, furnFits, SHIP_ROOM, type Furn, type Look } from "./ships";
+import { drawTalk, type Bubble, type Talker } from "./sprites";
 import { WALK_SPEED, type Vec } from "./types";
 
 /** 가구 모양의 칸 영역을 섬 장식품 종류로 (섬과 같은 걷기·놓기·치우기 규칙을 쓴다): 어항 3×2 = 텐트 · 창고 1×1 = 꽃 화분 */
@@ -38,6 +39,9 @@ export function drawRoomView(ctx: CanvasRenderingContext2D, cw: number, ch: numb
   drawCabinFinishes(ctx, SHIP_ROOM[ship], look);
   furnItems(ctx, list, time).sort((a, b) => a.y - b.y).forEach((it) => it.draw());
 }
+
+/** 선실에 그릴 사람: 모습 · 색 · 감정 */
+export type Person = { kid: Omit<KidLook, "look" | "step" | "stride">; color: number; emote: Talker["emote"] };
 
 export type CabinTarget =
   | { kind: "door" }
@@ -118,6 +122,10 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
     placing: chosen,
     /** 내 자리 (서버에 알릴 것) */
     pos: (): Vec => pos,
+    /** 같은 선실 사람을 모두 비운다 (서버가 잠들었다 깨서 다시 알려 줄 때) */
+    clearOthers() {
+      others.clear();
+    },
     /** 같은 선실 사람의 자리가 왔다 (null: 나감) */
     other(seat: number, p: Vec | null) {
       const o = others.get(seat);
@@ -161,7 +169,8 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
     },
     target,
     /** 그리기 (장면 좌표를 화면에 맞춰 가운데에) */
-    draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, time: number, kid: Omit<KidLook, "look" | "step" | "stride">, color: number, kidOf: (seat: number) => { kid: Omit<KidLook, "look" | "step" | "stride">; color: number } | null) {
+    /** me: 내 자리 번호, who: 그 사람의 모습·색·감정 (나도), bubbles: 머리 위 말 */
+    draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, time: number, me: number, who: (seat: number) => Person | null, bubbles: readonly Bubble[], font: string) {
       const look0 = guest()?.look ?? save.ships[ship()]?.look;
       if (!look0) return;
       const r = room();
@@ -191,13 +200,17 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
         ctx.restore();
       }
       // 발 높이가 낮은 것부터 (가구는 칸 아래쪽, 나는 발)
-      const items: { y: number; draw: () => void }[] = [{ y: pos.y + BLOB_R, draw: () => { drawKid(ctx, pos, color, time, { ...kid, look, step, stride }); } }];
+      const people: (Talker & { kid: Person["kid"]; walk: Pick<KidLook, "look" | "step" | "stride"> })[] = [];
+      const self = who(me);
+      if (self) people.push({ seat: me, pos, ...self, walk: { look, step, stride } });
       for (const [seat, o] of others) {
-        const k = kidOf(seat);
-        if (k) items.push({ y: o.pos.y + BLOB_R, draw: () => { drawKid(ctx, o.pos, k.color, time, { ...k.kid, look: o.look, step: o.step, stride: o.stride }); } });
+        const k = who(seat);
+        if (k) people.push({ seat, pos: o.pos, ...k, walk: { look: o.look, step: o.step, stride: o.stride } });
       }
+      const items: { y: number; draw: () => void }[] = people.map((c) => ({ y: c.pos.y + BLOB_R, draw: () => { drawKid(ctx, c.pos, c.color, time, { ...c.kid, ...c.walk }); } }));
       items.push(...furnItems(ctx, furn(), time));
       items.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
+      drawTalk(ctx, people, bubbles, font);
     },
   };
 }
