@@ -531,10 +531,10 @@ export const TREES: Tree[] = (() => {
       placed++;
     }
   }
-  // 다 심은 뒤에 빼야 다른 나무의 난수 순서와 자리가 유지된다. 가로수·과수원은 보존한다.
-  // 눈밭에서는 둥근 나무를 빼고, 눈 덮인 나무가 눈밭 경계 아래로 삐져나와 발(28×크기 아래)이 잔디에 선 것도 뺀다.
+  // 배치가 끝난 뒤 일반 둥근 나무와 가로수를 빼야 과수원과 소나무 자리가 유지된다.
+  // 첫 나무는 깊은 숲의 크리스마스트리 자리다. 눈밭 경계에 걸친 소나무는 기존처럼 제외한다.
   const snowStray = (t: Vec & { s: number }) => inWinterForest(t) && !inWinterForest({ x: t.x, y: t.y + 28 * t.s });
-  return out.filter((t, i) => !touchesPond(t) && !(i >= groveStart && ((t.kind === 0 && inWinterForest(t)) || snowStray(t))));
+  return out.filter((t, i) => (i === 0 || t.kind !== 0) && !touchesPond(t) && !(i >= groveStart && snowStray(t)));
 })();
 
 // ---------- 걷기 ----------

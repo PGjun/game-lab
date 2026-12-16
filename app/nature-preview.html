@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아워타운</title>
+<link rel="stylesheet" href="/src/preview.css">
+<style>
+main{max-width:830px;margin:2vh auto}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{margin:14px 0}
+h1{font-size:26px;margin:0}
+p{margin:6px 0 0;font-size:14px}
+section{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+section button{padding:6px 6px 10px;border:2px solid transparent;font-size:15px;font-weight:600}
+section button[aria-pressed=true]{border-color:#648849;color:#476335}
+#ground button[aria-pressed=false] canvas{opacity:.55}
+section canvas{border-radius:9px;margin-bottom:7px}
+button:focus-visible{outline:3px solid #a76339}
+nav{justify-content:flex-start}
+nav button{font-size:14px;min-height:36px}
+#trees{grid-template-columns:repeat(3,1fr)}
+h2{font-size:18px;margin:20px 0 0}
+@media(max-width:580px){#trees{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:580px){main{padding:12px}section{grid-template-columns:repeat(2,1fr);gap:8px}#scene{position:sticky;top:0}}
+</style>
+<main>
+  <a href="/tests"></a>
+  <header><div><h1></h1><p></p></div><nav><button></button><button></button></nav></header>
+  <canvas id="scene"></canvas>
+  <h2 id="tree-title"></h2>
+  <section id="trees"></section>
+  <h2 id="ground-title"></h2>
+  <section id="ground"></section>
+</main>
+<script type="module" src="/src/nature-preview.ts"></script>
+</html>
