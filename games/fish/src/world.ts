@@ -525,7 +525,9 @@ export const TREES: Tree[] = (() => {
     }
   }
   // 다 심은 뒤에 빼야 다른 나무의 난수 순서와 자리가 유지된다. 가로수·과수원은 보존한다.
-  return out.filter((t, i) => !touchesPond(t) && !(i >= groveStart && t.kind === 0 && inWinterForest(t)));
+  // 눈밭에서는 둥근 나무를 빼고, 눈 덮인 나무가 눈밭 경계 아래로 삐져나와 발(28×크기 아래)이 잔디에 선 것도 뺀다.
+  const snowStray = (t: Vec & { s: number }) => inWinterForest(t) && !inWinterForest({ x: t.x, y: t.y + 28 * t.s });
+  return out.filter((t, i) => !touchesPond(t) && !(i >= groveStart && ((t.kind === 0 && inWinterForest(t)) || snowStray(t))));
 })();
 
 // ---------- 걷기 ----------
