@@ -2,6 +2,7 @@ import { claimLoot, LOOT_SOURCES, nearLoot } from "./personalLoot";
 import { bugByKey, dayPart, dayTime, fishByKey, heldByKey } from "./ambient";
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { isNightOnly } from "./fishes";
+import { moveOldDex, noteDex } from "./dex";
 import { bagFull, buy, COINS_MAX, dropItem, importSave, itemPrice, parseGoods, payStyle, sellItems, STASH_MAX, stashPut, stashTake, stashUsed, type Save } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
@@ -197,9 +198,11 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     m.fishAt = now;
     remember(f.key, now);
     if (f.key.startsWith("q:")) quiet.watch(seat, null, clock(now));
-    m.save.bag.push({ sp: f.sp, size: f.size });
+    const c = { sp: f.sp, size: f.size };
+    m.save.bag.push(c);
     if (m.save.bait > 0) m.save.bait--;
-    return [{ to: "all", m: { k: "caught", who: seat, key: f.key, sp: f.sp, size: f.size } }, changed(seat, m)];
+    const rec = noteDex(m.save.dex, c);
+    return [{ to: "all", m: { k: "caught", who: seat, key: f.key, sp: f.sp, size: f.size, rec } }, changed(seat, m)];
   }
 
   function claimBug(seat: number, m: Mate, key: unknown, now: number): Out[] {
@@ -213,8 +216,10 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     if (Math.min(dist(b, m.p), back ? dist(back, m.p) : Infinity) > BUG_REACH) return no(seat, "far", key);
     m.bugAt = now;
     remember(key, now);
-    m.save.bag.push({ sp: b.sp, size: b.size, bug: true });
-    return [{ to: "all", m: { k: "bugged", who: seat, key, sp: b.sp, size: b.size } }, changed(seat, m)];
+    const c = { sp: b.sp, size: b.size, bug: true };
+    m.save.bag.push(c);
+    const rec = noteDex(m.save.dex, c);
+    return [{ to: "all", m: { k: "bugged", who: seat, key, sp: b.sp, size: b.size, rec } }, changed(seat, m)];
   }
 
   /** 주움: 지금 놓여 있고, 아무도 안 주웠고, 내 곁인가 */
@@ -229,8 +234,10 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     if (dist(f, m.p) > PICK_REACH) return no(seat, "far", key);
     m.pickAt = now;
     remember(key, now, FIND_KEEP);
-    m.save.bag.push({ sp: f.sp, size: f.size, find: true });
-    return [{ to: "all", m: { k: "found", who: seat, key, sp: f.sp, size: f.size } }, changed(seat, m)];
+    const c = { sp: f.sp, size: f.size, find: true };
+    m.save.bag.push(c);
+    const rec = noteDex(m.save.dex, c);
+    return [{ to: "all", m: { k: "found", who: seat, key, sp: f.sp, size: f.size, rec } }, changed(seat, m)];
   }
 
   // ---------- 배 ----------
@@ -699,6 +706,10 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         case "import": {
           if (!m.fresh) return no(seat, "bad");
           m.save = importSave(msg.save);
+          return [changed(seat, m)];
+        }
+        case "dex-import": {
+          if (!moveOldDex(m.save.dex, msg.dex)) return no(seat, "bad", "dex");
           return [changed(seat, m)];
         }
       }

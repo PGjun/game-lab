@@ -32,7 +32,7 @@ import { createDecoCtl, type DecoGhost } from "./decoctl";
 import { gardenTarget, nearStructure, plotCenter, TENT_DECO, type Deco } from "./decos";
 import { WATER_ANIM_TIME, type Watering } from "./gardenart";
 import { cropStage } from "./crops";
-import { record } from "./dex";
+import { DEX_MOVES, type DexRec } from "./dex";
 import { createDex } from "./dexui";
 import { freshSave, ROD_RANGE, type Save } from "./economy";
 import { createEmotePicker } from "./emote";
@@ -48,7 +48,7 @@ import { createPanels } from "./panels";
 import { draw } from "./render";
 import { createLanding } from "./landing";
 import { holdItem, type Bubble, type Held } from "./sprites";
-import { dropOldSave, takeOldSave } from "./save";
+import { dropOldDex, dropOldSave, takeOldDex, takeOldSave } from "./save";
 import { createShop } from "./shopui";
 import { t } from "./texts";
 import {
@@ -97,6 +97,8 @@ export function startFish(gc: GameContext): () => void {
   let ready = false;
   /** 예전 기기 저장을 옮기는 중 (서버 답이 오면 지운다) */
   let importing = false;
+  /** 이 기기에 남은 예전 도감을 서버로 보냈다 (받아 주면 지운다) */
+  let dexMoving = false;
   const life = createLife();
   const players: (Player | null)[] = Array(MAX_PLAYERS).fill(null);
   /** 내 색 (서버가 정한다: 들어올 때 · 옷가게에서 바꿀 때) */
@@ -298,7 +300,7 @@ export function startFish(gc: GameContext): () => void {
     leave: (kind) => toWorld({ k: "pet-leave", kind }),
     rename: (kind, name) => toWorld({ k: "petname", kind, name }),
   });
-  const dex = createDex(v, panels);
+  const dex = createDex(v, save, panels);
   const collector = createCollector(v, save, panels, life.now, toWorld);
   const stash = createStash(v, save, panels, () => myColor, toWorld);
   const emotes = createEmotePicker(v.emoteBtn, v.emotePop, (e) => {
@@ -373,6 +375,7 @@ export function startFish(gc: GameContext): () => void {
     collector.refresh();
     stash.refresh();
     farm.refresh();
+    dex.refresh();
   };
 
   /** 잠자리채: 가장 가까운 곤충 쪽으로 휘두른다 (잡혔는지는 서버가) */
@@ -588,19 +591,18 @@ export function startFish(gc: GameContext): () => void {
   const offLang = onLangChange(texts);
 
   /** 서버가 확인한 포획: 물고기는 찌에서 끌어 올리고, 곤충·주운 것은 잠깐 뒤에 손에 든다 */
-  function caughtBy(who: number, c: Catch) {
+  function caughtBy(who: number, c: Catch, rec: DexRec) {
     const from = who === me ? myReelFrom : (players[who]?.bob ?? null);
     if (who === me) myReelFrom = null;
-    landing.add(who, c, from);
+    landing.add(who, c, rec, from);
   }
 
-  /** 손에 들 때: 꽃잎, 들어 올림, 내 도감 기록 */
-  function holdUp(who: number, c: Catch) {
+  /** 손에 들 때: 꽃잎, 들어 올림, 내 도감에 처음·최고면 알림 (도감은 서버가 적는다) */
+  function holdUp(who: number, c: Catch, rec: DexRec) {
     const p = posOf(who);
     fx.burst(p.x, p.y - 30, [...PETALS, itemColor(c)], 14);
     if (who === me) {
-      const { isNew, isBest } = record(c);
-      if (isNew || isBest) catchNotice(v.discoveries, c, isNew ? "isNew" : "isBest");
+      if (rec) catchNotice(v.discoveries, c, rec === "new" ? "isNew" : "isBest");
       myHeld = holdItem(c, CATCH_TIME);
     } else if (players[who]) crowd.hold(who, holdItem(c, CATCH_TIME), players[who]);
   }
@@ -651,6 +653,10 @@ export function startFish(gc: GameContext): () => void {
         importing = true;
         toWorld({ k: "import", save: old });
       }
+      const oldDex = takeOldDex();
+      dexMoving = !!oldDex && m.save.dex.moved < DEX_MOVES;
+      if (dexMoving) toWorld({ k: "dex-import", dex: oldDex });
+      else if (oldDex) dropOldDex();
     } else if (m.k === "rejoin") {
       // 배 목록은 그대로 둔다: 이어 오는 hello 가 통째로 바꾼다 (그 사이에 비우면 탄 배가 없는 것으로 보여 선실에서 내보낸다)
       toWorld({ k: "join" });
@@ -704,6 +710,10 @@ export function startFish(gc: GameContext): () => void {
         importing = false;
         dropOldSave();
       }
+      if (dexMoving && m.save.dex.moved > 0) {
+        dexMoving = false;
+        dropOldDex();
+      }
       setSave(m.save);
       tellColors();
     } else if (m.k === "loot-result" && m.id === CHRISTMAS.id) {
@@ -726,7 +736,7 @@ export function startFish(gc: GameContext): () => void {
       collector.paid(m.amount);
     } else if (m.k === "caught") {
       life.caught(m.key);
-      caughtBy(m.who, { sp: m.sp, size: m.size });
+      caughtBy(m.who, { sp: m.sp, size: m.size }, m.rec);
     } else if (m.k === "bugged") {
       life.caught(m.key);
       if (m.who !== me) {
@@ -738,7 +748,7 @@ export function startFish(gc: GameContext): () => void {
           crowd.swing(m.who, { x: (b.x - p.x) / d, y: (b.y - p.y) / d });
         }
       }
-      caughtBy(m.who, { sp: m.sp, size: m.size, bug: true });
+      caughtBy(m.who, { sp: m.sp, size: m.size, bug: true }, m.rec);
     } else if (m.k === "found") {
       // 다른 사람: 그 사람이 주운 쪽으로 앉아서 줍는 모습
       if (m.who !== me) {
@@ -747,13 +757,17 @@ export function startFish(gc: GameContext): () => void {
         crowd.pick(m.who, { x: f ? Math.sign(f.x - p.x) || 1 : 1, y: 0 });
       }
       life.caught(m.key);
-      caughtBy(m.who, { sp: m.sp, size: m.size, find: true });
+      caughtBy(m.who, { sp: m.sp, size: m.size, find: true }, m.rec);
     } else if (m.k === "no") {
       if (m.key === "loot") {
         if (m.why === "far") fx.float(myPos.x, myPos.y - 40, t().tooFar, "#bfe6ff");
         return;
       }
       if (m.key === "quest") return collector.rejected(m.why === "far");
+      if (m.key === "dex") {
+        dexMoving = false;
+        return dropOldDex();
+      }
       if (m.key === "pet-leave") return petShop.refresh();
       if (m.key === "boat-use") return boatShop.refresh();
       if (m.key === "ship") return shipDress.refresh();
@@ -961,7 +975,7 @@ export function startFish(gc: GameContext): () => void {
       }
     }
 
-    for (const l of landing.update(dt)) holdUp(l.who, l.c);
+    for (const l of landing.update(dt)) holdUp(l.who, l.c, l.rec);
     if (myHeld && (myHeld.left -= dt) <= 0) myHeld = null;
     // 그리는 건 실제 위치 (보낸 값은 반올림이라 그대로 그리면 눈이 떨린다).
     // 선실 안이면 섬 대신 같은 선실 사람만 선실 자리로 (따라가기·걸음·든 것·감정은 섬과 같다)

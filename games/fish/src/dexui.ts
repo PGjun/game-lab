@@ -1,43 +1,43 @@
 import { getLang } from "@party/ui";
-import { BUGS } from "./bugs";
 import { itemCanvas } from "./cards";
-import { loadDex } from "./dex";
-import { RARITY, SPECIES } from "./fishes";
+import { DEX_LISTS, type DexTab } from "./dex";
+import type { Save } from "./economy";
+import { RARITY } from "./fishes";
 import type { Panels } from "./panels";
 import { t } from "./texts";
 import type { FishView } from "./view";
 
-/** 도감 창 (물고기 · 곤충 탭): 잡아 본 것과 가장 큰 크기 (등급 · 못 잡은 건 그림자) */
-export function createDex(v: FishView, panels: Panels) {
-  let bug = false;
+/** 도감 창 (물고기 · 곤충 · 줍는 것 탭): 잡아 본 것과 가장 큰 크기 (서버 저장). 등급 · 못 잡은 건 그림자 */
+export function createDex(v: FishView, save: Save, panels: Panels) {
+  let tab: DexTab = "fish";
 
   const render = () => {
-    const dex = loadDex(bug);
+    const best = save.dex[tab];
     const lang = getLang();
     const tx = t();
-    const list = bug ? BUGS : SPECIES;
-    v.dexTabs.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.classList.toggle("on", (b.dataset.tab === "bug") === bug));
-    v.dexCount.textContent = `${Object.keys(dex).length}/${list.length}`;
+    const list = DEX_LISTS[tab];
+    v.dexTabs.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+    v.dexCount.textContent = `${best.filter((n) => n > 0).length}/${list.length}`;
     v.dexGrid.replaceChildren(
       ...list.map((s, i) => {
-        const got = dex[i] !== undefined;
+        const got = best[i] > 0;
         const cell = document.createElement("div");
         cell.className = got ? "dex-cell" : "dex-cell none";
         const name = document.createElement("span");
         name.textContent = got ? s.name[lang] : "???";
-        const best = document.createElement("small");
-        best.textContent = got ? `${dex[i]}cm` : tx[`r${s.rarity}` as "r0"];
+        const size = document.createElement("small");
+        size.textContent = got ? `${best[i]}cm` : tx[`r${s.rarity}` as "r0"];
         const dot = document.createElement("span");
         dot.className = "dot-r";
         dot.style.setProperty("--c", RARITY[s.rarity].color);
-        cell.append(dot, itemCanvas({ sp: i, bug }, 80, 40, !got), name, best);
+        cell.append(dot, itemCanvas({ sp: i, bug: tab === "bug", find: tab === "find" }, 80, 40, !got), name, size);
         return cell;
       }),
     );
   };
   v.dexTabs.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
     b.onclick = () => {
-      bug = b.dataset.tab === "bug";
+      tab = b.dataset.tab as DexTab;
       render();
     };
   });

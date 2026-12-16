@@ -1,5 +1,6 @@
 import type { Boat } from "./boats";
 import type { Deco } from "./decos";
+import type { DexRec } from "./dex";
 import type { Goods, Sale, Save } from "./economy";
 import type { Zone } from "./fishes";
 import type { Pet } from "./pets";
@@ -134,6 +135,8 @@ export type WorldIn =
   | { k: "color"; color: number }
   /** 예전 기기 저장을 처음 한 번만 옮기기 */
   | { k: "import"; save: unknown }
+  /** 예전에 이 기기에만 남던 도감 (물고기·곤충) 옮기기 */
+  | { k: "dex-import"; dex: unknown }
   /** 배: 배 가게에서 빌리기 · 가진 배 적용·해제 (kind -1 = 해제) · 물가에서 적용한 배 띄우기 · 내 빈 배 회수 · 선 배에 타기 · 내리기 · 키 잡기/놓기 */
   | { k: "rent" }
   | { k: "boat-use"; kind: number }
@@ -174,9 +177,10 @@ export type WorldOut =
   | { k: "out"; s: number }
   /** 내가 보낸 위치가 말이 안 됨 → 여기로 */
   | { k: "pos"; p: Vec }
-  | { k: "caught"; who: number; key: string; sp: number; size: number }
-  | { k: "bugged"; who: number; key: string; sp: number; size: number }
-  | { k: "found"; who: number; key: string; sp: number; size: number }
+  /** rec: 잡은 사람 도감에 처음 · 최고 크기 */
+  | { k: "caught"; who: number; key: string; sp: number; size: number; rec: DexRec }
+  | { k: "bugged"; who: number; key: string; sp: number; size: number; rec: DexRec }
+  | { k: "found"; who: number; key: string; sp: number; size: number; rec: DexRec }
   | { k: "save"; save: Save }
   | { k: "loot-result"; id: string; reward: number | null }
   | { k: "quest-paid"; amount: number }

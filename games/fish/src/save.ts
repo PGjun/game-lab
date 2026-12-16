@@ -14,3 +14,22 @@ export function takeOldSave(): unknown | null {
 }
 
 export const dropOldSave = () => localStorage.removeItem(OLD_KEY);
+
+/** 도감도 예전엔 이 기기에만 남았다 (종류 번호 → 가장 큰 크기). 서버 도감에 합친 뒤 지운다 */
+const OLD_DEX = { fish: "fish.dex", bug: "bug.dex" } as const;
+
+export function takeOldDex(): { fish: unknown; bug: unknown } | null {
+  try {
+    const fish = localStorage.getItem(OLD_DEX.fish);
+    const bug = localStorage.getItem(OLD_DEX.bug);
+    if (!fish && !bug) return null;
+    return { fish: fish ? JSON.parse(fish) : null, bug: bug ? JSON.parse(bug) : null };
+  } catch {
+    return null;
+  }
+}
+
+export function dropOldDex() {
+  localStorage.removeItem(OLD_DEX.fish);
+  localStorage.removeItem(OLD_DEX.bug);
+}

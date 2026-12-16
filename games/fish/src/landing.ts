@@ -1,4 +1,5 @@
 import { PICK_TIME } from "./crowd";
+import type { DexRec } from "./dex";
 import { shadowLen, type Catch, type Vec } from "./types";
 
 /**
@@ -11,25 +12,26 @@ const PICK_DELAY = PICK_TIME;
 /** 끌려 올라올 때 포물선 높이 */
 const ARC = 46;
 
-type Landing = { who: number; c: Catch; from: Vec | null; t: number; time: number };
+type Landing = { who: number; c: Catch; rec: DexRec; from: Vec | null; t: number; time: number };
+type Landed = { who: number; c: Catch; rec: DexRec };
 /** 끌려 오는 물고기 하나 (그릴 자리, 기울기) */
 export type Reeling = { sp: number; len: number; x: number; y: number; a: number };
 
 export function createLanding() {
   let list: Landing[] = [];
   return {
-    /** from: 물고기를 문 찌 (없으면 끌려 오는 모습 없이 잠깐 뒤에 든다) */
-    add(who: number, c: Catch, from: Vec | null) {
+    /** from: 물고기를 문 찌 (없으면 끌려 오는 모습 없이 잠깐 뒤에 든다) · rec: 잡은 사람 도감에 처음·최고 */
+    add(who: number, c: Catch, rec: DexRec, from: Vec | null) {
       const fish = !c.bug && !c.find;
       const time = c.find ? PICK_DELAY : fish && from ? REEL_TIME : NET_DELAY;
-      list.push({ who, c, from: fish ? from : null, t: 0, time });
+      list.push({ who, c, rec, from: fish ? from : null, t: 0, time });
     },
     /** 손에 들 때가 된 것들 */
-    update(dt: number): { who: number; c: Catch }[] {
-      const done: { who: number; c: Catch }[] = [];
+    update(dt: number): Landed[] {
+      const done: Landed[] = [];
       list = list.filter((l) => {
         if ((l.t += dt) < l.time) return true;
-        done.push({ who: l.who, c: l.c });
+        done.push({ who: l.who, c: l.c, rec: l.rec });
         return false;
       });
       return done;

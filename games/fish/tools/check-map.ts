@@ -8,6 +8,10 @@ import {
 } from "../src/island";
 import { CHRISTMAS, claimLoot, lootReady } from "../src/personalLoot";
 import { DAY_LEN } from "../src/types";
+import { DEX_MOVES, freshDex, noteDex } from "../src/dex";
+import { findsAt } from "../src/finds";
+import { SPECIES } from "../src/fishes";
+import { BUGS } from "../src/bugs";
 import { importSave, parseGoods, bagUsed, buy, freshSave, loadedSave, sellItems } from "../src/economy";
 import { canPlace, FURN_DECO } from "../src/decos";
 import { freeBerth, launchSpot, RETIRED_BOAT, RETIRED_BOAT_TO } from "../src/boats";
@@ -213,6 +217,28 @@ if (CHRISTMAS.enabled) {
   check("개인 루팅: 다른 콘텐츠의 주기와 수령 기록은 독립", claimLoot(second, b, 0, 5000) === 0 &&
     b.lootTimes[second.id] === 468000 + DAY_LEN * 1000 && b.lootTimes[open.id] === midnight);
   check("선물: 종료 후 지급 중단", claimLoot({ ...CHRISTMAS, enabled: false }, b, 0, midnight) === undefined);
+}
+
+// 도감: 서버가 잡은 것을 적고 저장을 따라간다. 예전 기기 도감은 범위 안 값만, 기기 DEX_MOVES 대까지 합친다.
+{
+  const d = freshDex();
+  const fish = SPECIES[0];
+  check("도감: 처음·최고·그대로", noteDex(d, { sp: 0, size: fish.min }) === "new" && noteDex(d, { sp: 0, size: fish.max }) === "best" &&
+    noteDex(d, { sp: 0, size: fish.min }) === null && noteDex(d, { sp: 999, size: 5 }) === null && d.fish[0] === fish.max);
+  const v = createVillage({ seed: 3, born: 0 }, new Map());
+  const s = freshSave();
+  const now = 60_000;
+  const f = findsAt(3, now / 1000)[0];
+  v.join(0, s, false, 0, f);
+  const got = v.take(0, { k: "pick", key: f.key }, now);
+  check("도감: 주우면 서버가 적는다", s.dex.find[f.sp] === f.size && got.some(o => o.m.k === "found" && o.m.rec === "new"), JSON.stringify(got.map(o => o.m.k)));
+  check("도감: 저장을 따라간다", loadedSave(JSON.parse(JSON.stringify(s))).dex.find[f.sp] === f.size);
+  const old = { fish: { 0: fish.max, 1: 99999 }, bug: { 2: BUGS[2].min } };
+  v.take(0, { k: "dex-import", dex: old }, now + 1000);
+  check("도감: 예전 기기 도감을 합친다 (범위 밖은 버림)", s.dex.fish[0] === fish.max && s.dex.fish[1] === 0 && s.dex.bug[2] === BUGS[2].min);
+  for (let i = 1; i < DEX_MOVES; i++) v.take(0, { k: "dex-import", dex: old }, now + 1000 + i);
+  check("도감: 옮기기는 기기 몇 대까지", s.dex.moved === DEX_MOVES &&
+    v.take(0, { k: "dex-import", dex: old }, now + 2000).some(o => o.m.k === "no" && o.m.key === "dex"));
 }
 
 console.log(failed ? `\n실패 ${failed}개` : "\n모두 통과");

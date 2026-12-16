@@ -159,7 +159,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <h3 class="sheet-fixed stash-head"><span data-t="bag"></span> <small class="stash-bag-count"></small></h3>
       <div class="panel-content stash-box"><div class="slots stash-bag"></div></div>`, false)}
     ${sheet("dex-panel", `<span data-t="dex"></span> <small class="dex-count"></small>`, `
-      <div class="sheet-fixed seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button></div>
+      <div class="sheet-fixed seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button><button data-tab="find" data-t="finds"></button></div>
       <div class="panel-content"><div class="dex-grid"></div></div>`)}`;
   mountIcons(root, { Anchor, Backpack, House, ChevronDown, Coins, LogOut, MessageCircle, Placement: Grid2x2Plus, Sailboat, ShipWheel, Smile, Sun, Worm, X });
   const dexBtn = document.createElement("button");
