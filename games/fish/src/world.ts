@@ -236,11 +236,18 @@ const DECKS: Rect[] = [
   NORTH_PIER.stem, NORTH_PIER.end, BREAKWATER.stem, BREAKWATER.end,
 ];
 export const onPier = (p: Vec) => DECKS.some((r) => inRect(p, r, 0));
+/** 네모가 판자·돌 길과 겹치나 (배가 잔교·방파제 위에 뜨거나 지나가지 않게) */
+export const hitsDeck = (b: { x0: number; x1: number; y0: number; y1: number }) =>
+  DECKS.some((r) => b.x0 < r.x + r.w && b.x1 > r.x && b.y0 < r.y + r.h && b.y1 > r.y);
 const inRiver = (p: Vec, m = 0) => riverNear(p).d < RIVER_HW - m;
 
 /** 이 점은 어느 물인가 (물이 아니면 null) */
+/** 바다인가 (zoneAt 이 바다 깊이 셋 중 하나를 돌려주는 곳과 같다, 깊이를 안 따져 가볍다: 배 자리 찾기용) */
+export const atSea = (p: Vec): boolean => inMap(p) && !onPier(p) && !onIsland(p);
+const inMap = (p: Vec) => p.x >= MAP.x0 && p.x <= MAP.x1 && p.y >= MAP.y0 && p.y <= H;
+
 export function zoneAt(p: Vec): Zone | null {
-  if (p.x < MAP.x0 || p.x > MAP.x1 || p.y < MAP.y0 || p.y > H || onPier(p)) return null;
+  if (!inMap(p) || onPier(p)) return null;
   if (!onIsland(p)) return seaDepth(p);
   if (pondOf(p) >= 0) return "pond";
   if (inRiver(p) && !onBridge(p)) return "river";

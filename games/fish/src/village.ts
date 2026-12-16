@@ -11,7 +11,7 @@ import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_
 import { BOATSHOP, nearBoatShop, nearCollector, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { cleanName, type Pet } from "./pets";
-import { BOAT_KINDS, boatFits, BOARD_R, boatsTouch, deckWorld, freeBerth, landingSpot, launchSpot, nearHelm, onDeck, BOAT_LANDING, canRecall, RENT_PRICE, shipIndex, speedOf, spotOf, type Boat } from "./boats";
+import { BOAT_KINDS, boatFits, boatsTouch, canBoard, deckWorld, freeBerth, landingSpot, LAUNCH_SLACK, launchSpot, nearHelm, onDeck, BOAT_LANDING, canRecall, RENT_PRICE, shipIndex, speedOf, spotOf, type Boat } from "./boats";
 import { furnLift, furnPlace, hasCabinStash, tankPut, tankTake } from "./cabin";
 import { dressShip, SHIP_ROOM, upgradeSpeed } from "./ships";
 import { MAP } from "./island";
@@ -394,7 +394,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         const kind = m.save.boat;
         if (mine || !BOAT_KINDS[kind] || !m.save.boats.includes(kind)) return no(seat, "bad");
         if ([...boats.values()].some((o) => o.owner === seat)) return no(seat, "own");
-        const at = launchSpot(kind, m.p, boats.values());
+        const at = launchSpot(kind, m.p, boats.values(), LAUNCH_SLACK);
         if (!at) return no(seat, "far");
         const b: Boat = { id: nextBoat++, kind, owner: seat, x: at.x, y: at.y, f: 1, helm: -1, riders: [], ship: shipOf(m.save, kind) };
         boats.set(b.id, b);
@@ -404,7 +404,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         // 안 탄 내 배 회수 (곁에서만)
         const w = waitingOf(seat);
         if (mine || !w) return no(seat, "gone");
-        if (!canRecall(w, m.p, NEAR_SLACK)) return no(seat, "far");
+        if (!canRecall(w, m.p, LAUNCH_SLACK)) return no(seat, "far");
         boats.delete(w.id);
         sailAt.delete(w.id);
         return [boatList()];
@@ -413,7 +413,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         const b = boats.get(msg.id);
         if (mine || !b) return no(seat, "gone");
         if (b.riders.length >= (BOAT_KINDS[b.kind] ?? BOAT_KINDS[0]).seats) return no(seat, "full");
-        if (dist(m.p, b) > BOARD_R + NEAR_SLACK) return no(seat, "far");
+        if (!canBoard(b, m.p, NEAR_SLACK)) return no(seat, "far");
         b.riders.push(seat);
         m.p.on = null;
         seatRiders(b);

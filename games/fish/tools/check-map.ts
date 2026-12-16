@@ -14,7 +14,7 @@ import { SPECIES } from "../src/fishes";
 import { BUGS } from "../src/bugs";
 import { importSave, parseGoods, bagUsed, buy, freshSave, loadedSave, sellItems } from "../src/economy";
 import { canPlace, FURN_DECO } from "../src/decos";
-import { freeBerth, launchSpot, RETIRED_BOAT, RETIRED_BOAT_TO } from "../src/boats";
+import { boatFits, canBoard, freeBerth, hullBox, launchSpot, RETIRED_BOAT, RETIRED_BOAT_TO } from "../src/boats";
 import { createVillage } from "../src/village";
 import { hullDesigns } from "../src/shiphull";
 import { DOOR_X, WHALE_HULL } from "../src/shipgeom";
@@ -22,7 +22,7 @@ import { cabinDesigns } from "../src/shipcabin";
 import { furnLift, furnPlace, tankPut, tankTake } from "../src/cabin";
 import { dressShip, loadShips, lookCost, lookPrice, SPEED_STEPS, upgradeSpeed } from "../src/ships";
 import type { Vec } from "../src/types";
-import { SPAWN, TREES, walk, walkable } from "../src/world";
+import { onPier, SPAWN, TREES, walk, walkable } from "../src/world";
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = ""): void {
@@ -139,6 +139,55 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
   let shore = false;
   for (let x = 200; x < 3000 && !shore; x += 24) for (let y = 200; y < 3000 && !shore; y += 24) if (walkable({ x, y }) && launchSpot(4, { x, y }, [])) shore = true;
   check("배 띄우기: 해안선에서는 대형 선박도 뜬다", shore);
+  // 상하좌우 물가 끝(바다에서 뭍으로 처음 걸을 수 있는 곳)에서: 어느 배든 뜨고, 띄운 배에 바로 타고, 잔교·방파제 위에는 안 뜬다
+  const edge = (x: number, y: number, dx: number, dy: number) => {
+    for (let i = 0; i < 900; i++, x += dx * 2, y += dy * 2) if (walkable({ x, y })) return { x, y };
+    return null;
+  };
+  const sides: [string, number[][]][] = [
+    ["오른쪽", [[3600, 800, -1, 0], [3600, 1250, -1, 0], [3600, 1700, -1, 0]]],
+    ["왼쪽", [[-1500, -100, 1, 0], [-1500, 400, 1, 0], [-1500, 900, 1, 0]]],
+    ["위쪽", [[-100, -1500, 0, 1], [500, -1500, 0, 1], [1100, -1500, 0, 1]]],
+    ["아래쪽", [[-100, 3500, 0, -1], [500, 3500, 0, -1], [1100, 3500, 0, -1]]],
+  ];
+  for (const [side, starts] of sides) {
+    const bad: string[] = [];
+    for (const [x, y, dx, dy] of starts) {
+      const p = edge(x, y, dx, dy);
+      for (const kind of [0, 1, 3, 4]) {
+        const at = p && launchSpot(kind, p, []);
+        if (!p || !at || !canBoard({ id: 1, kind, owner: 0, x: at.x, y: at.y, f: 1, helm: -1, riders: [] }, p)) bad.push(`${kind}@${p?.x},${p?.y}`);
+      }
+    }
+    check(`배 띄우기: ${side} 물가 끝에서 뜨고 바로 탄다`, !bad.length, bad.join(" "));
+    // 서버 셈으로: 주인이 띄운 배에 같은 물가 끝에 선 친구와 주인이 탄다
+    const refused: string[] = [];
+    for (const [x, y, dx, dy] of starts) {
+      const p = edge(x, y, dx, dy)!;
+      for (const kind of [1, 3, 4]) {
+        const v = createVillage({ seed: 1, born: 0 }, new Map());
+        const owner = freshSave();
+        owner.boats.push(kind);
+        owner.boat = kind;
+        v.join(0, owner, false, 0, p);
+        v.join(1, freshSave(), false, 0, p);
+        v.take(0, { k: "launch" }, 1000);
+        const no = (o: ReturnType<typeof v.take>) => o.some((x) => x.m.k === "no");
+        if (no(v.take(1, { k: "board", id: 1 }, 2000)) || no(v.take(0, { k: "board", id: 1 }, 3000))) refused.push(`${kind}@${p.x},${p.y}`);
+      }
+    }
+    check(`배 타기: ${side} 물가 끝에서 띄운 배에 주인·친구가 탄다 (서버)`, !refused.length, refused.join(" "));
+  }
+  let onDeck = 0;
+  for (let x = -700; x <= 3300; x += 24) for (let y = -1300; y <= 2600; y += 24) {
+    if (!onPier({ x, y })) continue;
+    for (const kind of [0, 3, 4]) {
+      const at = launchSpot(kind, { x, y }, []);
+      const b = at && hullBox(kind, at);
+      if (b) for (let i = 0; i <= 20; i++) for (let j = 0; j <= 6; j++) if (onPier({ x: b.x0 + ((b.x1 - b.x0) * i) / 20, y: b.y0 + ((b.y1 - b.y0) * j) / 6 })) onDeck++;
+    }
+  }
+  check("배 띄우기: 잔교·방파제 위에는 안 뜬다", onDeck === 0, `겹친 점 ${onDeck}`);
 }
 
 // 선실 가구 (cabin.ts): 장식품 종류로 사고팔고, 가방 ↔ 선실 칸(섬 장식품처럼 칸)·어항 넣고 빼기·치우기
@@ -162,7 +211,9 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
 {
   const v = createVillage({ seed: 1, born: 0 }, new Map());
   const A = freshSave();
-  const berth = freeBerth(3, [])!;
+  // 배 가게 앞 빈 자리에서 중형 선박이 들어갈 때까지 바다 쪽으로
+  const berth = { ...freeBerth(0, [])! };
+  while (!boatFits(3, berth)) berth.y += 8;
   const boat = { id: 1, kind: 3, owner: 0, x: berth.x, y: berth.y, f: 1 as const, helm: -1, riders: [0, 1, 2] };
   [0, 1, 2].forEach((s) => v.join(s, s === 0 ? A : freshSave(), false, 0, null, boat));
   const to = (o: ReturnType<typeof v.take>, seat: number) => o.filter((x) => x.to === seat && x.m.k === "cabin-at").map((x) => (x.m as { p: Vec | null }).p);

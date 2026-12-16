@@ -62,6 +62,8 @@ const BUBBLE_TIME = 2.6;
 const BRAG_GAP = 4;
 const BRAG_TIME = 4.5;
 const CATCH_TIME = 2.8;
+/** 멈추고 이만큼(초) 뒤에 마지막 자리를 한 번 더 보낸다 */
+const RESEND_AFTER = 0.4;
 /** 로딩창: 최소 보이는 시간 (번쩍 지나가지 않게, 서버가 더 늦으면 오자마자) · 걷히는 시간 (style.css 의 .loading transition 과 같게) (ms) */
 const LOADING_MIN = 600;
 const LOADING_FADE = 300;
@@ -129,6 +131,8 @@ export function startFish(gc: GameContext): () => void {
   const landing = createLanding();
   let myReelFrom: Vec | null = null;
   let sendIn = 0;
+  /** 이 시각에 멈춘 자리를 한 번 더 보낸다 (서버는 너무 잦게 온 자리를 버린다: 멈추기 직전 자리가 버려져도 곧 맞춘다) */
+  let resendAt = Infinity;
   let lastSent = "";
   let bragWait = 0;
   let netWait = 0;
@@ -956,8 +960,9 @@ export function startFish(gc: GameContext): () => void {
     sendIn -= dt;
     if (ready && !indoors && !inCabin && sendIn <= 0) {
       const key = JSON.stringify(mine);
-      if (key !== lastSent) {
+      if (key !== lastSent || time >= resendAt) {
         sendIn = 1 / SEND_HZ;
+        resendAt = key !== lastSent ? time + RESEND_AFTER : Infinity;
         lastSent = key;
         toWorld({ k: "me", p: mine });
       }
