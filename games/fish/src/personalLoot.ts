@@ -23,6 +23,7 @@ export const CHRISTMAS: LootSource & { hats: number[] } = {
     if (!pool.length) return null;
     const hat = pool[Math.floor(Math.random() * pool.length)];
     save.hats.push(hat);
+    save.hat = hat;
     return hat;
   },
 };

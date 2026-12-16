@@ -107,6 +107,7 @@ gift.onclick = () => {
   if (!pool.length) return giftNotice();
   const id = pool[Math.floor(Math.random() * pool.length)];
   p.owned.push(id);
+  p.worn = id;
   p.last = day;
   refresh();
   giftNotice(id);

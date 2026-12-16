@@ -190,8 +190,8 @@ if (CHRISTMAS.enabled) {
   check("선물: 멀리서는 거절", v.take(2, open, 1000).some(o => o.m.k === "no" && o.m.why === "far"));
   check("선물: 미등록 ID 거절", !v.take(0, { ...open, id: "__proto__" }, 1000).length);
   const first = v.take(0, open, 2000);
-  check("선물: 본인만 알림, 자동 착용 없음", first.every(o => o.to === 0) &&
-    first.some(o => o.m.k === "loot-result" && o.m.reward === a.hats[0]) && a.hat === -1 && !b.hats.length);
+  check("선물: 본인만 알림, 받자마자 착용", first.every(o => o.to === 0) &&
+    first.some(o => o.m.k === "loot-result" && o.m.reward === a.hats[0]) && a.hat === a.hats[0] && !b.hats.length);
   v.take(1, open, 2000);
   v.take(0, open, 2100);
   v.take(0, open, 3000);
@@ -201,7 +201,6 @@ if (CHRISTMAS.enabled) {
   check("선물: 자정 경계", a.lootTimes[open.id] === midnight && !lootReady(CHRISTMAS, a.lootTimes, midnight - 1)
     && lootReady(CHRISTMAS, a.lootTimes, midnight));
   const hat = a.hats[0];
-  v.take(0, { k: "wear", hat }, 4000);
   const restored = loadedSave(JSON.parse(JSON.stringify(a)));
   check("선물: 착용·소장 복원", restored.hat === hat && restored.hats.includes(hat));
   check("선물: 구매·옛 저장으로 획득 불가", !parseGoods({kind: "hat", hat}) && !importSave(a).hats.includes(hat));
@@ -211,6 +210,10 @@ if (CHRISTMAS.enabled) {
   check("선물: 방 이동 뒤에도 수령 기록 유지", restored.hats.length === 1);
   for (let i = 0; i < 4; i++) other.take(0, open, midnight + i * 86_400_000);
   check("선물: 다섯 개 중복 없음", restored.hats.length === 5 && CHRISTMAS.hats.every(id => restored.hats.includes(id)));
+  check("선물: 기존 장식을 보관하고 새 장식으로 교체", restored.hat === restored.hats[4] && restored.hats.includes(hat));
+  other.take(0, { k: "wear", hat: -1 }, midnight + 3 * 86_400_000 + 1000);
+  other.take(0, open, midnight + 3 * 86_400_000 + 2000);
+  check("선물: 같은 날 다시 눌러도 벗은 상태 유지", restored.hat === -1);
   const done = other.take(0, open, midnight + 4 * 86_400_000);
   check("선물: 완성 후 알림만 보냄", done.length === 1 && done[0].m.k === "loot-result" && done[0].m.reward === null);
   const second = { ...CHRISTMAS, id: "test-independent", clock: "game" as const, days: 2, grant: () => 0 };
