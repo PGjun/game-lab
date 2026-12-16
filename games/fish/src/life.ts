@@ -7,23 +7,23 @@ import type { Hooked } from "./fishing";
 import { NET_R, NOTICE_R, PICK_R, shadowLen, type Bug, type Player, type Shadow, type Vec } from "./types";
 import { zoneAt } from "./world";
 
-/** 물고기가 찌를 알아채는 정도 (초당 확률, 미끼면 더), 다가오는 빠르기, 찌 옆에서 망설이는 시간·거리(입 끝에서), 그냥 가 버릴 확률 */
-const NOTICE_RATE = 0.15;
-const BAIT_NOTICE = 2;
-const APPROACH = 26;
-const HOVER: [number, number] = [1, 3.5];
-const HOVER_R = 26;
-const GIVE_UP = 0.2;
+/** 물고기가 찌를 알아채는 정도 (초당 확률, 미끼면 더), 다가오는 빠르기, 찌 옆에서 망설이는 시간·거리(입 끝에서), 그냥 가 버릴 확률 (밸런스 표 tools/balance 도 이 값을 쓴다) */
+export const NOTICE_RATE = 0.15;
+export const BAIT_NOTICE = 2;
+export const APPROACH = 26;
+export const HOVER: [number, number] = [1, 3.5];
+export const HOVER_R = 26;
+export const GIVE_UP = 0.2;
 /** 곧 사라질 물고기는 안 온다 (낚는 사이 생이 끝나지 않게) */
-const MIN_LEFT = 25;
+export const MIN_LEFT = 25;
 /** 놀란 물고기는 한동안 찌를 무시 (초) */
-const SHY = 10;
+export const SHY = 10;
 /** 찌에서 떠난 물고기가 제 길로 헤엄쳐 돌아가는 빠르기 (멀면 더 빨리) */
 const LEAVE_SPEED = 70;
 /** 곤충: 사람이 이보다 빨리 다가오면 이 거리 안에서 놀란다 (등급이 높을수록 멀리서), 헛손질하면 이 안이 달아남 */
-const ALERT_R = [0, 46, 56, 66, 76];
+export const ALERT_R = [0, 46, 56, 66, 76];
 const ALERT_RATE = 1.4;
-const SNEAK = 110;
+export const SNEAK = 110;
 const SCARE_R = 110;
 const FLEE_SPEED = 230;
 const FLEE_TIME = 1.6;

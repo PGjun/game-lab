@@ -71,11 +71,19 @@ const slotOf = (seed: number, hi: number, k: number) => {
   return { L, off: unit(seed, 12, hi, k) * L };
 };
 
-function roll(home: FindHome, rnd: () => number): number {
+/** 이 곳에 떨어질 것 하나 (희귀도 무게). 밸런스 표도 쓴다 */
+export function rollFind(home: FindHome, rnd: () => number): number {
   const pool = FINDS.map((f, i) => ({ f, i })).filter(({ f }) => f.home === home);
   let r = rnd() * pool.reduce((a, { f }) => a + RARITY[f.rarity].weight, 0);
   for (const { f, i } of pool) if ((r -= RARITY[f.rarity].weight) <= 0) return i;
   return pool[0].i;
+}
+
+/** 크기 (작은 게 흔하다) */
+export function rollFindSize(sp: number, rnd: () => number): number {
+  const f = FINDS[sp];
+  const r = rnd();
+  return Math.round(f.min + (f.max - f.min) * r * Math.sqrt(r));
 }
 
 /** 야자수 밑동 앞 모래 */
@@ -149,10 +157,9 @@ function lifeOf(seed: number, hi: number, k: number, c: number): FindLife {
     lives.set(seed, (get = memo((key) => {
       const [, a, b, d] = key.split(":").map(Number);
       const rnd = seeded(mix(seed, 13, a, b, d));
-      const sp = roll(HOMES[a], rnd);
+      const sp = rollFind(HOMES[a], rnd);
       const f = FINDS[sp];
-      const r = rnd();
-      const size = Math.round(f.min + (f.max - f.min) * r * Math.sqrt(r));
+      const size = rollFindSize(sp, rnd);
       const at = spotOf(HOMES[a], rnd, HOMES[a] === "beach" ? b % FIND_SIDES : -1);
       if (!at) return null;
       const steps = f.walk ? walkPath(HOMES[a], at, f.walk, slotOf(seed, a, b).L * STAY[HOMES[a]], rnd) : null;

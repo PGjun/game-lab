@@ -1,14 +1,11 @@
 import type { Fx } from "@party/art";
 import {
-  BITE_WINDOW, hook, nibbleGap, pressRing, spinRing, startNibble, type Fishing, type Hooked,
+  BITE_WINDOW, CAST_TIME, hook, nibbleGap, pressRing, REEL_PAUSE, spinRing, startNibble, type Fishing, type Hooked,
 } from "./fishing";
 import type { ActKind } from "./hud";
 import { bagFull, type Save } from "./economy";
 import { t } from "./texts";
 import type { Vec } from "./types";
-
-const CAST_TIME = 0.35;
-const REEL_PAUSE = 1.2;
 
 /** 내 낚시 (내 화면에서만): 던지기 → 기다림 → 툭툭 → 쑥 → (원) → 낚음/놓침 */
 export function createFisher(o: {

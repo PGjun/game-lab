@@ -1,0 +1,56 @@
+/** 농사·의뢰·미끼·살 것: 흉내 없이 표에서 바로 셈한다 */
+import { CROPS, GARDEN_SLOTS } from "../../src/crops";
+import { DECO_KINDS, GARDEN_DECO } from "../../src/decos";
+import { BAIT_PACK, BAG_START, BAG_STEP, freshSave, goodsPrice, SEED_PACK } from "../../src/economy";
+import { QUESTS, QUEST_DAILY, QUEST_REROLL_PRICE } from "../../src/quests";
+import { BOATS, RODS } from "../../src/shop";
+import { BOAT_KINDS, RETIRED_BOAT } from "../../src/boats";
+import { HOUR } from "../../src/types";
+
+/** 작물마다: 실제 분, 칸 하나 남는 돈, 텃밭 하나 시간당, 텃밭 값 뽑는 수확 횟수 */
+export function farmRows() {
+  const garden = DECO_KINDS[GARDEN_DECO].price;
+  return CROPS.map((c, i) => {
+    const seed = (goodsPrice(freshSave(), { kind: "seed", crop: i }) ?? c.seed * SEED_PACK) / SEED_PACK;
+    const minutes = (c.hours * HOUR) / 60;
+    const net = c.sale - seed;
+    return { name: c.ko, minutes, net, perHour: (net * GARDEN_SLOTS * 60) / minutes, payback: garden / (net * GARDEN_SLOTS) };
+  });
+}
+export const gardenPrice = () => DECO_KINDS[GARDEN_DECO].price;
+
+/** 의뢰 등급마다 보너스 범위와 하루 횟수 */
+export function questRows() {
+  const names = { easy: "쉬운 수집", size: "크기 조건", rare: "희귀 수집" } as const;
+  return (["easy", "size", "rare"] as const).map((tier) => {
+    const b = QUESTS.filter((q) => q.tier === tier).map((q) => q.bonus);
+    return { name: names[tier], min: Math.min(...b), max: Math.max(...b), daily: tier === "easy" ? null : QUEST_DAILY };
+  });
+}
+export const rerollPrice = QUEST_REROLL_PRICE;
+
+/** 미끼 하나 값 (낚을 때마다 하나 쓴다) */
+export const baitEach = () => (goodsPrice(freshSave(), { kind: "bait" }) ?? 0) / BAIT_PACK;
+
+/** 살 것: 낚싯대 단계·가방 늘리기·배 */
+export function shopRows(): { name: string; price: number }[] {
+  const out: { name: string; price: number }[] = [];
+  const s = freshSave();
+  for (let rod = 0; rod < RODS.length - 1; rod++) {
+    s.rod = rod;
+    const price = goodsPrice(s, { kind: "rod" });
+    if (price !== null) out.push({ name: RODS[rod + 1].ko, price });
+  }
+  for (let k = 0; ; k++) {
+    s.bagMax = BAG_START + BAG_STEP * k;
+    const price = goodsPrice(s, { kind: "bag" });
+    if (price === null) break;
+    out.push({ name: `가방 ${s.bagMax + BAG_STEP}칸`, price });
+  }
+  BOAT_KINDS.forEach((_, i) => {
+    if (i === RETIRED_BOAT) return;
+    const price = goodsPrice(freshSave(), { kind: "boat", boat: i });
+    if (price) out.push({ name: BOATS[i].ko, price });
+  });
+  return out;
+}

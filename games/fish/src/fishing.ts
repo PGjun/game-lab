@@ -35,6 +35,9 @@ export type Fishing =
   | { k: "done"; t: number };
 
 export const BITE_WINDOW = 1.1;
+/** 찌가 날아가는 시간 · 낚은 뒤 다시 던지기까지 쉬는 시간 (초) */
+export const CAST_TIME = 0.35;
+export const REEL_PAUSE = 1.2;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const randInt = (a: number, b: number) => Math.floor(rand(a, b + 1));
 

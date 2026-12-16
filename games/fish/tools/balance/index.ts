@@ -1,0 +1,83 @@
+/**
+ * 밸런스 표: `pnpm balance`. 게임 코드의 값·확률·나오는 수를 그대로 가져다 셈한다 (값을 바꾸면 표도 바뀐다).
+ * 늘 같은 마을 씨앗·같은 시각으로 셈하니 바꾸기 전·후를 나란히 비교할 수 있다.
+ */
+import { BAG_START } from "../../src/economy";
+import { bugValue, FIND_HOMES, FIND_HOME_NAMES, findValue, fishValue, HABITATS, HABITAT_NAMES, PART_NAMES, PARTS, ZONE_NAMES, ZONES } from "./values";
+import { fishingTable } from "./fishing";
+import { bugRun, findRun } from "./gather";
+import { baitEach, farmRows, gardenPrice, questRows, rerollPrice, shopRows } from "./extras";
+
+/** 마을 씨앗 · 셈을 시작하는 마을 시계 (초) · 줍기·곤충을 흉내 내는 시간 (초) */
+const SEED = 1;
+const T0 = 20_000;
+const GATHER_TIME = 3600;
+
+const n = (v: number | null) => (v === null ? "-" : Math.round(v).toLocaleString("ko-KR"));
+const d1 = (v: number) => (Math.round(v * 10) / 10).toString();
+function table(head: string[], rows: (string | number)[][]) {
+  console.log(`| ${head.join(" | ")} |`);
+  console.log(`|${head.map(() => "---").join("|")}|`);
+  for (const r of rows) console.log(`| ${r.join(" | ")} |`);
+  console.log();
+}
+const started = Date.now();
+
+console.log("# 밸런스 표\n");
+console.log(`마을 씨앗 ${SEED}. 시간당은 혼자, 실수 없이 할 때의 최대치이고 가방 팔러 가는 시간은 뺐다. 가방 ${BAG_START}칸 기준으로 몇 분마다 팔러 가야 하는지 같이 적었다.\n`);
+
+console.log("## 하나 기대값 (냥)\n");
+table(["물고기", ...PART_NAMES], ZONES.map((z) => [ZONE_NAMES[z], ...PARTS.map((p) => n(fishValue(z, p)))]));
+table(["곤충", ...PART_NAMES], HABITATS.map((h) => [HABITAT_NAMES[h], ...PARTS.map((p) => n(bugValue(h, p)))]));
+table(["줍는 것", "한 개"], FIND_HOMES.map((h) => [FIND_HOME_NAMES[h], n(findValue(h))]));
+
+console.log("## 시간당 수입\n");
+const fishing = fishingTable(SEED, T0);
+const finds = findRun(SEED, T0, GATHER_TIME);
+const bugs = bugRun(SEED, T0, GATHER_TIME);
+const bagMin = (perHour: number) => (perHour > 0 ? d1((BAG_START / perHour) * 60) : "-");
+console.log("낚시는 두 방법 중 더 버는 쪽: '따라다님'은 찌 곁에 물고기가 없으면 가까운 물고기 곁으로 옮겨 다시 던질 때, '한 자리'는 한 곳에서 기다릴 때 (조용한 입질). 줍기·곤충은 가장 빨리 닿는 것부터 쫓을 때 (장애물 없이 곧게 걷는다고 셈).\n");
+table(
+  ["활동", "시간당 냥", "시간당 개수", "하나", "가방 참 (분)", "방법"],
+  [
+    ...fishing.map((f) => {
+      const roam = f.roam.coins >= f.stay.coins;
+      const b = roam ? f.roam : f.stay;
+      return [`낚시 · ${ZONE_NAMES[f.zone]}`, n(b.coins), n(b.fish), n(b.coins / Math.max(1, b.fish)), bagMin(b.fish), roam ? "따라다님" : "한 자리"];
+    }),
+    ["줍기 (마을 전체)", n(finds.coins), n(finds.n), n(finds.coins / Math.max(1, finds.n)), bagMin(finds.n), "쫓기"],
+    ["곤충 (마을 전체)", n(bugs.coins), n(bugs.n), n(bugs.coins / Math.max(1, bugs.n)), bagMin(bugs.n), "쫓기"],
+  ],
+);
+
+console.log(`## 미끼 (낚을 때마다 하나, 하나에 ${n(baitEach())}냥, 따라다님 기준)\n`);
+table(
+  ["곳", "안 쓰면 시간당", "쓰면 시간당", "미끼 값 시간당", "남는 돈"],
+  fishing.map((f) => {
+    const cost = f.bait.fish * baitEach();
+    return [ZONE_NAMES[f.zone], n(f.roam.coins), n(f.bait.coins), n(cost), n(f.bait.coins - cost - f.roam.coins)];
+  }),
+);
+
+console.log(`## 농사 (텃밭 하나 ${n(gardenPrice())}냥, 다 자라면 바로 다시 심을 때)\n`);
+table(
+  ["작물", "다 자라기 (분)", "칸 하나 남는 돈", "텃밭 하나 시간당", "텃밭 값 뽑는 수확"],
+  farmRows().map((r) => [r.name, d1(r.minutes), n(r.net), n(r.perHour), d1(r.payback)]),
+);
+
+console.log(`## 수집가 의뢰 (보너스는 물건값 위에 더 준다, 다시 고르기 ${n(rerollPrice)}냥)\n`);
+table(["등급", "보너스", "하루 횟수"], questRows().map((q) => [q.name, `${n(q.min)} ~ ${n(q.max)}`, q.daily === null ? "제한 없음" : q.daily]));
+
+const best = (z: string) => {
+  const f = fishing.find((o) => o.zone === z);
+  return f ? Math.max(f.roam.coins, f.stay.coins) : 0;
+};
+const beach = best("sea");
+const deep = best("deep");
+console.log("## 살 것: 몇 시간 벌어야 사나\n");
+table(
+  ["물건", "값", "바닷가 낚시 (시간)", "깊은 바다 낚시 (시간)"],
+  shopRows().map((r) => [r.name, n(r.price), beach ? d1(r.price / beach) : "-", deep ? d1(r.price / deep) : "-"]),
+);
+
+console.log(`(셈 ${d1((Date.now() - started) / 1000)}초)`);
