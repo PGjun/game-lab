@@ -12,7 +12,8 @@ import { DEX_MOVES, freshDex, noteDex } from "../src/dex";
 import { findsAt } from "../src/finds";
 import { SPECIES } from "../src/fishes";
 import { BUGS } from "../src/bugs";
-import { importSave, parseGoods, bagUsed, buy, freshSave, loadedSave, sellItems } from "../src/economy";
+import { importSave, parseGoods, bagUsed, buy, freshSave, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE } from "../src/economy";
+import { HATS, OUTFITS } from "../src/shop";
 import { canPlace, FURN_DECO } from "../src/decos";
 import { boatFits, canBoard, freeBerth, hullBox, launchSpot, RETIRED_BOAT, RETIRED_BOAT_TO } from "../src/boats";
 import { createVillage } from "../src/village";
@@ -227,6 +228,30 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
   const clamp = v.take(1, { k: "cabin-at", p: { x: 99999, y: -99999 } }, 1500);
   check("선실: 방 밖 자리는 방 안으로 맞춘다", (to(clamp, 0)[0]?.x ?? 99999) < 1000 && (to(clamp, 0)[0]?.y ?? -1) >= 0);
   check("선실: 나가면 같은 선실 사람에게 알린다", to(v.take(1, { k: "cabin-out" }, 1600), 0)[0] === null);
+}
+
+// 판매 장식 사이의 이벤트 번호는 구매와 기기 저장 가져오기에서 제외한다.
+{
+  check("옷가게: 이름과 가격 번호 일치", HATS.length === HAT_PRICE.length && OUTFITS.length === OUTFIT_PRICE.length);
+  const save = freshSave();
+  save.coins = 100000;
+  for (const hat of CHRISTMAS.hats) {
+    check("옷가게: 이벤트 장식 판매 금지", !parseGoods({ kind: "hat", hat }) && !buy(save, { kind: "hat", hat }));
+  }
+  for (const [kind, prices] of [["hat", HAT_PRICE], ["outfit", OUTFIT_PRICE]] as const) {
+    for (const [id, price] of prices.entries()) {
+      if (kind === "hat" && CHRISTMAS.hats.includes(id)) continue;
+      const goods = parseGoods({ kind, [kind]: id });
+      const before = save.coins;
+      check(`옷가게: ${kind} ${id} 구매·착용`, !!goods && !!price && buy(save, goods) && save[kind] === id &&
+        !buy(save, goods) && save.coins === before - price);
+    }
+  }
+  save.hats.push(...CHRISTMAS.hats);
+  const restored = loadedSave(save);
+  check("옷가게: 구매품과 선물 함께 복원", restored.hats.length === HATS.length && restored.outfits.length === OUTFITS.length &&
+    restored.hat === save.hat && restored.outfit === save.outfit);
+  check("옷가게: 기기 저장은 판매 장식만 허용", importSave(save).hats.length === HATS.length - CHRISTMAS.hats.length);
 }
 
 // 같은 선물은 각자 받으며 수령 시각과 장식은 개인 저장을 따라간다.

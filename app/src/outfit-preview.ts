@@ -1,161 +1,39 @@
 import { PLAYER_COLORS } from "@party/art";
 import "@party/ui";
 import "../../games/fish/src/style.css";
-import { drawKid, kidCanvas, type KidLookPick, type OutfitDraft } from "../../games/fish/src/kid";
+import { drawKid, kidCanvas, type KidLookPick, type OutfitArt } from "../../games/fish/src/kid";
 import { BLUSHES, EYES, HATS, OUTFITS, SHAPES } from "../../games/fish/src/shop";
+import { HAT_ORDER, OUTFIT_ORDER } from "../../games/fish/src/costumeui";
 import { HAIR_COUNT } from "../../games/fish/src/types";
 
-/** 옷 시안 테스트: 게임 옷가게 창 모양으로 게임 것과 옷 시안을 골라 보고, 마음에 들면 kid.ts 로 옮긴다 (돈·서버 없음) */
-const TAU = Math.PI * 2;
-const PANTS = "#8a6a52";
-const SKIN = "#ffe2cc";
-const DENIM = "#5c8fd0";
-
-const dot = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string) => {
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, TAU);
-  ctx.fill();
-};
-const DRAFTS: { name: string; draft: OutfitDraft }[] = [
-  {
-    name: "세일러복",
-    draft: {
-      top: "#fffaf2", sleeve: "#fffaf2", legs: "#3f5a8a",
-      deco: (ctx, x, ty) => {
-        ctx.fillStyle = "#3f5a8a";
-        ctx.beginPath();
-        ctx.moveTo(x - 9, ty + 1);
-        ctx.lineTo(x + 9, ty + 1);
-        ctx.lineTo(x, ty + 8);
-        ctx.fill();
-        ctx.fillStyle = "#fffaf2";
-        ctx.beginPath();
-        ctx.moveTo(x - 5, ty + 1);
-        ctx.lineTo(x + 5, ty + 1);
-        ctx.lineTo(x, ty + 5);
-        ctx.fill();
-        dot(ctx, x - 2, ty + 8, 2, "#e8463c");
-        dot(ctx, x + 2, ty + 8, 2, "#e8463c");
-      },
-    },
-  },
-  {
-    name: "체크 셔츠",
-    draft: {
-      top: "#e8584f", sleeve: "#e8584f", legs: DENIM,
-      deco: (ctx, x, ty) => {
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(x - 9, ty, 18, 15, 6);
-        ctx.clip();
-        ctx.fillStyle = "rgba(60,20,20,0.35)";
-        for (const dx of [-6, 0, 6]) ctx.fillRect(x + dx - 1, ty, 2, 15);
-        for (const dy of [4, 10]) ctx.fillRect(x - 9, ty + dy, 18, 2);
-        ctx.restore();
-        ctx.fillStyle = "#fffaf2";
-        ctx.beginPath();
-        ctx.moveTo(x - 4, ty);
-        ctx.lineTo(x, ty + 4);
-        ctx.lineTo(x + 4, ty);
-        ctx.fill();
-      },
-    },
-  },
-  {
-    name: "앞치마",
-    draft: {
-      top: "#ffb27d", sleeve: "#ffb27d", legs: PANTS,
-      deco: (ctx, x, ty) => {
-        ctx.fillStyle = "#fffaf2";
-        ctx.beginPath();
-        ctx.roundRect(x - 6, ty + 2, 12, 14, [3, 3, 5, 5]);
-        ctx.fill();
-        ctx.fillStyle = "#ffc4dc";
-        ctx.beginPath();
-        ctx.roundRect(x - 3.5, ty + 9, 7, 4, 2);
-        ctx.fill();
-      },
-    },
-  },
-  {
-    name: "꽃무늬 셔츠",
-    draft: {
-      top: "#4fb3a0", sleeve: "#4fb3a0", legs: "#e8d3a8",
-      deco: (ctx, x, ty) => {
-        for (const [dx, dy, c] of [[-5, 4, "#ffb3d9"], [4, 6, "#fffaf2"], [-2, 11, "#ffd84d"], [6, 12, "#ffb3d9"]] as const) {
-          for (let i = 0; i < 5; i++) dot(ctx, x + dx + Math.cos((i * TAU) / 5) * 1.4, ty + dy + Math.sin((i * TAU) / 5) * 1.4, 1, c);
-        }
-      },
-    },
-  },
-  {
-    name: "니트 조끼",
-    draft: {
-      top: "#fffaf2", sleeve: "#fffaf2", legs: PANTS,
-      deco: (ctx, x, ty, col) => {
-        ctx.fillStyle = col[1];
-        ctx.beginPath();
-        ctx.moveTo(x - 8, ty + 2);
-        ctx.lineTo(x - 2, ty + 2);
-        ctx.lineTo(x, ty + 7);
-        ctx.lineTo(x + 2, ty + 2);
-        ctx.lineTo(x + 8, ty + 2);
-        ctx.lineTo(x + 8, ty + 13);
-        ctx.quadraticCurveTo(x, ty + 16, x - 8, ty + 13);
-        ctx.fill();
-        ctx.strokeStyle = "rgba(255,255,255,0.35)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (const dx of [-5, 5]) {
-          ctx.moveTo(x + dx, ty + 6);
-          ctx.lineTo(x + dx, ty + 13);
-        }
-        ctx.stroke();
-      },
-    },
-  },
-  {
-    name: "턱시도",
-    draft: {
-      top: "#3a3f4a", sleeve: "#3a3f4a", legs: "#3a3f4a",
-      deco: (ctx, x, ty) => {
-        ctx.fillStyle = "#fffaf2";
-        ctx.beginPath();
-        ctx.moveTo(x - 3.5, ty);
-        ctx.lineTo(x + 3.5, ty);
-        ctx.lineTo(x, ty + 13);
-        ctx.fill();
-        ctx.fillStyle = "#e8463c";
-        ctx.beginPath();
-        ctx.moveTo(x, ty + 2);
-        ctx.lineTo(x - 3.5, ty);
-        ctx.lineTo(x - 3.5, ty + 4);
-        ctx.closePath();
-        ctx.moveTo(x, ty + 2);
-        ctx.lineTo(x + 3.5, ty);
-        ctx.lineTo(x + 3.5, ty + 4);
-        ctx.fill();
-        for (const dy of [7, 10]) dot(ctx, x, ty + dy, 0.8, "#3a3f4a");
-      },
-    },
-  },
-  {
-    name: "꽃 원피스",
-    draft: {
-      top: "#ffe6a8", sleeve: "#ffe6a8", legs: SKIN, flare: "short",
-      deco: (ctx, x, ty) => {
-        for (const [dx, dy] of [[-5, 6], [3, 4], [-1, 11], [6, 12]]) dot(ctx, x + dx, ty + dy, 1.3, "#ff8fa3");
-        ctx.fillStyle = "#ff8fa3";
-        ctx.fillRect(x - 8, ty + 3, 16, 2);
-      },
-    },
-  },
-];
+/** 판매 전인 옷만 등록한다. 판매품은 OUTFITS에서 불러온다. */
+const DRAFTS: { name: string; draft: OutfitArt }[] = [];
 
 // ---------- 고른 모습 ----------
 type Look = { color: number; hair: number; outfit: number; draft: number; hat: number; eye: number; blush: number; shape: number };
-const me: Look = { color: 0, hair: 0, outfit: -1, draft: -1, hat: -1, eye: 0, blush: 0, shape: 0 };
+const params = new URLSearchParams(location.search);
+// 이름을 줄이기 전에 공유한 시안 링크도 같은 상품을 연다.
+const oldNames = new Map([
+  ["꿀밤 곰돌이 집업", "곰돌이 후드"], ["곰돌이 집업", "곰돌이 후드"], ["별밤 마법사", "마법사 로브"],
+  ["딸기 생크림 드레스", "딸기 드레스"], ["구름 우편 비행 재킷", "비행 재킷"],
+  ["연못 요정 꽃잎 드레스", "꽃잎 드레스"], ["홈런 야구 점퍼", "야구 점퍼"],
+  ["숲길 캠핑 셔츠", "캠핑 셔츠"], ["꿀밤 곰돌이 후드", "곰돌이 후드"],
+  ["별밤 마법사 모자", "별빛 모자"], ["구름 우편 비행 고글", "비행 고글"],
+  ["연못 요정 수련 머리핀", "수련 머리핀"], ["파도 데님 볼캡", "데님 볼캡"],
+  ["민트팝 헤드폰", "민트 헤드폰"],
+]);
+function previewName(key: string) {
+  const name = params.get(key) ?? "";
+  return oldNames.get(name) ?? name;
+}
+const hatName = previewName("hat");
+const draftName = hatName === "곰돌이 후드" ? hatName : previewName("draft");
+const me: Look = {
+  color: 0, hair: 0, eye: 0, blush: 0, shape: 0,
+  outfit: OUTFITS.findIndex(o => o.ko === draftName),
+  draft: DRAFTS.findIndex(d => d.name === draftName),
+  hat: HATS.findIndex(h => h.ko === hatName),
+};
 
 const kidLook = (l: Look): KidLookPick => ({
   hair: l.hair,
@@ -196,9 +74,10 @@ function row(name: string, next: Look, now: boolean, faceZoom = false, draft = f
   const b = document.createElement("b");
   b.textContent = name;
   text.append(b);
-  if (draft) {
+  const keep = name === "곰돌이 후드";
+  if (draft || keep) {
     const small = document.createElement("small");
-    small.textContent = "시안";
+    small.textContent = keep ? "킵" : "시안";
     text.append(small);
   }
   const btn = document.createElement("button");
@@ -220,11 +99,14 @@ function rows(): HTMLElement[] {
     const now = (o: number, d: number) => me.outfit === o && me.draft === d;
     return [
       row("기본 옷", w({ outfit: -1, draft: -1 }), now(-1, -1)),
-      ...OUTFITS.map((o, i) => row(o.ko, w({ outfit: i, draft: -1 }), now(i, -1))),
+      ...OUTFIT_ORDER.map(i => row(OUTFITS[i].ko, w({ outfit: i, draft: -1 }), now(i, -1))),
       ...DRAFTS.map((d, i) => row(d.name, w({ outfit: -1, draft: i }), now(-1, i), false, true)),
     ];
   }
-  if (tab === "hat") return [row("없음", w({ hat: -1 }), me.hat === -1), ...HATS.map((h, i) => row(h.ko, w({ hat: i }), me.hat === i))];
+  if (tab === "hat") return [
+    row("없음", w({ hat: -1 }), me.hat === -1),
+    ...HAT_ORDER.map(i => row(HATS[i].ko, w({ hat: i }), me.hat === i)),
+  ];
   if (tab === "eye") return EYES.map((e, i) => row(e.ko, w({ eye: i }), me.eye === i, true));
   if (tab === "blush") return BLUSHES.map((n, i) => row(n.ko, w({ blush: i }), me.blush === i, true));
   if (tab === "shape") return SHAPES.map((n, i) => row(n.ko, w({ shape: i }), me.shape === i, true));

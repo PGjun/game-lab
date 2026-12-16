@@ -1,4 +1,5 @@
 import { BLOB_R, PLAYER_COLORS } from "@party/art";
+import { hatArt, outfitArt } from "./costumeart";
 import { drawHat } from "./hats";
 import { drawFace, drawHead } from "./kidface";
 import { hairBack, hairFront } from "./kidhair";
@@ -68,7 +69,7 @@ function outfitColors(outfit: number, body: string): { top: string; sleeve: stri
 const CROUCH_DROP = 8;
 
 /** 몸 (다리 · 윗옷 · 팔). b: 걸을 때 들썩(앉으면 내려감은 음수), step·stride: 걸음, c: 쪼그려 앉은 정도 (0~1, 무릎이 양옆으로 굽는다) */
-function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, step: number, stride: number, outfit: number, col: [string, string], draft: OutfitDraft | undefined, c: number) {
+function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, step: number, stride: number, outfit: number, col: [string, string], draft: OutfitArt | undefined, c: number) {
   const { top, legs } = draft ?? outfitColors(outfit, col[0]);
   const a = Math.sin(step) * 3.5 * stride * (1 - c);
   const hip = gy - 8 + CROUCH_DROP * c;
@@ -202,22 +203,20 @@ function hood(ctx: CanvasRenderingContext2D, x: number, hy: number) {
 
 export const usesOneHand = (centimeters: number): boolean => centimeters <= 100;
 
-/**
- * 옷 시안 (테스트 페이지 app/outfit-preview.html 에서만): 색 + 퍼지는 옷인지 + 무늬.
- * 마음에 들면 outfitColors · body 의 번호 옷으로 옮긴다. ty: 윗옷 위쪽, col: 플레이어 색
- */
-export type OutfitDraft = {
+/** 게임과 시안에서 공용으로 쓰는 옷 그림. ty는 윗옷 위쪽. */
+export type OutfitArt = {
   top: string;
   sleeve: string;
   legs: string;
   /** 아래로 퍼지는 옷 (short 원피스 길이, long 발목까지) */
   flare?: "short" | "long";
+  hood?: (ctx: CanvasRenderingContext2D, x: number, hy: number) => void;
   deco?: (ctx: CanvasRenderingContext2D, x: number, ty: number, col: [string, string]) => void;
 };
 
 export type KidLook = {
   /** 옷 시안 (있으면 outfit 대신) */
-  draft?: OutfitDraft;
+  draft?: OutfitArt;
   look: Vec;
   heldItem?: { spread: number; handY: number; oneHand?: boolean; left?: boolean; draw: (bob: number, handX: number, handY: number) => void };
   hair: number;
@@ -246,20 +245,27 @@ export function drawKid(ctx: CanvasRenderingContext2D, p: Vec, color: number, t:
   const c = o.crouch ?? 0;
   const b = Math.abs(Math.sin(o.step)) * 1.5 * o.stride - CROUCH_DROP * c;
   const hy = gy - 34 - b;
-  if (o.outfit !== HOOD) hairBack(ctx, x, hy, o.hair, col[1]);
-  body(ctx, x, gy, b, o.step, o.stride, o.outfit, col, o.draft, c);
-  const sleeve = (o.draft ?? outfitColors(o.outfit, col[0])).sleeve;
+  const hat = hatArt[o.hat];
+  const outfit = o.draft ?? outfitArt[o.outfit];
+  const drawHood = o.outfit === HOOD ? hood : outfit?.hood;
+  if (!drawHood) hairBack(ctx, x, hy, o.hair, col[1]);
+  body(ctx, x, gy, b, o.step, o.stride, o.outfit, col, outfit, c);
+  const sleeve = (outfit ?? outfitColors(o.outfit, col[0])).sleeve;
   if (!o.heldItem) arms(ctx, x, gy - 21 - b, o, sleeve, b);
   const head = { x, y: hy };
-  if (o.outfit === HOOD) {
-    hood(ctx, x, hy);
+  if (drawHood) {
+    drawHood(ctx, x, hy);
     E(ctx, x, hy + 2, 13, 12, SKIN);
   } else {
     drawHead(ctx, x, hy, o.shape, SKIN);
     hairFront(ctx, x, hy, o.hair, col[1]);
   }
   drawFace(ctx, x, hy + 2, o.look, o.eye, o.blush);
-  if (o.hat >= 0) drawHat(ctx, head, o.hat, t);
+  if (hat) {
+    ctx.save();
+    hat.draw(ctx, x, hy);
+    ctx.restore();
+  } else if (o.hat >= 0) drawHat(ctx, head, o.hat, t);
   if (o.heldItem) arms(ctx, x, gy - 21 - b, o, sleeve, b);
   return head;
 }

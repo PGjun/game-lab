@@ -1,7 +1,7 @@
 import { PLAYER_COLORS } from "@party/art";
 import { Coins } from "lucide";
 import { getLang, iconEl } from "@party/ui";
-import { HAT_PRICE, goodsPrice, STYLE_PRICE, type Goods, type Save } from "./economy";
+import { HAT_PRICE, OUTFIT_PRICE, goodsPrice, STYLE_PRICE, type Goods, type Save } from "./economy";
 import { kidCanvas, type KidLookPick } from "./kid";
 import type { Panels } from "./panels";
 import { BLUSHES, EYES, HATS, OUTFITS, SHAPES } from "./shop";
@@ -10,6 +10,14 @@ import { HAIR_COUNT } from "./types";
 import type { FishView } from "./view";
 
 type Tab = "hair" | "outfit" | "hat" | "color" | "eye" | "blush" | "shape";
+
+// 저장에 쓰는 번호는 그대로 두고 가격이 없는 선물은 맨 뒤에 표시한다.
+function priceOrder(prices: readonly (number | undefined)[]) {
+  return Array.from(prices.keys()).sort((a, b) =>
+    (prices[a] ?? Infinity) - (prices[b] ?? Infinity) || a - b);
+}
+export const OUTFIT_ORDER = priceOrder(OUTFIT_PRICE);
+export const HAT_ORDER = priceOrder(HAT_PRICE);
 
 /** 내 꼬마 작은 그림 (머리·윗몸) · 얼굴만 크게 */
 const preview = (color: number, o: KidLookPick) => kidCanvas(color, o, 46, 0.8, 27);
@@ -105,15 +113,17 @@ export function createCostume(
       });
     }
     if (tab === "outfit") {
-      return OUTFITS.map((o, i) => {
+      return OUTFIT_ORDER.map(i => {
+        const o = OUTFITS[i];
         const look = lookWith({ outfit: i });
         if (!save.outfits.includes(i)) return row(preview(me, look), o[lang], buyBtn({ kind: "outfit", outfit: i }));
         const worn = save.outfit === i;
         return row(preview(me, look), o[lang], btn(worn ? tx.unwear : tx.dress, worn ? "btn ghost" : "btn", () => on.dress(worn ? -1 : i)));
       });
     }
-    return HATS.flatMap((h, i) => {
+    return HAT_ORDER.flatMap(i => {
       if (HAT_PRICE[i] === undefined && !save.hats.includes(i)) return [];
+      const h = HATS[i];
       const look = lookWith({ hat: i });
       if (!save.hats.includes(i)) return row(preview(me, look), h[lang], buyBtn({ kind: "hat", hat: i }));
       const worn = save.hat === i;

@@ -20,6 +20,90 @@ function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
   ctx.fill();
 }
 
+/** 둥근 벨벳 왕관. 금테와 보석은 앞머리 곡선을 따라 배치한다. */
+function crown(ctx: CanvasRenderingContext2D, t: number) {
+  const gold = "#ffce48";
+  const light = "#fff2a6";
+  ctx.fillStyle = "#d93b5d";
+  ctx.beginPath();
+  ctx.moveTo(-12, 0);
+  ctx.bezierCurveTo(-20, -10, -13, -17, 0, -14);
+  ctx.bezierCurveTo(13, -17, 20, -10, 12, 0);
+  ctx.quadraticCurveTo(0, 4, -12, 0);
+  ctx.fill();
+
+  // 양쪽 금색 아치와 꼭대기 장식
+  ctx.lineCap = "round";
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (const side of [-1, 1]) {
+    ctx.moveTo(0, -14);
+    ctx.bezierCurveTo(side * 15, -19, side * 19, -9, side * 11, -2);
+    ctx.moveTo(0, -14);
+    ctx.quadraticCurveTo(side * 8, -12, side * 6, -3);
+  }
+  ctx.stroke();
+  ctx.fillStyle = gold;
+  ctx.beginPath();
+  ctx.moveTo(0, -21);
+  ctx.lineTo(3.6, -17);
+  ctx.lineTo(0, -13);
+  ctx.lineTo(-3.6, -17);
+  ctx.fill();
+  ctx.fillStyle = light;
+  circle(ctx, 0, -17, 1.4);
+
+  ctx.fillStyle = "#d78b28";
+  ctx.beginPath();
+  ctx.moveTo(-13, -5);
+  ctx.quadraticCurveTo(0, -1, 13, -5);
+  ctx.lineTo(12, 2);
+  ctx.quadraticCurveTo(0, 5, -12, 2);
+  ctx.fill();
+  ctx.fillStyle = gold;
+  ctx.beginPath();
+  ctx.moveTo(-13, -6);
+  ctx.quadraticCurveTo(0, -2, 13, -6);
+  ctx.lineTo(12, 0.5);
+  ctx.quadraticCurveTo(0, 3.5, -12, 0.5);
+  ctx.fill();
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = "#fff9df";
+    circle(ctx, side * 8.5, -1.9, 1.9);
+    circle(ctx, side * 13, -6, 1.9);
+  }
+
+  // 사파이어와 금빛 테두리
+  ctx.beginPath();
+  ctx.moveTo(0, -8);
+  ctx.lineTo(4.6, -2);
+  ctx.lineTo(0, 3);
+  ctx.lineTo(-4.6, -2);
+  ctx.closePath();
+  ctx.strokeStyle = light;
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+  ctx.fillStyle = "#4862cb";
+  ctx.fill();
+  ctx.fillStyle = "#83dcff";
+  ctx.beginPath();
+  ctx.moveTo(0, -8);
+  ctx.lineTo(0, -2);
+  ctx.lineTo(-4.6, -2);
+  ctx.fill();
+
+  ctx.globalAlpha *= 0.5 + Math.sin(t * 4) * 0.5;
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.moveTo(12, -19);
+  ctx.quadraticCurveTo(12, -15, 15.5, -15);
+  ctx.quadraticCurveTo(12, -15, 12, -11);
+  ctx.quadraticCurveTo(12, -15, 8.5, -15);
+  ctx.quadraticCurveTo(12, -15, 12, -19);
+  ctx.fill();
+}
+
 /** 머리 장식 (head: 머리 가운데). hat: 옷가게 번호 (이름은 shop.ts) */
 export function drawHat(ctx: CanvasRenderingContext2D, head: Vec, hat: number, t: number): void {
   const x = head.x;
@@ -94,26 +178,8 @@ export function drawHat(ctx: CanvasRenderingContext2D, head: Vec, hat: number, t
     ctx.lineTo(x + 12, y - 3);
     ctx.fill();
   } else if (hat === 4) {
-    // 왕관 (반짝)
-    ctx.fillStyle = "#f2b53a";
-    ctx.beginPath();
-    ctx.moveTo(x - 11, y + 2);
-    ctx.lineTo(x - 12, y - 10);
-    ctx.lineTo(x - 5, y - 4);
-    ctx.lineTo(x, y - 13);
-    ctx.lineTo(x + 5, y - 4);
-    ctx.lineTo(x + 12, y - 10);
-    ctx.lineTo(x + 11, y + 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "#c9902a";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.fillStyle = "#e85d6a";
-    circle(ctx, x, y - 3, 2.4);
-    ctx.globalAlpha = 0.5 + Math.sin(t * 4) * 0.5;
-    ctx.fillStyle = "#ffffff";
-    circle(ctx, x + 9, y - 12, 1.8);
+    ctx.translate(x, y);
+    crown(ctx, t);
   } else if (hat === 5) {
     // 토끼 귀
     for (const s of [-1, 1]) {

@@ -99,10 +99,17 @@ const BAG_PRICE = [300, 900, 2500];
 export const BAIT_PACK = 5;
 const BAIT_PRICE = 100;
 /** 머리 장식 값 · 옷 값 (이름은 shop.ts, 머리 모양 수는 kid.ts) */
-export const HAT_PRICE = [200, 350, 600, 900, 3000, 500, 400, 300, 1500, 700];
+export const HAT_PRICE = [
+  200, 350, 600, 900, 3000, 500, 400, 300, 1500, 700,
+  undefined, undefined, undefined, undefined, undefined, // 10~14 크리스마스 선물 전용
+  3200, 2100, 2400, 1500, 800, 1400,
+];
 /** 머리 모양·눈·볼·얼굴형 바꾸기 값 (바꿀 때마다 낸다, 가지는 게 아님) */
 export const STYLE_PRICE = 300;
-export const OUTFIT_PRICE = [300, 600, 800, 700, 1500, 2000, 900, 500];
+export const OUTFIT_PRICE = [
+  300, 600, 800, 700, 1500, 2000, 900, 500,
+  4000, 3000, 2400, 2600, 3500, 1200, 1800, 4000, 900, 2000, 1600,
+];
 const BAG_MAX = BAG_START + BAG_STEP * BAG_PRICE.length;
 const BAIT_MAX = 99;
 export const COINS_MAX = 9_999_999;
@@ -216,13 +223,17 @@ export function dropItem(s: Save, i: unknown): Catch | "stock" | null {
 const int = (v: unknown, lo: number, hi: number): number | null =>
   typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : null;
 
+function isShopHat(id: unknown): id is number {
+  return typeof id === "number" && Number.isInteger(id) && HAT_PRICE[id] !== undefined;
+}
+
 /** 물건 하나가 말이 되나 */
 export function parseGoods(v: unknown): Goods | null {
   const g = v as Goods | null;
   if (!g || typeof g !== "object") return null;
   if (g.kind === "rod" || g.kind === "bag" || g.kind === "bait") return { kind: g.kind };
   if (g.kind === "seed" && int(g.crop, 0, CROPS.length - 1) !== null) return { kind: "seed", crop: g.crop };
-  if (g.kind === "hat" && int(g.hat, 0, HAT_PRICE.length - 1) !== null) return { kind: "hat", hat: g.hat };
+  if (g.kind === "hat" && isShopHat(g.hat)) return { kind: "hat", hat: g.hat };
   if (g.kind === "outfit" && int(g.outfit, 0, OUTFIT_PRICE.length - 1) !== null) return { kind: "outfit", outfit: g.outfit };
   if (g.kind === "boat" && int(g.boat, 0, BOAT_KINDS.length - 1) !== null) return { kind: "boat", boat: g.boat };
   if (g.kind === "deco" && int(g.deco, 0, DECO_KINDS.length - 1) !== null) return { kind: "deco", deco: g.deco };
@@ -251,7 +262,7 @@ export function importSave(v: unknown): Save {
   s.bait = int(r.bait, 0, BAIT_MAX) ?? s.bait;
   const bagMax = int(r.bagMax, BAG_START, BAG_MAX);
   s.bagMax = bagMax !== null && (bagMax - BAG_START) % BAG_STEP === 0 ? bagMax : BAG_START;
-  if (Array.isArray(r.hats)) s.hats = [...new Set(r.hats.filter((h) => int(h, 0, HAT_PRICE.length - 1) !== null) as number[])];
+  if (Array.isArray(r.hats)) s.hats = [...new Set(r.hats.filter(isShopHat))];
   const hat = int(r.hat, -1, HAT_PRICE.length - 1);
   s.hat = hat !== null && (hat < 0 || s.hats.includes(hat)) ? hat : -1;
   s.hair = int(r.hair, 0, HAIR_COUNT - 1) ?? 0;
