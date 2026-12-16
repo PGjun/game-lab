@@ -157,7 +157,12 @@ function drawDropped(ctx: CanvasRenderingContext2D, f: Find, t: number) {
   ctx.beginPath();
   ctx.ellipse(f.x + 2, f.y + len * (wetSand ? 0.1 : 0.35), len * 0.45, len * (wetSand ? 0.23 : 0.14), 0, 0, Math.PI * 2);
   ctx.fill();
-  drawFind(ctx, f.sp, f.x, f.y, len);
+  // 걷는 것 (소라게·게): 가는 쪽을 보고, 걸을 때 종종 들썩인다
+  ctx.save();
+  ctx.translate(f.x, f.y - (f.moving ? Math.abs(Math.sin(t * 14 + f.x)) * len * 0.05 : 0));
+  ctx.scale(f.face, 1);
+  drawFind(ctx, f.sp, 0, 0, len);
+  ctx.restore();
   const tw = (t * 0.5 + (f.x % 97) / 97) % 1;
   if (tw < 0.18) {
     const k = Math.sin((tw / 0.18) * Math.PI);
