@@ -59,6 +59,10 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
   /** 가방에서 고른 놓을 가구 (-1 없음) */
   let placing = -1;
 
+  /** 같은 선실의 다른 사람들 (받은 자리로 부드럽게 따라간다) */
+  type Other = { pos: Vec; goal: Vec; look: Vec; step: number; stride: number };
+  const others = new Map<number, Other>();
+
   const room = () => SHIP_ROOM[ship()] ?? SHIP_ROOM[0];
   /** 남의 배면 주인의 가구 (구경만 한다) */
   const furn = (): Furn[] => guest()?.furn ?? save.ships[ship()]?.furn ?? [];
@@ -91,6 +95,7 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
 
   return {
     enter() {
+      others.clear();
       pos.x = doorX();
       pos.y = room().bottom - BLOB_R;
       look = { x: 0, y: -1 };
@@ -111,7 +116,29 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
       placing = -1;
     },
     placing: chosen,
+    /** 내 자리 (서버에 알릴 것) */
+    pos: (): Vec => pos,
+    /** 같은 선실 사람의 자리가 왔다 (null: 나감) */
+    other(seat: number, p: Vec | null) {
+      const o = others.get(seat);
+      if (!p) others.delete(seat);
+      else if (!o) others.set(seat, { pos: { ...p }, goal: { ...p }, look: { x: 0, y: -1 }, step: 0, stride: 0 });
+      else o.goal = { ...p };
+    },
     update(dt: number, dir: Vec) {
+      for (const o of others.values()) {
+        const dx = o.goal.x - o.pos.x;
+        const dy = o.goal.y - o.pos.y;
+        const d = Math.hypot(dx, dy);
+        const run = Math.min(d, Math.max(WALK_SPEED * 1.3, d * 8) * dt);
+        if (d > 0.5) {
+          o.pos.x += (dx / d) * run;
+          o.pos.y += (dy / d) * run;
+          if (d > 3) o.look = { x: dx / d, y: dy / d };
+        }
+        o.step += run * 0.09;
+        o.stride += ((run > 20 * dt ? 1 : 0) - o.stride) * (1 - Math.exp(-dt * 12));
+      }
       const d = Math.hypot(dir.x, dir.y);
       let moved = 0;
       if (d > 0.2) {
@@ -134,7 +161,7 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
     },
     target,
     /** 그리기 (장면 좌표를 화면에 맞춰 가운데에) */
-    draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, time: number, kid: Omit<KidLook, "look" | "step" | "stride">, color: number) {
+    draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, time: number, kid: Omit<KidLook, "look" | "step" | "stride">, color: number, kidOf: (seat: number) => { kid: Omit<KidLook, "look" | "step" | "stride">; color: number } | null) {
       const look0 = guest()?.look ?? save.ships[ship()]?.look;
       if (!look0) return;
       const r = room();
@@ -165,6 +192,10 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
       }
       // 발 높이가 낮은 것부터 (가구는 칸 아래쪽, 나는 발)
       const items: { y: number; draw: () => void }[] = [{ y: pos.y + BLOB_R, draw: () => { drawKid(ctx, pos, color, time, { ...kid, look, step, stride }); } }];
+      for (const [seat, o] of others) {
+        const k = kidOf(seat);
+        if (k) items.push({ y: o.pos.y + BLOB_R, draw: () => { drawKid(ctx, o.pos, k.color, time, { ...k.kid, look: o.look, step: o.step, stride: o.stride }); } });
+      }
       items.push(...furnItems(ctx, furn(), time));
       items.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
     },

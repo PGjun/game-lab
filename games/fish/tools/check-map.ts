@@ -8,7 +8,8 @@ import {
 } from "../src/island";
 import { bagUsed, buy, freshSave, loadedSave, sellItems } from "../src/economy";
 import { canPlace, FURN_DECO } from "../src/decos";
-import { launchSpot, RETIRED_BOAT, RETIRED_BOAT_TO } from "../src/boats";
+import { freeBerth, launchSpot, RETIRED_BOAT, RETIRED_BOAT_TO } from "../src/boats";
+import { createVillage } from "../src/village";
 import { hullDesigns } from "../src/shiphull";
 import { DOOR_X, WHALE_HULL } from "../src/shipgeom";
 import { cabinDesigns } from "../src/shipcabin";
@@ -149,6 +150,26 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
   check("선실: 물고기가 든 어항은 못 치운다", !furnLift(w, 0, 5, 3) && tankTake(w, 0, 5, 3, 0) && furnLift(w, 0, 5, 3) && w.decos[tank] === 1);
   check("선실: 섬에는 못 놓고, 팔면 반값", !canPlace([], tank, 30, 30, { x: 960, y: 960 }) && (() => { const c = w.coins; return sellItems(w, { catches: [], stock: [{ kind: "structure", id: tank, count: 1 }] }) && w.coins === c + 7500 && w.decos[tank] === 0; })());
   check("선실: 없는 배·가구는 거절", !tankPut(w, 9, 5, 3, 0) && !furnPlace(w, 0, 7, 4, 3));
+}
+
+// 같은 선실의 사람끼리 서로 보인다 (선실 안 걸음을 서버가 같은 선실 사람에게만 전한다)
+{
+  const v = createVillage({ seed: 1, born: 0 }, new Map());
+  const A = freshSave();
+  const berth = freeBerth(3, [])!;
+  const boat = { id: 1, kind: 3, owner: 0, x: berth.x, y: berth.y, f: 1 as const, helm: -1, riders: [0, 1, 2] };
+  [0, 1, 2].forEach((s) => v.join(s, s === 0 ? A : freshSave(), false, 0, null, boat));
+  const to = (o: ReturnType<typeof v.take>, seat: number) => o.filter((x) => x.to === seat && x.m.k === "cabin-at").map((x) => (x.m as { p: Vec | null }).p);
+  v.take(0, { k: "cabin-in" }, 1000);
+  v.take(0, { k: "cabin-at", p: { x: 200, y: 150 } }, 1100);
+  const enter = v.take(1, { k: "cabin-in" }, 1200);
+  check("선실: 들어오면 이미 있던 사람 자리를 받는다", to(enter, 1).length === 1 && to(enter, 1)[0]?.x === 200);
+  const walk = v.take(1, { k: "cabin-at", p: { x: 220, y: 160 } }, 1300);
+  check("선실: 걸음은 같은 선실 사람에게만 간다", to(walk, 0).length === 1 && to(walk, 2).length === 0 && to(walk, 1).length === 0);
+  check("선실: 선실 밖 사람은 걸음을 못 보낸다", v.take(2, { k: "cabin-at", p: { x: 220, y: 160 } }, 1400).length === 0);
+  const clamp = v.take(1, { k: "cabin-at", p: { x: 99999, y: -99999 } }, 1500);
+  check("선실: 방 밖 자리는 방 안으로 맞춘다", (to(clamp, 0)[0]?.x ?? 99999) < 1000 && (to(clamp, 0)[0]?.y ?? -1) >= 0);
+  check("선실: 나가면 같은 선실 사람에게 알린다", to(v.take(1, { k: "cabin-out" }, 1600), 0)[0] === null);
 }
 
 console.log(failed ? `\n실패 ${failed}개` : "\n모두 통과");

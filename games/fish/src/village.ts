@@ -11,7 +11,7 @@ import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemInd
 import { cleanName, type Pet } from "./pets";
 import { BOAT_KINDS, boatFits, BOARD_R, boatsTouch, deckWorld, freeBerth, landingSpot, launchSpot, nearHelm, onDeck, BOAT_LANDING, canRecall, RENT_PRICE, shipIndex, speedOf, spotOf, type Boat } from "./boats";
 import { furnLift, furnPlace, hasCabinStash, tankPut, tankTake } from "./cabin";
-import { dressShip, upgradeSpeed } from "./ships";
+import { dressShip, SHIP_ROOM, upgradeSpeed } from "./ships";
 import { MAP } from "./island";
 
 declare const LOCAL_DEV_GRANT: boolean;
@@ -57,7 +57,7 @@ const TALK_R = 60;
 const PETSHOP_R = 72;
 const QUEST_GAP = 250;
 
-type Mate = { p: Player; at: number; save: Save; fresh: boolean; fishAt: number; bugAt: number; pickAt: number; questAt: number };
+type Mate = { p: Player; at: number; cabinAt?: Vec; cabinTick?: number; save: Save; fresh: boolean; fishAt: number; bugAt: number; pickAt: number; questAt: number };
 
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -236,6 +236,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
   const boatOf = (seat: number) => [...boats.values()].find((b) => b.riders.includes(seat)) ?? null;
   /** 빌려 놓고 아직 아무도 안 탄 내 배 */
   /** 이 배 주인의 선실 가구 (주인이 없으면 빈 것) */
+  /** 같은 배 선실에 들어와 있는 사람들 (나 말고) */
+  const cabinMates = (b: Boat, except: number) => b.riders.filter((r) => r !== except && mates.get(r)?.p.cabin);
   const cabinFurn = (b: Boat) => mates.get(b.owner)?.save.ships[shipIndex(b.kind)]?.furn ?? [];
   const waitingOf = (seat: number) => [...boats.values()].find((b) => b.owner === seat && !b.riders.length) ?? null;
   const boatList = (): Out => ({ to: "all", m: { k: "boats", boats: [...boats.values()] } });
@@ -337,13 +339,31 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         if (msg.k === "cabin-out") {
           if (!m.p.cabin) return [];
           m.p = { ...m.p, cabin: undefined };
+          m.cabinAt = undefined;
+          if (mine) for (const r of cabinMates(mine, seat)) out.push({ to: r, m: { k: "cabin-at", s: seat, p: null } });
         } else {
           if (!mine || shipIndex(mine.kind) < 0) return no(seat, "far", "cabin-in");
           m.p = { ...m.p, cabin: true, bob: null, fk: null };
           if (mine.owner !== seat) out.push({ to: seat, m: { k: "cabin-view", furn: cabinFurn(mine) } });
+          // 이미 선실에 있는 사람들의 자리를 알려 준다
+          for (const r of cabinMates(mine, seat)) {
+            const at = mates.get(r)?.cabinAt;
+            if (at) out.push({ to: seat, m: { k: "cabin-at", s: r, p: at } });
+          }
         }
         out.push({ to: "others", m: { k: "me", s: seat, p: m.p } });
         return out;
+      }
+      case "cabin-at": {
+        // 선실 안 걸음: 방 안인지만 보고 같은 선실 사람에게 전한다 (저장·계산 없음)
+        const i = mine ? shipIndex(mine.kind) : -1;
+        const p = msg.p;
+        if (i < 0 || !m.p.cabin || !p || !num(p.x) || !num(p.y)) return [];
+        if (now - (m.cabinTick ?? 0) < ME_GAP) return [];
+        m.cabinTick = now;
+        const r = SHIP_ROOM[i];
+        m.cabinAt = { x: Math.min(r.right, Math.max(r.left, p.x)), y: Math.min(r.bottom, Math.max(r.top, p.y)) };
+        return cabinMates(mine!, seat).map((o): Out => ({ to: o, m: { k: "cabin-at", s: seat, p: m.cabinAt! } }));
       }
       case "cabin-place":
       case "cabin-lift":
@@ -646,6 +666,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         case "rent":
         case "cabin-in":
         case "cabin-out":
+        case "cabin-at":
         case "cabin-place":
         case "cabin-lift":
         case "tank-put":

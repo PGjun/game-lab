@@ -268,9 +268,12 @@ export function startFish(gc: GameContext): () => void {
   const cabinRoom = createCabinRoom(save, rideShip, guestView);
   /** 걷는 선실 안에 있나 (내 중형·대형 배에 탄 채로, 마을과 따로 이 방에서만 걷는다) */
   let inCabin = false;
+  let cabinSendIn = 0;
+  let cabinSent = "";
   const setCabin = (on: boolean) => {
     if (inCabin === on) return;
     inCabin = on;
+    cabinSent = "";
     if (on) cabinRoom.enter();
     else setCabinEdit(false);
     setEditing(false);
@@ -609,6 +612,8 @@ export function startFish(gc: GameContext): () => void {
       toWorld({ k: "join" });
     } else if (m.k === "cabin-view") {
       guestFurn = m.furn;
+    } else if (m.k === "cabin-at") {
+      cabinRoom.other(m.s, m.p);
     } else if (m.k === "boats") {
       const was = !!boats.mine();
       const spot = boats.landing();
@@ -643,6 +648,7 @@ export function startFish(gc: GameContext): () => void {
     } else if (m.k === "out") {
       watering.delete(m.s);
       players[m.s] = null;
+      cabinRoom.other(m.s, null);
       tellColors();
     }
     else if (m.k === "pos") {
@@ -878,6 +884,18 @@ export function startFish(gc: GameContext): () => void {
       }
     }
 
+    // 선실 안 내 자리: 걸을 때만, 초당 SEND_HZ 번까지 (같은 선실 사람에게 보인다)
+    cabinSendIn -= dt;
+    if (ready && inCabin) {
+      const at = cabinRoom.pos();
+      const key = `${Math.round(at.x)},${Math.round(at.y)}`;
+      if (key !== cabinSent && cabinSendIn <= 0) {
+        cabinSendIn = 1 / SEND_HZ;
+        cabinSent = key;
+        toWorld({ k: "cabin-at", p: { x: Math.round(at.x), y: Math.round(at.y) } });
+      }
+    }
+
     for (const l of landing.update(dt)) holdUp(l.who, l.c);
     if (myHeld && (myHeld.left -= dt) <= 0) myHeld = null;
     // 그리는 건 실제 위치 (보낸 값은 반올림이라 그대로 그리면 눈이 떨린다)
@@ -892,7 +910,10 @@ export function startFish(gc: GameContext): () => void {
     const focus = bob ? { x: (myPos.x * 2 + bob.x) / 3, y: (myPos.y * 2 + bob.y) / 3 } : myPos;
     const cam = camera(v.canvas, focus, dt);
     const day = dayTime(clock);
-    if (inCabin) cabinRoom.draw(ctx, v.canvas, time, { hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, hat: save.hat }, myColor);
+    if (inCabin) cabinRoom.draw(ctx, v.canvas, time, { hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, hat: save.hat }, myColor, (s) => {
+      const o = players[s];
+      return o ? { kid: { hair: o.hair, eye: o.eye, blush: o.blush, shape: o.shape, outfit: o.outfit, hat: o.hat }, color: o.color } : null;
+    });
     else draw(ctx, {
       time: day,
       reducedMotion: reducedMotion.matches,
