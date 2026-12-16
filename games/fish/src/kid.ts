@@ -215,6 +215,11 @@ export type OutfitArt = {
 };
 
 export type KidLook = {
+  /** 시안 비교용. 지정하면 기존 방식의 그림자를 그린다. */
+  faceShadowAlpha?: number;
+  softShadowAlpha?: number;
+  bodyShadowAlpha?: number;
+  faceSkin?: string;
   /** 옷 시안 (있으면 outfit 대신) */
   draft?: OutfitArt;
   look: Vec;
@@ -236,19 +241,70 @@ export type KidLook = {
   reach?: number;
 };
 
+export const BODY_SHADOW_ALPHA = 0.10;
+let silhouette: CanvasRenderingContext2D | undefined;
+const skipItem = () => {};
+
+/** 발밑과 손에 든 물건을 제외한 전신을 한 번에 흐린다. */
+function bodyShadow(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: number, o: KidLook, alpha: number) {
+  const m = ctx.getTransform();
+  const k = Math.hypot(m.a, m.b);
+  if (!k) return;
+  const layer = silhouette ??= document.createElement("canvas").getContext("2d")!;
+  const size = Math.ceil(112 * k);
+  if (layer.canvas.width !== size || layer.canvas.height !== size) {
+    layer.canvas.width = layer.canvas.height = size;
+  }
+  layer.setTransform(k, 0, 0, k, 0, 0);
+  layer.clearRect(0, 0, 113, 113);
+  const pose = o.heldItem ? { ...o, heldItem: { ...o.heldItem, draw: skipItem } } : o;
+  drawFigure(layer, { x: 56, y: 80 }, color, t, pose);
+  ctx.save();
+  // 원본은 화면 밖에 두고 그림자만 캐릭터 위치에 합성한다.
+  const offset = ctx.canvas.width + size * 2;
+  ctx.setTransform(m.a, m.b, m.c, m.d, m.e - offset, m.f);
+  ctx.shadowOffsetX = offset;
+  ctx.shadowColor = `rgba(128, 69, 44, ${alpha})`;
+  ctx.shadowBlur = 2.4 * k;
+  ctx.drawImage(layer.canvas, p.x - 56, p.y - 80, size / k, size / k);
+  ctx.restore();
+}
+
 /** 꼬마 하나 그리기 (p: 공 캐릭터 가운데와 같은 자리, color: PLAYER_COLORS 번호). 머리 가운데를 돌려준다 */
 export function drawKid(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: number, o: KidLook): Vec {
+  const alpha = o.bodyShadowAlpha ?? BODY_SHADOW_ALPHA;
+  if (alpha > 0) bodyShadow(ctx, p, color, t, o, alpha);
+  E(ctx, p.x, p.y + BLOB_R + 1, 14, 3.5, "rgba(0,0,0,0.22)");
+  return drawFigure(ctx, p, color, t, o);
+}
+
+function drawFigure(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: number, o: KidLook): Vec {
   const col = kidColors(color);
   const x = p.x;
   const gy = p.y + BLOB_R;
-  E(ctx, x, gy + 1, 14, 3.5, "rgba(0,0,0,0.22)");
   const c = o.crouch ?? 0;
   const b = Math.abs(Math.sin(o.step)) * 1.5 * o.stride - CROUCH_DROP * c;
   const hy = gy - 34 - b;
   const hat = hatArt[o.hat];
   const outfit = o.draft ?? outfitArt[o.outfit];
   const drawHood = o.outfit === HOOD ? hood : outfit?.hood;
-  if (!drawHood) hairBack(ctx, x, hy, o.hair, col[1]);
+  if (!drawHood) {
+    ctx.save();
+    if (o.softShadowAlpha) {
+      // shadowBlur는 캔버스 변환을 따르지 않아 화면 배율을 직접 반영한다.
+      const { a, b } = ctx.getTransform();
+      ctx.shadowColor = `rgba(128, 69, 44, ${o.softShadowAlpha})`;
+      ctx.shadowBlur = 2.4 * Math.hypot(a, b);
+      drawHead(ctx, x, hy, o.shape, SKIN);
+    } else if (o.faceShadowAlpha) {
+      ctx.translate(x, hy + 1);
+      ctx.scale(15.5 / 15, 1);
+      ctx.globalAlpha *= o.faceShadowAlpha;
+      drawHead(ctx, 0, 0, o.shape, "#9b6545");
+    }
+    ctx.restore();
+    hairBack(ctx, x, hy, o.hair, col[1]);
+  }
   body(ctx, x, gy, b, o.step, o.stride, o.outfit, col, outfit, c);
   const sleeve = (outfit ?? outfitColors(o.outfit, col[0])).sleeve;
   if (!o.heldItem) arms(ctx, x, gy - 21 - b, o, sleeve, b);
@@ -257,7 +313,7 @@ export function drawKid(ctx: CanvasRenderingContext2D, p: Vec, color: number, t:
     drawHood(ctx, x, hy);
     E(ctx, x, hy + 2, 13, 12, SKIN);
   } else {
-    drawHead(ctx, x, hy, o.shape, SKIN);
+    drawHead(ctx, x, hy, o.shape, o.faceSkin ?? SKIN);
     hairFront(ctx, x, hy, o.hair, col[1]);
   }
   drawFace(ctx, x, hy + 2, o.look, o.eye, o.blush);

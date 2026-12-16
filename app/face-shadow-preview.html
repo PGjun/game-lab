@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아워타운</title>
+<style>
+body{margin:0;background:#faf7ef;color:#513d32;font-family:system-ui,sans-serif}
+main{max-width:954px;margin:7vh auto;padding:0 16px}
+h1{font-size:26px;margin:0 0 8px}
+p{margin:0 0 26px;color:#796857;font-size:14px}
+section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+h3{margin:36px 0 12px;font-size:20px}
+article{background:white;border-radius:20px;overflow:hidden;box-shadow:0 3px 12px #55351410}
+h2{text-align:center;font-size:16px;margin:16px 0}
+canvas{display:block;width:100%}
+canvas+canvas{border-top:4px solid white}
+label{display:flex;align-items:center;gap:14px;margin:24px auto;width:fit-content;font-weight:600}
+input{accent-color:#98704c;width:min(38vw,240px)}
+output{width:4ch}
+@media(max-width:650px){section{gap:4px}article{border-radius:10px}h2{font-size:13px}}
+</style>
+<main><h1></h1><p></p><section></section><label><span></span><input type="range" min="0" max="40" value="22"><output></output></label></main>
+<script type="module" src="/src/face-shadow-preview.ts"></script>
