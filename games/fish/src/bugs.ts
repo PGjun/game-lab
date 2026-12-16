@@ -45,16 +45,16 @@ export const BUGS: BugSpecies[] = [
   { name: { ko: "반딧불이", ja: "ホタル" }, kind: "firefly", home: "forest", rarity: 1, min: 1, max: 2, when: [3], wing: "#4a3a2a", mark: "#e8ff7a" },
   { name: { ko: "산누에나방", ja: "ヤママユ" }, kind: "moth", home: "light", rarity: 2, min: 11, max: 15, when: [3], wing: "#e0b46b", mark: "#8a5a2e" },
   { name: { ko: "별빛 반딧불", ja: "ほしあかりホタル" }, kind: "firefly", home: "forest", rarity: 4, min: 2, max: 3, when: [3], wing: "#3a3f6a", mark: "#bfe0ff" },
-  // 숲에서만: 딱정벌레
-  { name: { ko: "무당벌레", ja: "テントウムシ" }, kind: "beetle", home: "forest", rarity: 0, min: 1, max: 2, when: [0, 1, 2], wing: "#e8463c", mark: "#2a2420", look: "dots" },
-  { name: { ko: "하늘소", ja: "カミキリムシ" }, kind: "beetle", home: "forest", rarity: 1, min: 3, max: 5, when: [1, 2], wing: "#2f3440", mark: "#e8e8f0", look: "long" },
-  { name: { ko: "장수풍뎅이", ja: "カブトムシ" }, kind: "beetle", home: "forest", rarity: 2, min: 5, max: 8, when: [2, 3], wing: "#6b3a1f", mark: "#3a1f10", look: "horn" },
-  { name: { ko: "사슴벌레", ja: "クワガタ" }, kind: "beetle", home: "forest", rarity: 3, min: 4, max: 7, when: [2, 3], wing: "#3a2416", mark: "#1f130b", look: "jaw" },
+  // 숲에서만: 딱정벌레 (하루 종일. 밤 숲이 반딧불이만으로 차면 별빛 반딧불이 너무 자주 나온다. 비단벌레만 낮에: 비싸서 늘 나오면 너무 자주 잡힌다)
+  { name: { ko: "무당벌레", ja: "テントウムシ" }, kind: "beetle", home: "forest", rarity: 0, min: 1, max: 2, when: [0, 1, 2, 3], wing: "#e8463c", mark: "#2a2420", look: "dots" },
+  { name: { ko: "하늘소", ja: "カミキリムシ" }, kind: "beetle", home: "forest", rarity: 1, min: 3, max: 5, when: [0, 1, 2, 3], wing: "#2f3440", mark: "#e8e8f0", look: "long" },
+  { name: { ko: "장수풍뎅이", ja: "カブトムシ" }, kind: "beetle", home: "forest", rarity: 2, min: 5, max: 8, when: [0, 1, 2, 3], wing: "#6b3a1f", mark: "#3a1f10", look: "horn" },
+  { name: { ko: "사슴벌레", ja: "クワガタ" }, kind: "beetle", home: "forest", rarity: 3, min: 4, max: 7, when: [0, 1, 2, 3], wing: "#3a2416", mark: "#1f130b", look: "jaw" },
   { name: { ko: "비단벌레", ja: "タマムシ" }, kind: "beetle", home: "forest", rarity: 3, min: 3, max: 4, when: [1], wing: "#2fae7a", mark: "#c83a8a", look: "shine" },
 ];
 
-/** 곤충 값은 같은 등급 물고기보다 조금 싸다 */
-const BUG_PRICE = 0.8;
+/** 곤충 값은 같은 등급 물고기보다 싸다 (등급마다: 귀함·아주 귀함은 많이 잡혀서 더 싸게) */
+const BUG_PRICE = [0.8, 0.8, 0.56, 0.56, 0.8];
 
 export const bugRatio = (sp: number, size: number) => {
   const b = BUGS[sp];
@@ -82,4 +82,4 @@ export function rollBug(home: Habitat, part: DayPart, rnd: () => number): number
 }
 
 export const bugPrice = (sp: number, size: number) =>
-  Math.round(RARITY[BUGS[sp].rarity].price * BUG_PRICE * (0.8 + 0.5 * bugRatio(sp, size)));
+  Math.round(RARITY[BUGS[sp].rarity].price * BUG_PRICE[BUGS[sp].rarity] * (0.8 + 0.5 * bugRatio(sp, size)));

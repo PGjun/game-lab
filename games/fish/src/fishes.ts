@@ -21,13 +21,15 @@ export type Species = {
   fin: string;
   /** 몸 모양 (기본: 길쭉) */
   shape?: "round" | "flat" | "eel" | "squid" | "octopus";
+  /** 같은 등급 안에서 더·덜 나오게: 등급 무게에 곱한다 (기본 1) */
+  odds?: number;
 };
 
 export const SPECIES: Species[] = [
   // 강
   { name: { ko: "송사리", ja: "メダカ" }, zone: "river", rarity: 0, min: 3, max: 5, color: "#c9d6a3", fin: "#9fb07a" },
   { name: { ko: "피라미", ja: "オイカワ" }, zone: "river", rarity: 0, min: 8, max: 16, color: "#b9d3e8", fin: "#e89a9a" },
-  { name: { ko: "붕어", ja: "フナ" }, zone: "river", rarity: 1, min: 15, max: 35, color: "#b59a62", fin: "#8a7344" },
+  { name: { ko: "붕어", ja: "フナ" }, zone: "river", rarity: 1, min: 15, max: 35, color: "#b59a62", fin: "#8a7344", odds: 1.5 },
   { name: { ko: "은어", ja: "アユ" }, zone: "river", rarity: 2, min: 15, max: 30, when: [0, 1], color: "#cfe0d8", fin: "#f2d36b" },
   { name: { ko: "쏘가리", ja: "コウライケツギョ" }, zone: "river", rarity: 2, min: 25, max: 50, color: "#e0b85f", fin: "#7a5a2e" },
   { name: { ko: "메기", ja: "ナマズ" }, zone: "river", rarity: 2, min: 30, max: 90, when: [2, 3], color: "#7d7466", fin: "#5b544a" },
@@ -94,10 +96,11 @@ export function rollSize(sp: number, rnd: () => number): number {
 /** 지금 이 곳·시간에 나오는 물고기 하나 고르기 */
 export function rollSpecies(zone: Zone, part: DayPart, rnd: () => number): number {
   const pool = SPECIES.map((s, i) => ({ s, i })).filter(({ s }) => s.zone === zone && (!s.when || s.when.includes(part)));
-  const total = pool.reduce((a, { s }) => a + RARITY[s.rarity].weight, 0);
+  const weight = (s: Species) => RARITY[s.rarity].weight * (s.odds ?? 1);
+  const total = pool.reduce((a, { s }) => a + weight(s), 0);
   let r = rnd() * total;
   for (const { s, i } of pool) {
-    r -= RARITY[s.rarity].weight;
+    r -= weight(s);
     if (r <= 0) return i;
   }
   return pool[0].i;
