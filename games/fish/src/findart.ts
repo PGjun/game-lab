@@ -278,23 +278,7 @@ export function drawFind(ctx: CanvasRenderingContext2D, sp: number, x: number, y
       oval(12, 30, 8, 10, "#834541");
       break;
     }
-    case 18: { // 모자반
-      stroke("M-24 38 Q9 18 10 -34 M-12 29 Q13 29 32 7 M-2 15 Q-22 2 -21 -17", "#627733", 5);
-      for (const [x, y, a] of [[-11, 26, -1.3], [-12, 5, -1.17], [-20, -11, -0.38], [5, -5, -0.6], [10, -20, 0.2], [7, -7, 1.08], [4, 14, 1.18], [17, 22, 1.55], [28, 12, 0.35]]) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(a);
-        shape("M0 0 Q-10 -11 1 -26 Q11 -12 0 0", a < 0 ? "#609451" : "#90ac42");
-        stroke("M0 -3 V-15", "#436f3b", 2);
-        ctx.restore();
-      }
-      for (const [x, y] of [[-9, 15], [4, 24], [13, -14], [-18, -6], [19, 13]]) {
-        dot(x, y, 5, "#ad792d");
-        dot(x - 1, y - 1, 4, "#e7af3f");
-      }
-      break;
-    }
-    case 19: { // 작은 게
+    case 18: { // 작은 게
       for (const side of [-1, 1]) {
         ctx.save();
         ctx.scale(side, 1);
@@ -315,7 +299,7 @@ export function drawFind(ctx: CanvasRenderingContext2D, sp: number, x: number, y
       stroke("M-4 6 Q0 10 4 6", "#883125", 2.5);
       break;
     }
-    case 20: { // 화려한 소라게
+    case 19: { // 화려한 소라게
       shape("M-44 9 Q-47 -10 -34 -17 L-39 -36 L-19 -30 L-6 -45 L2 -28 Q24 -23 22 6 L5 20Z", "#623e9e");
       shape("M-42 1 Q-39 -24 -13 -28 Q14 -30 20 -4 Q-7 -12 -28 13Z", "#995ad0");
       shape("M-40 -6 Q-27 -29 -9 -26 Q-23 -15 -27 5Z M-1 -26 Q7 -24 12 -18 L-1 -4 L-11 -5Z", "#60daca");

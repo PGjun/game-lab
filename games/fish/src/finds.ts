@@ -38,7 +38,6 @@ export const FINDS: FindSpecies[] = [
   { name: { ko: "산호 조각", ja: "サンゴの枝" }, home: "beach", rarity: 2, min: 5, max: 15 },
   { name: { ko: "연잎성게 껍데기", ja: "ハスノハカシパンの殻" }, home: "beach", rarity: 2, min: 5, max: 9 },
   { name: { ko: "송곳고둥", ja: "キリガイ" }, home: "beach", rarity: 1, min: 5, max: 12 },
-  { name: { ko: "모자반", ja: "ホンダワラ" }, home: "beach", rarity: 0, min: 10, max: 25 },
   { name: { ko: "작은 게", ja: "小さなカニ" }, home: "rock", rarity: 1, min: 3, max: 8, walk: 22 },
   { name: { ko: "화려한 소라게", ja: "華やかなヤドカリ" }, home: "beach", rarity: 4, min: 5, max: 10, walk: 9 },
 ];

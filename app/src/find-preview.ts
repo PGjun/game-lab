@@ -11,16 +11,16 @@ const lang = getLang();
 const ja = lang === "ja";
 const tx = ja ? {
   back:"← テスト一覧", title:"拾えるもののデザイン", beach:"ヤシの浜辺", rock:"北西の岩場",
-  again:"置き直す", added:"新しい拾いもの 11種", changed:"前からある拾いもの 10種",
+  again:"置き直す", added:"新しい拾いもの 10種", changed:"前からある拾いもの 10種",
   game:"ゲームの絵", ground:"地面での大きさ",
   orchard:"果樹園", sand:"砂浜", shore:"夜の水辺", pick:"を拾う",
   trySand:"砂浜に流れ着いたものをタップしてみよう。", tryPalm:"ヤシの木の下の実をタップしてみよう。", tryRock:"岩の上のフジツボやカメノテ、カニをタップしてみよう。",
 } : {
   back:"← 테스트 목록", title:"줍는 것 디자인 시안", beach:"야자 해변", rock:"북서쪽 갯바위",
-  again:"다시 놓기", added:"새 채집물 11종", changed:"기존 채집물 10종",
+  again:"다시 놓기", added:"새 채집물 10종", changed:"기존 채집물 10종",
   game:"게임 그림", ground:"바닥에 놓인 크기",
   orchard:"과수원", sand:"모래사장", shore:"밤 물가", pick:" 줍기",
-  trySand:"모래 위 채집물 일곱 가지를 눌러 주워 보세요.", tryPalm:"야자수 아래 떨어진 열매를 눌러 주워 보세요.", tryRock:"바위 위 따개비·거북손·게를 눌러 주워 보세요.",
+  trySand:"모래 위 채집물 여섯 가지를 눌러 주워 보세요.", tryPalm:"야자수 아래 떨어진 열매를 눌러 주워 보세요.", tryRock:"바위 위 따개비·거북손·게를 눌러 주워 보세요.",
 };
 applyTexts(document,tx);
 document.title = tx.title;
@@ -80,11 +80,11 @@ function drop(id:number, p:{x:number;y:number}, dx=0, dy=0) {
 const locations = [
   { x:450, y:2015, drops:[
     drop(11,{x:370,y:1952}), drop(14,{x:449,y:1960}), drop(15,{x:530,y:1954}),
-    drop(20,{x:450,y:2008}),
-    drop(16,{x:365,y:2064}), drop(17,{x:445,y:2060}), drop(18,{x:531,y:2063}),
+    drop(19,{x:450,y:2008}),
+    drop(16,{x:405,y:2064}), drop(17,{x:495,y:2060}),
   ] },
   { x:2900, y:190, drops:[drop(10,PALMS[0],-13,63),drop(10,PALMS[1],30,39),drop(10,PALMS[1],-31,35)] },
-  { x:-673, y:-135, drops:[drop(12,HEAD_SLABS[6]),drop(13,HEAD_SLABS[3]),drop(12,HEAD_SLABS[0]),drop(19,HEAD_SLABS[4]),drop(13,HEAD_SLABS[1])] },
+  { x:-673, y:-135, drops:[drop(12,HEAD_SLABS[6]),drop(13,HEAD_SLABS[3]),drop(12,HEAD_SLABS[0]),drop(18,HEAD_SLABS[4]),drop(13,HEAD_SLABS[1])] },
 ];
 let index = 0;
 function layout() {
