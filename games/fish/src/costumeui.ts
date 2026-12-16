@@ -23,7 +23,7 @@ export function createCostume(
   v: FishView,
   save: Save,
   panels: Panels,
-  colors: { mine(): number; taken(): number[] },
+  colors: { mine(): number },
   on: { buy(g: Goods): void; color(color: number): void; hair(hair: number): void; face(eye: number, blush: number, shape: number): void; dress(outfit: number): void; wear(hat: number): void },
 ) {
   let tab: Tab = "outfit";
@@ -73,17 +73,15 @@ export function createCostume(
     hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, hat: save.hat, ...patch,
   });
 
-  /** 색: 내 모습 그대로 색만 바꾼 그림 칸들 (지금 색은 테두리, 남이 쓰는 색은 못 누름) */
+  /** 색: 내 모습 그대로 색만 바꾼 그림 칸들 (지금 색은 테두리) */
   const colorGrid = (): HTMLElement => {
     const grid = document.createElement("div");
     grid.className = "color-grid";
     const mine = colors.mine();
-    const taken = colors.taken();
     for (let c = 0; c < PLAYER_COLORS.length; c++) {
       const b = document.createElement("button");
       b.className = c === mine ? "color-pick on" : "color-pick";
       b.append(kidCanvas(c, lookWith({}), 64, 1, 30));
-      b.disabled = c !== mine && taken.includes(c);
       if (c !== mine) b.onclick = () => on.color(c);
       grid.append(b);
     }

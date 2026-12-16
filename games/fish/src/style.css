@@ -488,7 +488,6 @@
   cursor: pointer;
 }
 .g-fish .color-pick.on { box-shadow: 0 0 0 4px var(--mint) inset; cursor: default; }
-.g-fish .color-pick:disabled { opacity: 0.3; cursor: default; }
 
 /* 도감 */
 .g-fish .dex-tabs { align-self: flex-start; margin-bottom: 6px; }

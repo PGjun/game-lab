@@ -238,7 +238,6 @@ export function startFish(gc: GameContext): () => void {
   });
   const costume = createCostume(v, save, panels, {
     mine: () => myColor,
-    taken: () => players.flatMap((p, s) => (p && s !== me ? [p.color] : [])),
   }, {
     buy: (g) => toWorld({ k: "buy", g }),
     color: (color) => toWorld({ k: "color", color }),

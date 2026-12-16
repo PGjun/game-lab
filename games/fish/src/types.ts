@@ -96,8 +96,8 @@ export const HAIR_COUNT = 12;
 export const EYE_COUNT = 14;
 export const BLUSH_COUNT = 6;
 export const SHAPE_COUNT = 4;
-/** 캐릭터 색 수 (@party/art 의 PLAYER_COLORS). 마을 안에서는 겹치지 않는다 */
-export const COLOR_COUNT = 8;
+/** 캐릭터 색 수 (@party/art 의 PLAYER_COLORS). 남과 겹쳐도 된다 */
+export const COLOR_COUNT = 16;
 /** 캐릭터: 위치, 찌, 머리 장식(-1 없음), 머리 모양, 눈·볼·얼굴형, 옷(-1 기본), 색 (서버가 정한다), 찌에 오는 물고기 이름표, 배에 탔으면 갑판 자리 (배 기준), 데리고 다니는 펫 (서버가 저장에서 넣는다) */
 export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair: number; eye: number; blush: number; shape: number; outfit: number; color: number; fk: string | null; pet: Pet | null; tent?: number; cabin?: true };
 

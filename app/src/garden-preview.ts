@@ -134,7 +134,7 @@ function context(id: string) {
 
 const tent = context("#tent");
 const tentColor = document.querySelector<HTMLSelectElement>("#tent-color")!;
-const colorNames = ["분홍", "하늘", "노랑", "민트", "보라", "주황", "연두", "크림"];
+const colorNames = ["분홍", "하늘", "노랑", "민트", "보라", "주황", "연두", "크림", "빨강", "파랑", "청록", "자주", "갈색", "회색", "남색", "초록"];
 PLAYER_COLORS.forEach((_, index) => tentColor.add(new Option(colorNames[index], String(index))));
 function renderTent() {
   const color = tentColor.selectedIndex;

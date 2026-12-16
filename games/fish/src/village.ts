@@ -474,15 +474,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     return [changed(seat, m), { to: "others", m: { k: "me", s: seat, p: m.p } }];
   };
 
-  /** 다른 사람이 쓰는 색인가 */
-  const colorTaken = (c: number, seat: number) => [...mates].some(([s, o]) => s !== seat && o.p.color === c);
-  /** 들어올 때 색: 고른 색 → 자리 색 → 남는 색 (사람 수 ≤ 색 수라 늘 남는다) */
-  const pickColor = (want: number, seat: number) => {
-    for (const c of [want, seat % COLOR_COUNT, ...Array.from({ length: COLOR_COUNT }, (_, i) => i)]) {
-      if (c >= 0 && !colorTaken(c, seat)) return c;
-    }
-    return seat % COLOR_COUNT;
-  };
+  /** 들어올 때 색: 고른 색 (남과 겹쳐도 된다), 아직 안 골랐으면 자리 색 */
+  const pickColor = (want: number, seat: number) => (want >= 0 && want < COLOR_COUNT ? want : seat % COLOR_COUNT);
 
   return {
     has: (seat: number) => mates.has(seat),
@@ -664,7 +657,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
           return [changed(seat, m)];
         }
         case "color": {
-          if (!Number.isInteger(msg.color) || msg.color < 0 || msg.color >= COLOR_COUNT || colorTaken(msg.color, seat)) return no(seat, "bad");
+          if (!Number.isInteger(msg.color) || msg.color < 0 || msg.color >= COLOR_COUNT) return no(seat, "bad");
           m.save.color = m.p.color = msg.color;
           return [changed(seat, m), { to: "others", m: { k: "me", s: seat, p: m.p } }];
         }

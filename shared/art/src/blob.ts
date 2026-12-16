@@ -5,7 +5,7 @@ export { BLOB_R };
 
 const TAU = Math.PI * 2;
 
-/** 플레이어 색: [몸, 테두리] — 자리 번호 순 (0=방장 분홍, 1=하늘, 2~7=여럿이 하는 게임) */
+/** 플레이어 색: [몸, 테두리] — 앞 8개는 자리 번호 순 (0=방장 분홍, 1=하늘, 2~7=여럿이 하는 게임), 뒤 8개는 낚시 마을에서 고르는 색. 저장이 번호를 쓰니 새 색은 맨 뒤에 */
 export const PLAYER_COLORS: [string, string][] = [
   ["#ff8fc7", "#c4588f"],
   ["#7cc8ff", "#3f8fcf"],
@@ -15,6 +15,14 @@ export const PLAYER_COLORS: [string, string][] = [
   ["#ffb27d", "#d0763f"],
   ["#b8e36a", "#7da332"],
   ["#fff3dc", "#c4ab84"],
+  ["#ff7b7b", "#c84a4a"],
+  ["#7a92ff", "#4a5fc9"],
+  ["#5fd3cf", "#2e9a96"],
+  ["#e48ad8", "#a8509c"],
+  ["#c9a07a", "#8f6644"],
+  ["#c5cad4", "#858b99"],
+  ["#5f6db0", "#3a4478"],
+  ["#62c46e", "#378a42"],
 ];
 
 export type BlobLook = {

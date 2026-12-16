@@ -3,7 +3,7 @@ import { BOAT_LANDING } from "./boats";
 import { CROPS, GARDEN_SLOTS, type Planting } from "./crops";
 import { MAP } from "./island";
 import { FURN } from "./ships";
-import { H, type Vec } from "./types";
+import { COLOR_COUNT, H, type Vec } from "./types";
 import { BOATSHOP, COLLECTOR, COSTUME, HALL, onPier, PETSHOP, SEATS, SHOP, SPAWN, SUPPLY, walkable } from "./world";
 
 /**
@@ -156,7 +156,7 @@ export function loadDecos(v: unknown): Deco[] {
     if (out.length >= DECO_MAX) break;
     if (!d || !Number.isInteger(d.id) || !Number.isInteger(d.kind) || !DECO_KINDS[d.kind!] || !Number.isInteger(d.cx) || !Number.isInteger(d.cy)) continue;
     const ok: Deco = { id: d.id!, kind: d.kind!, cx: d.cx!, cy: d.cy! };
-    if (ok.kind === TENT_DECO && Number.isInteger(d.color) && d.color! >= 0 && d.color! < 8) ok.color = d.color;
+    if (ok.kind === TENT_DECO && Number.isInteger(d.color) && d.color! >= 0 && d.color! < COLOR_COUNT) ok.color = d.color;
     if (ok.kind === GARDEN_DECO && Array.isArray(d.plants)) {
       const plants = Array.from({ length: GARDEN_SLOTS }, (_, i) => {
         const p = d.plants![i];
