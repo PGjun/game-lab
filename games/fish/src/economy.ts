@@ -1,4 +1,4 @@
-import { BOAT_KINDS } from "./boats";
+import { BOAT_KINDS, RETIRED_BOAT, RETIRED_BOAT_TO } from "./boats";
 import { DECO_HOLD, DECO_KINDS, GARDEN_DECO } from "./decos";
 import { CROPS, CROP_HOLD } from "./crops";
 import { cleanName, PET_KINDS, type Pet } from "./pets";
@@ -111,7 +111,7 @@ export function goodsPrice(s: Save, g: Goods): number | null {
   if (g.kind === "bag") return BAG_PRICE[(s.bagMax - BAG_START) / BAG_STEP] ?? null;
   if (g.kind === "bait") return s.bait + BAIT_PACK > BAIT_MAX ? null : BAIT_PRICE;
   if (g.kind === "outfit") return s.outfits.includes(g.outfit) ? 0 : (OUTFIT_PRICE[g.outfit] ?? null);
-  if (g.kind === "boat") return s.boats.includes(g.boat) ? 0 : (BOAT_KINDS[g.boat]?.price ?? null);
+  if (g.kind === "boat") return s.boats.includes(g.boat) ? 0 : g.boat === RETIRED_BOAT ? null : (BOAT_KINDS[g.boat]?.price ?? null);
   if (g.kind === "deco") return bagFull(s) || (s.decos[g.deco] ?? 0) >= DECO_HOLD ? null : (DECO_KINDS[g.deco]?.price ?? null);
   if (g.kind === "pet") return s.pets.some((p) => p.kind === g.pet) ? 0 : (PET_KINDS[g.pet]?.price ?? null);
   return s.hats.includes(g.hat) ? 0 : (HAT_PRICE[g.hat] ?? null);
@@ -249,7 +249,13 @@ export function importSave(v: unknown): Save {
   s.outfit = outfit !== null && (outfit < 0 || s.outfits.includes(outfit)) ? outfit : -1;
   s.color = int(r.color, -1, COLOR_COUNT - 1) ?? -1;
   if (Array.isArray(r.boats)) s.boats = [...new Set(r.boats.filter((b) => int(b, 0, BOAT_KINDS.length - 1) !== null) as number[])];
-  const boat = int(r.boat, -1, BOAT_KINDS.length - 1);
+  // 없앤 배(고래호)는 같은 값의 중형 선박으로 바꿔 준다
+  if (s.boats.includes(RETIRED_BOAT)) {
+    s.boats = s.boats.filter((b) => b !== RETIRED_BOAT);
+    if (!s.boats.includes(RETIRED_BOAT_TO)) s.boats.push(RETIRED_BOAT_TO);
+  }
+  let boat = int(r.boat, -1, BOAT_KINDS.length - 1);
+  if (boat === RETIRED_BOAT) boat = RETIRED_BOAT_TO;
   s.boat = boat !== null && s.boats.includes(boat) ? boat : -1;
   if (Array.isArray(r.pets)) {
     for (const v of r.pets as Partial<Pet>[]) {

@@ -2,7 +2,7 @@ import { Coins } from "lucide";
 import { getLang, iconEl } from "@party/ui";
 import { drawBoatBack, drawBoatFront } from "./boat";
 import type { ShownBoat } from "./boatctl";
-import { BOAT_KINDS, RENT_PRICE } from "./boats";
+import { BOAT_KINDS, RENT_PRICE, RETIRED_BOAT } from "./boats";
 import { FURN_DECO } from "./decos";
 import { FURN, SHIP_FIRST } from "./ships";
 import { bagFull, goodsPrice, type Goods, type Save } from "./economy";
@@ -99,6 +99,7 @@ export function createBoatShop(
     if (tab === "boat") rows.push(row(boatIcon(0), tx.rentBoat, tx.rentOnce, rent));
 
     if (tab === "boat") BOAT_KINDS.forEach((k, i) => {
+      if (i === RETIRED_BOAT) return;
       const fx = tx.seatsN.replace("{n}", String(k.seats)) + (i === 1 ? ` · ${tx.fast}` : "");
       let btn: HTMLButtonElement;
       if (save.boats.includes(i)) {

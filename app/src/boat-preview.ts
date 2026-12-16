@@ -209,49 +209,72 @@ type Aquarium = {
   width: number;
   height: number;
   radius: number;
-  doors: number;
-  split?: boolean;
+  scene: "pond" | "river" | "reef";
   fish: Array<[species: number, x: number, y: number, length: number]>;
 };
 
 const aquariums: Aquarium[] = [
-  { name: "소형 어항", width: 84, height: 43, radius: 9, doors: 1,
+  { name: "소형 어항", width: 84, height: 43, radius: 9, scene: "pond",
     fish: [[7, 23, 18, 19], [1, 60, 17, 19], [0, 47, 29, 15]] },
-  { name: "가로형 어항", width: 122, height: 47, radius: 5, doors: 2,
+  { name: "가로형 어항", width: 122, height: 47, radius: 5, scene: "river",
     fish: [[7, 27, 18, 22], [10, 63, 17, 24], [1, 99, 16, 21], [0, 46, 34, 17], [8, 86, 32, 21]] },
-  { name: "전시 어항", width: 156, height: 57, radius: 7, doors: 3,
+  { name: "전시 어항", width: 156, height: 57, radius: 7, scene: "reef",
     fish: [[7, 30, 20, 24], [1, 60, 18, 23], [10, 95, 21, 26], [8, 128, 19, 21],
       [0, 43, 40, 18], [2, 79, 38, 23], [7, 114, 41, 25]] },
-  { name: "두 칸 전시 어항", width: 184, height: 67, radius: 8, doors: 4, split: true,
-    fish: [[10, 24, 21, 24], [1, 64, 21, 22], [7, 44, 35, 24], [0, 20, 48, 18], [8, 72, 49, 23],
-      [16, 115, 20, 24], [13, 151, 21, 23], [12, 169, 37, 19], [14, 119, 45, 21], [15, 145, 50, 21]] },
 ];
 
-function drawAquarium(ctx: CanvasRenderingContext2D, tank: Aquarium, x: number, bottom: number, scale = 1, stocked = true) {
-  const { width, height, radius, doors, split } = tank;
-  ctx.save();
-  ctx.translate(x - width * scale / 2, bottom - (height + 28) * scale);
-  ctx.scale(scale, scale);
-  round(ctx, 3, height - 3, width - 6, 31, 5, "#a87552");
-  const doorWidth = (width - 14) / doors;
-  for (let i = 0; i < doors; i++) {
-    const left = 7 + i * doorWidth;
-    round(ctx, left + 2, height + 5, doorWidth - 4, 17, 3, "#c28f63");
-    oval(ctx, left + doorWidth / 2, height + 13, 1.5, 1.5, "#f1ca8c");
+function aquariumScenery(ctx: CanvasRenderingContext2D, scene: Aquarium["scene"]) {
+  switch (scene) {
+    case "pond":
+      fill(ctx, "M2 30 Q23 34 41 36 Q68 39 82 30 V43 H2Z", "#f1d6a1");
+      fill(ctx, "M17 34 Q5 31 8 20 Q15 20 17 30 Q14 18 21 16 Q26 24 20 31 Q25 24 30 26 Q29 33 17 34Z", "#549778");
+      oval(ctx, 15, 34, 7, 3, "#88b956");
+      oval(ctx, 67, 32, 6, 4, "#8c9c99");
+      oval(ctx, 60, 35, 4, 2, "#b1b5a5");
+      break;
+    case "river":
+      fill(ctx, "M0 34 Q34 44 65 40 Q92 35 122 31 V47 H0Z", "#d9bc89");
+      fill(ctx, "M6 38 Q12 24 8 11 Q17 16 14 36 Q24 17 17 7 Q31 18 19 38 Q28 26 34 28 L23 40Z", "#478c6f");
+      fill(ctx, "M102 36 Q94 26 100 15 Q101 27 107 32 Q114 19 108 10 Q122 16 111 35Z", "#689e63");
+      fill(ctx, "M10 40 Q31 36 42 22 L47 20 L43 29 Q56 27 64 23 L61 28 Q44 33 32 41Z", "#916a50");
+      oval(ctx, 30, 32, 8, 4, "#86b95e");
+      oval(ctx, 106, 36, 10, 4, "#748e86");
+      break;
+    case "reef":
+      fill(ctx, "M0 39 Q40 52 74 49 Q133 49 156 36 V57 H0Z", "#ffe2ad");
+      fill(ctx, "M3 45 Q7 29 19 36 Q30 30 35 47Z M122 47 Q127 32 142 36 Q151 25 154 41Z", "#8189a6");
+      line(ctx, "M19 43 Q18 29 12 23 M16 32 Q25 32 25 24 M19 39 Q31 39 33 32 M139 41 V25 M139 32 Q130 32 130 26 M139 35 Q148 35 148 19", "#f18376", 4);
+      fill(ctx, "M55 50 Q41 45 47 38 L54 44 Q52 34 59 32 L61 43 Q68 36 71 40 L65 49Z", "#bc83b6");
+      for (const x of [92, 99, 106]) {
+        const y = x === 99 ? 34 : 40;
+        round(ctx, x, y, 6, 49 - y, 3, "#edac52");
+        oval(ctx, x + 3, y + 1, 3, 1.5, "#ffdc8c");
+      }
+      break;
   }
-  round(ctx, 0, 0, width, height, radius, darkTeal);
-  round(ctx, 4, 4, width - 8, height - 8, radius - 3, "#92cad2");
-  round(ctx, 4, height - 11, width - 8, 7, radius - 3, "#e9ce9c");
-  fill(ctx, `M13 ${height - 7} q-7 -12 -3 -15 q6 3 6 13 q-1 -15 4 -17 q5 5 0 18 q8 -11 12 -7 q0 5 -8 8 Z`, "#60917b");
-  oval(ctx, width - 15, height - 9, 7, 3, "#91a697");
+}
+
+function drawAquarium(ctx: CanvasRenderingContext2D, tank: Aquarium, x: number, bottom: number, scale = 1, stocked = true) {
+  const { width, height, radius, scene } = tank;
+  ctx.save();
+  ctx.translate(x - width * scale / 2, bottom - (height + 14) * scale);
+  ctx.scale(scale, scale);
+
+  // 양쪽 발과 낮은 상판만 두어 받침 아래로 바닥이 보이게 한다.
+  for (const left of [9, width - 21]) round(ctx, left, height + 3, 12, 11, 3, "#a57556");
+  round(ctx, 2, height - 2, width - 4, 9, 4, "#bc8960");
+  round(ctx, 0, height - 2, width, 6, 3, "#e3b783");
+
+  const water = { pond: "#a4dce0", river: "#8ed1c8", reef: "#7fc4e2" };
+  const frame = 2;
+  round(ctx, 0, 0, width, height, radius, "#fff");
+  round(ctx, frame, frame, width - 2 * frame, height - 2 * frame, radius - frame, water[scene]);
+  ctx.clip();
+  aquariumScenery(ctx, scene);
   line(ctx, `M12 8 H${Math.min(35, width / 3)}`, "#def3eb");
   oval(ctx, width - 16, 11, 2, 2, "#d7f0ec");
   if (stocked) {
     for (const [species, fx, fy, length] of tank.fish) drawFish(ctx, species, fx, fy, length);
-  }
-  if (split) {
-    round(ctx, width / 2 - 2, 3, 4, height - 6, 1, darkTeal);
-    line(ctx, `M${width / 2 + 8} 8 h20`, "#def3eb");
   }
   ctx.restore();
 }
@@ -1574,6 +1597,6 @@ selectableCabin("#whale-interior", "#whale-tank", 1, 2, whaleInterior);
 exterior(scene("#boat-exterior"));
 interior(scene("#boat-interior"), aquariums[1]);
 lighthouseExterior(scene("#lighthouse-exterior"));
-lighthouseInterior(scene("#lighthouse-interior"), aquariums[3]);
+lighthouseInterior(scene("#lighthouse-interior"), aquariums[2]);
 mountCustomBoat("custom-medium", "medium", 0.6, { left: 128, right: 416, top: 96, bottom: 224 }, 2);
 mountCustomBoat("custom-large", "large", 1, { left: 96, right: 448, top: 96, bottom: 224 }, 3);

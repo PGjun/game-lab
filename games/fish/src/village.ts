@@ -9,7 +9,7 @@ import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_
 import { BOATSHOP, nearBoatShop, nearCollector, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { cleanName, type Pet } from "./pets";
-import { BOAT_KINDS, boatFits, BOARD_R, boatsTouch, deckWorld, freeBerth, landingSpot, launchSpot, nearHelm, onDeck, BOAT_LANDING, recallReach, RENT_PRICE, shipIndex, speedOf, spotOf, type Boat } from "./boats";
+import { BOAT_KINDS, boatFits, BOARD_R, boatsTouch, deckWorld, freeBerth, landingSpot, launchSpot, nearHelm, onDeck, BOAT_LANDING, canRecall, RENT_PRICE, shipIndex, speedOf, spotOf, type Boat } from "./boats";
 import { furnLift, furnPlace, hasCabinStash, tankPut, tankTake } from "./cabin";
 import { dressShip, upgradeSpeed } from "./ships";
 import { MAP } from "./island";
@@ -292,10 +292,18 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     const mine = boatOf(seat);
     switch (msg.k) {
       case "boat-use": {
-        // 배 가게 앞에서 가진 배 적용·해제 (-1 = 해제)
+        // 배 가게 앞에서 가진 배 적용·해제 (-1 = 해제). 띄워 둔 배가 해제·바뀐 배면 같이 회수
         if (mine || dist(m.p, BOATSHOP.front) > TALK_R + NEAR_SLACK) return no(seat, "far", "boat-use");
         if (msg.kind !== -1 && !m.save.boats.includes(msg.kind)) return no(seat, "bad", "boat-use");
+        // 쓰던 배를 해제하거나 바꾸면 띄워 둔 그 배(안 탄 것)는 거두어 간다
+        const old = m.save.boat;
         m.save.boat = msg.kind;
+        const out = waitingOf(seat);
+        if (out && old !== msg.kind && out.kind === old) {
+          boats.delete(out.id);
+          sailAt.delete(out.id);
+          return [changed(seat, m), boatList()];
+        }
         return [changed(seat, m)];
       }
       case "rent": {
@@ -360,7 +368,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         // 안 탄 내 배 회수 (곁에서만)
         const w = waitingOf(seat);
         if (mine || !w) return no(seat, "gone");
-        if (dist(m.p, w) > recallReach(w) + NEAR_SLACK) return no(seat, "far");
+        if (!canRecall(w, m.p, NEAR_SLACK)) return no(seat, "far");
         boats.delete(w.id);
         sailAt.delete(w.id);
         return [boatList()];

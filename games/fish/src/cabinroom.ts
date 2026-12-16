@@ -6,10 +6,7 @@ import { drawStash } from "./stashart";
 import type { Save } from "./economy";
 import { drawKid, type KidLook } from "./kid";
 import { FURN_STASH, furnFits, SHIP_ROOM, type Furn, type Look } from "./ships";
-import type { Vec } from "./types";
-
-/** 걷는 속도 (px/초) */
-const SPEED = 120;
+import { WALK_SPEED, type Vec } from "./types";
 
 /** 가구 모양의 칸 영역을 섬 장식품 종류로 (섬과 같은 걷기·놓기·치우기 규칙을 쓴다): 어항 3×2 = 텐트 · 창고 1×1 = 꽃 화분 */
 const footOf = (kind: number) => (kind === FURN_STASH ? 0 : TENT_DECO);
@@ -118,8 +115,8 @@ export function createCabinRoom(save: Save, ship: () => number) {
         look = { x: dir.x / d, y: dir.y / d };
         const r = room();
         const ok = (p: Vec) => p.x >= r.left + 14 && p.x <= r.right - 14 && p.y >= r.top + 1 && p.y <= r.bottom - BLOB_R && !decoBlocks(decos(), p);
-        const dx = look.x * SPEED * dt;
-        const dy = look.y * SPEED * dt;
+        const dx = look.x * WALK_SPEED * dt;
+        const dy = look.y * WALK_SPEED * dt;
         if (ok({ x: pos.x + dx, y: pos.y })) {
           pos.x += dx;
           moved += Math.abs(dx);

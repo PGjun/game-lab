@@ -13,8 +13,8 @@ export function drawShipAt(ctx: CanvasRenderingContext2D, kind: number, look: Lo
 
 /** 배 그림이 차지할 수 있는 가장 큰 네모 (배 기준 좌표, 모든 선체·선실·돛을 겹쳐 잰 값 + 여유): 돛이 잘리지 않게 이걸로 맞춘다 */
 const BOX = [
-  { l: -128, r: 148, t: -183, b: 27 },
-  { l: -188, r: 219, t: -211, b: 38 },
+  { l: -166, r: 151, t: -183, b: 39 },
+  { l: -245, r: 223, t: -211, b: 60 },
 ];
 export const shipBox = (kind: number) => BOX[kind - SHIP_FIRST] ?? BOX[0];
 

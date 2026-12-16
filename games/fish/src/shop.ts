@@ -63,7 +63,7 @@ export const SHAPES: Name[] = [
 export const BOATS: Name[] = [
   { ko: "통통배", ja: "ポンポン船" },
   { ko: "쾌속선", ja: "スピードボート" },
-  { ko: "고래호", ja: "くじら号" },
+  { ko: "고래호", ja: "くじら号" }, // 없앤 배: 번호 자리만 (boats.ts RETIRED_BOAT)
   { ko: "중형 선박", ja: "中型船" },
   { ko: "대형 선박", ja: "大型船" },
 ];

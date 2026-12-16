@@ -1,5 +1,5 @@
 import { MAP } from "./island";
-import { shipHelm } from "./shipgeom";
+import { cabinDoorX, doorReach, shipHelm, shipWheelX } from "./shipgeom";
 import { SHIP_COLORS, SHIP_FIRST, speedMul, type Look } from "./ships";
 import { H, type Vec } from "./types";
 import { BOATSHOP, nearWalkable, SAILBOAT, SEA_Y, zoneAt } from "./world";
@@ -16,7 +16,7 @@ export const RENT_PRICE = 500;
 /**
  * 배 종류: 탈 수 있는 사람 · 빠르기 · 사는 값 · 물에 닿는 반 너비·반 높이 · 그림 (style: 통통배 모양 · 쾌속선 모양 · 요트 모양, art: 배율, 색) · 이름은 shop.ts.
  * 갑판(deck): 탄 사람이 걸어 다닐 수 있는 곳 (배 가운데 기준, 뱃머리 쪽이 +x, 캐릭터 가운데 자리), helm: 키 자리, spots: 처음 서는 자리.
- * 0 = 통통배 (빌리는 배와 같다) · 1 = 쾌속선 · 2 = 고래호 (4명 요트) · 3 = 중형 선박 · 4 = 대형 선박 (꾸미기·속도 업그레이드는 ships.ts, 그림은 요트 모양으로 자리표시).
+ * 0 = 통통배 (빌리는 배와 같다) · 1 = 쾌속선 · 2 = 고래호 (없앤 배: 아래 RETIRED_BOAT) · 3 = 중형 선박 · 4 = 대형 선박 (꾸미기·속도 업그레이드는 ships.ts, 그림은 요트 모양으로 자리표시).
  * 도감처럼 번호로 저장하니 새 배는 맨 뒤에 붙인다
  */
 export type BoatKind = {
@@ -24,6 +24,9 @@ export type BoatKind = {
   style: "tug" | "speed" | "yacht"; art: number; colors: { wall: string; stripe: string; bottom: string; cabin: string };
   deck: { x0: number; x1: number; y0: number; y1: number }; helm: Vec; spots: Vec[];
 };
+/** 없앤 배(고래호): 저장이 번호를 쓰니 자리만 남기고 팔지 않는다. 가지고 있던 사람은 불러올 때 중형 선박이 된다 (economy.ts) */
+export const RETIRED_BOAT = 2;
+export const RETIRED_BOAT_TO = 3;
 export const BOAT_KINDS: BoatKind[] = [
   {
     seats: 2, speed: 150, price: 10000, hw: 60, hh: 26, style: "tug", art: 1.3,
@@ -48,7 +51,7 @@ export const BOAT_KINDS: BoatKind[] = [
   },
   // 중형·대형: 그림은 시안 그대로 (art 1 = 그림 1칸이 1px), 키 자리는 선실마다 달라 helmOf 가 정한다 (helm 은 기본 선실 자리)
   {
-    seats: 4, speed: 180, price: 200000, hw: 125, hh: 45, style: "yacht", art: 1,
+    seats: 4, speed: 180, price: 100000, hw: 125, hh: 45, style: "yacht", art: 1,
     colors: { wall: "#fffaf2", stripe: "#7fb7b0", bottom: "#2f6f78", cabin: "#7fb7b0" },
     deck: { x0: -100, x1: 100, y0: -68, y1: -48 },
     helm: shipHelm(8, 0),
@@ -135,12 +138,24 @@ export function onDeck(b: Boat, on: Vec, slack = 0): boolean {
 /** 이 배의 키 자리 (꾸밀 수 있는 배는 고른 선실에 따라 다르다) */
 export const helmOf = (b: Pick<Boat, "kind" | "ship">): Vec => {
   const i = shipIndex(b.kind);
-  return i >= 0 && b.ship ? shipHelm(b.ship.look.cabin, i) : kindOf(b).helm;
+  return i >= 0 && b.ship ? shipHelm(b.ship.look.cabin, i, b.ship.look.hull) : kindOf(b).helm;
 };
+/** 선실 문 앞인가 (갑판 자리 on, 꾸밀 수 있는 배에서만) */
+export function nearCabinDoor(b: Pick<Boat, "kind" | "ship">, on: Vec): boolean {
+  const i = shipIndex(b.kind);
+  if (i < 0 || !b.ship) return false;
+  return Math.abs(on.x - cabinDoorX(b.ship.look.cabin, i, b.ship.look.hull)) <= doorReach(i);
+}
 /** 키 곁인가 */
 export const nearHelm = (b: Boat, on: Vec, slack = 0): boolean => {
   const h = helmOf(b);
-  return Math.hypot(on.x - h.x, on.y - h.y) <= HELM_R + slack;
+  // 꾸밀 수 있는 배는 바퀴에서 서는 자리까지 이어진 곳이 다 키 곁이다 (바퀴에 붙어도 잡힌다)
+  const i = shipIndex(b.kind);
+  const wx = i >= 0 && b.ship ? shipWheelX(b.ship.look.cabin, i, b.ship.look.hull) : h.x;
+  const lo = Math.min(wx, h.x);
+  const hi = Math.max(wx, h.x);
+  const dx = on.x < lo ? lo - on.x : on.x > hi ? on.x - hi : 0;
+  return Math.hypot(dx, on.y - h.y) <= HELM_R + slack;
 };
 /** i 번째로 탄 사람이 처음 서는 자리 */
 export const spotOf = (b: Boat, i: number): Vec => ({ ...(kindOf(b).spots[i] ?? kindOf(b).spots[0]) });
@@ -151,27 +166,43 @@ export function freeBerth(kind: number, boats: Iterable<Boat>): Vec | null {
   return BERTHS.find((p) => boatFits(kind, p) && list.every((b) => !boatsTouch({ kind }, p, b))) ?? null;
 }
 
+/** 배 띄우기는 바다가 이 거리 안에 있을 때만 (배 크기와 상관없이 해안선에 붙어 서야 한다) */
+export const LAUNCH_SHORE = 40;
+/** 큰 배 몸통(선실·갑판)이 물 높이에서 위로 솟은 높이와 반 너비 (중형·대형 순), 띄울 때 서 있는 곳과 띄울 여유 */
+const BODY = [{ top: 80, hw: 100 }, { top: 112, hw: 172 }];
+const LAUNCH_GAP = 10;
+const seaAt = (p: Vec) => {
+  const z = zoneAt(p);
+  return z === "sea" || z === "deep" || z === "open";
+};
+const atShore = (p: Vec) => seaAt(p) || [0, 1, 2, 3, 4, 5, 6, 7].some((a) => seaAt({ x: p.x + Math.cos((a * Math.PI) / 4) * LAUNCH_SHORE, y: p.y + Math.sin((a * Math.PI) / 4) * LAUNCH_SHORE }) || seaAt({ x: p.x + Math.cos((a * Math.PI) / 4) * LAUNCH_SHORE * 0.5, y: p.y + Math.sin((a * Math.PI) / 4) * LAUNCH_SHORE * 0.5 }));
+
 /**
- * 물가에서 배 띄우기: p 곁에서 가장 가까운 빈 바다 자리 (없으면 null).
+ * 물가에서 배 띄우기: 해안선에 붙어 선 p 곁에서 가장 가까운 빈 바다 자리 (없으면 null).
  * 띄우고 바로 탈 수 있는 거리(canBoard) 안에서만 찾는다
  */
 export function launchSpot(kind: number, p: Vec, boats: Iterable<Boat>): Vec | null {
   const k = BOAT_KINDS[kind];
-  if (!k) return null;
+  if (!k || !atShore(p)) return null;
+  const body = BODY[shipIndex(kind)];
   const list = [...boats];
   const reach = BOARD_R + k.hw - 70;
   for (let r = 24; r <= reach; r += 12) {
     for (let a = 0; a < 24; a++) {
       const at = { x: Math.round(p.x + Math.cos((a * Math.PI) / 12) * r), y: Math.round(p.y + Math.sin((a * Math.PI) / 12) * r) };
       const z = zoneAt(at);
+      // 큰 배는 선실이 높이 솟아서, 서 있는 곳이 배 몸통 안이면 이미 배 위에 있는 것처럼 보인다: 몸통 밖에 띄운다
+      if (body && Math.abs(p.x - at.x) < body.hw + LAUNCH_GAP && p.y > at.y - body.top - LAUNCH_GAP && p.y < at.y + k.hh + LAUNCH_GAP) continue;
       if ((z === "sea" || z === "deep" || z === "open") && boatFits(kind, at) && list.every((b) => !boatsTouch({ kind }, at, b))) return at;
     }
   }
   return null;
 }
 
-/** 안 탄 내 배를 회수할 수 있는 거리 (배 가운데에서) */
+/** 안 탄 내 배를 회수할 수 있나: 띄울 때처럼 해안선에 붙어 서고, 배가 곁(배 가운데에서 recallReach)에 있을 때 */
 export const recallReach = (b: Pick<Boat, "kind">): number => BOARD_R + kindOf(b).hw;
+export const canRecall = (b: Pick<Boat, "kind" | "x" | "y">, p: Vec, slack = 0): boolean =>
+  atShore(p) && Math.hypot(b.x - p.x, b.y - p.y) <= recallReach(b) + slack;
 
 /** 배에서 내릴 땅: 갑판에 선 자리 p 곁에 걸을 수 있는 곳 (없으면 null) */
 export const landingSpot = (p: Vec, slack = 0): Vec | null => nearWalkable({ x: Math.round(p.x), y: Math.round(p.y) }, LAND_R + slack);

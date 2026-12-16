@@ -1,4 +1,4 @@
-import { cabinFrame, SHIP_SIZES } from "./shipgeom";
+import { cabinFrame, cabinLift, SHIP_SIZES } from "./shipgeom";
 import { cabinDesigns, drawCabinExterior } from "./shipcabin";
 import { drawCustomDeck, drawHullDetails, hullDesigns } from "./shiphull";
 import { drawSail, SAILS } from "./shipsail";
@@ -13,7 +13,7 @@ const DECK_FINISH = ["", "dark", "striped"];
  * only: 목록 그림용으로 갑판·선실·돛 한 부분만 그린다
  */
 export function drawShip(ctx: CanvasRenderingContext2D, look: Look, ship: number, moving: boolean, t: number, only?: "deck" | "cabin" | "sail") {
-  const { hull: hullScale, originY } = SHIP_SIZES[ship];
+  const { hull: hullScale, drop, originY } = SHIP_SIZES[ship];
   const hull = hullDesigns[look.hull];
   const cabin = cabinDesigns[look.cabin];
   const color = SHIP_COLORS[look.color];
@@ -27,16 +27,30 @@ export function drawShip(ctx: CanvasRenderingContext2D, look: Look, ship: number
     ctx.translate(270, 153);
     ctx.scale(hullScale, hullScale);
     ctx.translate(-270, -153);
+    // 옆판과 수면을 함께 내려 높이를 유지하고 갑판 안쪽만 넓힌다.
+    ctx.translate(0, drop);
     const { waterY } = hull;
-    if (only === "deck") drawCustomDeck(ctx, hull.deck, DECK_FINISH[look.deck] ?? "");
+    const deck = () => {
+      ctx.save();
+      if (ship === 1) {
+        ctx.translate(0, 163);
+        ctx.scale(1, 59 / 55);
+        ctx.translate(0, -163);
+      }
+      if (!only) fill(ctx, hull.rim, cream);
+      drawCustomDeck(ctx, hull.deck, DECK_FINISH[look.deck] ?? "");
+      ctx.restore();
+    };
+    if (only === "deck") deck();
     else {
       oval(ctx, 268, waterY, 164, 20, "#263f593b");
       const sway = moving ? 0 : Math.sin(t * 2) * 2;
       line(ctx, `M104 ${waterY + 4} q40 ${17 + sway} 165 19 q128 -3 166 -30`, "#d9f4f6a6", 2);
       fill(ctx, hull.bottom, color.bottom);
       fill(ctx, hull.side, color.side);
-      fill(ctx, hull.rim, cream);
-      drawCustomDeck(ctx, hull.deck, DECK_FINISH[look.deck] ?? "");
+      // 꼬리자루가 선미 아래로 이어지고 두 갈래 꼬리는 갑판 밖으로 뻗는다.
+      if (hull.number === 8) fill(ctx, "M166 188 Q112 174 94 126 C73 126 53 114 51 92 Q77 90 95 108 Q98 84 126 76 Q129 104 108 121 Q113 143 158 151Z", color.side);
+      deck();
       line(ctx, hull.stripe, cream, 2.5);
       drawHullDetails(ctx, hull, color);
       for (const [x, y] of hull.windows ?? []) round(ctx, x, y - 3, 23, 6, 3, "#92cad2");
@@ -51,12 +65,15 @@ export function drawShip(ctx: CanvasRenderingContext2D, look: Look, ship: number
   }
 
   // 선실 높이는 캐릭터가 쓰는 문 크기를 기준으로 잡는다.
-  const f = cabinFrame(ship);
+  const f = cabinFrame(ship, look.hull);
+  const lift = cabinLift(ship);
   ctx.save();
   ctx.translate(f.x, 154);
   ctx.scale(f.w, f.h);
   ctx.translate(-230, -154);
   if (!only || only === "sail") drawSail(ctx, cabin.rightEdge + 1, SAILS[look.sail], roof);
+  // 돛과 캐릭터는 그대로 두고 선실과 조종대만 같은 거리만큼 올린다.
+  ctx.translate(0, -lift / f.h);
   if (!only || only === "cabin") drawCabinExterior(ctx, cabin, roof, f.w / f.h);
   ctx.restore();
   if (only) {
@@ -67,16 +84,18 @@ export function drawShip(ctx: CanvasRenderingContext2D, look: Look, ship: number
   // 조종대 (키 기둥이 있는 선실은 기둥 앞, 아니면 선실 오른쪽)
   if (cabin.helmPostX !== undefined) {
     const x = f.x + (cabin.helmPostX - 230) * f.w;
-    helmWheel(ctx, x, 134, 7, "#865332", "#efca81");
+    const y = 134 - lift;
+    helmWheel(ctx, x, y, 7, "#865332", "#efca81");
     for (let i = 0; i < 6; i++) {
       const angle = (i * Math.PI) / 3;
-      oval(ctx, x + 9 * Math.cos(angle), 134 + 9 * Math.sin(angle), 1.6, 1.6, "#bd8150");
+      oval(ctx, x + 9 * Math.cos(angle), y + 9 * Math.sin(angle), 1.6, 1.6, "#bd8150");
     }
-    oval(ctx, x, 134, 1, 1, "#865332");
+    oval(ctx, x, y, 1, 1, "#865332");
   } else {
     const x = f.x + (cabin.rightEdge - 230) * f.w + 12;
-    round(ctx, x - 8, 153 - Math.max(16, 19 * SHIP_SIZES[ship].cabin), 16, 18, 3, color.bottom);
-    helmWheel(ctx, x, 149 - Math.max(16, 19 * SHIP_SIZES[ship].cabin), 6.5, "#8f5f35", "#efca81");
+    const y = 149 - Math.max(16, 19 * SHIP_SIZES[ship].cabin) - lift;
+    round(ctx, x - 8, y + 4, 16, 18, 3, color.bottom);
+    helmWheel(ctx, x, y, 6.5, "#8f5f35", "#efca81");
   }
   ctx.restore();
 }

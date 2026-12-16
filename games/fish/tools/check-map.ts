@@ -6,8 +6,12 @@
 import {
   BOULDERS, BREAKWATER, HEADLAND, inPoly, LAWN, NORTH_PIER, OLD_TREE, onIsland, polyDist, SAFE, WRECK,
 } from "../src/island";
-import { bagUsed, buy, freshSave, sellItems } from "../src/economy";
+import { bagUsed, buy, freshSave, loadedSave, sellItems } from "../src/economy";
 import { canPlace, FURN_DECO } from "../src/decos";
+import { launchSpot, RETIRED_BOAT, RETIRED_BOAT_TO } from "../src/boats";
+import { hullDesigns } from "../src/shiphull";
+import { DOOR_X, WHALE_HULL } from "../src/shipgeom";
+import { cabinDesigns } from "../src/shipcabin";
 import { furnLift, furnPlace, tankPut, tankTake } from "../src/cabin";
 import { dressShip, loadShips, lookCost, lookPrice, SPEED_STEPS, upgradeSpeed } from "../src/ships";
 import type { Vec } from "../src/types";
@@ -86,6 +90,32 @@ check("배 꾸미기: 범위 밖 값은 거절", !dressShip(wallet, 0, { ...dres
 check("배 꾸미기: 돈이 모자라면 거절", !dressShip({ coins: 10, ships: loadShips(null) }, 0, dressed));
 check("배 꾸미기: 속도 단계는 끝까지", (() => { const w = { coins: 1e9, ships: loadShips(null) }; for (let i = 0; i < SPEED_STEPS.length; i++) if (!upgradeSpeed(w, 1)) return false; return !upgradeSpeed(w, 1) && w.ships[1].speed === SPEED_STEPS.length; })());
 check("배 꾸미기: 깨진 저장도 읽힌다", loadShips({ nope: 1 }).length === 2 && loadShips([{ look: { hull: -3 }, own: { hull: "x" }, speed: 99 }])[0].speed === 0);
+
+// 고래 선체 번호는 선실 자리 계산(shipgeom.ts)과 그림(shiphull.ts)이 같아야 한다
+check("고래 선체 번호", hullDesigns[WHALE_HULL]?.number === 8);
+
+// 선실 문 자리 표(shipgeom.ts DOOR_X)는 선실 그림과 같다 (문 따로 없는 14·19·22번은 가운데 218)
+check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doorX !== undefined ? c.doorX + 13 : 218)) && DOOR_X.length === cabinDesigns.length);
+
+// 없앤 고래호: 불러올 때 중형 선박이 되고 (이미 있으면 하나만), 더 팔지 않는다
+{
+  const a = loadedSave({ ...freshSave(), boats: [0, RETIRED_BOAT], boat: RETIRED_BOAT });
+  check("고래호 → 중형 선박 (끼던 배도)", !a.boats.includes(RETIRED_BOAT) && a.boats.includes(RETIRED_BOAT_TO) && a.boat === RETIRED_BOAT_TO && a.boats.includes(0));
+  const b = loadedSave({ ...freshSave(), boats: [RETIRED_BOAT, RETIRED_BOAT_TO] });
+  check("고래호 + 중형을 다 가졌으면 중형 하나", b.boats.filter((x) => x === RETIRED_BOAT_TO).length === 1 && !b.boats.includes(RETIRED_BOAT));
+  const c = freshSave();
+  c.coins = 999999;
+  check("고래호는 더 팔지 않는다", !buy(c, { kind: "boat", boat: RETIRED_BOAT }) && buy(c, { kind: "boat", boat: RETIRED_BOAT_TO }) && c.coins === 899999);
+}
+
+// 배 띄우기 (boats.ts): 크기와 상관없이 해안선에 붙어야 뜬다
+{
+  const inland = SPAWN.every((p) => [0, 2, 3, 4].every((k) => launchSpot(k, p, []) === null));
+  check("배 띄우기: 뭍 안쪽에서는 어떤 배도 안 뜬다", inland);
+  let shore = false;
+  for (let x = 200; x < 3000 && !shore; x += 24) for (let y = 200; y < 3000 && !shore; y += 24) if (walkable({ x, y }) && launchSpot(4, { x, y }, [])) shore = true;
+  check("배 띄우기: 해안선에서는 대형 선박도 뜬다", shore);
+}
 
 // 선실 가구 (cabin.ts): 장식품 종류로 사고팔고, 가방 ↔ 선실 칸(섬 장식품처럼 칸)·어항 넣고 빼기·치우기
 {
