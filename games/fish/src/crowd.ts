@@ -1,6 +1,6 @@
 import { updateLook } from "@party/art";
 import { EMOTE_TIME } from "./emote";
-import type { Char } from "./render";
+import type { Char } from "./chardraw";
 import type { Held } from "./sprites";
 import { SWING_TIME, type Player, type Vec } from "./types";
 
@@ -38,7 +38,7 @@ function pickPose(t: number): { crouch: number; reach: number } {
   return { crouch: k, reach: k };
 }
 
-/** 섬에 있는 사람들 (자리 번호마다) */
+/** 내가 보는 곳(섬 또는 선실)에 있는 사람들 (자리 번호마다) */
 export function createCrowd() {
   const mates = new Map<number, Mate>();
   const make = (p: Vec): Mate => ({ shown: { ...p }, prev: { ...p }, look: { x: 0, y: 1 }, step: 0, stride: 0, held: null, swing: null, emote: null, deck: null, pick: null });
@@ -47,6 +47,8 @@ export function createCrowd() {
     /** 그 자리 사람 (없으면 null) */
     get: (seat: number) => mates.get(seat) ?? null,
     pos: (seat: number) => mates.get(seat)?.shown ?? null,
+    /** 모두 잊는다: 보는 곳이 바뀔 때 (섬 ↔ 선실). 다른 좌표에서 미끄러져 오지 않고 새 자리에서 바로 시작한다 */
+    clear: () => mates.clear(),
     /** 그 사람이 포획물을 들어 올리기 */
     hold(seat: number, h: Held, pos: Vec) {
       let m = mates.get(seat);

@@ -10,7 +10,7 @@
 - 첫 입장 로딩창 (내 저장이 처음 올 때까지): 틀 `view.ts`(`.loading`), 걷기 `play.ts`(`hideLoading`), 시안 `app/loading-preview.html`
 - 섬 모양·해안선·바다 띠·잔교·방파제·등대·난파선·야자 자리: `island.ts`
 - 길·연못·강·나무 배치, 걷기 판정·충돌(`walkable`, `walk`), 낚시 던질 자리, 줍는 자리: `world.ts`
-- 벽 따라 미끄러지기: `slide.ts` (사람·펫·배 공용)
+- 벽 따라 미끄러지기: `slide.ts` (사람·펫·배 공용), 사람 걷기 `walkOn` (섬·선실 같이 씀, 걸을 수 있는 곳만 공간마다 넘긴다)
 - 땅 그림 (미리 굽는 400px 칸 + 매 프레임 물결·거품): `terrain.ts`
 - 나무·야자·상점 그림: `props.ts` / 등대·난파선: `landmarks.ts` / 건물: `buildings.ts`
 - 그리는 순서·낮밤 빛: `render.ts` / 카메라: `camera.ts`
@@ -23,7 +23,7 @@
 - 펫: 규칙 `pets.ts`, 움직임 `petctl.ts` / 장식 놓기: `decos.ts`
 - 수집가 의뢰: 표·하루 횟수 `quests.ts`, 심판 `village.ts`(`questMsg`), 창 `collectorui.ts`
 - 서버 심판 (방 서버가 가져다 씀): `village.ts`, 돈·가방 셈 `economy.ts`
-- 캐릭터 그림: `kid.ts`, `kidface.ts`, `kidhair.ts` / 다른 사람 따라가기: `crowd.ts`
+- 캐릭터 그림: `kid.ts`, `kidface.ts`, `kidhair.ts` / 사람 한 명 그리기 (몸 + 든 것 + 찌 + 내 표시, 섬·선실 같이 씀): `chardraw.ts` / 보이는 사람 따라가기 (섬 또는 선실, 보는 곳이 바뀌면 `clear`): `crowd.ts`
 - 머리 위 말풍선·감정 그리기 (섬·선실 같이 씀): `sprites.ts`의 `drawTalk` / 보내기·받기 `play.ts` (`emote`·`say`, 서버 안 거치고 방 사람에게 바로)
 - 문구 (한국어·일본어): `texts.ts`
 

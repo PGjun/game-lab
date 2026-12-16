@@ -1,0 +1,102 @@
+import { BLOB_R } from "@party/art";
+import { drawSeedPacket, drawWatering, type Watering } from "./gardenart";
+import { drawKid } from "./kid";
+import { drawMeMark } from "./props";
+import { drawBobber, drawNet, drawRod, heldPose, type Held } from "./sprites";
+import type { Vec } from "./types";
+
+/**
+ * 캐릭터 한 명 그리기 (섬과 선실이 같이 쓴다: 어디에 있든 사람은 똑같이 보인다).
+ * 몸 + 든 것 (자랑하는 물건·잠자리채·낚싯대·씨앗 봉투·물뿌리개) + 찌 + 내 표시. 머리 위 말·감정은 sprites.ts 의 drawTalk
+ */
+
+/** 그릴 캐릭터 하나 (자리 번호, 색, 보이는 위치, 보는 쪽, 머리 장식·머리 모양·얼굴·옷, 걸음, 찌, 든 것, 잠자리채, 감정) */
+export type Char = {
+  seat: number;
+  color: number;
+  pos: Vec;
+  look: Vec;
+  hat: number;
+  hair: number;
+  eye: number;
+  blush: number;
+  shape: number;
+  outfit: number;
+  /** 걸음 위상 · 걷는 정도 (0~1) */
+  step: number;
+  stride: number;
+  bob: Vec | null;
+  held: Held | null;
+  /** 잠자리채: 휘두른 정도 (0~1), 휘두른 쪽 */
+  swing: { k: number; dir: Vec } | null;
+  emote: { e: number; age: number; left: number } | null;
+  /** 앉아서 줍는 자세 (쪼그려 앉은 정도 · 손 뻗은 정도, 0~1) */
+  crouch?: number;
+  reach?: number;
+};
+
+/** 사람 그리기에 쓰는 장면 값: 시각, 글꼴, 움직임 줄이기, 내 자리, 파티 요청할 사람 (발밑 고리), 내 손의 씨앗, 물 주는 사람들, 내 찌가 잠긴 정도 */
+export type CharStage = {
+  t: number;
+  font: string;
+  reducedMotion: boolean;
+  me: number;
+  pick: number | null;
+  seedInHand: number | null;
+  watering: ReadonlyMap<number, Watering>;
+  dip: number;
+};
+
+/** 파티 요청할 사람 발밑 고리 */
+function drawPick(ctx: CanvasRenderingContext2D, p: Vec, t: number) {
+  ctx.save();
+  ctx.strokeStyle = "#ff8fc7";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([8, 6]);
+  ctx.lineDashOffset = -t * 20;
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y + BLOB_R, BLOB_R + 8, 9, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawChar(ctx: CanvasRenderingContext2D, c: Char, s: CharStage): void {
+  const { t } = s;
+  const mine = c.seat === s.me;
+  if (c.seat === s.pick) drawPick(ctx, c.pos, t);
+  const bobber = c.bob;
+  const heldItem = c.held ? heldPose(ctx, c.pos, c.held, s.font, s.reducedMotion) : undefined;
+  const swing = c.swing;
+  // 잠자리채는 낚싯대처럼 왼손으로 휘두른다
+  const net = swing && !heldItem ? {
+    spread: 11,
+    handY: c.pos.y - 2,
+    oneHand: true,
+    left: true,
+    draw: (_bob: number, x: number, y: number) => drawNet(ctx, { x, y }, swing.dir, swing.k),
+  } : undefined;
+  const rod = bobber && !heldItem && !net ? {
+    spread: 11,
+    handY: c.pos.y + 2,
+    oneHand: true,
+    left: true,
+    draw: (_bob: number, x: number, y: number) => drawRod(ctx, x, y, bobber, -1),
+  } : undefined;
+  const seed = mine ? s.seedInHand : null;
+  const packet = seed === null ? undefined : {
+    oneHand: true, spread: 9, handY: c.pos.y + 2,
+    draw: (_bob: number, x: number, y: number) => drawSeedPacket(ctx, seed, x, y),
+  };
+  const pour = s.watering.get(c.seat);
+  const head = drawKid(ctx, c.pos, c.color, t, pour !== undefined ? {
+    ...c,
+    heldItem: {
+      oneHand: true, left: pour.left, spread: 12, handY: c.pos.y - 2,
+      draw: (_bob, x, y) => drawWatering(ctx, { x, y }, t - pour.started, s.reducedMotion, pour.left),
+    },
+  } : heldItem ? {
+    ...c, look: { x: heldItem.oneHand ? 0.8 : 0, y: -0.8 }, heldItem,
+  } : net ? { ...c, heldItem: net } : rod ? { ...c, heldItem: rod } : packet ? { ...c, heldItem: packet } : c);
+  if (bobber) drawBobber(ctx, bobber, t, mine ? s.dip : 0);
+  if (mine && !c.held) drawMeMark(ctx, head, c.hat >= 0, t);
+}

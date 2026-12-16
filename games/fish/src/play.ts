@@ -66,6 +66,8 @@ const PHRASES = [
   "sayLetsGo", "sayWellDone", "sayHungry", "sayLove", "saySleepy", "sayGoodNight", "sayHappy", "sayCute", "sayOkay", "saySorry",
 ] as const;
 const SPEECH_GAP_MS = 1000;
+/** 선실에는 물 주는 사람이 없다 (사람 그리기에 넘길 빈 것) */
+const NO_WATERING: ReadonlyMap<number, Watering> = new Map();
 
 /**
  * 마을 (최대 8명, 중간에 들어오고 나갈 수 있다).
@@ -274,6 +276,7 @@ export function startFish(gc: GameContext): () => void {
     if (inCabin === on) return;
     inCabin = on;
     cabinSent = "";
+    crowd.clear();
     if (on) cabinRoom.enter();
     else setCabinEdit(false);
     setEditing(false);
@@ -616,7 +619,7 @@ export function startFish(gc: GameContext): () => void {
         toWorld({ k: "import", save: old });
       }
     } else if (m.k === "rejoin") {
-      boats.clear();
+      // 배 목록은 그대로 둔다: 이어 오는 hello 가 통째로 바꾼다 (그 사이에 비우면 탄 배가 없는 것으로 보여 선실에서 내보낸다)
       toWorld({ k: "join" });
     } else if (m.k === "cabin-view") {
       guestFurn = m.furn;
@@ -906,11 +909,14 @@ export function startFish(gc: GameContext): () => void {
 
     for (const l of landing.update(dt)) holdUp(l.who, l.c);
     if (myHeld && (myHeld.left -= dt) <= 0) myHeld = null;
-    // 그리는 건 실제 위치 (보낸 값은 반올림이라 그대로 그리면 눈이 떨린다)
-    const chars = crowd.update(players, me, { ...mine, x: myPos.x, y: myPos.y }, fisher.shownBob(), myHeld, (s) => boats.rider(s, s === me ? boats.myOn() : (players[s]?.on ?? null)), dt);
-    // 펫: 내 펫은 내 저장에서, 다른 사람 펫은 서버가 넣어 준 것
+    // 그리는 건 실제 위치 (보낸 값은 반올림이라 그대로 그리면 눈이 떨린다).
+    // 선실 안이면 섬 대신 같은 선실 사람만 선실 자리로 (따라가기·걸음·든 것·감정은 섬과 같다)
+    const chars = inCabin
+      ? crowd.update(cabinRoom.view(players), me, { ...mine, ...cabinRoom.pos(), on: null, bob: null }, null, myHeld, () => null, dt)
+      : crowd.update(players, me, { ...mine, x: myPos.x, y: myPos.y }, fisher.shownBob(), myHeld, (s) => boats.rider(s, s === me ? boats.myOn() : (players[s]?.on ?? null)), dt);
+    // 펫: 내 펫은 내 저장에서, 다른 사람 펫은 서버가 넣어 준 것 (선실에는 안 따라온다: 섬에 그대로)
     const myPet = save.pets.find((p) => p.kind === save.pet) ?? null;
-    pets.update(dt, chars.map((c) => ({ seat: c.seat, pos: c.pos, pet: c.seat === me ? myPet : (players[c.seat]?.pet ?? null) })), life.now(), clock);
+    if (!inCabin) pets.update(dt, chars.map((c) => ({ seat: c.seat, pos: c.pos, pet: c.seat === me ? myPet : (players[c.seat]?.pet ?? null) })), life.now(), clock);
     for (const b of bubbles) b.t -= dt;
     bubbles = bubbles.filter((b) => b.t > 0);
 
@@ -918,12 +924,7 @@ export function startFish(gc: GameContext): () => void {
     const focus = bob ? { x: (myPos.x * 2 + bob.x) / 3, y: (myPos.y * 2 + bob.y) / 3 } : myPos;
     const cam = camera(v.canvas, focus, dt);
     const day = dayTime(clock);
-    if (inCabin) cabinRoom.draw(ctx, v.canvas, time, me, (s) => {
-      const emote = chars.find((c) => c.seat === s)?.emote ?? null;
-      if (s === me) return { kid: { hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, hat: save.hat }, color: myColor, emote };
-      const o = players[s];
-      return o ? { kid: { hair: o.hair, eye: o.eye, blush: o.blush, shape: o.shape, outfit: o.outfit, hat: o.hat }, color: o.color, emote } : null;
-    }, bubbles, fx.font);
+    if (inCabin) cabinRoom.draw(ctx, v.canvas, time, chars, { t: time, font: fx.font, reducedMotion: reducedMotion.matches, me, pick: null, seedInHand: null, watering: NO_WATERING, dip: 0 }, bubbles);
     else draw(ctx, {
       time: day,
       reducedMotion: reducedMotion.matches,

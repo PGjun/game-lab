@@ -34,3 +34,39 @@ export function slideStep(p: Vec, sx: number, sy: number, ok: (q: Vec) => boolea
   }
   return null;
 }
+
+/**
+ * 사람 걷기 (섬·선실 같이 쓴다: 걷는 방식은 하나, 걸을 수 있는 곳만 공간마다 ok 로 넘긴다).
+ * 프레임 간격이 길어져도 좁은 벽을 건너뛰지 않도록 5px 씩 나눠 간다. 막히면 round(둥근 벽을 따라 도는 자리, 있으면 먼저) →
+ * 둘레를 재서 벽 따라 미끄러지기 → 그래도 막히면 갈 수 있는 축(가로·세로)으로만
+ */
+export function walkOn(p: Vec, dir: Vec, speed: number, dt: number, ok: (q: Vec) => boolean, round?: (p: Vec, next: Vec, sx: number, sy: number) => Vec | null): void {
+  const dx = dir.x * speed * dt;
+  const dy = dir.y * speed * dt;
+  if (dx === 0 && dy === 0) return;
+  const steps = Math.ceil(Math.hypot(dx, dy) / 5);
+  const sx = dx / steps;
+  const sy = dy / steps;
+  for (let i = 0; i < steps; i++) {
+    const next = { x: p.x + sx, y: p.y + sy };
+    if (ok(next)) {
+      p.x = next.x;
+      p.y = next.y;
+      continue;
+    }
+    const curved = round?.(p, next, sx, sy);
+    if (curved && ok(curved)) {
+      p.x = curved.x;
+      p.y = curved.y;
+      continue;
+    }
+    const slid = slideStep(p, sx, sy, ok, 8);
+    if (slid) {
+      p.x = slid.x;
+      p.y = slid.y;
+      continue;
+    }
+    if (sx && ok({ x: next.x, y: p.y })) p.x = next.x;
+    if (sy && ok({ x: p.x, y: next.y })) p.y = next.y;
+  }
+}

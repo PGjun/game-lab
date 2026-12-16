@@ -17,15 +17,16 @@ import type { ShownBoat } from "./boatctl";
 import { BOATMAN, kindOf } from "./boats";
 import { costumeWindows, drawCostumeShop, drawHall, drawPetShop, drawSupply, hallWindows, petWindows, supplyWindows } from "./buildings";
 import { drawBench, drawCampfire, drawLantern, lanternLight } from "./plaza";
-import { drawKid, headOf } from "./kid";
+import { headOf } from "./kid";
+import { drawChar, type Char, type CharStage } from "./chardraw";
 import type { Reeling } from "./landing";
-import { drawMeMark, drawShop, drawTree } from "./props";
+import { drawShop, drawTree } from "./props";
 import { drawRing } from "./ring";
 import { drawDeco } from "./decoart";
-import { drawSeedPacket, drawWatering, type Watering } from "./gardenart";
+import type { Watering } from "./gardenart";
 import type { DecoGhost } from "./decoctl";
 import { decoFoot, decoRect, GARDEN_DECO, LANTERN_DECO, type Deco } from "./decos";
-import { drawBobber, drawBubble, drawNet, drawRod, drawShadow, drawTalk, heldPose, type Bubble, type Held } from "./sprites";
+import { drawBubble, drawShadow, drawTalk, type Bubble } from "./sprites";
 import { drawGround, drawWaterStructures } from "./terrain";
 import { drawBoulder, drawLighthouse, drawWreck, LIGHTHOUSE_LAMP } from "./landmarks";
 import { BOULDERS, LIGHTHOUSE, WRECK } from "./island";
@@ -55,31 +56,6 @@ function light(time: number) {
   const m = (n: number) => TINTS[i][n] + (TINTS[j][n] - TINTS[i][n]) * k;
   return { tint: `rgba(${m(0) | 0},${m(1) | 0},${m(2) | 0},${m(3)})`, night: NIGHT[i] + (NIGHT[j] - NIGHT[i]) * k };
 }
-
-/** 그릴 캐릭터 하나 (자리 번호, 색, 보이는 위치, 보는 쪽, 머리 장식·머리 모양·얼굴·옷, 걸음, 찌, 든 것, 잠자리채, 감정) */
-export type Char = {
-  seat: number;
-  color: number;
-  pos: Vec;
-  look: Vec;
-  hat: number;
-  hair: number;
-  eye: number;
-  blush: number;
-  shape: number;
-  outfit: number;
-  /** 걸음 위상 · 걷는 정도 (0~1) */
-  step: number;
-  stride: number;
-  bob: Vec | null;
-  held: Held | null;
-  /** 잠자리채: 휘두른 정도 (0~1), 휘두른 쪽 */
-  swing: { k: number; dir: Vec } | null;
-  emote: { e: number; age: number; left: number } | null;
-  /** 앉아서 줍는 자세 (쪼그려 앉은 정도 · 손 뻗은 정도, 0~1) */
-  crouch?: number;
-  reach?: number;
-};
 
 export type Scene = {
   watering: ReadonlyMap<number, Watering>;
@@ -147,19 +123,6 @@ function drawPetMark(ctx: CanvasRenderingContext2D, p: ShownPet, t: number) {
   ctx.fill();
   ctx.stroke();
   ctx.drawImage(img, p.x - 8, y - 8, 16, 16);
-}
-
-/** 고른 사람 발밑에 도는 점선 고리 */
-function drawPick(ctx: CanvasRenderingContext2D, p: Vec, t: number) {
-  ctx.save();
-  ctx.strokeStyle = "#ff8fc7";
-  ctx.lineWidth = 3;
-  ctx.setLineDash([8, 6]);
-  ctx.lineDashOffset = -t * 20;
-  ctx.beginPath();
-  ctx.ellipse(p.x, p.y + BLOB_R, BLOB_R + 8, 9, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
 }
 
 const seen = (c: Cam, p: Vec, m = 80) => p.x > c.x0 - m && p.x < c.x0 + c.w + m && p.y > c.y0 - m && p.y < c.y0 + c.h + m;
@@ -314,50 +277,9 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   for (const p of sc.pets) {
     if (seen(cam, p)) items.push({ y: p.y, draw: () => drawPet(ctx, p.kind, p.x, p.y, p.f, t, p) });
   }
+  const stage: CharStage = { t, font: fx.font, reducedMotion: sc.reducedMotion, me: sc.me, pick: sc.pick, seedInHand: sc.seedInHand, watering: sc.watering, dip: sc.dip };
   for (const c of sc.chars) {
-    if (!seen(cam, c.pos)) continue;
-    const mine = c.seat === sc.me;
-    (aboard.get(c.seat) ?? items).push({
-      y: c.pos.y + BLOB_R,
-      draw: () => {
-        if (c.seat === sc.pick) drawPick(ctx, c.pos, t);
-        const bobber = c.bob;
-        const heldItem = c.held ? heldPose(ctx, c.pos, c.held, fx.font, sc.reducedMotion) : undefined;
-        const swing = c.swing;
-        // 잠자리채는 낚싯대처럼 왼손으로 휘두른다
-        const net = swing && !heldItem ? {
-          spread: 11,
-          handY: c.pos.y - 2,
-          oneHand: true,
-          left: true,
-          draw: (_bob: number, x: number, y: number) => drawNet(ctx, { x, y }, swing.dir, swing.k),
-        } : undefined;
-        const rod = bobber && !heldItem && !net ? {
-          spread: 11,
-          handY: c.pos.y + 2,
-          oneHand: true,
-          left: true,
-          draw: (_bob: number, x: number, y: number) => drawRod(ctx, x, y, bobber, -1),
-        } : undefined;
-        const seed = mine ? sc.seedInHand : null;
-        const packet = seed === null ? undefined : {
-          oneHand: true, spread: 9, handY: c.pos.y + 2,
-          draw: (_bob: number, x: number, y: number) => drawSeedPacket(ctx, seed, x, y),
-        };
-        const pour = sc.watering.get(c.seat);
-        const head = drawKid(ctx, c.pos, c.color, t, pour !== undefined ? {
-          ...c,
-          heldItem: {
-            oneHand: true, left: pour.left, spread: 12, handY: c.pos.y - 2,
-            draw: (_bob, x, y) => drawWatering(ctx, { x, y }, t - pour.started, sc.reducedMotion, pour.left),
-          },
-        } : heldItem ? {
-          ...c, look: { x: heldItem.oneHand ? 0.8 : 0, y: -0.8 }, heldItem,
-        } : net ? { ...c, heldItem: net } : rod ? { ...c, heldItem: rod } : packet ? { ...c, heldItem: packet } : c);
-        if (bobber) drawBobber(ctx, bobber, t, mine ? sc.dip : 0);
-        if (mine && !c.held) drawMeMark(ctx, head, c.hat >= 0, t);
-      },
-    });
+    if (seen(cam, c.pos)) (aboard.get(c.seat) ?? items).push({ y: c.pos.y + BLOB_R, draw: () => drawChar(ctx, c, stage) });
   }
   items.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
 

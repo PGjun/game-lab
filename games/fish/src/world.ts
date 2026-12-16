@@ -5,7 +5,7 @@ import {
   BEACH_Y, BOULDERS, BREAKWATER, COAST, DEEP_RING, DEEP_Y, LIGHTHOUSE, LOTS, MAP, NEW_LANTERNS, NEW_PATHS,
   LAWN, NORTH_BAY, NORTH_FOREST, NORTH_PIER, OLD_TREE, onIsland, onLawn, OPEN_RING, OPEN_Y, PALMS, SEA_Y, seaDepth, SHALLOW, WET_EDGE, WRECK,
 } from "./island";
-import { slideStep } from "./slide";
+import { walkOn } from "./slide";
 import { CAST_REACH, H, MAX_PLAYERS, PICK_R, W, type Vec } from "./types";
 
 export { BEACH_Y, DEEP_Y, OPEN_Y, SEA_Y };
@@ -522,58 +522,29 @@ export function walkable(p: Vec, extra?: (p: Vec) => boolean): boolean {
   return !blockedByThings(p) && !extra?.(p);
 }
 
-/** 막히면 벽을 따라 미끄러진다: 둥근 장애물과 연못 둑은 모양대로, 나머지는 둘레를 재서 (그래도 안 되면 갈 수 있는 축으로). */
+/** 섬 걷기 (사람 공용 걷기 walkOn 에 섬의 땅을 넘긴다): 둥근 장애물과 연못 둑은 모양대로 돌고, 나머지 벽은 둘레를 재서 미끄러진다 */
 export function walk(p: Vec, dir: Vec, speed: number, dt: number, extra?: (p: Vec) => boolean): void {
-  const dx = dir.x * speed * dt;
-  const dy = dir.y * speed * dt;
-  if (dx === 0 && dy === 0) return;
-  // 프레임 간격이 길어져도 좁은 장애물을 건너뛰지 않도록 나눠 이동한다.
-  const steps = Math.ceil(Math.hypot(dx, dy) / 5);
-  const sx = dx / steps;
-  const sy = dy / steps;
-  for (let i = 0; i < steps; i++) {
-    const next = { x: p.x + sx, y: p.y + sy };
-    if (walkable(next, extra)) {
-      p.x = next.x;
-      p.y = next.y;
-      continue;
-    }
+  walkOn(p, dir, speed, dt, (q) => walkable(q, extra), roundSlide);
+}
 
-    const obstacle = pondBankAt(next) ?? roundObstacleAt(next);
-    if (obstacle) {
-      const rx = "r" in obstacle ? obstacle.r : obstacle.rx;
-      const ry = "r" in obstacle ? obstacle.r : obstacle.ry;
-      const ox = p.x - obstacle.x;
-      const oy = p.y - obstacle.y;
-      const radial = Math.hypot(ox / rx, oy / ry);
-      if (radial >= 1) {
-        // 둑 위의 접선까지는 이동하고, 연못 안으로 향하는 성분만 없앤다.
-        const gx = ox / (rx * rx);
-        const gy = oy / (ry * ry);
-        const length = Math.hypot(gx, gy);
-        const nx = gx / length;
-        const ny = gy / length;
-        const gap = (ox * nx + oy * ny) * (1 - 1 / radial);
-        const correction = Math.max(0, -(sx * nx + sy * ny) - gap);
-        const slide = { x: next.x + correction * nx, y: next.y + correction * ny };
-        if (walkable(slide, extra)) {
-          p.x = slide.x;
-          p.y = slide.y;
-          continue;
-        }
-      }
-    }
-
-    // 그 밖의 벽 (물가·강가·잔교 끝·건물·장식): 둘레를 재서 벽을 따라 미끄러진다
-    const slid = slideStep(p, sx, sy, (q) => walkable(q, extra), 8);
-    if (slid) {
-      p.x = slid.x;
-      p.y = slid.y;
-      continue;
-    }
-    if (sx && walkable({ x: next.x, y: p.y }, extra)) p.x = next.x;
-    if (sy && walkable({ x: p.x, y: next.y }, extra)) p.y = next.y;
-  }
+/** 둥근 장애물·연못 둑에 막혔을 때: 둑 위의 접선까지는 가고, 안으로 들어가는 성분만 없앤 자리 (아니면 null) */
+function roundSlide(p: Vec, next: Vec, sx: number, sy: number): Vec | null {
+  const obstacle = pondBankAt(next) ?? roundObstacleAt(next);
+  if (!obstacle) return null;
+  const rx = "r" in obstacle ? obstacle.r : obstacle.rx;
+  const ry = "r" in obstacle ? obstacle.r : obstacle.ry;
+  const ox = p.x - obstacle.x;
+  const oy = p.y - obstacle.y;
+  const radial = Math.hypot(ox / rx, oy / ry);
+  if (radial < 1) return null;
+  const gx = ox / (rx * rx);
+  const gy = oy / (ry * ry);
+  const length = Math.hypot(gx, gy);
+  const nx = gx / length;
+  const ny = gy / length;
+  const gap = (ox * nx + oy * ny) * (1 - 1 / radial);
+  const correction = Math.max(0, -(sx * nx + sy * ny) - gap);
+  return { x: next.x + correction * nx, y: next.y + correction * ny };
 }
 
 /**
