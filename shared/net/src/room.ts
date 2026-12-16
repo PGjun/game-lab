@@ -2,6 +2,8 @@ import { identityQuery } from "./identity";
 import { DEV_PORT, type ClientMsg, type ServerMsg } from "./protocol";
 
 export type RoomErrorReason = "no-room" | "full" | "connect";
+/** 끊긴 까닭: elsewhere 같은 사람이 다른 곳(새 탭)에서 들어옴 · refused 서버가 내보냄 (열쇠가 틀림·너무 많이 보냄) · lost 그 밖 (배포·통신 끊김: 다시 들어가도 된다) */
+export type DisconnectWhy = "elsewhere" | "refused" | "lost";
 
 export class RoomError extends Error {
   constructor(readonly reason: RoomErrorReason) {
@@ -36,8 +38,8 @@ export class Room {
   onPeerJoin: (seat: number) => void = () => {};
   /** wasHost: 나간 사람이 방장이었나 (그러면 host 가 바뀌었다) */
   onPeerLeave: (seat: number, wasHost: boolean) => void = () => {};
-  /** 서버 연결이 끊김 (close() 로 직접 닫은 건 제외). elsewhere: 같은 사람이 다른 곳(새 탭)에서 들어옴 */
-  onDisconnect: (elsewhere: boolean) => void = () => {};
+  /** 서버 연결이 끊김 (close() 로 직접 닫은 건 제외) */
+  onDisconnect: (why: DisconnectWhy) => void = () => {};
   /** 나 말고 방에 있는 자리들 */
   readonly peers: Set<number>;
   private closed = false;
@@ -65,7 +67,7 @@ export class Room {
       }
     });
     ws.addEventListener("close", (e) => {
-      if (!this.closed) this.onDisconnect(e.code === 4002);
+      if (!this.closed) this.onDisconnect(e.code === 4002 ? "elsewhere" : e.code === 4001 || e.code === 1008 ? "refused" : "lost");
     });
   }
 

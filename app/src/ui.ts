@@ -35,6 +35,7 @@ export const ui = {
   help: $("help"),
   helpContent: $("help-content"),
   helpClose: $<HTMLButtonElement>("help-close"),
+  reconnect: $("reconnect"),
 };
 
 export type Screen = "home" | "play";

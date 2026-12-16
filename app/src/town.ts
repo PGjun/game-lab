@@ -5,6 +5,7 @@ import { GAMES, TOWN } from "./games";
 import { closeHall, fits, minOf, openHall, refreshHall } from "./hall";
 import { createParty } from "./party";
 import { createPartyUi } from "./partyui";
+import { rejoin, rejoined } from "./rejoin";
 import type { TextKey } from "./texts";
 import { show, ui } from "./ui";
 
@@ -165,14 +166,20 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
   };
 
   // 폰 뒤로가기는 페이지를 떠나지 않게 막고, 미니게임 파티장이면 마을로
-  history.pushState({ town: true }, "");
+  // (끊겨서 새로 불러와 이어 들어왔으면 전에 넣은 칸이 그대로 있으니 더 쌓지 않는다)
+  if (rejoined() && history.state?.town) history.replaceState({ town: true }, "");
+  else history.pushState({ town: true }, "");
   const onPop = () => {
     history.pushState({ town: true }, "");
     end();
   };
   window.addEventListener("popstate", onPop);
 
+  /** 끊겨서 다시 붙는 중이면 그만두기 */
+  let stopRejoin: (() => void) | null = null;
   const leave = (msgKey: TextKey | null) => {
+    stopRejoin?.();
+    stopRejoin = null;
     stop?.();
     stop = null;
     current = null;
@@ -188,7 +195,11 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
     room.close();
     onLeave(msgKey);
   };
-  room.onDisconnect = (elsewhere) => leave(elsewhere ? "elsewhere" : "disconnected");
+  // 배포·통신 끊김이면 같은 방에 다시 붙는다 (새 탭에서 들어왔거나 서버가 내보낸 건 첫 화면으로)
+  room.onDisconnect = (why) => {
+    if (why === "lost") stopRejoin = rejoin(room.code, (gone) => leave(gone ? "err_noRoom" : "disconnected"));
+    else leave(why === "elsewhere" ? "elsewhere" : "disconnected");
+  };
 
   ui.roomCode.textContent = room.code;
   ui.back.onclick = end;

@@ -19,8 +19,8 @@ export function setMsg(key: TextKey | null): void {
 }
 export const refreshMsg = () => setMsg(msgKey);
 
-/** 방 만들기·입장. 방에 들어가면 onRoom(room) (바로 마을로) */
-export function setupHome(onRoom: (room: Room) => void): void {
+/** 방 만들기·입장. 방에 들어가면 onRoom(room) (바로 마을로). 돌려준 join 으로 번호 방에 들어간다 (끊겨서 이어 들어갈 때) */
+export function setupHome(onRoom: (room: Room) => void): { join: (code: string) => Promise<void> } {
   let busy = false;
   const enter = (room: Room) => {
     rememberRoom(room.code);
@@ -66,6 +66,7 @@ export function setupHome(onRoom: (room: Room) => void): void {
   ui.joinForm.onsubmit = (e) => {
     e.preventDefault();
     if (ui.code.value.length !== 4) return;
-    joinCode(ui.code.value);
+    void joinCode(ui.code.value);
   };
+  return { join: joinCode };
 }

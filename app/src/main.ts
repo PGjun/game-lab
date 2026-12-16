@@ -7,6 +7,7 @@ import { refreshHall } from "./hall";
 import { refreshMsg, setMsg, setupHome } from "./home";
 import { drawRecent, refreshRecent } from "./recentui";
 import { t } from "./texts";
+import { showRejoin, takeRejoin } from "./rejoin";
 import { currentGame, enterTown } from "./town";
 import { show, ui } from "./ui";
 
@@ -48,13 +49,20 @@ function applyLang() {
 applyLang();
 onLangChange(applyLang);
 
-setupHome((room) =>
+const home = setupHome((room) =>
   enterTown(room, (msgKey) => {
     setMsg(msgKey);
     show("home");
     void refreshRecent();
   }, import.meta.env.DEV ? settings.panel : undefined),
 );
+
+// 끊겨서 새로 불러온 페이지면 그 방에 바로 다시 들어간다 (못 들어가면 첫 화면에 까닭)
+const again = takeRejoin();
+if (again) {
+  showRejoin(true);
+  void home.join(again).finally(() => showRejoin(false));
+}
 
 void refreshRecent();
 

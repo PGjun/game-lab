@@ -29,6 +29,7 @@ const ko = {
   err_full: "꽉 찬 방이에요",
   err_connect: "연결 실패",
   disconnected: "연결이 끊겼어요",
+  reconnecting: "다시 연결 중…",
   elsewhere: "다른 곳에서 들어왔어요",
 };
 
@@ -64,6 +65,7 @@ const ja: Texts = {
   err_full: "満員です",
   err_connect: "接続できません",
   disconnected: "接続が切れました",
+  reconnecting: "再接続中…",
   elsewhere: "ほかの場所で入りました",
 };
 

@@ -30,6 +30,7 @@
 ## 앱 틀 (`app`)
 
 - 오른쪽 위 메뉴(가이드·설정): `index.html`의 `#corner`, 여닫기 `src/main.ts` / 설정 창: `shared/ui/src/settings.ts`
+- 끊기면 다시 붙기 (배포·통신 끊김): `src/rejoin.ts` (서버가 방을 받아 주면 페이지를 새로 불러 같은 방에 바로 들어간다. 끊긴 까닭은 `shared/net/src/room.ts`의 `DisconnectWhy`), 거는 곳 `src/town.ts`, 이어 들어가기 `src/main.ts`
 
 ## 시안 페이지 (`app/src`)
 
