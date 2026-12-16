@@ -1,3 +1,5 @@
+import { silhouette } from "./silhouette";
+
 type FishStudy = {
   species: number;
   body: string;
@@ -379,7 +381,7 @@ function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
 }
 
 /** 포획·가방·도감·상점에 쓰는 어종별 그림. 시안의 기준 길이는 126. */
-export function drawFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y: number, len: number, dark = false): void {
+export function drawFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y: number, len: number): void {
   let fish = art.get(sp);
   if (!fish) {
     const design = designs.get(sp);
@@ -391,28 +393,26 @@ export function drawFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(len / 126, len / 126);
-  fill(ctx, dark ? "#6f747a" : fish.fin, fish.fins);
-  fill(ctx, dark ? "#8a8f96" : fish.body, fish.profile);
-  if (!dark) {
-    ctx.save();
-    ctx.clip(fish.profile);
-    fill(ctx, fish.belly, fish.underside);
-    for (const { color, path } of fish.marks) fill(ctx, color, path);
-    ctx.restore();
-    for (const { color, path } of fish.details) fill(ctx, color, path);
-    if (fish.farEye) {
-      circle(ctx, ...fish.farEye, 4.4, "#e8d7aa");
-      circle(ctx, ...fish.farEye, 2.5, "#4a4040");
-    }
-    const [ex, ey] = fish.eye;
-    circle(ctx, ex, ey, 5.2, "#fff1d3");
-    circle(ctx, ex + 0.5, ey, 3.3, "#423842");
-    circle(ctx, ex + 1.3, ey - 1.2, 1.1, "#fffaf0");
+  fill(ctx, fish.fin, fish.fins);
+  fill(ctx, fish.body, fish.profile);
+  ctx.save();
+  ctx.clip(fish.profile);
+  fill(ctx, fish.belly, fish.underside);
+  for (const { color, path } of fish.marks) fill(ctx, color, path);
+  ctx.restore();
+  for (const { color, path } of fish.details) fill(ctx, color, path);
+  if (fish.farEye) {
+    circle(ctx, ...fish.farEye, 4.4, "#e8d7aa");
+    circle(ctx, ...fish.farEye, 2.5, "#4a4040");
   }
+  const [ex, ey] = fish.eye;
+  circle(ctx, ex, ey, 5.2, "#fff1d3");
+  circle(ctx, ex + 0.5, ey, 3.3, "#423842");
+  circle(ctx, ex + 1.3, ey - 1.2, 1.1, "#fffaf0");
   ctx.restore();
 }
 
-/** 작은 캔버스에 물고기 하나 (카드·도감용) */
+/** 작은 캔버스에 물고기 하나 (카드·도감용, dark: 아직 못 잡은 그림자) */
 export function fishCanvas(sp: number, w: number, h: number, dark = false): HTMLCanvasElement {
   const c = document.createElement("canvas");
   const dpr = devicePixelRatio || 1;
@@ -422,7 +422,8 @@ export function fishCanvas(sp: number, w: number, h: number, dark = false): HTML
   c.style.height = `${h}px`;
   const ctx = c.getContext("2d")!;
   ctx.scale(dpr, dpr);
-  drawFish(ctx, sp, w / 2, h / 2, Math.min(w * 0.82, h * 1.38), dark);
+  drawFish(ctx, sp, w / 2, h / 2, Math.min(w * 0.82, h * 1.38));
+  if (dark) silhouette(ctx, w, h);
   return c;
 }
 

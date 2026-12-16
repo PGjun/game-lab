@@ -1,6 +1,6 @@
+import { silhouette } from "./silhouette";
+
 const TAU = Math.PI * 2;
-const DARK = "#8a8f96";
-const DARK2 = "#6f747a";
 const CREAM = "#fff5d8";
 
 /** 그림 길은 문자열마다 한 번만 만든다 (바닥에 놓인 것은 매 프레임 그린다) */
@@ -11,30 +11,21 @@ function path(d: string): Path2D {
   return p;
 }
 
-/** 아직 못 주운 그림자: 밝은 색은 연회색, 어두운 색은 진회색 */
-function shade(color: string): string {
-  if (color === "white") return DARK;
-  const n = parseInt(color.slice(1, 7), 16);
-  const lum = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-  return lum > 115 ? DARK : DARK2;
-}
-
-/** 줍는 것 하나 (가운데 x,y, 길이 s). 도감과 바닥에 같은 모양을 쓰고, 작게 그릴 때는 가는 무늬를 줄인다. dark: 아직 못 주운 그림자 */
+/** 줍는 것 하나 (가운데 x,y, 길이 s). 도감과 바닥에 같은 모양을 쓰고, 작게 그릴 때는 가는 무늬를 줄인다. dark: 도감 그림자용 (모양 밖 반짝임을 뺀다) */
 export function drawFind(ctx: CanvasRenderingContext2D, sp: number, x: number, y: number, s: number, dark = false): void {
-  const tone = (color: string) => (dark ? shade(color) : color);
   const shape = (d: string, color: string) => {
-    ctx.fillStyle = tone(color);
+    ctx.fillStyle = color;
     ctx.fill(path(d));
   };
   const stroke = (d: string, color: string, w = 3) => {
-    ctx.strokeStyle = tone(color);
+    ctx.strokeStyle = color;
     ctx.lineWidth = w;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.stroke(path(d));
   };
   const oval = (u: number, v: number, rx: number, ry: number, color: string) => {
-    ctx.fillStyle = tone(color);
+    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.ellipse(u, v, rx, ry, 0, 0, TAU);
     ctx.fill();
@@ -134,11 +125,9 @@ export function drawFind(ctx: CanvasRenderingContext2D, sp: number, x: number, y
       oval(0, 14, 44, 23, "#856ca9");
       oval(0, 9, 44, 20, "#f6dbf5");
       oval(0, 7, 36, 14, "#b5a2d5");
-      if (!dark) {
-        dot(0, 0, 18, "#c5deed");
-        dot(-2, -3, 16, "#fffaf1");
-        dot(-8, -10, 5, "white");
-      }
+      dot(0, 0, 18, "#c5deed");
+      dot(-2, -3, 16, "#fffaf1");
+      dot(-8, -10, 5, "white");
       stroke("M-30 25 Q0 38 30 25", "#c3a3da", 3);
       break;
     }
@@ -341,5 +330,6 @@ export function findCanvas(sp: number, w: number, h: number, dark = false): HTML
   const ctx = c.getContext("2d")!;
   ctx.scale(dpr, dpr);
   drawFind(ctx, sp, w / 2, h / 2, Math.min(w, h) * 0.85, dark);
+  if (dark) silhouette(ctx, w, h);
   return c;
 }
