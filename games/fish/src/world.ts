@@ -308,51 +308,91 @@ function bandPoint(zone: MarineZone, s: number, f: number): Vec {
   return { x: Math.round(x + (gx - x) * k), y: Math.round(y + (gy - y) * k) };
 }
 
-/** 바다 물고기가 맴돌 자리: 띠 안 아무 데나 (모이는 곳도 비는 곳도 생긴다) */
-export function marineFishStart(zone: MarineZone, rnd: () => number): Vec {
-  for (let i = 0; i < 12; i++) {
-    const p = bandPoint(zone, rnd(), rnd());
-    if (insideZone(zone, p)) return p;
+/** 연못 하나 고르기 (넓은 연못일수록 자주) */
+const PONDS_AREA = PONDS.map((e) => e.rx * e.ry);
+const PONDS_SUM = PONDS_AREA.reduce((a, b) => a + b, 0);
+function pickPond(rnd: () => number): number {
+  let r = rnd() * PONDS_SUM;
+  for (let i = 0; i < PONDS.length; i++) if ((r -= PONDS_AREA[i]) <= 0) return i;
+  return 0;
+}
+/** 연못들을 넓이 몫대로 이어 붙인 줄 위 u (0~1) → 연못 번호와 그 안 가로 자리 (-1~1) */
+function pondLane(u: number): { k: number; v: number } {
+  let r = u * PONDS_SUM;
+  for (let k = 0; k < PONDS.length - 1; k++) {
+    if (r < PONDS_AREA[k]) return { k, v: (r / PONDS_AREA[k]) * 2 - 1 };
+    r -= PONDS_AREA[k];
   }
-  return randomIn(zone, undefined, rnd);
+  const last = PONDS.length - 1;
+  return { k: last, v: Math.min(1, r / PONDS_AREA[last]) * 2 - 1 };
+}
+/** 강 물고기가 사는 구간 (양끝 바다 속은 빼고, 처음 쓸 때 한 번) */
+let riverSpan: [number, number] | null = null;
+function riverRange(): [number, number] {
+  if (riverSpan) return riverSpan;
+  let a = -1, b = 0;
+  for (let s = 0; s <= RIVER_LEN; s += 20) {
+    if (!insideZone("river", riverAt(s, 0))) continue;
+    if (a < 0) a = s;
+    b = s;
+  }
+  return (riverSpan = [Math.max(0, a), b]);
+}
+/** 맴도는 둘레 (붙박이 자리에서) · 한 구간에 갈 수 있는 거리 */
+const FISH_ROAM: Record<Zone, number> = { sea: 78, deep: 78, open: 78, pond: 90, river: 160 };
+const FISH_LEG: Record<Zone, number> = { sea: 120, deep: 120, open: 120, pond: 150, river: 200 };
+
+/**
+ * 물고기가 맴돌 붙박이 자리. lane: 그 물고기가 맡은 몫 (0~1, 뽑을 때마다 조금씩 다르게).
+ * 바다는 띠 둘레를, 강은 물길을, 연못은 넓이 몫대로 이어 붙인 가로를 몫대로 나눈다: 고르게 퍼지고 한곳에 너무 몰리지 않는다.
+ * rnd: 정해진 씨앗의 난수 (모든 기기·서버가 같은 자리를 얻는다. 그래서 여기선 sin·cos 같은 기기마다 다를 수 있는 셈을 안 쓴다)
+ */
+export function fishStart(z: Zone, lane: () => number, rnd: () => number): Vec {
+  for (let i = 0; i < 12; i++) {
+    const u = lane();
+    let p: Vec;
+    if (z === "pond") {
+      const { k, v } = pondLane(u);
+      const e = PONDS[k];
+      p = { x: e.x + v * e.rx * 0.85, y: e.y + (rnd() * 2 - 1) * e.ry * 0.7 };
+    } else if (z === "river") {
+      const [a, b] = riverRange();
+      p = riverAt(a + u * (b - a), (rnd() * 2 - 1) * (RIVER_HW - 16));
+    } else p = bandPoint(z, u, rnd());
+    if (insideZone(z, p)) return p;
+  }
+  return randomIn(z, rnd);
 }
 
-export function marineFishStep(zone: MarineZone, anchor: Vec, from: Vec, rnd: () => number): Vec {
+/** 다음 갈 곳: 붙박이 자리 둘레에서, 지금 자리에서 너무 멀지 않게 (못 찾으면 제자리) */
+export function fishStep(z: Zone, anchor: Vec, from: Vec, rnd: () => number): Vec {
+  const roam = FISH_ROAM[z];
+  const leg = FISH_LEG[z];
+  const along = z === "river" ? riverNear(anchor).s : 0;
   for (let attempt = 0; attempt < 8; attempt++) {
-    const p = { x: anchor.x + (rnd() * 2 - 1) * 78, y: anchor.y + (rnd() * 2 - 1) * 78 };
-    if ((p.x - from.x) ** 2 + (p.y - from.y) ** 2 > 120 ** 2 || !insideZone(zone, p)) continue;
-    const mid = { x: (p.x + from.x) / 2, y: (p.y + from.y) / 2 };
-    if (insideZone(zone, mid)) return p;
+    const p = z === "river"
+      ? riverAt(along + (rnd() * 2 - 1) * roam, (rnd() * 2 - 1) * (RIVER_HW - 16))
+      : { x: anchor.x + (rnd() * 2 - 1) * roam, y: anchor.y + (rnd() * 2 - 1) * roam };
+    if ((p.x - from.x) ** 2 + (p.y - from.y) ** 2 > leg ** 2 || !insideZone(z, p)) continue;
+    // 바다는 물가가 굽어서, 가는 길 가운데도 같은 바다여야 한다
+    if (z !== "pond" && z !== "river" && !insideZone(z, { x: (p.x + from.x) / 2, y: (p.y + from.y) / 2 })) continue;
+    return p;
   }
   return from;
 }
 
-/** 연못 하나 고르기 (넓은 연못일수록 자주) */
-const PONDS_AREA = PONDS.map((e) => e.rx * e.ry);
-function pickPond(rnd: () => number): number {
-  let r = rnd() * PONDS_AREA.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < PONDS.length; i++) if ((r -= PONDS_AREA[i]) <= 0) return i;
-  return 0;
-}
-
-/**
- * 그림자가 갈 곳 하나. from 이 있으면 그 근처 (같은 연못, 강은 위아래로 조금).
- * rnd: 정해진 씨앗의 난수 (모든 기기·서버가 같은 자리를 얻는다. 그래서 여기선 sin·cos 같은 기기마다 다를 수 있는 셈을 안 쓴다)
- */
-export function randomIn(z: Zone, from: Vec | undefined, rnd: () => number): Vec {
+/** 붙박이 자리를 못 찾을 때: 그 물 아무 데 */
+function randomIn(z: Zone, rnd: () => number): Vec {
   for (let i = 0; i < 60; i++) {
     let p: Vec;
     if (z === "sea" || z === "deep" || z === "open") {
       const [y0, y1] = z === "sea" ? [SEA_Y, DEEP_Y] : z === "deep" ? [DEEP_Y, OPEN_Y] : [OPEN_Y, H];
-      const x = from ? from.x + (rnd() * 2 - 1) * 400 : MAP.x0 + 40 + rnd() * (MAP.x1 - MAP.x0 - 80);
-      p = { x, y: y0 + rnd() * (y1 - y0) };
+      p = { x: MAP.x0 + 40 + rnd() * (MAP.x1 - MAP.x0 - 80), y: y0 + rnd() * (y1 - y0) };
     } else if (z === "pond") {
-      const k = from ? Math.max(0, pondOf(from, 1.1)) : pickPond(rnd);
-      const e = PONDS[k];
+      const e = PONDS[pickPond(rnd)];
       p = { x: e.x + (rnd() * 2 - 1) * e.rx, y: e.y + (rnd() * 2 - 1) * e.ry };
     } else {
-      const s = from ? riverNear(from).s + (rnd() * 2 - 1) * 160 : rnd() * RIVER_LEN;
-      p = riverAt(s, (rnd() * 2 - 1) * (RIVER_HW - 16));
+      p = riverAt(rnd() * RIVER_LEN, (rnd() * 2 - 1) * (RIVER_HW - 16));
     }
     if (insideZone(z, p)) return p;
   }

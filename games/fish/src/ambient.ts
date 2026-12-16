@@ -1,7 +1,7 @@
 import { BUGS, rollBug, rollBugSize, type BugKind, type Habitat } from "./bugs";
 import { isNightOnly, rollSize, rollSpecies, type DayPart, type Zone } from "./fishes";
 import { CLOCK_OFFSET, DAY_LEN, FISH_COUNT, NOTICE_R, PART_START, type Bug, type Shadow, type Vec } from "./types";
-import { bugSpot, marineFishStart, marineFishStep, randomIn, seeded } from "./world";
+import { bugSpot, fishStart, fishStep, seeded } from "./world";
 
 /**
  * 마을에 사는 물고기·곤충: 마을 씨앗(seed)과 마을 시계(t, 초)만으로 정해진다.
@@ -52,8 +52,8 @@ const FISH_LIFE: [number, number] = [90, 160];
 const FISH_GAP = 4;
 export const FISH_FADE = 1.5;
 const LEG = 9;
-/** 한 구간에 이보다 멀면 다시 뽑는다 (너무 빨리 헤엄치지 않게) */
-const LEG_MAX = 240;
+/** 자리마다 맡은 몫 (k/n) 에서 몇 몫 넓이까지 흔들어 붙박이 자리를 잡나: 1 이면 줄 맞춘 듯 고르고, 클수록 모이는 곳이 생긴다 */
+const LANE_SPREAD = 3;
 
 const fishSlot = (seed: number, zi: number, k: number) => {
   const L = FISH_LIFE[0] + unit(seed, 1, zi, k) * (FISH_LIFE[1] - FISH_LIFE[0]);
@@ -68,23 +68,12 @@ function makeFishLife(seed: number, zi: number, k: number, c: number): FishLife 
   const rnd = seeded(mix(seed, 3, zi, k, c));
   const sp = rollSpecies(zone, dayPart(dayTime(c * L - off)), rnd);
   const size = rollSize(sp, rnd);
-  const marine = zone === "sea" || zone === "deep" || zone === "open";
-  const start = marine ? marineFishStart(zone, rnd) : randomIn(zone, undefined, rnd);
+  const count = FISH_COUNT[zone];
+  const lane = () => ((((k + 0.5 + (rnd() - 0.5) * LANE_SPREAD) / count) % 1) + 1) % 1;
+  const start = fishStart(zone, lane, rnd);
   const pts = [start];
   const n = Math.ceil((L - FISH_GAP) / LEG) + 1;
-  for (let i = 0; i < n; i++) {
-    const from = pts[pts.length - 1];
-    if (marine) {
-      pts.push(marineFishStep(zone, start, from, rnd));
-      continue;
-    }
-    let next = randomIn(zone, from, rnd);
-    for (let tries = 0; tries < 8 && dist(next, from) > LEG_MAX; tries++) next = randomIn(zone, from, rnd);
-    // 그래도 멀면 그쪽으로 LEG_MAX 만큼만. 강은 굽어서 그대로 둔다.
-    const d = dist(next, from);
-    if (d > LEG_MAX && zone !== "river") next = { x: from.x + ((next.x - from.x) * LEG_MAX) / d, y: from.y + ((next.y - from.y) * LEG_MAX) / d };
-    pts.push(next);
-  }
+  for (let i = 0; i < n; i++) pts.push(fishStep(zone, start, pts[pts.length - 1], rnd));
   return { sp, size, pts };
 }
 

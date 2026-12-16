@@ -15,7 +15,7 @@
 - 깊은 숲 눈밭·눈송이·발자국·크리스마스트리: `winter.ts` (눈밭 경계와 나무 배치는 `world.ts`의 `SNOW_EDGE`, `inWinterForest`)
 - 나무·야자·상점 그림: `props.ts` / 등대·난파선: `landmarks.ts` / 건물: `buildings.ts`
 - 그리는 순서·낮밤 빛: `render.ts` / 카메라: `camera.ts`
-- 물고기·곤충 (씨앗+시계로 정해짐): `ambient.ts`, 종류 표 `fishes.ts`·`bugs.ts`
+- 물고기·곤충 (씨앗+시계로 정해짐): `ambient.ts`, 종류 표 `fishes.ts`·`bugs.ts`, 물고기 붙박이 자리·헤엄 길(자리마다 구역을 나눠 맡아 한곳에 안 몰린다) `world.ts`의 `fishStart`·`fishStep`
 - 조용한 입질: `quietbite.ts` / 찌·입질·챔질: `fisher.ts`, `fishing.ts`, `life.ts` / 낚시 중 화면 안 꺼지게: `wakelock.ts`
 - 줍는 것(사과·조개·낙지): `finds.ts`
 - 배: 규칙 `boats.ts`, 조종 `boatctl.ts`, 그림 `boat.ts` / 중형·대형 선박 꾸미기 규칙(옵션·값·소장·속도 단계, 서버도 씀): `ships.ts` / 중형·대형 선박 그림(GPT 시안에서 옮김): 그리기 `shipart.ts`, 선체 `shiphull.ts`·선실 `shipcabin.ts`·돛 `shipsail.ts`·공용 도구 `shiputil.ts`, 크기·키 자리 `shipgeom.ts`(서버도 씀) / 배 적용·해제: 배 가게 창 `boatshopui.ts`, 꾸미기 창 `shipdressui.ts`(목록 칸 그림은 배 일부를 잘라 그린다 `shipthumb.ts`)(배 가게에서만 연다) / 선실(내 중형·대형 배에 타면 `선실` 버튼): 규칙 `cabin.ts`(서버도 씀), 걷는 방(섬 장식품 규칙 `decos.ts`를 그대로 씀, 마을 지도와 따로. 같은 선실 사람끼리는 `cabin-at`으로 걸음을 서로 보고, 서버는 저장 없이 전해 주기만) `cabinroom.ts`, 벽지·바닥·틀 `cabinfinish.ts`, 어항 그림(GPT 시안) `aquariumart.ts`, 어항 창 `tankui.ts`, 가구(어항·창고)는 장식품 뒤 종류(`decos.ts`의 `FURN_DECO`)라서 가방·창고·팔기는 장식품과 같고, 배 가게 아저씨가 팔며(`boatshopui.ts`) 섬에는 못 놓는다. 가방 칸에서 골라 놓는다 (`bag.ts`, 그림 `furnart.ts`), 물가 띄우기 자리 `boats.ts`(`launchSpot`), 띄우기·회수 버튼 `play.ts`(`showBoatBar`)
