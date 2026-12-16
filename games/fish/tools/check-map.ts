@@ -6,7 +6,9 @@
 import {
   BOULDERS, BREAKWATER, HEADLAND, inPoly, LAWN, NORTH_PIER, OLD_TREE, onIsland, polyDist, SAFE, WRECK,
 } from "../src/island";
-import { bagUsed, buy, freshSave, loadedSave, sellItems } from "../src/economy";
+import { CHRISTMAS, claimLoot, lootReady } from "../src/personalLoot";
+import { DAY_LEN } from "../src/types";
+import { importSave, parseGoods, bagUsed, buy, freshSave, loadedSave, sellItems } from "../src/economy";
 import { canPlace, FURN_DECO } from "../src/decos";
 import { freeBerth, launchSpot, RETIRED_BOAT, RETIRED_BOAT_TO } from "../src/boats";
 import { createVillage } from "../src/village";
@@ -170,6 +172,47 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
   const clamp = v.take(1, { k: "cabin-at", p: { x: 99999, y: -99999 } }, 1500);
   check("선실: 방 밖 자리는 방 안으로 맞춘다", (to(clamp, 0)[0]?.x ?? 99999) < 1000 && (to(clamp, 0)[0]?.y ?? -1) >= 0);
   check("선실: 나가면 같은 선실 사람에게 알린다", to(v.take(1, { k: "cabin-out" }, 1600), 0)[0] === null);
+}
+
+// 같은 선물은 각자 받으며 수령 시각과 장식은 개인 저장을 따라간다.
+if (CHRISTMAS.enabled) {
+  const v = createVillage({ seed: 1, born: 0 }, new Map());
+  const a = freshSave(), b = freshSave();
+  const spot = { x: CHRISTMAS.at.x, y: CHRISTMAS.at.y + 50 };
+  const open = { k: "loot", id: CHRISTMAS.id } as const;
+  v.join(0, a, false, 0, spot);
+  v.join(1, b, false, 0, spot);
+  v.join(2, freshSave(), false, 0);
+  check("선물: 멀리서는 거절", v.take(2, open, 1000).some(o => o.m.k === "no" && o.m.why === "far"));
+  check("선물: 미등록 ID 거절", !v.take(0, { ...open, id: "__proto__" }, 1000).length);
+  const first = v.take(0, open, 2000);
+  check("선물: 본인만 알림, 자동 착용 없음", first.every(o => o.to === 0) &&
+    first.some(o => o.m.k === "loot-result" && o.m.reward === a.hats[0]) && a.hat === -1 && !b.hats.length);
+  v.take(1, open, 2000);
+  v.take(0, open, 2100);
+  v.take(0, open, 3000);
+  check("선물: 각자 하루 한 번", a.hats.length === 1 && b.hats.length === 1);
+  const midnight = 15 * 3_600_000; // Unix 시각 0은 한국·일본 오전 9시
+  check("출석: 게임 하루가 지나도 다시 받을 수 없음", !lootReady(CHRISTMAS, a.lootTimes, DAY_LEN * 1000 + 2000));
+  check("선물: 자정 경계", a.lootTimes[open.id] === midnight && !lootReady(CHRISTMAS, a.lootTimes, midnight - 1)
+    && lootReady(CHRISTMAS, a.lootTimes, midnight));
+  const hat = a.hats[0];
+  v.take(0, { k: "wear", hat }, 4000);
+  const restored = loadedSave(JSON.parse(JSON.stringify(a)));
+  check("선물: 착용·소장 복원", restored.hat === hat && restored.hats.includes(hat));
+  check("선물: 구매·옛 저장으로 획득 불가", !parseGoods({kind: "hat", hat}) && !importSave(a).hats.includes(hat));
+  const other = createVillage({ seed: 2, born: 1000 }, new Map());
+  other.join(0, restored, false, 5000, spot);
+  other.take(0, open, midnight - 1000);
+  check("선물: 방 이동 뒤에도 수령 기록 유지", restored.hats.length === 1);
+  for (let i = 0; i < 4; i++) other.take(0, open, midnight + i * 86_400_000);
+  check("선물: 다섯 개 중복 없음", restored.hats.length === 5 && CHRISTMAS.hats.every(id => restored.hats.includes(id)));
+  const done = other.take(0, open, midnight + 4 * 86_400_000);
+  check("선물: 완성 후 알림만 보냄", done.length === 1 && done[0].m.k === "loot-result" && done[0].m.reward === null);
+  const second = { ...CHRISTMAS, id: "test-independent", clock: "game" as const, days: 2, grant: () => 0 };
+  check("개인 루팅: 다른 콘텐츠의 주기와 수령 기록은 독립", claimLoot(second, b, 0, 5000) === 0 &&
+    b.lootTimes[second.id] === 468000 + DAY_LEN * 1000 && b.lootTimes[open.id] === midnight);
+  check("선물: 종료 후 지급 중단", claimLoot({ ...CHRISTMAS, enabled: false }, b, 0, midnight) === undefined);
 }
 
 console.log(failed ? `\n실패 ${failed}개` : "\n모두 통과");

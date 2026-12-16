@@ -1,3 +1,5 @@
+import { drawSnowfield } from "./winter";
+import { inWinterForest } from "./world";
 import { drawFlowers, fillLawn, makeFlowers, type Flower } from "@party/art";
 import type { Cam } from "./camera";
 import { drawSailboat } from "./sailboat";
@@ -170,6 +172,7 @@ function bakeChunk(cx: number, cy: number, res: number): HTMLCanvasElement {
     ctx.lineTo(g.x + 6, g.y - 6);
   }
   ctx.stroke();
+  if (side.get(LAWN)! >= 0) drawSnowfield(ctx, cx - PAD, cy - PAD, size, size);
   ctx.restore();
 
   // 흙길 + 광장
@@ -184,7 +187,7 @@ function bakeChunk(cx: number, cy: number, res: number): HTMLCanvasElement {
     ctx.fill();
   }
   if (inside(PLAZA.x, PLAZA.y, PLAZA.r + 10)) plazaStones(ctx);
-  drawFlowers(ctx, flowers.filter((f) => inside(f.x, f.y)));
+  drawFlowers(ctx, flowers.filter((f) => inside(f.x, f.y) && !inWinterForest(f)));
   for (const r of ROCKS) if (inside(r.x, r.y)) rock(ctx, r);
 
   if (HEAD_SLABS.some((r) => inside(r.x, r.y, r.rx + 20))) headland(ctx);

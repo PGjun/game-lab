@@ -1,3 +1,4 @@
+import { realDay } from "./calendar";
 import type { Catch } from "./types";
 
 export const QUEST_REROLL_PRICE = 100;
@@ -61,9 +62,6 @@ const POOLS = TIERS.map((tier) => QUESTS.flatMap((q, id) => q.tier === tier ? [i
 
 /** 크기 조건·희귀 수집은 현실 하루에 등급마다 이만큼만 납품한다 (한국·일본 밤 12시에 다시) */
 export const QUEST_DAILY = 3;
-const DAY_MS = 86_400_000;
-const UTC9_MS = 9 * 3_600_000;
-const questDay = (now: number) => Math.floor((now + UTC9_MS) / DAY_MS);
 export type DailyTier = "size" | "rare";
 const DAILY_TIERS: readonly DailyTier[] = ["size", "rare"];
 export const isDaily = (tier: Quest["tier"]): tier is DailyTier => tier !== "easy";
@@ -73,7 +71,7 @@ export type QuestState = { offers: number[]; active: number | null; until: numbe
 export const freshQuests = (): QuestState => ({ offers: [], active: null, until: 0, rev: 0, day: 0, done: { size: 0, rare: 0 } });
 
 /** 오늘 이 등급을 납품한 수 */
-export const questDoneToday = (s: QuestState, tier: DailyTier, now: number) => (s.day === questDay(now) ? s.done[tier] : 0);
+export const questDoneToday = (s: QuestState, tier: DailyTier, now: number) => (s.day === realDay(now) ? s.done[tier] : 0);
 /** 오늘 이 의뢰를 더 받을 수 있나 (쉬운 수집은 늘 된다) */
 export function questOpen(s: QuestState, id: number, now: number): boolean {
   const tier = QUESTS[id].tier;
@@ -83,7 +81,7 @@ export function questOpen(s: QuestState, id: number, now: number): boolean {
 export function countQuest(s: QuestState, id: number, now: number): void {
   const tier = QUESTS[id].tier;
   if (!isDaily(tier)) return;
-  const day = questDay(now);
+  const day = realDay(now);
   if (s.day !== day) {
     s.day = day;
     s.done = { size: 0, rare: 0 };

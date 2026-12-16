@@ -1,6 +1,9 @@
+import { CHRISTMAS } from "./personalLoot";
 import { drawFish } from "./fishart";
 import type { Vec } from "./types";
-import { SHOP, type Tree } from "./world";
+import { OLD_TREE } from "./island";
+import { christmasTree, snowPine } from "./winter";
+import { inWinterForest, SHOP, type Tree } from "./world";
 
 const TAU = Math.PI * 2;
 
@@ -17,7 +20,8 @@ const LEAVES = [
 ];
 
 /** 나무 하나 (뒤에 있으면 캐릭터를 가린다: y 로 줄 세워 그림). kind 마다 모양·색이 다르다 */
-export function drawTree(ctx: CanvasRenderingContext2D, tr: Tree, t: number): void {
+export function drawTree(ctx: CanvasRenderingContext2D, tr: Tree, t: number, decorate = CHRISTMAS.enabled): void {
+  if (decorate && tr.x === OLD_TREE.x && tr.y === OLD_TREE.y) return christmasTree(ctx, tr, t);
   if (tr.kind === 3) return drawPalm(ctx, tr, t);
   const sway = Math.sin(t * 0.9 + tr.x * 0.01) * 1.5;
   const [c0, c1, c2] = LEAVES[tr.kind === 1 ? 1 : 0];
@@ -41,6 +45,7 @@ export function drawTree(ctx: CanvasRenderingContext2D, tr: Tree, t: number): vo
       ctx.closePath();
       ctx.fill();
     }
+    if (inWinterForest(tr)) snowPine(ctx, sway);
   } else {
     ctx.fillStyle = c0;
     circle(ctx, sway, -10, 32);

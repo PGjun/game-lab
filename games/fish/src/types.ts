@@ -22,6 +22,7 @@ export const DAY_LEN = 720;
 export const HOUR = DAY_LEN / 24;
 /** 하루 0 의 시계 시각 (아침이 시작하는 7시 반) */
 export const DAY_START_HOUR = 7.5;
+export const CLOCK_OFFSET = HOUR * 0.9;
 /**
  * 때가 시작하는 시각 (하루 0 부터): 아침 7시 반 · 낮 12시 · 저녁 6시 · 밤 9시 반.
  * 빛은 때가 끝나기 1시간 반 전부터 다음 때로 넘어간다: 8시부터 어두워지고 6시부터 밝아진다 (여름 해)
@@ -102,6 +103,7 @@ export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair:
 
 /** 내 화면 → 방 서버의 마을 */
 export type WorldIn =
+  | { k: "loot"; id: string }
   | QuestMessage
   /** 들어감 · 나감 · 내 캐릭터 (움직일 때만, 초당 SEND_HZ 번까지) */
   | { k: "join" }
@@ -176,6 +178,7 @@ export type WorldOut =
   | { k: "bugged"; who: number; key: string; sp: number; size: number }
   | { k: "found"; who: number; key: string; sp: number; size: number }
   | { k: "save"; save: Save }
+  | { k: "loot-result"; id: string; reward: number | null }
   | { k: "quest-paid"; amount: number }
   /** 물고기를 버림 (그 사람 발밑에): 펫이 먹었나 */
   | { k: "dropped"; who: number; sp: number; size: number; x: number; y: number; ate: boolean }

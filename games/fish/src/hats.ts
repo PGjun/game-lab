@@ -1,3 +1,5 @@
+import { christmasHat } from "./christmasArt";
+import { CHRISTMAS } from "./personalLoot";
 import type { Vec } from "./types";
 
 const TAU = Math.PI * 2;
@@ -24,7 +26,11 @@ export function drawHat(ctx: CanvasRenderingContext2D, head: Vec, hat: number, t
   const y = head.y - 11;
   ctx.save();
   ctx.lineJoin = "round";
-  if (hat === 0) {
+  const eventHat = CHRISTMAS.hats.indexOf(hat);
+  if (eventHat >= 0) {
+    ctx.translate(x, head.y);
+    christmasHat(ctx, eventHat);
+  } else if (hat === 0) {
     // 밀짚모자
     ctx.fillStyle = "#f2d58a";
     ctx.beginPath();

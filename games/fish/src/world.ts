@@ -3,7 +3,7 @@ import type { Habitat } from "./bugs";
 import type { Zone } from "./fishes";
 import {
   BEACH_Y, BOULDERS, BREAKWATER, COAST, DEEP_RING, DEEP_Y, LIGHTHOUSE, LOTS, MAP, NEW_LANTERNS, NEW_PATHS,
-  LAWN, NORTH_BAY, NORTH_FOREST, NORTH_PIER, OLD_TREE, onIsland, onLawn, OPEN_RING, OPEN_Y, PALMS, SEA_Y, seaDepth, SHALLOW, WET_EDGE, WRECK,
+  inPoly, LAWN, NORTH_BAY, NORTH_FOREST, NORTH_PIER, OLD_TREE, onIsland, onLawn, OPEN_RING, OPEN_Y, PALMS, SEA_Y, seaDepth, SHALLOW, WET_EDGE, WRECK,
 } from "./island";
 import { walkOn } from "./slide";
 import { CAST_REACH, H, MAX_PLAYERS, PICK_R, W, type Vec } from "./types";
@@ -89,7 +89,7 @@ export const PATHS: Vec[][] = [
   // 북쪽: 광장 → 갈림길 → 꽃밭 연못 / 숲 → 숲 다리 → 동쪽 숲
   [{ x: 1000, y: 985 }, { x: 1000, y: 760 }],
   [{ x: 1000, y: 760 }, { x: 820, y: 700 }, { x: 690, y: 640 }],
-  [{ x: 1000, y: 760 }, { x: 1180, y: 690 }, { x: 1360, y: 640 }, { x: 1560, y: 700 }, { x: 1800, y: 700 }, { x: 2000, y: 690 }, { x: 2200, y: 660 }],
+  [{ x: 1000, y: 760 }, { x: 1180, y: 690 }, { x: 1360, y: 640 }, { x: 1560, y: 700 }, { x: 1800, y: 700 }, { x: 2000, y: 690 }, { x: 2020, y: 687 }],
   [{ x: 1000, y: 958 }, { x: 1165, y: 955 }],
   // 서쪽: 지도 끝까지 (나중에 넓힐 땅으로), 펫샵 앞
   [{ x: 835, y: 1150 }, { x: 0, y: 1150 }],
@@ -148,6 +148,27 @@ const SEGS = RIVER_PTS.slice(1).map((b, i) => {
   return { a, b, len: Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)) };
 });
 export const RIVER_LEN = SEGS.reduce((s, g) => s + g.len, 0);
+
+/** 강 양끝 너머는 하구의 x를 그대로 연장한다. 겨울 지형과 나무 배치 공용. */
+function eastOfRiver(p: Vec): boolean {
+  if (p.y <= NORTH_BAY.y) return p.x > NORTH_BAY.x;
+  for (const { a, b } of SEGS) {
+    if (p.y <= b.y) return p.x > a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y);
+  }
+  return p.x > RIVER_PTS[RIVER_PTS.length - 1].x;
+}
+
+// 깊은 숲 크기를 기준으로 트리 둘레에 완만하게 굽은 눈밭을 만든다.
+export const SNOW_EDGE = Array.from({ length: 160 }, (_, i) => {
+  const a = i * Math.PI / 80;
+  const r = 0.94 + 0.05 * Math.sin(5 * a) + 0.03 * Math.cos(9 * a) + 0.02 * Math.sin(17 * a);
+  return {
+    x: OLD_TREE.x + NORTH_FOREST.rx * r * Math.cos(a),
+    y: OLD_TREE.y + NORTH_FOREST.ry * r * Math.sin(a),
+  };
+});
+
+export const inWinterForest = (p: Vec) => eastOfRiver(p) && inPoly(p, SNOW_EDGE);
 
 /** 강 가운데 선에서 가장 가까운 자리: 거리, 강을 따라 간 길이 */
 function riverNear(p: Vec): { d: number; s: number } {
@@ -445,6 +466,7 @@ export const TREES: Tree[] = (() => {
       if (roomForTree(p, out)) out.push({ ...p, kind: 2, s: 0.9 + rnd() * 0.1 });
     }
   }
+  const groveStart = out.length;
   for (const g of GROVES) {
     let placed = 0;
     for (let tries = 0; tries < g.n * 30 && placed < g.n; tries++) {
@@ -462,8 +484,8 @@ export const TREES: Tree[] = (() => {
       placed++;
     }
   }
-  // 다 심은 뒤에 연못에 닿는 나무만 뺀다 (심는 중에 빼면 rnd 순서가 바뀌어 다른 나무까지 옮겨진다)
-  return out.filter((t) => !touchesPond(t));
+  // 다 심은 뒤에 빼야 다른 나무의 난수 순서와 자리가 유지된다. 가로수·과수원은 보존한다.
+  return out.filter((t, i) => !touchesPond(t) && !(i >= groveStart && t.kind === 0 && inWinterForest(t)));
 })();
 
 // ---------- 걷기 ----------

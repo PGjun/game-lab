@@ -10,7 +10,7 @@ const TAP_TIME = 300;
  * 이동: 화면 끌기(조이스틱) · 방향키 · WASD.
  * 화면 톡: 챔질·원 멈추기 때만 쓴다 (행동 버튼과 같음). Space = 행동, B = 가방.
  */
-export function createInput(canvas: HTMLCanvasElement, on: { tap(): void; act(): void; bag(): void }) {
+export function createInput(canvas: HTMLCanvasElement, on: { tap(event: PointerEvent): void; act(): void; bag(): void }) {
   const stick = createJoystick(canvas);
   let down: { id: number; x: number; y: number; at: number } | null = null;
 
@@ -22,7 +22,7 @@ export function createInput(canvas: HTMLCanvasElement, on: { tap(): void; act():
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     const quick = performance.now() - down.at < TAP_TIME;
     down = null;
-    if (moved < TAP_MOVE && quick) on.tap();
+    if (moved < TAP_MOVE && quick) on.tap(e);
   };
   const onCancel = () => (down = null);
   const onKey = (e: KeyboardEvent) => {

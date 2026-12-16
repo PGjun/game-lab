@@ -1,3 +1,5 @@
+import { drawParcel, treeDecorations } from "./christmasArt";
+import { CHRISTMAS } from "./personalLoot";
 import { Bone, Fish, Heart } from "lucide";
 import { applyView, BLOB_R, fillOutside, type Fx } from "@party/art";
 import { iconImage } from "@party/ui";
@@ -28,6 +30,7 @@ import type { DecoGhost } from "./decoctl";
 import { decoFoot, decoRect, GARDEN_DECO, LANTERN_DECO, type Deco } from "./decos";
 import { drawBubble, drawShadow, drawTalk, type Bubble } from "./sprites";
 import { drawGround, drawWaterStructures } from "./terrain";
+import { snowfall, type createSnowTracks } from "./winter";
 import { drawBoulder, drawLighthouse, drawWreck, LIGHTHOUSE_LAMP } from "./landmarks";
 import { BOULDERS, LIGHTHOUSE, WRECK } from "./island";
 import type { Food, ShownPet } from "./petctl";
@@ -58,6 +61,7 @@ function light(time: number) {
 }
 
 export type Scene = {
+  snowTracks: ReturnType<typeof createSnowTracks>;
   watering: ReadonlyMap<number, Watering>;
   now: number;
   color: number;
@@ -178,6 +182,10 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   applyView(ctx, cam, fx.shakeOffset());
 
   drawGround(ctx, cam, t);
+  for (const c of sc.chars) {
+    if (seen(cam, c.pos) && !sc.boats.some(b => b.riders.includes(c.seat))) sc.snowTracks.step(c.seat, c.pos, t);
+  }
+  sc.snowTracks.draw(ctx, t);
   for (const d of sc.decos) {
     if (d.kind === GARDEN_DECO && seen(cam, decoFoot(d), 120)) {
       drawDeco(ctx, d, night, t, sc.now, sc.plotMark?.id === d.id ? sc.plotMark.slot : -1);
@@ -227,7 +235,19 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
 
   // 앞뒤 (y) 순서로: 나무 · 건물·가게 · 모닥불 · 의자 · 등불 · 배 · 캐릭터 (배는 탄 사람과 한 덩어리)
   const items: { y: number; draw: () => void }[] = [];
-  for (const tr of TREES) if (seen(cam, tr)) items.push({ y: tr.y + 28 * tr.s, draw: () => drawTree(ctx, tr, t) });
+  if (CHRISTMAS.enabled && seen(cam, CHRISTMAS.at, 100)) {
+    const { x, y } = CHRISTMAS.at;
+    items.push({ y: y + 5, draw: () => treeDecorations(ctx) });
+    items.push({ y: y + 14, draw: () => {
+      ctx.save();
+      ctx.translate(x, y);
+      drawParcel(ctx, sc.reducedMotion ? 0 : t);
+      ctx.restore();
+    } });
+  }
+  for (const tr of TREES) if (seen(cam, tr, Math.max(80, 90 * tr.s))) {
+    items.push({ y: tr.y + 28 * tr.s, draw: () => drawTree(ctx, tr, sc.reducedMotion ? 0 : t) });
+  }
   if (seen(cam, SHOP, 160)) items.push({ y: SHOP.y + SHOP.h, draw: () => drawShop(ctx, t) });
   if (seen(cam, SUPPLY, 170)) items.push({ y: SUPPLY.y + SUPPLY.h, draw: () => drawSupply(ctx, night) });
   if (seen(cam, LIGHTHOUSE, 260)) items.push({ y: LIGHTHOUSE.y + LIGHTHOUSE.h, draw: () => drawLighthouse(ctx, night, t) });
@@ -354,6 +374,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   }
   ctx.restore();
 
+  if (!sc.reducedMotion) snowfall(ctx, t, cam);
   drawTalk(ctx, sc.chars, sc.bubbles, fx.font);
   for (const p of sc.pets) {
     if (!seen(cam, p)) continue;

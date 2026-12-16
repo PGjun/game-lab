@@ -1,6 +1,6 @@
 import { BUGS, rollBug, rollBugSize, type BugKind, type Habitat } from "./bugs";
 import { isNightOnly, rollSize, rollSpecies, type DayPart, type Zone } from "./fishes";
-import { DAY_LEN, FISH_COUNT, HOUR, NOTICE_R, PART_START, type Bug, type Shadow, type Vec } from "./types";
+import { CLOCK_OFFSET, DAY_LEN, FISH_COUNT, NOTICE_R, PART_START, type Bug, type Shadow, type Vec } from "./types";
 import { bugSpot, marineFishStart, marineFishStep, randomIn, seeded } from "./world";
 
 /**
@@ -11,7 +11,7 @@ import { bugSpot, marineFishStart, marineFishStep, randomIn, seeded } from "./wo
  */
 
 /** 하루 시각 (0 ~ DAY_LEN) ← 마을 시계 (마을 시계 0 = 아침 8시 24분) */
-export const dayTime = (t: number) => (((t + HOUR * 0.9) % DAY_LEN) + DAY_LEN) % DAY_LEN;
+export const dayTime = (t: number) => (((t + CLOCK_OFFSET) % DAY_LEN) + DAY_LEN) % DAY_LEN;
 /** 아침(0) · 낮(1) · 저녁(2) · 밤(3) */
 export const dayPart = (time: number): DayPart => (time >= PART_START[3] ? 3 : time >= PART_START[2] ? 2 : time >= PART_START[1] ? 1 : 0);
 

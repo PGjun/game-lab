@@ -1,3 +1,5 @@
+import { loadLootTimes, type LootTimes } from "./personalLoot";
+import { HATS } from "./shop";
 import { BOAT_KINDS, RETIRED_BOAT, RETIRED_BOAT_TO, shipIndex } from "./boats";
 import { DECO_HOLD, DECO_KINDS, GARDEN_DECO } from "./decos";
 import { CROPS, CROP_HOLD } from "./crops";
@@ -28,6 +30,7 @@ export type Save = Stock & {
   rod: number;
   bait: number;
   hats: number[];
+  lootTimes: LootTimes;
   hat: number;
   hair: number;
   eye: number;
@@ -45,7 +48,7 @@ export type Save = Stock & {
 };
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [] }, rod: 0, bait: 3, hats: [], hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], quests: freshQuests() });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [] }, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], quests: freshQuests() });
 
 const STOCK_KEYS = ["decos", "seeds", "produce"] as const;
 export type StockKey = (typeof STOCK_KEYS)[number];
@@ -289,6 +292,14 @@ export function loadedSave(v: unknown): Save {
   save.decos = counts(stored?.decos, DECO_KINDS.length, DECO_HOLD);
   save.seeds = counts(stored?.seeds, CROPS.length, CROP_HOLD);
   save.produce = counts(stored?.produce, CROPS.length, CROP_HOLD);
+  // 이벤트 장식과 재수령 시각은 서버 저장에서만 복원한다. 옛 기기 저장 가져오기는 판매품만 허용.
+  save.lootTimes = loadLootTimes(stored?.lootTimes);
+  const owned = stored?.hats;
+  if (Array.isArray(owned)) {
+    save.hats = [...new Set(owned.filter(id => int(id, 0, HATS.length - 1) !== null))];
+    const equipped = stored?.hat;
+    if (equipped !== undefined && save.hats.includes(equipped)) save.hat = equipped;
+  }
   save.quests = loadQuests(stored?.quests);
   save.ships = loadShips(stored?.ships);
   const stash = stored?.stash as Partial<Stash> | undefined;

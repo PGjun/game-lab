@@ -1,7 +1,7 @@
 import { PLAYER_COLORS } from "@party/art";
 import { Coins } from "lucide";
 import { getLang, iconEl } from "@party/ui";
-import { goodsPrice, STYLE_PRICE, type Goods, type Save } from "./economy";
+import { HAT_PRICE, goodsPrice, STYLE_PRICE, type Goods, type Save } from "./economy";
 import { kidCanvas, type KidLookPick } from "./kid";
 import type { Panels } from "./panels";
 import { BLUSHES, EYES, HATS, OUTFITS, SHAPES } from "./shop";
@@ -114,7 +114,8 @@ export function createCostume(
         return row(preview(me, look), o[lang], btn(worn ? tx.unwear : tx.dress, worn ? "btn ghost" : "btn", () => on.dress(worn ? -1 : i)));
       });
     }
-    return HATS.map((h, i) => {
+    return HATS.flatMap((h, i) => {
+      if (HAT_PRICE[i] === undefined && !save.hats.includes(i)) return [];
       const look = lookWith({ hat: i });
       if (!save.hats.includes(i)) return row(preview(me, look), h[lang], buyBtn({ kind: "hat", hat: i }));
       const worn = save.hat === i;

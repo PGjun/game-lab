@@ -1,3 +1,4 @@
+import { claimLoot, LOOT_SOURCES, nearLoot } from "./personalLoot";
 import { bugByKey, dayPart, dayTime, fishByKey, heldByKey } from "./ambient";
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { isNightOnly } from "./fishes";
@@ -534,6 +535,18 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         return [changed(seat, m)];
       }
       switch (msg.k) {
+        case "loot": {
+          if (typeof msg.id !== "string" || msg.id.length > 48) return [];
+          const source = LOOT_SOURCES.find(s => s.id === msg.id);
+          if (!source?.enabled || m.p.cabin || boatOf(seat) || m.p.on || m.p.bob) return [];
+          if (now - m.pickAt < PICK_GAP * 1000) return no(seat, "fast", "loot");
+          m.pickAt = now;
+          if (!nearLoot(source, m.p)) return no(seat, "far", "loot");
+          const reward = claimLoot(source, m.save, data.born, now);
+          if (reward === undefined) return [];
+          const result: Out = { to: seat, m: { k: "loot-result", id: source.id, reward } };
+          return reward === null ? [result] : [changed(seat, m), result];
+        }
         case "quest-open":
         case "quest-accept":
         case "quest-reroll":

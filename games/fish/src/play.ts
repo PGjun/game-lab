@@ -1,3 +1,9 @@
+import { getLang } from "@party/ui/lang";
+import { CHRISTMAS, lootReady, nearLoot } from "./personalLoot";
+import { drawParcel } from "./christmasArt";
+import { discoveryNotice } from "./discovery";
+import { HATS } from "./shop";
+import { kidCanvas } from "./kid";
 import { BLOB_R, Fx, PETALS, PLAYER_COLORS } from "@party/art";
 import { startLoop } from "@party/core";
 import { applyTexts, onLangChange, type GameContext } from "@party/ui";
@@ -16,6 +22,7 @@ import { createPetShop } from "./petshopui";
 import { createCollector } from "./collectorui";
 import { createStash } from "./stashui";
 import { createCamera } from "./camera";
+import { createSnowTracks } from "./winter";
 import { BUGS } from "./bugs";
 import { bragNotice, catchNotice } from "./cards";
 import { itemColor } from "./catalog";
@@ -128,6 +135,7 @@ export function startFish(gc: GameContext): () => void {
   let time = 0;
   let seen: { fish: Shadow[]; bugs: Bug[]; finds: Find[] } = { fish: [], bugs: [], finds: [] };
   let camera = createCamera(myPos);
+  const snowTracks = createSnowTracks();
   /** 배들 · 서버에 배 일을 물어보고 답을 기다리는 중 (안 되면 까닭을 띄운다) */
   const boats = createBoats(me);
   let boatAsk = false;
@@ -419,6 +427,22 @@ export function startFish(gc: GameContext): () => void {
     boatAsk = true;
     toWorld(m);
   };
+  let lastView: ReturnType<typeof camera> | undefined;
+  const giftVisible = () => ready && CHRISTMAS.enabled;
+  function openGift() {
+    if (!giftVisible() || fisher.busy() || watering.has(me) || boats.mine()) return;
+    if (!nearLoot(CHRISTMAS, myPos)) {
+      fx.float(myPos.x, myPos.y - 40, t().tooFar, "#bfe6ff");
+      return;
+    }
+    if (!lootReady(CHRISTMAS, save.lootTimes, life.now())) {
+      fx.float(myPos.x, myPos.y - 40, t().giftTomorrow, "#ffd1e3");
+      return;
+    }
+    if (pickWait > 0) return;
+    pickWait = PICK_TIME;
+    toWorld({ k: "loot", id: CHRISTMAS.id });
+  }
   const act = () => {
     if (panels.current() || !ready || watering.has(me)) return;
     if (inCabin) {
@@ -456,6 +480,7 @@ export function startFish(gc: GameContext): () => void {
     if (kind === "tent" && structure) return toWorld({ k: "tent", id: structure.id });
     if (kind === "placeNo") return;
     if (kind === "pat") return pat();
+    if (kind === "loot") return openGift();
     if (kind === "pick") return pick();
     if (kind === "net") return swing();
     if (kind === "party") return gc.town?.invite(mate);
@@ -533,7 +558,16 @@ export function startFish(gc: GameContext): () => void {
   v.bagBtn.onclick = () => { if (!indoors) bag.open(); };
   v.dexBtn.onclick = () => dex.open();
   const input = createInput(v.canvas, {
-    tap: () => !editing && !indoors && !inCabin && !panels.current() && fisher.tap(myPos),
+    tap: (event) => {
+      if (editing || indoors || inCabin || panels.current()) return;
+      if (lastView && giftVisible()) {
+        const rect = v.canvas.getBoundingClientRect();
+        const x = (event.clientX - rect.left - lastView.ox) / lastView.scale;
+        const y = (event.clientY - rect.top - lastView.oy) / lastView.scale;
+        if (Math.abs(x - CHRISTMAS.at.x) <= 21 && Math.abs(y - CHRISTMAS.at.y) <= 21) return openGift();
+      }
+      fisher.tap(myPos);
+    },
     act,
     bag: () => { if (!indoors) { if (panels.current() === v.bagPanel) panels.close(); else bag.open(); } },
   });
@@ -673,6 +707,22 @@ export function startFish(gc: GameContext): () => void {
       }
       setSave(m.save);
       tellColors();
+    } else if (m.k === "loot-result" && m.id === CHRISTMAS.id) {
+      if (m.reward === null) {
+        const icon = document.createElement("canvas");
+        icon.width = icon.height = 36;
+        const c = icon.getContext("2d")!;
+        c.translate(18, 20);
+        c.scale(.65, .65);
+        drawParcel(c, 0);
+        discoveryNotice(v.discoveries, icon, t().giftTitle, t().giftDone);
+      } else {
+        const name = HATS[m.reward][getLang()];
+        const particle = (name.charCodeAt(name.length - 1) - 44032) % 28 ? "을" : "를";
+        const message = getLang() === "ja" ? name + "を手に入れた" : name + particle + " 얻었다";
+        const icon = kidCanvas(myColor, { ...save, hat: m.reward }, 36, .5, 18);
+        discoveryNotice(v.discoveries, icon, t().giftTitle, message);
+      }
     } else if (m.k === "quest-paid") {
       collector.paid(m.amount);
     } else if (m.k === "caught") {
@@ -700,6 +750,10 @@ export function startFish(gc: GameContext): () => void {
       life.caught(m.key);
       caughtBy(m.who, { sp: m.sp, size: m.size, find: true });
     } else if (m.k === "no") {
+      if (m.key === "loot") {
+        if (m.why === "far") fx.float(myPos.x, myPos.y - 40, t().tooFar, "#bfe6ff");
+        return;
+      }
       if (m.key === "quest") return collector.rejected(m.why === "far");
       if (m.key === "pet-leave") return petShop.refresh();
       if (m.key === "boat-use") return boatShop.refresh();
@@ -859,6 +913,7 @@ export function startFish(gc: GameContext): () => void {
       if (supplyNear) kind = "supply";
       else if (structure) kind = "tent";
       else if (plotAction) kind = plotAction;
+      else if (free && ashore && giftVisible() && nearLoot(CHRISTMAS, myPos)) kind = "loot";
     }
     // 꾸미기: 놓기 모드면 놓기 (다 썼거나 배에 탔으면 끝), 아니면 던질 데가 없을 때 곁의 장식 치우기
     const placing = decos.placing();
@@ -923,10 +978,12 @@ export function startFish(gc: GameContext): () => void {
     fx.update(dt);
     const focus = bob ? { x: (myPos.x * 2 + bob.x) / 3, y: (myPos.y * 2 + bob.y) / 3 } : myPos;
     const cam = camera(v.canvas, focus, dt);
+    lastView = cam;
     const day = dayTime(clock);
     if (inCabin) cabinRoom.draw(ctx, v.canvas, time, chars, { t: time, font: fx.font, reducedMotion: reducedMotion.matches, me, pick: null, seedInHand: null, watering: NO_WATERING, dip: 0 }, bubbles);
     else draw(ctx, {
       time: day,
+      snowTracks,
       reducedMotion: reducedMotion.matches,
       fish: f.fish,
       reeling: landing.reeling((s) => {

@@ -12,6 +12,7 @@
 - 길·연못·강·나무 배치, 걷기 판정·충돌(`walkable`, `walk`), 낚시 던질 자리, 줍는 자리: `world.ts`
 - 벽 따라 미끄러지기: `slide.ts` (사람·펫·배 공용), 사람 걷기 `walkOn` (섬·선실 같이 씀, 걸을 수 있는 곳만 공간마다 넘긴다)
 - 땅 그림 (미리 굽는 400px 칸 + 매 프레임 물결·거품): `terrain.ts`
+- 깊은 숲 눈밭·눈송이·발자국·크리스마스트리: `winter.ts` (눈밭 경계와 나무 배치는 `world.ts`의 `SNOW_EDGE`, `inWinterForest`)
 - 나무·야자·상점 그림: `props.ts` / 등대·난파선: `landmarks.ts` / 건물: `buildings.ts`
 - 그리는 순서·낮밤 빛: `render.ts` / 카메라: `camera.ts`
 - 물고기·곤충 (씨앗+시계로 정해짐): `ambient.ts`, 종류 표 `fishes.ts`·`bugs.ts`
@@ -32,7 +33,18 @@
 - 오른쪽 위 메뉴(가이드·설정): `index.html`의 `#corner`, 여닫기 `src/main.ts` / 설정 창: `shared/ui/src/settings.ts`
 - 끊기면 다시 붙기 (배포·통신 끊김): `src/rejoin.ts` (서버가 방을 받아 주면 페이지를 새로 불러 같은 방에 바로 들어간다. 끊긴 까닭은 `shared/net/src/room.ts`의 `DisconnectWhy`), 거는 곳 `src/town.ts`, 이어 들어가기 `src/main.ts`
 
+## 개인 루팅
+
+- `games/fish/src/personalLoot.ts`의 `LOOT_SOURCES`에 새 항목을 등록한다. 고유 ID(최대 48자), 활성 여부, 중심 좌표, 수령 거리, 시계(`real` 또는 `game`), 주기(일 단위 양의 정수), 서버 지급 함수 `grant(save)`를 정한다. 지급할 때만 개인 저장을 바꾸고 보상 번호를 반환한다. 모두 모았을 때는 변경 없이 `null`을 반환한다.
+- 클라이언트는 `lootReady`와 `nearLoot`로 표시와 행동을 결정하고 `loot` 메시지로 ID만 보낸다. `village.ts`가 위치·탑승·빈도·수령 시각을 확인한다. `loot-result`는 본인에게만 보내며 수령한 경우 기존 개인 저장 경로를 쓴다. 공용 채집 목록과 서버 타이머를 쓰지 않는다.
+- `Save.lootTimes[id]`는 다음 수령 가능 시각(ms)이다. 크리스마스 출석은 서버 시각 기준 한국·일본 자정에 갱신한다. 상자는 계속 표시하며 같은 날 다시 누르면 머리 위에 안내한다. 게임 시계 콘텐츠는 수령한 방의 자정을 기준으로 계산한다. `loadedSave`는 등록된 ID만 읽는다. 일시 중단할 때는 항목을 남기고 `enabled`를 끈다.
+- 크리스마스 예시 `CHRISTMAS`를 끄면 원래 큰 나무가 표시되고 상자와 트리 장식이 사라진다. 눈밭은 별도다. 소장한 머리 장식은 유지한다. 그림은 `christmasArt.ts`, 배치와 입력·알림은 `render.ts`·`play.ts`, 옷가게는 `costumeui.ts`다. 장식 번호는 `shop.ts`와 `hats.ts`에서 유지하고 이벤트 장식은 판매 가격을 등록하지 않는다. 검사는 `games/fish/tools/check-map.ts`에 있다.
+
 ## 시안 페이지 (`app/src`)
+
+- 크리스마스 선물상자·개인 수령·옷가게 체험은 `gift-preview.ts`다. 그림은 실제 게임과 공유하고 시안의 수령 기록은 저장하지 않는다.
+
+- 깊은 숲 크리스마스트리와 강 동쪽 눈 시안: `winter-preview.ts`
 
 - 섬 전체 보기: `island-view.ts` / 섬 시안: `island-preview.ts` / 배 꾸미기·어항 창 UI 시안: `boat-ui-preview.ts`·`boat-tank-ui.ts`
 

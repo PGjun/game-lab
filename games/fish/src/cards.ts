@@ -1,6 +1,7 @@
 import { Coins, Heart } from "lucide";
 import { iconEl } from "@party/ui";
 import { bugCanvas } from "./bugart";
+import { discoveryNotice } from "./discovery";
 import { itemColor, itemName, itemRarity } from "./catalog";
 import { itemPrice } from "./economy";
 import { findCanvas } from "./findart";
@@ -28,32 +29,7 @@ export const itemCanvas = (c: Pick<Catch, "sp" | "bug" | "find">, w: number, h: 
   c.find ? findCanvas(c.sp, w, h, dark) : c.bug ? bugCanvas(c.sp, w, h, dark) : fishCanvas(c.sp, w, h, dark);
 
 function itemNotice(box: HTMLElement, c: Catch, titleText: string, showSize: boolean): HTMLDivElement {
-  const notice = document.createElement("div");
-  notice.className = "discovery-notice";
-
-  const art = document.createElement("div");
-  art.className = "discovery-art";
-  art.setAttribute("aria-hidden", "true");
-  art.append(itemCanvas(c, 36, 34));
-
-  const text = document.createElement("div");
-  const title = document.createElement("div");
-  title.className = "discovery-title";
-  title.textContent = titleText;
-  const name = document.createElement("strong");
-  name.textContent = itemName(c);
-  text.append(title, name);
-  if (showSize) {
-    const size = document.createElement("span");
-    size.className = "discovery-size";
-    size.textContent = `${c.size} cm`;
-    text.append(" ", size);
-  }
-
-  notice.append(art, text);
-  notice.addEventListener("animationend", () => notice.remove(), { once: true });
-  box.replaceChildren(notice);
-  return notice;
+  return discoveryNotice(box, itemCanvas(c, 36, 34), titleText, itemName(c), showSize ? c.size : undefined);
 }
 
 /** 첫 포획과 최고 크기 갱신을 HUD 아래에 잠깐 보여 준다. */
