@@ -7,6 +7,7 @@ import { createBoats } from "./boatctl";
 import { createBoatShop } from "./boatshopui";
 import { createCabinRoom } from "./cabinroom";
 import { createShipDress } from "./shipdressui";
+import type { Furn } from "./ships";
 import { createTank } from "./tankui";
 import { shipIndex } from "./boats";
 import { canRecall, launchSpot, nearCabinDoor } from "./boats";
@@ -193,9 +194,9 @@ export function startFish(gc: GameContext): () => void {
       fisher.reset();
     },
     drop: (i) => toWorld({ k: "drop", i }),
-    inCabin: () => inCabin,
+    inCabin: () => inCabin && myShip() >= 0,
     furn: (f) => {
-      if (!inCabin) return false;
+      if (!inCabin || myShip() < 0) return false;
       setCabinEdit(true);
       cabinRoom.place(f);
       return true;
@@ -218,7 +219,7 @@ export function startFish(gc: GameContext): () => void {
   };
   v.editBtn.onclick = () => {
     if (inCabin && !panels.current()) {
-      setCabinEdit(!cabinRoom.editing());
+      if (myShip() >= 0) setCabinEdit(!cabinRoom.editing());
     } else if (canEdit() && !panels.current()) setEditing(!editing);
   };
   const shop = createShop(v, save, panels, () => myColor, toWorld, {
@@ -252,8 +253,19 @@ export function startFish(gc: GameContext): () => void {
     const b = boats.mine();
     return b && b.owner === me ? shipIndex(b.kind) : -1;
   };
+  /** 내가 탄 중형·대형 배 (남의 배도) 의 자리: 선실에 들어갈 수 있다 (아니면 -1) */
+  const rideShip = () => {
+    const b = boats.mine();
+    return b ? shipIndex(b.kind) : -1;
+  };
+  /** 남의 배 선실 구경: 주인의 가구 (서버가 보내 준다) */
+  let guestFurn: Furn[] = [];
+  const guestView = () => {
+    const b = boats.mine();
+    return b && b.owner !== me && b.ship ? { furn: guestFurn, look: b.ship.look } : null;
+  };
   const tank = createTank(v, save, panels, myShip, toWorld);
-  const cabinRoom = createCabinRoom(save, myShip);
+  const cabinRoom = createCabinRoom(save, rideShip, guestView);
   /** 걷는 선실 안에 있나 (내 중형·대형 배에 탄 채로, 마을과 따로 이 방에서만 걷는다) */
   let inCabin = false;
   const setCabin = (on: boolean) => {
@@ -456,7 +468,8 @@ export function startFish(gc: GameContext): () => void {
   v.boatHelm.onclick = () => toWorld({ k: "helm" });
   v.boatOff.onclick = () => askBoat({ k: "off" });
   v.boatCabin.onclick = () => {
-    if (!ready || myShip() < 0 || panels.current()) return;
+    if (!ready || rideShip() < 0 || panels.current()) return;
+    guestFurn = [];
     setCabin(true);
     toWorld({ k: "cabin-in" });
   };
@@ -493,7 +506,7 @@ export function startFish(gc: GameContext): () => void {
     const recall = idle && !!mineOut && !mineOut.riders.length && !mineOut.moving && canRecall(mineOut, myPos);
     const launch = idle && !mineOut && canLaunch();
     const myOn = boats.myOn();
-    const cabinBtn = !!b && myShip() >= 0 && !!myOn && nearCabinDoor(b, myOn);
+    const cabinBtn = !!b && rideShip() >= 0 && !!myOn && nearCabinDoor(b, myOn);
     const key = b ? `${helm},${off},${cabinBtn}` : `${launch},${recall}`;
     if (key === boatBar) return;
     boatBar = key;
@@ -594,6 +607,8 @@ export function startFish(gc: GameContext): () => void {
     } else if (m.k === "rejoin") {
       boats.clear();
       toWorld({ k: "join" });
+    } else if (m.k === "cabin-view") {
+      guestFurn = m.furn;
     } else if (m.k === "boats") {
       const was = !!boats.mine();
       const spot = boats.landing();
@@ -767,7 +782,7 @@ export function startFish(gc: GameContext): () => void {
       if (time - action.started >= WATER_ANIM_TIME) watering.delete(seat);
     }
     const wateringNow = watering.has(me);
-    if (inCabin && myShip() < 0) setCabin(false);
+    if (inCabin && rideShip() < 0) setCabin(false);
     if (inCabin && !open) cabinRoom.update(dt, input.readDir());
     const dir = open || wateringNow || inCabin ? { x: 0, y: 0 } : input.readDir();
     const moving = Math.hypot(dir.x, dir.y) > 0.2;

@@ -31,10 +31,10 @@ export const FURN = [
 export const FURN_STASH = 3;
 /** 선실 칸 크기 (섬 장식품과 같다) */
 export const ROOM_CELL = 32;
-/** 선실 바닥 (장면 좌표, 칸에 맞는다): 중형은 9×4칸, 대형은 11×4칸 */
+/** 선실 바닥 (장면 좌표, 칸에 맞는다): 중형은 9×4칸, 대형은 13×5칸 (중형의 1.8배) */
 export const SHIP_ROOM = [
   { left: 128, right: 416, top: 96, bottom: 224 },
-  { left: 96, right: 448, top: 96, bottom: 224 },
+  { left: 64, right: 480, top: 96, bottom: 256 },
 ];
 /** 어항 속 물고기 (종류 번호 · 크기) */
 export type TankFish = { sp: number; size: number };

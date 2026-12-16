@@ -4,7 +4,7 @@ import type { Goods, Sale, Save } from "./economy";
 import type { Zone } from "./fishes";
 import type { Pet } from "./pets";
 import type { QuestMessage } from "./quests";
-import type { Look } from "./ships";
+import type { Furn, Look } from "./ships";
 
 export type Vec = { x: number; y: number };
 
@@ -179,6 +179,8 @@ export type WorldOut =
   | { k: "dropped"; who: number; sp: number; size: number; x: number; y: number; ate: boolean }
   /** 배 목록 (생김·탐·내림·키가 바뀔 때, 내 배가 말이 안 되게 움직였을 때) · 다른 사람이 모는 배 자리 */
   | { k: "boats"; boats: Boat[] }
+  /** 탄 배 주인의 선실 가구 (손님이 선실에 들어갈 때와, 주인이 가구를 바꿀 때 선실 안 손님에게만) */
+  | { k: "cabin-view"; furn: Furn[] }
   | { k: "sail"; id: number; x: number; y: number; f: 1 | -1 }
   /** 놓인 장식품 (바뀔 때 모두에게) */
   | { k: "decos"; decos: Deco[] }

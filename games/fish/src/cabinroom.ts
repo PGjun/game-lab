@@ -50,7 +50,7 @@ export type CabinTarget =
  * 마을과 따로 이 방에서만 걷고 서버에 걸음을 보내지 않는다. 가구가 놓인 칸은 못 지나가고,
  * 놓기는 보는 쪽 한 칸 앞 (섬과 같은 cellAhead), 치우기는 곁의 것 (decoNear). 문은 아래 가운데
  */
-export function createCabinRoom(save: Save, ship: () => number) {
+export function createCabinRoom(save: Save, ship: () => number, guest: () => { furn: Furn[]; look: Look } | null) {
   const pos: Vec = { x: 0, y: 0 };
   let look: Vec = { x: 0, y: -1 };
   let step = 0;
@@ -60,7 +60,8 @@ export function createCabinRoom(save: Save, ship: () => number) {
   let placing = -1;
 
   const room = () => SHIP_ROOM[ship()] ?? SHIP_ROOM[0];
-  const furn = (): Furn[] => save.ships[ship()]?.furn ?? [];
+  /** 남의 배면 주인의 가구 (구경만 한다) */
+  const furn = (): Furn[] => guest()?.furn ?? save.ships[ship()]?.furn ?? [];
   /** 섬 장식품 모양으로 (번호 = 가구 순서 + 1) */
   const decos = (): Deco[] => furn().map((f, i) => ({ id: i + 1, kind: footOf(f.kind), cx: f.cx, cy: f.cy }));
   const doorX = () => (room().left + room().right) / 2;
@@ -76,12 +77,14 @@ export function createCabinRoom(save: Save, ship: () => number) {
   };
 
   const target = (): CabinTarget | null => {
+    const door = pos.y >= room().bottom - BLOB_R - 4 && Math.abs(pos.x - doorX()) < 30;
+    if (guest()) return door ? { kind: "door" } : null;
     const g = ghost();
     if (g) return { kind: g.ok ? "place" : "placeNo", cx: g.deco.cx, cy: g.deco.cy };
     const near = decoNear(decos(), pos, look);
     const f = near && furn()[near.id - 1];
     if (editing && f) return { kind: "lift", cx: f.cx, cy: f.cy };
-    if (pos.y >= room().bottom - BLOB_R - 4 && Math.abs(pos.x - doorX()) < 30) return { kind: "door" };
+    if (door) return { kind: "door" };
     if (!editing && f) return { kind: f.kind === FURN_STASH ? "stash" : "tank", cx: f.cx, cy: f.cy };
     return null;
   };
@@ -132,14 +135,14 @@ export function createCabinRoom(save: Save, ship: () => number) {
     target,
     /** 그리기 (장면 좌표를 화면에 맞춰 가운데에) */
     draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, time: number, kid: Omit<KidLook, "look" | "step" | "stride">, color: number) {
-      const sv = save.ships[ship()];
-      if (!sv) return;
+      const look0 = guest()?.look ?? save.ships[ship()]?.look;
+      if (!look0) return;
       const r = room();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = "#e9ded0";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       fitRoom(ctx, canvas.width, canvas.height, ship());
-      drawCabinFinishes(ctx, r, sv.look);
+      drawCabinFinishes(ctx, r, look0);
       const g = ghost();
       const t = target();
       const mark = g ? { d: g.deco, color: g.ok ? "rgba(134,219,173,0.45)" : "rgba(255,107,138,0.4)" }
