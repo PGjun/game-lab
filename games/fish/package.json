@@ -7,7 +7,8 @@
     "./village": "./src/village.ts",
     "./economy": "./src/economy.ts",
     "./types": "./src/types.ts",
-    "./decos": "./src/decos.ts"
+    "./decos": "./src/decos.ts",
+    "./boats": "./src/boats.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

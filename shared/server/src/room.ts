@@ -1,11 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 import { freshSave, loadedSave } from "@party/fish/economy";
 import { loadDecos } from "@party/fish/decos";
-import type { WorldIn } from "@party/fish/types";
+import type { Vec, WorldIn } from "@party/fish/types";
 import { createVillage, type Cast, type Out, type Village, type VillageData } from "@party/fish/village";
 import { ROOM_SIZE, type ClientMsg, type ServerMsg } from "@party/net/protocol";
 import type { Env } from "./index";
 import { MAX_MSG, newBucket, spend, type Bucket } from "./limit";
+import { claimed, makeSpot, readSpot, SPOT_GAP, SPOT_REFRESH, spotKey, type Spot } from "./spot";
 
 type Boat = NonNullable<ReturnType<Village["rideOf"]>>;
 const send = (ws: WebSocket, msg: ServerMsg) => ws.send(JSON.stringify(msg));
@@ -16,10 +17,8 @@ export const ID_RE = /^[0-9a-f-]{36}$/;
 export const KEY_RE = /^[0-9a-f]{32,64}$/;
 /** 바뀐 저장은 이만큼 모았다가 한 번에 쓴다 (ms). 그동안은 서버가 잠들지 않아 잃어버리지 않는다 */
 const FLUSH_MS = 3000;
-/** 나간 사람이 이 안에 같은 방에 다시 들어오면 있던 자리·탄 배로 (ms): 폰에서 잠깐 다른 앱을 볼 때 */
-const BACK_MS = 60_000;
-/** 마을을 나갈 때 그 사람 저장에 같이 적는 마지막 자리 (나갈 때 어차피 쓰는 저장이라 쓰기가 늘지 않는다). seat: 그때 자리 번호 */
-type Last = { room: string; at: number; seat: number; x: number; y: number; ride: Boat | null };
+/** 다시 들어올 때 기기가 보여 주는 자리 쪽지와 지금 자리 (WorldIn join) */
+type Back = { spot?: unknown; at?: unknown; boat?: unknown };
 
 /**
  * 방 번호 하나 = Room 하나. 들어온 소켓끼리 메시지를 중계하고, 마을 심판(@party/fish/village)을 둔다.
@@ -38,6 +37,9 @@ export class Room extends DurableObject<Env> {
   private leases = new Map<number, { pid: string; lease: string }>();
   private joining = new Map<number, Promise<void>>();
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 자리 쪽지 도장 열쇠 (방 저장소) · 연결마다 마지막으로 준 쪽지 */
+  private spotKeyLoad: Promise<CryptoKey> | null = null;
+  private spotSent = new WeakMap<WebSocket, { at: number; key: string }>();
 
   private members() {
     return this.ctx.getWebSockets().filter((m) => !this.gone.has(m));
@@ -179,21 +181,58 @@ export class Room extends DurableObject<Env> {
     if (this.gone.has(ws)) return;
     if (m.k === "leave") return this.leaveVillage(tag.seat);
     if (!v.has(tag.seat)) {
-      await this.joinVillage(ws, tag, v);
-      if (m.k === "join" || !v.has(tag.seat)) return;
+      await this.joinVillage(ws, tag, v, m.k === "join" ? m : null);
+      if (!v.has(tag.seat)) return;
+      if (m.k === "join") return this.sendSpots(v);
     } else if (m.k === "join") return;
     this.dispatch(v.take(tag.seat, m, Date.now()), tag.seat);
     this.keepPos(ws, v);
     if (m.k !== "me") this.keepRides(v);
     this.scheduleFlush();
+    await this.sendSpots(v);
   }
 
-  /** 저장을 불러 와 마을에 넣는다 (같은 자리가 겹쳐 와도 한 번만) */
-  private joinVillage(ws: WebSocket, tag: Tag, v: Village): Promise<void> {
+  private spotKey(): Promise<CryptoKey> {
+    this.spotKeyLoad ??= spotKey(this.ctx.storage).catch((e) => {
+      this.spotKeyLoad = null;
+      throw e;
+    });
+    return this.spotKeyLoad;
+  }
+
+  /**
+   * 자리 쪽지 주기: 움직였거나 탄 배가 바뀐 사람에게 SPOT_GAP 마다 한 번까지 (배는 키 잡은 사람이 몰아도 탄 사람 모두 바뀐다).
+   * 기기에만 두니 저장소 쓰기가 없다
+   */
+  private async sendSpots(v: Village) {
+    const now = Date.now();
+    const room = this.ctx.id.toString();
+    for (const m of this.members()) {
+      const seat = tagOf(m).seat;
+      const p = v.posOf(seat);
+      if (!p) continue;
+      const ride = v.rideOf(seat);
+      const key = JSON.stringify([p.x, p.y, ride]);
+      const last = this.spotSent.get(m);
+      if (last && now - last.at < (last.key === key ? SPOT_REFRESH : SPOT_GAP)) continue;
+      this.spotSent.set(m, { at: now, key });
+      const spot: Spot = { r: room, a: now, s: seat, x: p.x, y: p.y, b: ride };
+      try {
+        m.send(JSON.stringify({ t: "world", data: { k: "spot", t: await makeSpot(await this.spotKey(), spot) } } satisfies ServerMsg));
+      } catch {
+        // 닫히는 중 · 열쇠를 못 읽음 (다음에 다시)
+      }
+    }
+  }
+
+  /** 저장을 불러 와 마을에 넣는다 (같은 자리가 겹쳐 와도 한 번만). back: 다시 들어오며 보여 준 자리 쪽지 */
+  private joinVillage(ws: WebSocket, tag: Tag, v: Village, back: Back | null): Promise<void> {
     let p = this.joining.get(tag.seat);
     if (!p) {
       p = (async () => {
         if (!tag.pid) return;
+        // 이 연결이 기억한 자리가 없으면(새로 들어옴) 쪽지 자리로: 1분 안에 끊겼던 것만 기기가 보여 준다
+        const spot = tag.x === undefined && back?.spot !== undefined ? await readSpot(await this.spotKey(), back.spot, this.ctx.id.toString(), Date.now()).catch(() => null) : null;
         // 쓰기 권리를 열기 전에 적어 둔다: 여는 사이에 다른 곳이 이 사람을 열어 release 가 와도 이 자리를 찾아 내보낸다
         const lease = crypto.randomUUID();
         this.leases.set(tag.seat, { pid: tag.pid, lease });
@@ -203,14 +242,14 @@ export class Room extends DurableObject<Env> {
           return ws.close(4001, "auth");
         }
         if (this.gone.has(ws) || this.leases.get(tag.seat)?.lease !== lease) return;
-        const raw: unknown = r.save ? JSON.parse(r.save) : null;
-        const save = raw ? loadedSave(raw) : freshSave();
+        const save = r.save ? loadedSave(JSON.parse(r.save)) : freshSave();
         const now = Date.now();
-        // 이 연결이 기억한 자리가 없으면(새로 들어옴) 조금 전에 이 방에서 나간 자리로. 찌는 기기가 잊었으니 다시 던진다
-        const last = tag.x === undefined ? this.lastOf(raw, now) : null;
-        if (last) this.dispatch(v.join(tag.seat, save, r.fresh, now, { x: last.x, y: last.y }, last.ride, null, last.seat), tag.seat);
-        else {
-          const at = tag.x !== undefined && tag.y !== undefined ? { x: tag.x, y: tag.y } : null;
+        if (spot) {
+          // 찌는 기기가 잊었으니 다시 던진다. 배는 그때 자리 번호로 기억한다
+          const c = claimed(spot, back?.at, back?.boat);
+          this.dispatch(v.join(tag.seat, save, r.fresh, now, c.at, c.ride, null, spot.s), tag.seat);
+        } else {
+          const at: Vec | null = tag.x !== undefined && tag.y !== undefined ? { x: tag.x, y: tag.y } : null;
           this.dispatch(v.join(tag.seat, save, r.fresh, now, at, tag.ride, tag.cast), tag.seat);
         }
         this.keepRides(v);
@@ -247,14 +286,6 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  /** 저장에 적힌 마지막 자리 (이 방에서 BACK_MS 안에 나간 것만) */
-  private lastOf(raw: unknown, now: number): Last | null {
-    const l = (raw as { last?: Partial<Last> } | null)?.last;
-    if (!l || l.room !== this.ctx.id.toString() || typeof l.at !== "number" || now - l.at > BACK_MS) return null;
-    if (!Number.isInteger(l.seat) || !Number.isFinite(l.x) || !Number.isFinite(l.y)) return null;
-    return { room: l.room, at: l.at, seat: l.seat!, x: l.x!, y: l.y!, ride: l.ride && typeof l.ride === "object" ? l.ride : null };
-  }
-
   private async leaveVillage(seat: number) {
     const v = this.village;
     if (!v?.has(seat)) {
@@ -262,8 +293,7 @@ export class Room extends DurableObject<Env> {
       this.leases.delete(seat);
       return;
     }
-    const p = v.posOf(seat);
-    await this.storeSave(seat, p ? { room: this.ctx.id.toString(), at: Date.now(), seat, x: p.x, y: p.y, ride: v.rideOf(seat) } : undefined);
+    await this.storeSave(seat);
     this.leases.delete(seat);
     this.dispatch(v.leave(seat), seat);
     this.keepRides(v);
@@ -325,15 +355,15 @@ export class Room extends DurableObject<Env> {
     if (found) await this.flush();
   }
 
-  /** 한 사람 저장 쓰기 (false: 잠깐 오류로 못 씀). last: 마을을 나갈 때 마지막 자리. 다른 곳에서 이 사람을 열었으면(새 탭) 여기선 내보낸다 */
-  private async storeSave(seat: number, last?: Last): Promise<boolean> {
+  /** 한 사람 저장 쓰기 (false: 잠깐 오류로 못 씀). 다른 곳에서 이 사람을 열었으면(새 탭) 여기선 내보낸다 */
+  private async storeSave(seat: number): Promise<boolean> {
     const v = this.village;
     const lease = this.leases.get(seat);
     const save = v?.saveOf(seat);
     if (!v || !lease || !save) return true;
     let ok: boolean;
     try {
-      ok = await this.player(lease.pid).store(lease.lease, JSON.stringify(last ? { ...save, last } : save));
+      ok = await this.player(lease.pid).store(lease.lease, JSON.stringify(save));
     } catch {
       return false;
     }

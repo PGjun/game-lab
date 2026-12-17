@@ -56,6 +56,7 @@ import {
   type Bug, type Catch, type NetMsg, type NoWhy, type Player, type Shadow, type Vec, type WorldIn, type WorldOut,
 } from "./types";
 import { createDropBack } from "./dropback";
+import { createSpot } from "./spot";
 import { buildView } from "./view";
 import { castTarget, nearBoatShop, nearCollector, nearCostume, nearHall, nearPetShop, nearShop, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
 
@@ -151,6 +152,12 @@ export function startFish(gc: GameContext): () => void {
   const pets = createPets();
   /** 내가 방금 버린 것 (잠깐 나만 다시 주울 수 있다) */
   const dropBack = createDropBack(() => myColor);
+  /** 내 자리 쪽지 (끊겼다 다시 들어올 때 그 자리로) */
+  const spot = createSpot(() => {
+    if (!ready) return null;
+    const b = boats.mine();
+    return { at: { x: myPos.x, y: myPos.y }, boat: b ? { x: b.x, y: b.y } : null };
+  });
   let patSeat = -1;
   let patWait = 0;
 
@@ -720,6 +727,7 @@ export function startFish(gc: GameContext): () => void {
       myPos.y = m.p.y;
     } else if (m.k === "dropped") pets.dropped(m);
     else if (m.k === "kept") dropBack.add(m);
+    else if (m.k === "spot") spot.got(m.t);
     else if (m.k === "save") {
       if (importing) {
         importing = false;
@@ -868,7 +876,7 @@ export function startFish(gc: GameContext): () => void {
     }
   });
   gc.world.onMessage((data) => onWorld(data as WorldOut));
-  toWorld({ k: "join" });
+  toWorld({ k: "join", ...spot.take() });
 
   const stopLoop = startLoop((dt) => {
     time += dt;
@@ -1062,6 +1070,7 @@ export function startFish(gc: GameContext): () => void {
   });
 
   return () => {
+    spot.stop();
     clearTimeout(loadingTimer);
     fisher.reset();
     wake.destroy();

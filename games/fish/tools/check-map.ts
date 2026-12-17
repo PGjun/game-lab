@@ -7,7 +7,7 @@ import {
   BOULDERS, BREAKWATER, HEADLAND, inPoly, LAWN, NORTH_PIER, OLD_TREE, onIsland, polyDist, SAFE, WRECK,
 } from "../src/island";
 import { CHRISTMAS, claimLoot, lootReady } from "../src/personalLoot";
-import { DAY_LEN } from "../src/types";
+import { DAY_LEN, WALK_SPEED } from "../src/types";
 import { DEX_MOVES, freshDex, noteDex } from "../src/dex";
 import { findsAt } from "../src/finds";
 import { SPECIES } from "../src/fishes";
@@ -374,6 +374,26 @@ if (CHRISTMAS.enabled) {
   for (let i = 1; i < DEX_MOVES; i++) v.take(0, { k: "dex-import", dex: old }, now + 1000 + i);
   check("도감: 옮기기는 기기 몇 대까지", s.dex.moved === DEX_MOVES &&
     v.take(0, { k: "dex-import", dex: old }, now + 2000).some(o => o.m.k === "no" && o.m.key === "dex"));
+}
+
+// 자리 쪽지 (방 서버 shared/server/src/spot.ts): 도장이 맞는 이 방 쪽지만 받고, 기기가 말한 지금 자리는 몇 걸음 안만
+{
+  const { claimed, makeSpot, readSpot, spotKey, SPOT_GAP } = await import("../../../shared/server/src/spot");
+  const store = new Map<string, unknown>();
+  const storage = { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v) } as never;
+  const key = await spotKey(storage);
+  const again = await spotKey(storage);
+  const ride = { id: 3, kind: 1, owner: 0, x: 500, y: 2600, f: 1 as const, helm: 0, riders: [0] };
+  const t = await makeSpot(key, { r: "room", a: 1000, s: 0, x: 100, y: 200, b: ride });
+  check("자리 쪽지: 열쇠는 방에 한 번만 만들고 다시 읽어도 같다", store.size === 1 && !!(await readSpot(again, t, "room", 2000)));
+  const [body, sig] = t.split(".");
+  const forged = btoa(JSON.stringify({ r: "room", a: 1000, s: 0, x: 900, y: 900, b: null })) + "." + sig;
+  check("자리 쪽지: 고친 쪽지·다른 방·오래된 쪽지는 안 받는다", !(await readSpot(key, forged, "room", 2000)) && !(await readSpot(key, t, "other", 2000))
+    && !(await readSpot(key, t, "room", 1000 + 31 * 60_000)) && !(await readSpot(key, `${body}.${sig}.x`, "room", 2000)));
+  const s = (await readSpot(key, t, "room", 2000))!;
+  const near = claimed(s, { x: 100 + WALK_SPEED * SPOT_GAP / 1000, y: 200 }, { x: 520, y: 2600 });
+  const far = claimed(s, { x: 2000, y: 200 }, { x: 3000, y: 2600 });
+  check("자리 쪽지: 몇 걸음 안의 지금 자리·배 자리는 받고, 멀면 쪽지 자리", near.at.x > 100 && near.ride?.x === 520 && far.at.x === 100 && far.ride?.x === 500);
 }
 
 console.log(failed ? `\n실패 ${failed}개` : "\n모두 통과");

@@ -107,7 +107,8 @@ export type WorldIn =
   | { k: "loot"; id: string }
   | QuestMessage
   /** 들어감 · 나감 · 내 캐릭터 (움직일 때만, 초당 SEND_HZ 번까지) */
-  | { k: "join" }
+  /** 마을에 들어감. 끊겼다 1분 안에 다시 들어오면 서버가 준 자리 쪽지와 지금 자리·탄 배 자리를 같이 (서버가 확인한다) */
+  | { k: "join"; spot?: string; at?: Vec; boat?: Vec }
   | { k: "leave" }
   | { k: "me"; p: Player }
   /** 낚았다 · 잠자리채로 잡았다 (서버가 진짜인지 보고 가방에 넣는다) */
@@ -188,6 +189,8 @@ export type WorldOut =
   | { k: "quest-paid"; amount: number }
   /** 물고기를 버림 (그 사람 발밑에): 펫이 먹었나 */
   | { k: "dropped"; who: number; sp: number; size: number; x: number; y: number; ate: boolean }
+  /** 내 자리 쪽지 (방 서버가 도장 찍음): 끊겼다 다시 들어올 때 보여 주면 그 자리로 */
+  | { k: "spot"; t: string }
   /** 내가 버린 것: 잠깐 나만 다시 주울 수 있다 (버린 자리) */
   | { k: "kept"; id: number; x: number; y: number; item: Catch | StockSlot }
   /** 배 목록 (생김·탐·내림·키가 바뀔 때, 내 배가 말이 안 되게 움직였을 때) · 다른 사람이 모는 배 자리 */
