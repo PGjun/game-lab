@@ -38,6 +38,27 @@ export const BITE_WINDOW = 1.1;
 /** 찌가 날아가는 시간 · 낚은 뒤 다시 던지기까지 쉬는 시간 (초) */
 export const CAST_TIME = 0.35;
 export const REEL_PAUSE = 1.2;
+/** 가장 멀리 던질 때 찌가 솟는 높이 (가까이 던지면 낮게) */
+export const CAST_ARC = 50;
+
+/** 던지기 버튼: 이보다 짧게 누르면 톡 (지금처럼 가장 멀리), 길게 누르면 게이지가 뜬다 (초) */
+export const TAP_HOLD = 0.25;
+/** 게이지가 한쪽 끝에서 다른 끝까지 가는 시간 (초, 왔다 갔다) · 꾹 눌러 조절할 때 가장 가까이 던지는 거리 */
+export const GAUGE_TIME = 0.7;
+export const CAST_MIN = 40;
+
+/** 누른 지 held초일 때 게이지 (0~1, 왔다 갔다). 톡이면 null */
+export function castPower(held: number): number | null {
+  if (held < TAP_HOLD) return null;
+  const u = ((held - TAP_HOLD) / GAUGE_TIME) % 2;
+  return u <= 1 ? u : 2 - u;
+}
+
+/** 던질 거리: 톡이면 가장 멀리 (reach), 꾹 눌렀으면 게이지만큼 (CAST_MIN ~ reach) */
+export function castThrow(held: number, reach: number): number {
+  const p = castPower(held);
+  return p === null ? reach : CAST_MIN + (reach - CAST_MIN) * p;
+}
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const randInt = (a: number, b: number) => Math.floor(rand(a, b + 1));
 

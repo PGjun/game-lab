@@ -269,6 +269,9 @@
   font-size: 34px;
   box-shadow: 0 0 0 5px #fff inset, 0 6px 0 rgba(120, 80, 40, 0.3);
   transition: background 0.15s;
+  /* 꾹 눌러 던지기: 누르는 동안 손가락이 조금 움직여도 브라우저가 끊지 않게 */
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 .g-fish .act:active { transform: translateY(3px); box-shadow: 0 0 0 5px #fff inset, 0 3px 0 rgba(120, 80, 40, 0.3); }
 .g-fish .act-icon { display: flex; }

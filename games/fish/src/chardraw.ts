@@ -2,7 +2,7 @@ import { BLOB_R } from "@party/art";
 import { drawSeedPacket, drawWatering, type Watering } from "./gardenart";
 import { drawKid } from "./kid";
 import { drawMeMark } from "./props";
-import { drawBobber, drawNet, drawRod, heldPose, type Held } from "./sprites";
+import { drawBobber, drawCastGauge, drawNet, drawRod, heldPose, type Held } from "./sprites";
 import type { Vec } from "./types";
 
 /**
@@ -35,7 +35,7 @@ export type Char = {
   reach?: number;
 };
 
-/** 사람 그리기에 쓰는 장면 값: 시각, 글꼴, 움직임 줄이기, 내 자리, 파티 요청할 사람 (발밑 고리), 내 손의 씨앗, 물 주는 사람들, 내 찌가 잠긴 정도 */
+/** 사람 그리기에 쓰는 장면 값: 시각, 글꼴, 움직임 줄이기, 내 자리, 파티 요청할 사람 (발밑 고리), 내 손의 씨앗, 물 주는 사람들, 내 찌가 잠긴 정도, 내가 던지기 버튼을 누르는 중 */
 export type CharStage = {
   t: number;
   font: string;
@@ -45,6 +45,8 @@ export type CharStage = {
   seedInHand: number | null;
   watering: ReadonlyMap<number, Watering>;
   dip: number;
+  /** 누르는 중이면 낚싯대를 들고, 꾹 눌러 게이지가 뜨면 (0~1) 내 표시 자리에 게이지 */
+  cast: { gauge: number | null } | null;
 };
 
 /** 파티 요청할 사람 발밑 고리 */
@@ -75,7 +77,8 @@ export function drawChar(ctx: CanvasRenderingContext2D, c: Char, s: CharStage): 
     left: true,
     draw: (_bob: number, x: number, y: number) => drawNet(ctx, { x, y }, swing.dir, swing.k),
   } : undefined;
-  const rod = bobber && !heldItem && !net ? {
+  const hold = mine && !bobber ? s.cast : null;
+  const rod = (bobber || hold) && !heldItem && !net ? {
     spread: 11,
     handY: c.pos.y + 2,
     oneHand: true,
@@ -98,5 +101,6 @@ export function drawChar(ctx: CanvasRenderingContext2D, c: Char, s: CharStage): 
     ...c, look: { x: heldItem.oneHand ? 0.8 : 0, y: -0.8 }, heldItem,
   } : net ? { ...c, heldItem: net } : rod ? { ...c, heldItem: rod } : packet ? { ...c, heldItem: packet } : c);
   if (bobber) drawBobber(ctx, bobber, t, mine ? s.dip : 0);
-  if (mine && !c.held) drawMeMark(ctx, head, c.hat >= 0, t);
+  if (hold && hold.gauge !== null && rod) drawCastGauge(ctx, head, hold.gauge, c.hat >= 0);
+  else if (mine && !c.held) drawMeMark(ctx, head, c.hat >= 0, t);
 }

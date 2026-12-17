@@ -539,7 +539,27 @@ export function startFish(gc: GameContext): () => void {
     else if (kind === "stash") stash.open();
     else if (kind === "full") bag.open();
   };
-  v.act.onclick = act;
+  // 던지기는 누르는 동안 재고 떼면 던진다 (톡이면 지금처럼 가장 멀리). 다른 행동은 클릭 때.
+  // 던질 수 없게 됐으면 (배가 움직임 등) aim 이 없어 안 던진다
+  /** 가장 멀리 던지는 거리 (낚싯대가 좋으면 더) */
+  const reach = () => CAST_THROW + ROD_RANGE * save.rod;
+  const letGo = () => fisher.release(myPos, reach(), (d) => (aim ? castTarget(myPos, lastDir, d) : null));
+  let castPress = false;
+  v.act.onpointerdown = (e) => {
+    castPress = kind === "cast";
+    if (!castPress) return;
+    v.act.setPointerCapture(e.pointerId);
+    act();
+  };
+  v.act.onpointerup = letGo;
+  v.act.onpointercancel = letGo;
+  v.act.onclick = () => {
+    if (castPress) castPress = false;
+    else {
+      act();
+      letGo(); // 누름·뗌이 한 번에 오는 클릭 (키보드 등)은 톡
+    }
+  };
   v.boatHelm.onclick = () => toWorld({ k: "helm" });
   v.boatOff.onclick = () => askBoat({ k: "off" });
   v.boatCabin.onclick = () => {
@@ -613,6 +633,7 @@ export function startFish(gc: GameContext): () => void {
       fisher.tap(myPos);
     },
     act,
+    actUp: letGo,
     bag: () => { if (!indoors) { if (panels.current() === v.bagPanel) panels.close(); else bag.open(); } },
   });
 
@@ -1010,7 +1031,7 @@ export function startFish(gc: GameContext): () => void {
     const stashNear = ashore && nearStash(myPos);
     const boardNear = ashore && !!boats.boardable(myPos);
     const free = ready && !editing && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !petShopNear && !collectorNear && !stashNear && !boardNear && (ashore || !boat.moving);
-    aim = free ? castTarget(myPos, lastDir, CAST_THROW + ROD_RANGE * save.rod) : null;
+    aim = free ? castTarget(myPos, lastDir, reach()) : null;
     mate = free && ashore ? mateNear() : -1;
     const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : boardNear ? "board" : null;
     const findHere = free && (!!life.findNear(f.finds, myPos) || (ashore && !!dropBack.near(myPos)));
@@ -1094,7 +1115,10 @@ export function startFish(gc: GameContext): () => void {
     const cam = camera(v.canvas, focus, dt);
     lastView = cam;
     const day = dayTime(clock);
-    if (inCabin) cabinRoom.draw(ctx, v.canvas, time, chars, { t: time, font: fx.font, reducedMotion: reducedMotion.matches, me, pick: null, seedInHand: null, watering: NO_WATERING, dip: 0 }, bubbles);
+    // 던지기 버튼을 누르는 중: 낚싯대를 들고, 꾹 누르면 게이지와 떨어질 곳
+    const far = fisher.aiming(reach());
+    const castHold = kind === "cast" && fisher.holding() ? { gauge: fisher.gauge(), mark: far === null ? null : castTarget(myPos, lastDir, far) } : null;
+    if (inCabin) cabinRoom.draw(ctx, v.canvas, time, chars, { t: time, font: fx.font, reducedMotion: reducedMotion.matches, me, pick: null, seedInHand: null, watering: NO_WATERING, dip: 0, cast: null }, bubbles);
     else draw(ctx, {
       time: day,
       snowTracks,
@@ -1119,6 +1143,7 @@ export function startFish(gc: GameContext): () => void {
       fx,
       dip: fisher.dip(),
       alert: fisher.alert(),
+      cast: castHold,
       bubbles,
       greet: thanksT > 0 ? t().thanks : shopNear ? t().welcome : null,
       boats: shownBoats,

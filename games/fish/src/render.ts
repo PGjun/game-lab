@@ -29,7 +29,7 @@ import { drawDeco } from "./decoart";
 import type { Watering } from "./gardenart";
 import type { DecoGhost } from "./decoctl";
 import { decoFoot, decoRect, GARDEN_DECO, LANTERN_DECO, type Deco } from "./decos";
-import { drawBubble, drawShadow, drawTalk, type Bubble } from "./sprites";
+import { drawBubble, drawCastMark, drawShadow, drawTalk, type Bubble } from "./sprites";
 import { drawGround, drawWaterStructures } from "./terrain";
 import { snowfall, type createSnowTracks } from "./winter";
 import { drawBoulder, drawLighthouse, drawWreck, LIGHTHOUSE_LAMP } from "./landmarks";
@@ -89,6 +89,8 @@ export type Scene = {
   /** 내 찌가 잠긴 정도, 머리 위 "!" */
   dip: number;
   alert: boolean;
+  /** 던지기 버튼을 누르는 중: 게이지 (톡 사이면 null), 게이지만큼 던지면 떨어질 곳 */
+  cast: { gauge: number | null; mark: Vec | null } | null;
   bubbles: Bubble[];
   /** 상점 앞이면 고양이 인사 */
   greet: string | null;
@@ -247,6 +249,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   if (sc.ghost) cellMark(decoRect(sc.ghost.kind, sc.ghost.cx, sc.ghost.cy), sc.ghost.ok ? "rgba(134,219,173,0.45)" : "rgba(255,107,138,0.4)");
   const lifting = sc.decos.find((d) => d.id === sc.lift);
   if (lifting) cellMark(decoRect(lifting.kind, lifting.cx, lifting.cy), "rgba(255,179,92,0.35)");
+  if (sc.cast?.mark) drawCastMark(ctx, sc.cast.mark, t);
 
   lap("물건·사람");
   // 앞뒤 (y) 순서로: 나무 · 건물·가게 · 모닥불 · 의자 · 등불 · 배 · 캐릭터 (배는 탄 사람과 한 덩어리)
@@ -313,7 +316,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   for (const p of sc.pets) {
     if (seen(cam, p)) items.push({ y: p.y, draw: () => drawPet(ctx, p.kind, p.x, p.y, p.f, t, p) });
   }
-  const stage: CharStage = { t, font: fx.font, reducedMotion: sc.reducedMotion, me: sc.me, pick: sc.pick, seedInHand: sc.seedInHand, watering: sc.watering, dip: sc.dip };
+  const stage: CharStage = { t, font: fx.font, reducedMotion: sc.reducedMotion, me: sc.me, pick: sc.pick, seedInHand: sc.seedInHand, watering: sc.watering, dip: sc.dip, cast: sc.cast };
   for (const c of sc.chars) {
     if (seen(cam, c.pos)) (aboard.get(c.seat) ?? items).push({ y: c.pos.y + BLOB_R, draw: () => drawChar(ctx, c, stage) });
   }

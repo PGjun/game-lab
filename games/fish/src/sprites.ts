@@ -44,8 +44,11 @@ export function drawShadow(ctx: CanvasRenderingContext2D, f: Shadow, t: number):
   ctx.restore();
 }
 
-/** 손을 지나가는 낚싯대와 끝에서 찌까지 이어지는 줄 (side: 대 끝이 기우는 쪽, 왼손이면 -1) */
-export function drawRod(ctx: CanvasRenderingContext2D, handX: number, handY: number, bob: Vec, side: 1 | -1 = 1): void {
+/**
+ * 손을 지나가는 낚싯대와 끝에서 찌까지 이어지는 줄 (side: 대 끝이 기우는 쪽, 왼손이면 -1).
+ * bob 이 null 이면 던지기 전: 대 끝에 찌가 매달려 있다
+ */
+export function drawRod(ctx: CanvasRenderingContext2D, handX: number, handY: number, bob: Vec | null, side: 1 | -1 = 1): void {
   const tipX = handX + 9 * side;
   const tipY = handY - 24;
   ctx.save();
@@ -53,8 +56,20 @@ export function drawRod(ctx: CanvasRenderingContext2D, handX: number, handY: num
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(tipX, tipY);
-  ctx.quadraticCurveTo((tipX + bob.x) / 2, Math.min(tipY, bob.y) - 18, bob.x, bob.y);
+  if (bob) ctx.quadraticCurveTo((tipX + bob.x) / 2, Math.min(tipY, bob.y) - 18, bob.x, bob.y);
+  else ctx.lineTo(tipX, tipY + 12);
   ctx.stroke();
+  if (!bob) {
+    // 매달린 작은 찌 (빨강·하양)
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(tipX, tipY + 15, 3.5, 0, Math.PI);
+    ctx.fill();
+    ctx.fillStyle = "#e85d6a";
+    ctx.beginPath();
+    ctx.arc(tipX, tipY + 15, 3.5, Math.PI, TAU);
+    ctx.fill();
+  }
   // 낚싯대
   ctx.strokeStyle = "#8f5f35";
   ctx.lineWidth = 3;
@@ -62,6 +77,43 @@ export function drawRod(ctx: CanvasRenderingContext2D, handX: number, handY: num
   ctx.beginPath();
   ctx.moveTo(handX - 1.5 * side, handY + 4);
   ctx.lineTo(tipX, tipY);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** 던지기 게이지: 머리 위 (내 표시 자리) 반원 테두리를 왼쪽부터 채운다. 멀수록 초록 → 노랑 → 주황 */
+export function drawCastGauge(ctx: CanvasRenderingContext2D, head: Vec, power: number, hat: boolean): void {
+  const x = head.x;
+  const y = head.y - (hat ? 44 : 30);
+  const r = 16;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(92,63,36,0.85)";
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.arc(x, y, r, Math.PI, TAU);
+  ctx.stroke();
+  ctx.strokeStyle = "#fff8e6";
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  if (power > 0.005) {
+    ctx.strokeStyle = `hsl(${110 - 85 * power} 80% 58%)`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, Math.PI, Math.PI * (1 + power));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** 게이지만큼 던지면 찌가 떨어질 곳 (물 위 점선 고리) */
+export function drawCastMark(ctx: CanvasRenderingContext2D, at: Vec, t: number): void {
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,255,255,0.9)";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([4, 4]);
+  ctx.lineDashOffset = -t * 12;
+  ctx.beginPath();
+  ctx.ellipse(at.x, at.y + 2, 10, 4.5, 0, 0, TAU);
   ctx.stroke();
   ctx.restore();
 }

@@ -33,7 +33,7 @@ function start(canvas: HTMLCanvasElement, p: Place): () => void {
   const scene: Omit<Scene, "cam" | "t" | "now" | "chars"> = {
     snowTracks: createSnowTracks(), watering: new Map(), color: 0, seedInHand: null, plotMark: null,
     time: p.time, reducedMotion: reduced, fish: [], reeling: [], bugs: [], finds: [], kept: [], me: -1,
-    fx: new Fx(), dip: 0, alert: false, bubbles: [], greet: null, boats: [], boatman: null, collector: null,
+    fx: new Fx(), dip: 0, alert: false, cast: null, bubbles: [], greet: null, boats: [], boatman: null, collector: null,
     ring: null, pick: null, pets: [], foods: [], patPick: -1, decos: [], ghost: null, lift: -1,
   };
   const area = { x0: p.at.x - p.dx - ROAM.x, x1: p.at.x + p.dx + ROAM.x, y0: p.at.y - p.dy - ROAM.y, y1: p.at.y + p.dy + ROAM.y };

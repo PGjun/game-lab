@@ -8,9 +8,9 @@ const TAP_TIME = 300;
 
 /**
  * 이동: 화면 끌기(조이스틱) · 방향키 · WASD.
- * 화면 톡: 챔질·원 멈추기 때만 쓴다 (행동 버튼과 같음). Space = 행동, B = 가방.
+ * 화면 톡: 챔질·원 멈추기 때만 쓴다 (행동 버튼과 같음). Space = 행동 (던지기는 누르는 동안 재고 떼면 던진다), B = 가방.
  */
-export function createInput(canvas: HTMLCanvasElement, on: { tap(event: PointerEvent): void; act(): void; bag(): void }) {
+export function createInput(canvas: HTMLCanvasElement, on: { tap(event: PointerEvent): void; act(): void; actUp(): void; bag(): void }) {
   const stick = createJoystick(canvas);
   let down: { id: number; x: number; y: number; at: number } | null = null;
 
@@ -32,10 +32,14 @@ export function createInput(canvas: HTMLCanvasElement, on: { tap(event: PointerE
       on.act();
     } else if (e.code === "KeyB") on.bag();
   };
+  const onKeyUp = (e: KeyboardEvent) => {
+    if (e.code === "Space") on.actUp();
+  };
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("pointerup", onUp);
   canvas.addEventListener("pointercancel", onCancel);
   addEventListener("keydown", onKey);
+  addEventListener("keyup", onKeyUp);
 
   return {
     /** 이동 방향 (길이 0~1). 키보드 우선 */
@@ -60,6 +64,7 @@ export function createInput(canvas: HTMLCanvasElement, on: { tap(event: PointerE
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onCancel);
       removeEventListener("keydown", onKey);
+      removeEventListener("keyup", onKeyUp);
     },
   };
 }
