@@ -46,10 +46,24 @@ const BUG_GAP = 0.35;
 const PICK_GAP = 0.35;
 /** 잡힌 것은 이만큼 기억 (생이 끝나면 이름표도 바뀐다) */
 const CAUGHT_KEEP = 90_000;
-/** 위치: 이보다 자주 오면 버린다 (초당 14번), 걷는 빠르기 × 넉넉함 + 여유 */
+/** 위치: 이보다 자주 오면 버린다 (초당 14번) */
 const ME_GAP = 1000 / 14;
+/**
+ * 걷기·배 몰기 판정: 갈 수 있는 거리가 시간 따라 (빠르기 × 넉넉함) 쌓이고 (최대 MOVE_BANK초 치), 움직인 만큼 준다.
+ * 통신이 잠깐 막혔다가 위치가 몰려 와도 막힌 동안 쌓인 거리로 받아 준다 (받은 때 간격으로만 재면 뒤로 되돌린다)
+ */
 const SPEED_SLACK = 1.6;
-const JUMP_SLACK = 60;
+const MOVE_BANK = 1.5;
+type Gait = { at: number; room: number };
+const gait = (now: number, speed: number): Gait => ({ at: now, room: speed * SPEED_SLACK * MOVE_BANK });
+/** d 만큼 움직여도 되는지 (되면 그만큼 쓴다). 말이 안 되는 자리는 d = Infinity */
+function stride(g: Gait, d: number, speed: number, now: number): boolean {
+  const per = speed * SPEED_SLACK;
+  const room = Math.min(per * MOVE_BANK, g.room + (per * Math.max(0, now - g.at)) / 1000);
+  g.at = now;
+  g.room = d <= room ? room - d : room;
+  return d <= room;
+}
 /** 다시 들어올 때 마지막 자리가 막혔으면 이만큼 안에서 걸을 수 있는 곳을 찾는다 */
 const AT_NEAR = 40;
 /** 배 가게·배 곁인지 볼 때 보낸 위치가 조금 늦어도 봐준다, 배 가게 가판대 앞에서 이만큼 */
@@ -59,7 +73,7 @@ const TALK_R = 60;
 const PETSHOP_R = 72;
 const QUEST_GAP = 250;
 
-type Mate = { p: Player; at: number; cabinAt?: Vec; cabinTick?: number; save: Save; fresh: boolean; fishAt: number; bugAt: number; pickAt: number; questAt: number; drops?: Kept[] };
+type Mate = Gait & { p: Player; cabinAt?: Vec; cabinTick?: number; save: Save; fresh: boolean; fishAt: number; bugAt: number; pickAt: number; questAt: number; drops?: Kept[] };
 /** 방금 버린 것: 버린 사람만 DROP_BACK 초 안에 다시 주울 수 있다 (방 메모리만, 저장 안 함) */
 type Kept = { id: number; at: number; x: number; y: number; item: Catch | StockSlot };
 /** 다시 줍기: 늦게 온 메시지를 봐주는 시간 (ms), 버린 자리에서 닿는 거리 (화면은 발 앞에 놓는다) */
@@ -91,7 +105,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
   let caughtChanged = false;
   /** 배 (저장소에 쓰지 않는다: 방이 탄 사람 연결에 붙여 두었다가, 서버가 잠들었다 깨면 restoreBoat 로 되살린다) */
   const boats = new Map<number, Boat>();
-  const sailAt = new Map<number, number>();
+  const sailAt = new Map<number, Gait>();
   let nextBoat = 1;
   /** 마을 시계 (초) */
   const clock = (now: number) => (now - data.born) / 1000;
@@ -471,16 +485,14 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       case "sail": {
         const b = mine;
         if (!b || b.helm !== seat) return [];
-        const last = sailAt.get(b.id) ?? 0;
-        if (now - last < ME_GAP) return [];
-        sailAt.set(b.id, now);
+        const last = sailAt.get(b.id);
+        if (last && now - last.at < ME_GAP) return [];
+        const g = last ?? gait(now, speedOf(b));
+        sailAt.set(b.id, g);
         const p = { x: msg.x, y: msg.y };
         const f = msg.f === -1 ? -1 : 1;
-        const k = BOAT_KINDS[b.kind] ?? BOAT_KINDS[0];
-        const span = Math.min(1, (now - last) / 1000);
-        const ok =
-          num(p.x) && num(p.y) && dist(p, b) <= speedOf(b) * SPEED_SLACK * span + JUMP_SLACK && boatFits(b.kind, p) &&
-          [...boats.values()].every((o) => o === b || !boatsTouch(b, p, o));
+        const fits = num(p.x) && num(p.y) && boatFits(b.kind, p) && [...boats.values()].every((o) => o === b || !boatsTouch(b, p, o));
+        const ok = stride(g, fits ? dist(p, b) : Infinity, speedOf(b), now);
         // 말이 안 되면 서버가 아는 자리로 되돌린다
         if (!ok) return [{ to: seat, m: { k: "boats", boats: [...boats.values()] } }];
         b.x = Math.round(p.x);
@@ -530,7 +542,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       // 배 위에서 끊겼으면 (배는 없어졌으니) 선착장 끝에서
       const start = near ?? (at && zoneAt(at) ? BOAT_LANDING : SPAWN[seat]);
       const p: Player = { ...start, on: null, bob: null, hat: save.hats.includes(save.hat) ? save.hat : -1, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfits.includes(save.outfit) ? save.outfit : -1, color: pickColor(save.color, seat), fk: null, pet: petOf(save) };
-      mates.set(seat, { p, at: now, save, fresh, fishAt: 0, bugAt: 0, pickAt: 0, questAt: -Infinity });
+      mates.set(seat, { p, ...gait(now, WALK_SPEED), save, fresh, fishAt: 0, bugAt: 0, pickAt: 0, questAt: -Infinity });
       const boat = ride ? (from === undefined ? restoreBoat(seat, ride) : backBoat(seat, ride, from)) : null;
       if (cast) quiet.restore(seat, cast);
       const players = [...mates].filter(([s]) => s !== seat).map(([s, o]) => ({ s, p: o.p }));
@@ -600,9 +612,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
             return [{ to: "others", m: { k: "me", s: seat, p } }];
           }
           p.on = null;
-          const ok = dist(p, m.p) <= WALK_SPEED * SPEED_SLACK * ((now - m.at) / 1000) + JUMP_SLACK;
-          m.at = now;
-          if (!ok) return [{ to: seat, m: { k: "pos", p: { x: m.p.x, y: m.p.y } } }];
+          if (!stride(m, dist(p, m.p), WALK_SPEED, now)) return [{ to: seat, m: { k: "pos", p: { x: m.p.x, y: m.p.y } } }];
           m.p = p;
           quiet.watch(seat, m.p.bob, clock(now));
           return [{ to: "others", m: { k: "me", s: seat, p } }];
