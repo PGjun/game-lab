@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./protocol": "./src/protocol.ts"
+    "./protocol": "./src/protocol.ts",
+    "./account-code": "./src/account-code.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

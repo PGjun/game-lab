@@ -4,23 +4,29 @@
  *   /ws?pid=…&key=…           → 새 방 만들기
  *   /ws?join=1234&pid=…&key=… → 1234번 방 들어가기 (아무도 없어도 만든 적 있는 방이면)
  *   /rooms?codes=1234,5678    → 방마다 접속 인원 (없는 방은 -1). 첫 화면 최근 방 목록이 열릴 때 한 번
+ *   /account/…                → 계정 코드 보기 · 코드로 불러오기 (account.ts)
  * pid·key: 기기가 만든 내 id 와 비밀 열쇠 (저장을 찾고 지킨다)
  */
 import type { ServerMsg } from "@party/net/protocol";
+import { account } from "./account";
 import type { Player } from "./player";
 import { ID_RE, KEY_RE, type Room } from "./room";
+import type { Transfer } from "./transfer";
 export { Player } from "./player";
 export { Room } from "./room";
+export { Transfer } from "./transfer";
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
   PLAYERS: DurableObjectNamespace<Player>;
+  TRANSFERS: DurableObjectNamespace<Transfer>;
 }
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === "/rooms") return counts(env, url.searchParams.get("codes") ?? "");
+    if (url.pathname.startsWith("/account/")) return account(req, env, url.pathname);
     if (url.pathname !== "/ws") return new Response("Not found", { status: 404 });
     if (req.headers.get("Upgrade") !== "websocket") return new Response("WebSocket only", { status: 426 });
 

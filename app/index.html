@@ -7,8 +7,11 @@
     <title>아워타운 · アワータウン</title>
   </head>
   <body>
+    <!-- 첫 화면 배경: 진짜 마을을 천천히 훑는다 (title-backdrop.ts) -->
+    <canvas id="title-bg" class="title-bg" hidden></canvas>
     <div class="corner-left">
       <button id="back" class="icon-btn" data-t-label="back" hidden><i data-icon="arrow-left"></i></button>
+      <button id="load-back" class="icon-btn" data-t-label="goBack" hidden><i data-icon="arrow-left"></i></button>
     </div>
     <div id="corner" class="corner">
       <button id="menu-btn" class="icon-btn" data-t-label="menu" aria-expanded="false" aria-controls="menu-pop"><i data-icon="menu"></i></button>
@@ -21,7 +24,19 @@
 
     <section id="home" class="screen">
       <h1 class="title" data-t="title"></h1>
-      <div class="panel home-panel">
+      <!-- 이 기기에 계정이 없을 때만 (accountui.ts) -->
+      <div id="guest-panel" class="panel home-panel" hidden>
+        <button id="guest" class="btn wide"><i data-icon="user-round"></i><span data-t="guest"></span></button>
+      </div>
+      <!-- 계정 불러오기: 예전 기기의 계정 코드를 넣는다 -->
+      <form id="load-panel" class="panel home-panel" hidden>
+        <input id="acct-input" class="acct-code" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+        <p class="acct-hint" data-t="acctHint"></p>
+        <p id="acct-warn" class="acct-warn"><i data-icon="triangle-alert"></i><span data-t="acctWarn"></span></p>
+        <button id="acct-go" class="btn mint wide" disabled><i data-icon="arrow-down-to-line"></i><span data-t="acctGo"></span></button>
+        <p id="acct-msg" class="msg"></p>
+      </form>
+      <div id="home-panel" class="panel home-panel">
         <button id="create" class="btn wide"><i data-icon="plus"></i><span data-t="create"></span></button>
         <div class="divider"><span data-t="or"></span></div>
         <form id="join-form" class="join-row">
@@ -34,6 +49,8 @@
         </div>
         <p id="msg" class="msg"></p>
       </div>
+      <button id="acct-link" class="acct-link" data-t="acctLoad"></button>
+      <div id="acct-toast" class="pill acct-toast" hidden></div>
     </section>
 
     <div id="play" class="play" hidden></div>
@@ -74,6 +91,19 @@
         <span class="room-code"><b id="room-code"></b><button id="copy" class="icon-btn" data-t-label="copy"><i data-icon="copy"></i></button></span>
       </div>
       <button id="leave" class="btn ghost room-leave"><i data-icon="door-open"></i><span data-t="leave"></span></button>
+    </div>
+
+    <!-- 설정 창으로 옮겨 붙는 계정 코드 줄 (이 기기에 계정이 있을 때만) -->
+    <div id="acct-rows" class="acct-rows" hidden>
+      <div class="setting-row">
+        <span class="setting-label"><i data-icon="key-round"></i><span data-t="acctCode"></span></span>
+        <button id="acct-show" class="btn ghost acct-small"><span data-t="acctShow"></span></button>
+        <button id="acct-renew" class="btn ghost acct-small" hidden><i data-icon="refresh-cw"></i><span data-t="acctNew"></span></button>
+      </div>
+      <div id="acct-code-show" class="room-code acct-code-show" hidden>
+        <b id="acct-code"></b><button id="acct-copy" class="icon-btn" data-t-label="copyCode"><i data-icon="copy"></i></button>
+      </div>
+      <p id="acct-note" class="acct-note"></p>
     </div>
 
     <section id="help" class="overlay panel-overlay" hidden>

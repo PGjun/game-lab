@@ -1,3 +1,4 @@
+import { newCode } from "@party/net/account-code";
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./index";
 
@@ -11,27 +12,52 @@ const sha256 = async (s: string) => {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 };
 
+/** 한 사람이 쓰는 기기 열쇠 수: 넘으면 가장 오래 안 쓴 기기가 빠진다 */
+const MAX_KEYS = 8;
+/** 열쇠 h 를 맨 앞으로 (없으면 넣고, 넘치면 맨 뒤를 뺀다) */
+const front = (keys: string[], h: string) => [h, ...keys.filter((k) => k !== h)].slice(0, MAX_KEYS);
+
 /**
  * 사람 하나 = Player 하나 (이름: 기기가 만든 id). 저장(돈·가방)과 내 마을(씨앗)을 갖고 있다.
- * 비밀 열쇠(key)를 처음 온 것으로 정해 두고, 다른 열쇠로는 못 연다.
+ * 비밀 열쇠(key)를 처음 온 것으로 정해 두고, 다른 열쇠로는 못 연다. 계정 코드로 다른 기기 열쇠를 더할 수 있다 (MAX_KEYS 까지).
  * 한 번에 한 곳만 쓸 수 있다 (lease): 새로 열면 앞서 맡은 방(room)이 남은 저장을 쓰고 그 사람을 내보낸 뒤에 넘긴다.
  * 그래서 새 곳은 늘 마지막 저장을 받고(가방·맵이 어긋나 복사되지 않게), 그 뒤 예전 방의 쓰기는 거절된다.
  */
 export class Player extends DurableObject<Env> {
-  /** 열기는 하나씩 (앞 방을 비우는 사이에 다른 열기가 끼어들지 않게) */
-  private opening: Promise<unknown> = Promise.resolve();
+  /** 열기·코드는 하나씩 (앞 방을 비우는 사이에 다른 열기가 끼어들지 않게, 열쇠 목록이 엇갈리지 않게) */
+  private turn: Promise<unknown> = Promise.resolve();
+  private serial<T>(job: () => Promise<T>): Promise<T> {
+    const p = this.turn.then(job);
+    this.turn = p.catch(() => {});
+    return p;
+  }
+
+  /** 기기 열쇠들 (해시, 최근에 쓴 것부터). old: 예전 저장 모양 ("key" 하나) */
+  private async keys(): Promise<{ list: string[]; old: boolean }> {
+    const list = await this.ctx.storage.get<string[]>("keys");
+    if (list) return { list, old: false };
+    const one = await this.ctx.storage.get<string>("key");
+    return { list: one ? [one] : [], old: one !== undefined };
+  }
+
+  private async putKeys(list: string[], old: boolean, more: Record<string, unknown> = {}): Promise<void> {
+    await this.ctx.storage.put({ ...more, keys: list });
+    if (old) await this.ctx.storage.delete("key");
+  }
+
+  private transfer(code: string) {
+    return this.env.TRANSFERS.get(this.env.TRANSFERS.idFromName(code));
+  }
 
   /** room: 여는 방(Room id), lease: 그 방이 정한 쓰기 권리 */
   open(key: string, room: string, lease: string): Promise<OpenResult> {
-    const p = this.opening.then(() => this.openNow(key, room, lease));
-    this.opening = p.catch(() => {});
-    return p;
+    return this.serial(() => this.openNow(key, room, lease));
   }
 
   private async openNow(key: string, room: string, lease: string): Promise<OpenResult> {
     const h = await sha256(key);
-    const stored = await this.ctx.storage.get<string>("key");
-    if (stored && stored !== h) return null;
+    const { list, old } = await this.keys();
+    if (list.length && !list.includes(h)) return null;
     // 앞서 맡은 방이 있으면 남은 저장을 먼저 쓰게 한다 (그동안 그 방이 부르는 store 는 예전 권리로 받아진다)
     const held = await this.ctx.storage.get<string>("lease");
     const heldRoom = await this.ctx.storage.get<string>("room");
@@ -43,8 +69,42 @@ export class Player extends DurableObject<Env> {
       }
     }
     const save = await this.ctx.storage.get<string>("save");
-    await this.ctx.storage.put(stored ? { lease, room } : { key: h, lease, room });
+    const next = front(list, h);
+    if (old || next.join() !== list.join()) await this.putKeys(next, old, { lease, room });
+    else await this.ctx.storage.put({ lease, room });
     return { save: save ?? null, fresh: save === undefined };
+  }
+
+  /**
+   * 계정 코드 (열쇠가 맞을 때만, 아니면 null). 아직 아무도 안 열었으면 이 열쇠가 주인 (open 과 같다).
+   * 코드가 없거나 renew 면 새로 만들고, 예전 코드는 못 쓰게 한다. pid: 이 사람 id (코드 찾아보기에 적는다)
+   */
+  code(pid: string, key: string, renew: boolean): Promise<string | null> {
+    return this.serial(async () => {
+      const h = await sha256(key);
+      const { list, old } = await this.keys();
+      if (list.length && !list.includes(h)) return null;
+      if (!list.length) await this.putKeys([h], old);
+      const had = await this.ctx.storage.get<string>("code");
+      if (had && !renew) return had;
+      const code = newCode();
+      await this.transfer(code).set(pid);
+      await this.ctx.storage.put("code", code);
+      if (had) await this.transfer(had).clear().catch(() => {});
+      return code;
+    });
+  }
+
+  /** 계정 코드로 새 기기 열쇠를 더한다. 코드는 한 번만 (쓰면 지운다). 맞으면 true */
+  redeem(code: string, key: string): Promise<boolean> {
+    return this.serial(async () => {
+      if ((await this.ctx.storage.get<string>("code")) !== code) return false;
+      const { list, old } = await this.keys();
+      await this.putKeys(front(list, await sha256(key)), old);
+      await this.ctx.storage.delete("code");
+      await this.transfer(code).clear().catch(() => {});
+      return true;
+    });
   }
 
   /** 저장 쓰기 (지금 이 사람을 맡은 방만). save: JSON 글 */

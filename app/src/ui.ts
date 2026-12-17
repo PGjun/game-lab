@@ -1,3 +1,7 @@
+import { iconEl } from "@party/ui";
+import { Check, Copy } from "lucide";
+import { titleBackdrop } from "./title-backdrop";
+
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export const ui = {
@@ -9,6 +13,25 @@ export const ui = {
   helpBtn: $<HTMLButtonElement>("help-btn"),
   settingsBtn: $<HTMLButtonElement>("settings-btn"),
   home: $("home"),
+  titleBg: $<HTMLCanvasElement>("title-bg"),
+  homePanel: $("home-panel"),
+  guestPanel: $("guest-panel"),
+  guest: $<HTMLButtonElement>("guest"),
+  loadPanel: $<HTMLFormElement>("load-panel"),
+  loadBack: $<HTMLButtonElement>("load-back"),
+  acctInput: $<HTMLInputElement>("acct-input"),
+  acctWarn: $("acct-warn"),
+  acctGo: $<HTMLButtonElement>("acct-go"),
+  acctMsg: $("acct-msg"),
+  acctLink: $<HTMLButtonElement>("acct-link"),
+  acctToast: $("acct-toast"),
+  acctRows: $("acct-rows"),
+  acctShow: $<HTMLButtonElement>("acct-show"),
+  acctRenew: $<HTMLButtonElement>("acct-renew"),
+  acctCodeShow: $("acct-code-show"),
+  acctCode: $("acct-code"),
+  acctCopy: $<HTMLButtonElement>("acct-copy"),
+  acctNote: $("acct-note"),
   create: $<HTMLButtonElement>("create"),
   joinForm: $<HTMLFormElement>("join-form"),
   code: $<HTMLInputElement>("code"),
@@ -38,11 +61,23 @@ export const ui = {
   reconnect: $("reconnect"),
 };
 
+/** 글을 복사하고 버튼 아이콘을 잠깐 체크로 (방 번호·계정 코드) */
+export async function copyText(btn: HTMLButtonElement, text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    return;
+  }
+  btn.replaceChildren(iconEl(Check));
+  setTimeout(() => btn.replaceChildren(iconEl(Copy)), 1500);
+}
+
 export type Screen = "home" | "play";
 
-/** 화면 하나만 보이게. 메뉴의 가이드·방 줄은 방에 있을 때만, 뒤로(마을로) 버튼은 따로 켠다 */
+/** 화면 하나만 보이게. 메뉴의 가이드·방 줄은 방에 있을 때만, 뒤로(마을로) 버튼은 따로 켠다. 마을 배경은 첫 화면에서만 */
 export function show(screen: Screen): void {
   ui.home.hidden = screen !== "home";
+  titleBackdrop(ui.titleBg, screen === "home");
   ui.play.hidden = screen !== "play";
   ui.back.hidden = true;
   ui.helpBtn.hidden = screen !== "play";

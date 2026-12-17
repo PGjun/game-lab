@@ -1,20 +1,26 @@
 import {
-  ArrowLeft, Check, CircleQuestionMark, Copy, DoorOpen, House, LogIn, Menu, Plus, Settings, X,
+  ArrowDownToLine, ArrowLeft, CircleQuestionMark, Copy, DoorOpen, House, KeyRound, LogIn, Menu, Plus, RefreshCw, Settings,
+  TriangleAlert, UserRound, X,
 } from "lucide";
-import { applyTexts, iconEl, mountIcons, mountSettings, onLangChange } from "@party/ui";
+import { applyTexts, mountIcons, mountSettings, onLangChange } from "@party/ui";
 import "./style.css";
+import { refreshAccount, setupAccount } from "./accountui";
 import { refreshHall } from "./hall";
 import { refreshMsg, setMsg, setupHome } from "./home";
 import { drawRecent, refreshRecent } from "./recentui";
 import { t } from "./texts";
 import { showRejoin, takeRejoin } from "./rejoin";
 import { currentGame, enterTown } from "./town";
-import { show, ui } from "./ui";
+import { copyText, show, ui } from "./ui";
 
 const settings = mountSettings();
-// 방 번호 · 나가기는 설정 창 안에 (방에 있을 때만 보인다)
+// 방 번호 · 나가기는 설정 창 안에 (방에 있을 때만 보인다), 그 아래 계정 코드
 settings.panel.append(ui.roomRows);
-mountIcons(document, { ArrowLeft, Check, CircleQuestionMark, Copy, DoorOpen, House, LogIn, Menu, Plus, Settings, X });
+const account = setupAccount(settings.panel);
+mountIcons(document, {
+  ArrowDownToLine, ArrowLeft, CircleQuestionMark, Copy, DoorOpen, House, KeyRound, LogIn, Menu, Plus, RefreshCw, Settings,
+  TriangleAlert, UserRound, X,
+});
 
 // 오른쪽 위 메뉴: 게임이 넣는 줄 · 가이드 · 설정. 줄을 고르거나 밖을 누르면 닫힌다
 const showMenu = (open: boolean) => {
@@ -28,7 +34,10 @@ ui.menuPop.addEventListener("click", (e) => {
 document.addEventListener("pointerdown", (e) => {
   if (!ui.menuPop.hidden && !ui.corner.contains(e.target as Node)) showMenu(false);
 });
-ui.settingsBtn.onclick = settings.open;
+ui.settingsBtn.onclick = () => {
+  account.open();
+  settings.open();
+};
 
 function renderHelp() {
   const game = currentGame();
@@ -42,6 +51,7 @@ function applyLang() {
   applyTexts(document.body, tx);
   document.title = tx.title;
   refreshMsg();
+  refreshAccount();
   drawRecent();
   refreshHall();
   if (!ui.help.hidden) renderHelp();
@@ -56,6 +66,8 @@ const home = setupHome((room) =>
     void refreshRecent();
   }, import.meta.env.DEV ? settings.panel : undefined),
 );
+
+show("home");
 
 // 끊겨서 새로 불러온 페이지면 그 방에 바로 다시 들어간다 (못 들어가면 첫 화면에 까닭)
 const again = takeRejoin();
@@ -77,12 +89,4 @@ ui.help.onclick = (e) => {
 };
 
 ui.leave.addEventListener("click", settings.close);
-ui.copy.onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(ui.roomCode.textContent ?? "");
-  } catch {
-    return;
-  }
-  ui.copy.replaceChildren(iconEl(Check));
-  setTimeout(() => ui.copy.replaceChildren(iconEl(Copy)), 1500);
-};
+ui.copy.onclick = () => copyText(ui.copy, ui.roomCode.textContent ?? "");

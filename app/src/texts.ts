@@ -31,6 +31,19 @@ const ko = {
   disconnected: "연결이 끊겼어요",
   reconnecting: "다시 연결 중…",
   elsewhere: "다른 곳에서 들어왔어요",
+  goBack: "뒤로",
+  guest: "게스트로 시작",
+  acctLoad: "계정 불러오기",
+  acctCode: "계정 코드",
+  acctShow: "보기",
+  acctNew: "새 코드",
+  acctOld: "예전 코드는 이제 안 돼요",
+  acctHint: "예전 기기: 설정 → 계정 코드",
+  acctWarn: "지금 계정은 사라져요",
+  acctGo: "불러오기",
+  acctBad: "코드가 맞지 않아요",
+  acctLoaded: "계정을 불러왔어요",
+  copyCode: "코드 복사",
 };
 
 export type TextKey = keyof typeof ko;
@@ -67,6 +80,19 @@ const ja: Texts = {
   disconnected: "接続が切れました",
   reconnecting: "再接続中…",
   elsewhere: "ほかの場所で入りました",
+  goBack: "もどる",
+  guest: "ゲストではじめる",
+  acctLoad: "データ引き継ぎ",
+  acctCode: "引き継ぎコード",
+  acctShow: "見る",
+  acctNew: "新しいコード",
+  acctOld: "前のコードは使えません",
+  acctHint: "前の端末: 設定 → 引き継ぎコード",
+  acctWarn: "今のデータは消えます",
+  acctGo: "引き継ぐ",
+  acctBad: "コードがちがいます",
+  acctLoaded: "引き継ぎました",
+  copyCode: "コードをコピー",
 };
 
 export const t = makeTexts<Texts>({ ko, ja });
