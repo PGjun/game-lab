@@ -260,8 +260,9 @@ function bodyShadow(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: num
   const pose = o.heldItem ? { ...o, heldItem: { ...o.heldItem, draw: skipItem } } : o;
   drawFigure(layer, { x: 56, y: 80 }, color, t, pose);
   ctx.save();
-  // 원본은 화면 밖에 두고 그림자만 캐릭터 위치에 합성한다.
-  const offset = ctx.canvas.width + size * 2;
+  // 원본은 화면 왼쪽 밖에 두고 그림자만 캐릭터 위치에 합성한다.
+  // 밀어낼 거리는 캐릭터의 화면 자리에서 잰다: 화면 오른쪽 밖에 그려지는 캐릭터(배 가게 아저씨 등)도 원본이 화면 안에 들어오지 않게.
+  const offset = m.a * p.x + m.c * p.y + m.e + size * 2;
   ctx.setTransform(m.a, m.b, m.c, m.d, m.e - offset, m.f);
   ctx.shadowOffsetX = offset;
   ctx.shadowColor = `rgba(128, 69, 44, ${alpha})`;
