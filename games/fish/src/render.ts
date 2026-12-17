@@ -34,6 +34,8 @@ import { snowfall, type createSnowTracks } from "./winter";
 import { drawBoulder, drawLighthouse, drawWreck, LIGHTHOUSE_LAMP } from "./landmarks";
 import { BOULDERS, LIGHTHOUSE, OLD_TREE, WRECK } from "./island";
 import type { Food, ShownPet } from "./petctl";
+import { drawKept, type KeptDrop } from "./dropback";
+import { drawLights } from "./lights";
 import { drawPet, petTop } from "./petart";
 import { PET_KINDS } from "./pets";
 import { DAY_LEN, HOUR, PART_START, type Bug, type Shadow, type Vec } from "./types";
@@ -75,8 +77,9 @@ export type Scene = {
   /** 찌에서 손으로 끌려 오는 물고기 */
   reeling: Reeling[];
   bugs: Bug[];
-  /** 떨어진 사과·조개 */
+  /** 떨어진 사과·조개 · 내가 방금 버린 것 (나만 다시 주울 수 있다) */
   finds: Find[];
+  kept: readonly KeptDrop[];
   cam: Cam;
   chars: Char[];
   me: number;
@@ -130,6 +133,8 @@ function drawPetMark(ctx: CanvasRenderingContext2D, p: ShownPet, t: number) {
   ctx.drawImage(img, p.x - 8, y - 8, 16, 16);
 }
 
+/** 마을 가로등 불빛 자리 */
+const TOWN_LAMPS = LANTERNS.map(lanternLight);
 const seen = (c: Cam, p: Vec, m = 80) => p.x > c.x0 - m && p.x < c.x0 + c.w + m && p.y > c.y0 - m && p.y < c.y0 + c.h + m;
 
 /** 곤충: 보이는 위치 (나비는 하늘하늘, 딱정벌레는 땅에서 엉금엉금), 보는 쪽, 투명도 */
@@ -210,6 +215,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   }
   ctx.globalAlpha = 1;
   for (const f of sc.finds) if (seen(cam, f)) drawDropped(ctx, f, t);
+  for (const k of sc.kept) if (seen(cam, k)) drawKept(ctx, k, t);
   // 버린 물고기 (바닥에 누워서)
   for (const f of sc.foods) {
     if (!seen(cam, f)) continue;
@@ -378,12 +384,14 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     for (const w of petWindows()) glow(w, 60, 0.3 * night);
     for (const w of costumeWindows()) glow(w, 60, 0.3 * night);
     for (const w of supplyWindows()) glow(w, 60, 0.3 * night);
-    for (const l of LANTERNS) glow(lanternLight(l), 80, 0.32 * night);
+    // 마을 가로등 + 놓은 등불: 붙어 있어도 겹친 곳이 하얗게 뜨지 않게
+    const lamps = [...TOWN_LAMPS];
     for (const d of sc.decos) {
       if (d.kind !== LANTERN_DECO) continue;
       const p = decoFoot(d);
-      glow(lanternLight({ x: p.x - 4, y: p.y }), 80, 0.32 * night);
+      lamps.push(lanternLight({ x: p.x - 4, y: p.y }));
     }
+    drawLights(ctx, cam, lamps, 80, 0.32 * night);
   }
   for (const b of sc.bugs) {
     if (!seen(cam, b)) continue;

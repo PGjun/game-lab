@@ -62,10 +62,10 @@ export function cellAhead(p: Vec, dir: Vec, kind: number): { cx: number; cy: num
   return { cx: Math.floor(x / CELL - (widthOf(kind) - 1) / 2), cy: Math.floor(y / CELL) };
 }
 
-/** 이 자리에 서 있으면 막히나 (걷기: 캐릭터 발이 칸 아래쪽에 닿으면) */
+/** 이 자리에 서 있으면 막히나 (걷기: 캐릭터 발이 칸 아래쪽에 닿으면). 텃밭·등불은 지나간다 */
 export function decoBlocks(list: readonly Deco[], p: Vec): boolean {
   return list.some((d) => {
-    if (d.kind === GARDEN_DECO) return false;
+    if (d.kind === GARDEN_DECO || d.kind === LANTERN_DECO) return false;
     const r = decoRect(d.kind, d.cx, d.cy);
     return p.x > r.x - BLOB_R * 0.5 && p.x < r.x + r.w + BLOB_R * 0.5 && p.y > r.y + 4 - BLOB_R && p.y < r.y + r.h - BLOB_R * 0.4;
   });

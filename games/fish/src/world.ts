@@ -137,7 +137,6 @@ export const LANTERNS: Vec[] = [
   { x: 955, y: 880 }, { x: 820, y: 745 }, { x: 1180, y: 735 }, { x: 1560, y: 745 },
   ...NEW_LANTERNS,
 ];
-const LANTERN_R = 7;
 
 /** 처음 서는 자리 (자리 번호마다): 광장 아래쪽 두 줄 */
 export const SPAWN: Vec[] = Array.from({ length: MAX_PLAYERS }, (_, i) => ({ x: 940 + (i % 4) * 40, y: 1345 + Math.floor(i / 4) * 34 }));
@@ -557,7 +556,6 @@ const ROUND_OBSTACLES: Round[] = [
   { x: STASH.x, y: STASH.y - 8, r: 24 },
   ...TREES.map((t) => ({ x: t.x, y: t.y + 14, r: (t.kind === 3 ? 9 : 14) * t.s + R * 0.7 })),
   { x: CAMPFIRE.x, y: CAMPFIRE.y, r: CAMPFIRE.r + R * 0.6 },
-  ...LANTERNS.map((l) => ({ x: l.x, y: l.y, r: LANTERN_R + R * 0.6 })),
   ...BOULDERS.map((b) => ({ x: b.x, y: b.y + 6, r: b.r + R * 0.6 })),
 ];
 /** 둥근 장애물을 칸으로 나눠 둔다 (나무가 많아서 다 훑지 않게) */

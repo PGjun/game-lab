@@ -16,13 +16,14 @@
 - 땅 그림 (미리 굽는 400px 칸 + 매 프레임 물결·거품): `terrain.ts`
 - 깊은 숲 눈밭·눈송이·발자국·크리스마스트리: `winter.ts` (눈밭 경계와 나무 배치는 `world.ts`의 `SNOW_EDGE`, `inWinterForest`)
 - 나무·야자·상점 그림: `props.ts` / 등대·난파선: `landmarks.ts` / 건물: `buildings.ts`
-- 그리는 순서·낮밤 빛: `render.ts` / 카메라: `camera.ts`
+- 그리는 순서·낮밤 빛: `render.ts` (가로등·등불 빛은 겹쳐도 더 안 밝아지게 `lights.ts`) / 카메라: `camera.ts`
 - 물고기·곤충 (씨앗+시계로 정해짐): `ambient.ts`, 종류 표 `fishes.ts`·`bugs.ts`, 물고기 붙박이 자리·헤엄 길(자리마다 구역을 나눠 맡아 한곳에 안 몰린다) `world.ts`의 `fishStart`·`fishStep`
 - 조용한 입질: `quietbite.ts` / 찌·입질·챔질: `fisher.ts`, `fishing.ts`, `life.ts` / 낚시 중 화면 안 꺼지게: `wakelock.ts`
 - 줍는 것(사과·조개·낙지·코코넛·소라게 등): `finds.ts`, 그림 `findart.ts` (종류 번호 순서). 놓이는 곳은 과수원·모래사장·밤 물가(`world.ts`의 `findSpot`)와 야자수 밑·북서쪽 갯바위 바위 위(`finds.ts`의 `palmSpot`·`rockSpot`). 소라게·게처럼 `walk`가 있는 것은 처음 자리 둘레를 서성인다(`walkPath`, 기기·서버 같은 셈)
 - 배: 규칙 `boats.ts`, 조종 `boatctl.ts`, 그림 `boat.ts` / 중형·대형 선박 꾸미기 규칙(옵션·값·소장·속도 단계, 서버도 씀): `ships.ts` / 중형·대형 선박 그림(GPT 시안에서 옮김): 그리기 `shipart.ts`, 선체 `shiphull.ts`·선실 `shipcabin.ts`·돛 `shipsail.ts`·공용 도구 `shiputil.ts`, 크기·키 자리 `shipgeom.ts`(서버도 씀) / 배 적용·해제: 배 가게 창 `boatshopui.ts`, 꾸미기 창 `shipdressui.ts`(목록 칸 그림은 배 일부를 잘라 그린다 `shipthumb.ts`)(배 가게에서만 연다) / 선실(내 중형·대형 배에 타면 `선실` 버튼): 규칙 `cabin.ts`(서버도 씀), 걷는 방(섬 장식품 규칙 `decos.ts`를 그대로 씀, 마을 지도와 따로. 같은 선실 사람끼리는 `cabin-at`으로 걸음을 서로 보고, 서버는 저장 없이 전해 주기만) `cabinroom.ts`, 벽지·바닥·틀 `cabinfinish.ts`, 어항 그림(GPT 시안) `aquariumart.ts`, 어항 창 `tankui.ts`, 가구(어항·창고)는 장식품 뒤 종류(`decos.ts`의 `FURN_DECO`)라서 가방·창고·팔기는 장식품과 같고, 배 가게 아저씨가 팔며(`boatshopui.ts`) 섬에는 못 놓는다. 가방 칸에서 골라 놓는다 (`bag.ts`, 그림 `furnart.ts`), 물가 띄우기 자리 `boats.ts`(`launchSpot`), 띄우기·회수 버튼 `play.ts`(`showBoatBar`)
 - 개인 창고: 규칙 `economy.ts`(`stashPut`·`stashTake`), 자리 `world.ts`(`STASH`), 그림 `stashart.ts`, 창 `stashui.ts`
 - 가방 물건 (물고기·곤충·주운 것 + 장식품·씨앗·작물) 팔기·버리기·창고: 규칙 `economy.ts`(`sellItems`·`dropItem`, 칸 번호 순서 `slotOf`), 팔기 칸 `sellui.ts` (냥이 상점·잡화점 같이)
+- 버린 것 다시 줍기 (뭍에서 버린 사람만 `DROP_BACK`초): 되돌리기 `economy.ts`(`undropItem`), 심판 `village.ts`(`undrop`, 방 메모리만, 주우면 평소 줍기와 같은 `found`로 손에 든다), 바닥 그림·줍는 자리 `dropback.ts` (물고기는 모두에게 보이는 바닥 물고기 `petctl.ts`)
 - 펫: 규칙 `pets.ts`, 움직임 `petctl.ts` / 장식 놓기: `decos.ts`
 - 도감 (물고기·곤충·줍는 것, 사람 저장): 규칙 `dex.ts` (서버가 잡을 때 적고 처음·최고를 `rec`로 알린다), 창 `dexui.ts`, 예전에 기기에만 남던 도감 옮기기 `save.ts`(`takeOldDex`)
 - 수집가 의뢰: 표·하루 횟수 `quests.ts`, 심판 `village.ts`(`questMsg`), 창 `collectorui.ts`
@@ -35,7 +36,8 @@
 ## 앱 틀 (`app`)
 
 - 오른쪽 위 메뉴(가이드·설정): `index.html`의 `#corner`, 여닫기 `src/main.ts` / 설정 창: `shared/ui/src/settings.ts`
-- 끊기면 다시 붙기 (배포·통신 끊김): `src/rejoin.ts` (서버가 방을 받아 주면 페이지를 새로 불러 같은 방에 바로 들어간다. 끊긴 까닭은 `shared/net/src/room.ts`의 `DisconnectWhy`), 거는 곳 `src/town.ts`, 이어 들어가기 `src/main.ts`
+- 끊기면 다시 붙기 (배포·통신 끊김·폰에서 잠깐 다른 앱): `src/rejoin.ts` (서버가 방을 받아 주면 페이지를 새로 불러 같은 방에 바로 들어간다. 앱이 뒤로 가 있는 동안은 기다렸다가 돌아오면 바로. 끊긴 까닭은 `shared/net/src/room.ts`의 `DisconnectWhy`), 거는 곳 `src/town.ts`, 이어 들어가기 `src/main.ts`
+- 1분 안에 같은 방에 돌아오면 있던 자리·탄 배로: 나갈 때 저장에 같이 적는 마지막 자리 `shared/server/src/room.ts`(`Last`·`BACK_MS`), 배 되돌리기 `village.ts`(`backBoat`)
 
 ## 개인 루팅
 

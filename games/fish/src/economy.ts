@@ -75,7 +75,7 @@ export const seedFits = (s: Save, crop: number, k: number): boolean => {
 };
 
 /** 가방·창고 칸 i 가 무엇인지: 물고기·곤충·주운 것 다음 장식품 → 씨앗 → 작물 (창에 그리는 순서와 같다). n: 그 칸에 든 개수 */
-function slotOf(items: Catch[], st: Stock, i: unknown): { item: number } | { key: StockKey; id: number; n: number } | null {
+function slotOf(items: Catch[], st: Stock, i: unknown): { item: number } | StockSlot | null {
   if (typeof i !== "number" || !Number.isInteger(i) || i < 0) return null;
   if (i < items.length) return { item: i };
   let left = i - items.length;
@@ -178,11 +178,19 @@ export const STASH_MAX = 30;
 export const stashUsed = (s: Save): number => s.stash.items.length + stockSlots(s.stash);
 
 /** 칸 하나 (씨앗은 겹친 개수 다) 를 from → to 로. 받는 쪽 칸 수가 max 를 넘거나 그 종류를 더 못 들면 false */
-function moveStock(from: Stock, to: Stock, slot: { key: StockKey; id: number; n: number }, used: number, max: number, hold: number): boolean {
+/** 장식품·씨앗·작물 한 칸 (씨앗은 그 칸에 겹친 n 개) */
+export type StockSlot = { key: StockKey; id: number; n: number };
+
+/** to 에 slot 만큼 더 넣을 수 있나 (그 종류 상한, 칸 수 상한) */
+const stockFits = (to: Stock, slot: StockSlot, used: number, max: number, hold: number) => {
   const had = to[slot.key][slot.id] ?? 0;
-  if (had + slot.n > hold || used - slotsOf(slot.key, had) + slotsOf(slot.key, had + slot.n) > max) return false;
+  return had + slot.n <= hold && used - slotsOf(slot.key, had) + slotsOf(slot.key, had + slot.n) <= max;
+};
+
+function moveStock(from: Stock, to: Stock, slot: StockSlot, used: number, max: number, hold: number): boolean {
+  if (!stockFits(to, slot, used, max, hold)) return false;
   from[slot.key][slot.id] -= slot.n;
-  to[slot.key][slot.id] = had + slot.n;
+  to[slot.key][slot.id] = (to[slot.key][slot.id] ?? 0) + slot.n;
   return true;
 }
 
@@ -210,13 +218,29 @@ export function stashTake(s: Save, i: unknown): boolean {
   return moveStock(s.stash, s, slot, bagUsed(s), s.bagMax, STOCK_HOLD[slot.key]);
 }
 
-/** 가방 칸 i 버리기 (씨앗은 그 칸에 겹친 것 다) → 버린 물고기·곤충·주운 것 ("stock": 장식품·씨앗·작물, null: 없는 칸) */
-export function dropItem(s: Save, i: unknown): Catch | "stock" | null {
+/** 버린 것을 버린 사람만 다시 주울 수 있는 시간 (초) · 한 사람이 그렇게 남겨 두는 수 */
+export const DROP_BACK = 5;
+export const DROP_BACK_MAX = 8;
+
+/** 가방 칸 i 버리기 (씨앗은 그 칸에 겹친 것 다) → 버린 것 (물고기·곤충·주운 것, 또는 장식품·씨앗·작물 칸. null: 없는 칸) */
+export function dropItem(s: Save, i: unknown): Catch | StockSlot | null {
   const slot = slotOf(s.bag, s, i);
   if (!slot) return null;
   if ("item" in slot) return s.bag.splice(slot.item, 1)[0];
   s[slot.key][slot.id] -= slot.n;
-  return "stock";
+  return slot;
+}
+
+/** 버린 것을 다시 가방에 (가방이 꽉 차거나 그 종류를 더 못 들면 false) */
+export function undropItem(s: Save, item: Catch | StockSlot): boolean {
+  if ("key" in item) {
+    if (!stockFits(s, item, bagUsed(s), s.bagMax, STOCK_HOLD[item.key])) return false;
+    s[item.key][item.id] = (s[item.key][item.id] ?? 0) + item.n;
+    return true;
+  }
+  if (bagFull(s)) return false;
+  s.bag.push(item);
+  return true;
 }
 
 // ---------- 밖에서 온 값 검사 (서버) ----------

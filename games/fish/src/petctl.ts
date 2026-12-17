@@ -1,3 +1,4 @@
+import { DROP_BACK } from "./economy";
 import { isHungry, PAT_R, type Pet } from "./pets";
 import { WALK_SPEED, type Vec } from "./types";
 import { nearWalkable, walk, walkable } from "./world";
@@ -14,7 +15,11 @@ export type ShownPet = Vec & {
   step: number; stride: number; eat: boolean; happy: boolean; hungry: boolean;
 };
 /** 바닥에 버린 물고기 (left: 남은 시간) */
-export type Food = Vec & { sp: number; size: number; left: number };
+/** 바닥에 버린 물고기 (who: 버린 사람) */
+export type Food = Vec & { who: number; sp: number; size: number; left: number };
+
+/** 버린 것이 놓이는 자리: 버린 사람 발 앞 (물가면 걸을 수 있는 곳으로) */
+export const dropSpot = (x: number, y: number): Vec => nearWalkable({ x: x + 18, y: y + 10 }, 30) ?? { x, y };
 
 type State = ShownPet & { goal: Vec | null; wanderAt: number; eatT: number; heartT: number; food: Food | null; lastFed: number };
 
@@ -26,8 +31,8 @@ const WANDER_R = 125;
 const WANDER_SPEED = 45;
 const EAT_TIME = 1.4;
 const HEART_TIME = 1.8;
-/** 버린 물고기는 이만큼 뒤 사라진다 (펫이 없을 때 · 펫이 못 갈 때) */
-const FOOD_TIME = 4;
+/** 버린 물고기는 이만큼 뒤 사라진다 (펫이 없을 때 · 펫이 못 갈 때): 버린 사람이 다시 주울 수 있는 동안은 보인다 */
+const FOOD_TIME = DROP_BACK;
 const FOOD_WAIT = 10;
 const STEP = 0.14;
 
@@ -138,15 +143,20 @@ export function createPets() {
     },
     /** 누가 물고기를 버림 (그 사람 발 앞에). 펫이 먹었으면 그 펫이 가서 먹는다 */
     dropped(m: { who: number; sp: number; size: number; x: number; y: number; ate: boolean }) {
-      const at = nearWalkable({ x: m.x + 18, y: m.y + 10 }, 30) ?? { x: m.x, y: m.y };
+      const at = dropSpot(m.x, m.y);
       const s = m.ate ? pets.get(m.who) : undefined;
-      const food: Food = { ...at, sp: m.sp, size: m.size, left: s ? FOOD_WAIT : FOOD_TIME };
+      const food: Food = { ...at, who: m.who, sp: m.sp, size: m.size, left: s ? FOOD_WAIT : FOOD_TIME };
       foods.push(food);
       if (s) {
         if (s.food) foods = foods.filter((f) => f !== s.food);
         s.food = food;
         s.eatT = 0;
       }
+    },
+    /** 버린 사람이 다시 주움: 그 물고기를 바닥에서 치운다 */
+    undropped(m: { who: number; x: number; y: number }) {
+      const at = dropSpot(m.x, m.y);
+      foods = foods.filter((f) => !(f.who === m.who && Math.hypot(f.x - at.x, f.y - at.y) < 1));
     },
     /** 쓰다듬음 (주인 자리) */
     pat(seat: number, from: Vec | null) {

@@ -2,9 +2,10 @@ import { roomCounts } from "@party/net";
 import { ui } from "./ui";
 
 /**
- * 끊긴 방에 다시 들어가기 (배포·통신 끊김).
+ * 끊긴 방에 다시 들어가기 (배포·통신 끊김·폰에서 잠깐 다른 앱).
  * 서버가 그 방을 다시 받아 줄 때까지 기다렸다가 페이지를 새로 불러온다: 배포 뒤라면 새 화면 코드로 바뀌고,
- * 새로 연 페이지는 그 방에 바로 들어간다 (main.ts 가 takeRejoin 으로 꺼낸다).
+ * 새로 연 페이지는 그 방에 바로 들어간다 (main.ts 가 takeRejoin 으로 꺼낸다). 1분 안이면 서버가 있던 자리·탄 배로 넣어 준다.
+ * 앱이 뒤로 가 있는 동안은 묻지 않고, 돌아오면 바로 묻는다.
  */
 const KEY = "rejoin";
 /** 새로 불러온 뒤 이 안에 연 페이지만 이어 들어간다 (오래된 표시는 버린다) */
@@ -18,6 +19,11 @@ const MAX_WAIT = 8000;
 
 /** 이 페이지가 이어 들어온 때 (아니면 0) */
 let rejoinedAt = 0;
+/** 이 페이지를 연 뒤 앱을 뒤로 보낸 적 있나 (그러면 곧 또 끊겨도 되풀이가 아니다) */
+let wentAway = false;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) wentAway = true;
+});
 
 /** 페이지를 열 때 한 번: 이어 들어갈 방 번호 (없으면 null) */
 export function takeRejoin(): string | null {
@@ -46,20 +52,29 @@ export const showRejoin = (on: boolean) => {
  * 돌려준 함수로 그만둔다 (직접 나갈 때)
  */
 export function rejoin(code: string, fail: (gone: boolean) => void): () => void {
-  if (rejoinedAt && Date.now() - rejoinedAt < LOOP) {
+  if (rejoinedAt && Date.now() - rejoinedAt < LOOP && !wentAway) {
     fail(false);
     return () => {};
   }
   showRejoin(true);
-  const start = Date.now();
+  let start = Date.now();
   let stopped = false;
   let timer = 0;
   const stop = () => {
     stopped = true;
     clearTimeout(timer);
+    document.removeEventListener("visibilitychange", onShow);
     showRejoin(false);
   };
+  // 앱으로 돌아오면 바로 (그만두기까지 기다린 시간도 다시 센다)
+  const onShow = () => {
+    if (document.hidden || stopped) return;
+    clearTimeout(timer);
+    start = Date.now();
+    void attempt(FIRST_WAIT);
+  };
   const attempt = async (wait: number) => {
+    if (document.hidden) return;
     // 오프라인이면 물어보지 않고 기다린다 (새로 부르면 브라우저 오류 화면이 뜬다)
     const n = navigator.onLine ? (await roomCounts([code]))[code] : undefined;
     if (stopped) return;
@@ -78,6 +93,7 @@ export function rejoin(code: string, fail: (gone: boolean) => void): () => void 
     }
     timer = window.setTimeout(() => void attempt(Math.min(wait * 2, MAX_WAIT)), wait);
   };
-  timer = window.setTimeout(() => void attempt(FIRST_WAIT), FIRST_WAIT);
+  document.addEventListener("visibilitychange", onShow);
+  void attempt(FIRST_WAIT);
   return stop;
 }

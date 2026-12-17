@@ -12,7 +12,7 @@ import { DEX_MOVES, freshDex, noteDex } from "../src/dex";
 import { findsAt } from "../src/finds";
 import { SPECIES } from "../src/fishes";
 import { BUGS } from "../src/bugs";
-import { importSave, parseGoods, bagUsed, buy, freshSave, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE } from "../src/economy";
+import { importSave, parseGoods, bagUsed, buy, DROP_BACK, freshSave, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE } from "../src/economy";
 import { HATS, OUTFITS } from "../src/shop";
 import { canPlace, FURN_DECO } from "../src/decos";
 import { boatFits, canBoard, freeBerth, hullBox, launchSpot, RETIRED_BOAT, RETIRED_BOAT_TO } from "../src/boats";
@@ -179,6 +179,31 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
     }
     check(`배 타기: ${side} 물가 끝에서 띄운 배에 주인·친구가 탄다 (서버)`, !refused.length, refused.join(" "));
   }
+  // 잠깐 나갔다 돌아옴 (방이 나갈 때 저장에 적은 자리·배, 서버): 남의 배는 아직 떠 있으면 다시 타고, 내 배는 없어졌으면 그 자리에 다시 띄운다
+  {
+    const p = edge(3600, 1250, -1, 0)!;
+    const v = createVillage({ seed: 1, born: 0 }, new Map());
+    const owner = freshSave();
+    owner.boats.push(1);
+    owner.boat = 1;
+    v.join(0, owner, false, 0, p);
+    v.join(1, freshSave(), false, 0, p);
+    v.take(0, { k: "launch" }, 1000);
+    v.take(1, { k: "board", id: 1 }, 2000);
+    v.take(0, { k: "board", id: 1 }, 3000);
+    const guestRide = v.rideOf(1)!;
+    v.leave(1);
+    v.join(5, freshSave(), false, 4000, v.posOf(0), guestRide, null, 1);
+    check("돌아옴: 아직 떠 있는 배에 다른 자리 번호로 다시 탄다", v.rideOf(5)?.id === guestRide.id && !!v.rideOf(5)?.riders.includes(5));
+    const ownRide = v.rideOf(0)!, ownAt = v.posOf(0)!, gRide = v.rideOf(5)!, gAt = v.posOf(5)!;
+    v.leave(5);
+    v.leave(0);
+    v.join(3, freshSave(), false, 5000, gAt, gRide, null, 5);
+    check("돌아옴: 없어진 남의 배는 다시 띄우지 않는다", !v.rideOf(3) && walkable(v.posOf(3)!));
+    v.join(2, owner, false, 6000, ownAt, ownRide, null, 0);
+    const back = v.rideOf(2);
+    check("돌아옴: 없어진 내 배는 그 자리에 다시 띄우고 탄다", !!back && back.owner === 2 && back.riders.includes(2) && back.x === ownRide.x && back.y === ownRide.y);
+  }
   let onDeck = 0;
   for (let x = -700; x <= 3300; x += 24) for (let y = -1300; y <= 2600; y += 24) {
     if (!onPier({ x, y })) continue;
@@ -252,6 +277,37 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
   check("옷가게: 구매품과 선물 함께 복원", restored.hats.length === HATS.length && restored.outfits.length === OUTFITS.length &&
     restored.hat === save.hat && restored.outfit === save.outfit);
   check("옷가게: 기기 저장은 판매 장식만 허용", importSave(save).hats.length === HATS.length - CHRISTMAS.hats.length);
+}
+
+// 버린 것: 버린 사람만 DROP_BACK 초 안에 다시 줍는다 (서버)
+{
+  const v = createVillage({ seed: 1, born: 0 }, new Map());
+  const a = freshSave(), b = freshSave();
+  a.bag.push({ sp: 0, size: 3, bug: true }, { sp: 1, size: 20 });
+  a.seeds[0] = 5;
+  v.join(0, a, false, 0, { ...SPAWN[0] });
+  v.join(1, b, false, 0, { ...SPAWN[0] });
+  type Outs = ReturnType<typeof v.take>;
+  const kept = (o: Outs) => o.find((x) => x.m.k === "kept");
+  const refused = (o: Outs, why: string) => o.some((x) => x.m.k === "no" && x.m.why === why);
+  const bug = kept(v.take(0, { k: "drop", i: 0 }, 1000));
+  const id = bug?.m.k === "kept" ? bug.m.id : -1;
+  check("버린 것: 버린 사람에게만 알린다", bug?.to === 0 && !a.bag.some((c) => c.bug));
+  check("버린 것: 남은 못 줍는다", refused(v.take(1, { k: "undrop", id }, 1500), "gone") && !b.bag.length);
+  const bugBack = v.take(0, { k: "undrop", id }, 2000);
+  check("버린 것: 바로 다시 주우면 가방에, 평소 줍기처럼 모두에게", a.bag.some((c) => c.bug && c.sp === 0) && bugBack.some((x) => x.to === "all" && x.m.k === "found" && !!x.m.bug)
+    && refused(v.take(0, { k: "undrop", id }, 2500), "gone"));
+  const fish = v.take(0, { k: "drop", i: 0 }, 3000);
+  const fishId = kept(fish)?.m.k === "kept" ? (kept(fish)!.m as { id: number }).id : -1;
+  const fishBack = v.take(0, { k: "undrop", id: fishId }, 3500);
+  check("버린 것: 물고기도 (버린 자리를 알려 바닥 물고기를 치운다)", a.bag.some((c) => !c.bug && c.sp === 1) && fish.some((x) => x.m.k === "dropped") && fishBack.some((x) => x.m.k === "found" && !!x.m.at));
+  const seedSlot = a.bag.length + a.decos.reduce((n, c) => n + c, 0);
+  const seeds = kept(v.take(0, { k: "drop", i: seedSlot }, 4000));
+  check("버린 것: 씨앗 칸", a.seeds[0] === 0 && seeds?.m.k === "kept");
+  v.take(0, { k: "undrop", id: seeds?.m.k === "kept" ? seeds.m.id : -1 }, 4500);
+  check("버린 것: 씨앗 칸 되돌리기", a.seeds[0] === 5);
+  const late = kept(v.take(0, { k: "drop", i: 0 }, 5000));
+  check("버린 것: 늦으면 못 줍는다", refused(v.take(0, { k: "undrop", id: late?.m.k === "kept" ? late.m.id : -1 }, 5000 + DROP_BACK * 1000 + 1500), "gone"));
 }
 
 // 같은 선물은 각자 받으며 수령 시각과 장식은 개인 저장을 따라간다.

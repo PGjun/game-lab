@@ -3,11 +3,11 @@ import { bugByKey, dayPart, dayTime, fishByKey, heldByKey } from "./ambient";
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { isNightOnly } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
-import { bagFull, buy, COINS_MAX, dropItem, importSave, itemPrice, parseGoods, payStyle, sellItems, STASH_MAX, stashPut, stashTake, stashUsed, type Save } from "./economy";
+import { bagFull, buy, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, importSave, itemPrice, parseGoods, payStyle, sellItems, STASH_MAX, stashPut, stashTake, stashUsed, undropItem, type Save, type StockSlot } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
-import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, WALK_SPEED, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
+import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, WALK_SPEED, type Catch, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
 import { BOATSHOP, nearBoatShop, nearCollector, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { cleanName, type Pet } from "./pets";
@@ -59,7 +59,12 @@ const TALK_R = 60;
 const PETSHOP_R = 72;
 const QUEST_GAP = 250;
 
-type Mate = { p: Player; at: number; cabinAt?: Vec; cabinTick?: number; save: Save; fresh: boolean; fishAt: number; bugAt: number; pickAt: number; questAt: number };
+type Mate = { p: Player; at: number; cabinAt?: Vec; cabinTick?: number; save: Save; fresh: boolean; fishAt: number; bugAt: number; pickAt: number; questAt: number; drops?: Kept[] };
+/** 방금 버린 것: 버린 사람만 DROP_BACK 초 안에 다시 주울 수 있다 (방 메모리만, 저장 안 함) */
+type Kept = { id: number; at: number; x: number; y: number; item: Catch | StockSlot };
+/** 다시 줍기: 늦게 온 메시지를 봐주는 시간 (ms), 버린 자리에서 닿는 거리 (화면은 발 앞에 놓는다) */
+const DROP_LATE = 1000;
+const DROP_REACH = PICK_REACH + 40;
 
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -77,6 +82,8 @@ const petOf = (s: Save): Pet | null => {
  */
 export function createVillage(data: VillageData, caught: Map<string, number>, decos: Deco[] = []) {
   const mates = new Map<number, Mate>();
+  /** 버린 것 번호 (방 메모리, 다시 줍기에 쓴다) */
+  let dropSeq = 0;
   const board = createDecoBoard(decos);
   const decoList = (): Out => ({ to: "all", m: { k: "decos", decos: board.list() } });
   const quiet = createQuietCasts(data.seed);
@@ -237,7 +244,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     const c = { sp: f.sp, size: f.size, find: true };
     m.save.bag.push(c);
     const rec = noteDex(m.save.dex, c);
-    return [{ to: "all", m: { k: "found", who: seat, key, sp: f.sp, size: f.size, rec } }, changed(seat, m)];
+    return [{ to: "all", m: { k: "found", who: seat, key, sp: f.sp, size: f.size, find: true, rec } }, changed(seat, m)];
   }
 
   // ---------- 배 ----------
@@ -290,6 +297,30 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       b.riders = snap.riders.filter((s) => back.has(s));
     }
     if (!b.riders.includes(b.helm)) b.helm = -1;
+    seatRiders(b);
+    return b;
+  }
+
+  /**
+   * 잠깐 나갔다 돌아온 사람의 배 (방이 저장에 적어 둔 것, from: 나갈 때 자리 번호).
+   * 같은 배가 아직 떠 있으면 다시 태우고(내 배였으면 주인을 지금 자리로), 없어졌으면 내 배만 그 자리에 다시 띄운다
+   */
+  function backBoat(seat: number, snap: Boat, from: number): Boat | null {
+    const k = BOAT_KINDS[snap.kind];
+    if (!k || !Array.isArray(snap.riders)) return null;
+    const mine = snap.owner === from;
+    const rider = snap.riders.includes(from);
+    let b = boats.get(snap.id);
+    if (b && (b.kind !== snap.kind || b.owner !== snap.owner || (rider && b.riders.length >= k.seats))) return null;
+    if (!b) {
+      if (!mine || !boatFits(snap.kind, snap) || [...boats.values()].some((o) => o.owner === seat || boatsTouch(snap, snap, o))) return null;
+      b = { ...snap, owner: seat, helm: -1, riders: [] };
+      boats.set(b.id, b);
+      nextBoat = Math.max(nextBoat, b.id + 1);
+    }
+    if (mine) b.owner = seat;
+    if (rider) b.riders.push(seat);
+    if (rider && snap.helm === from && b.helm < 0) b.helm = seat;
     seatRiders(b);
     return b;
   }
@@ -491,7 +522,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
      * at: 서버가 잠들기 전 마지막 위치 (있으면 거기서, 없으면 시작 자리), ride: 그때 타고 있던 배 (있으면 다시 태운다),
      * cast: 그때 물에 있던 찌와 놓은 때 (잠든 사이에도 낚시는 이어진다)
      */
-    join(seat: number, save: Save, fresh: boolean, now: number, at?: Vec | null, ride?: Boat | null, cast?: Cast | null): Out[] {
+    /** at·ride·cast: 방이 기억한 마지막 자리 · 탄 배 · 물에 있는 찌. from: 잠깐 나갔다 돌아왔으면 그때 자리 번호 (배를 그 번호로 기억한다) */
+    join(seat: number, save: Save, fresh: boolean, now: number, at?: Vec | null, ride?: Boat | null, cast?: Cast | null, from?: number): Out[] {
       if (seat < 0 || seat >= MAX_PLAYERS) return [];
       // 마지막 자리가 막혔으면(물가에 딱 붙어 있던 것) 바로 곁으로, 그래도 없으면 시작 자리
       const near = at && inMap(at) ? nearWalkable(at, AT_NEAR) : null;
@@ -499,7 +531,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       const start = near ?? (at && zoneAt(at) ? BOAT_LANDING : SPAWN[seat]);
       const p: Player = { ...start, on: null, bob: null, hat: save.hats.includes(save.hat) ? save.hat : -1, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfits.includes(save.outfit) ? save.outfit : -1, color: pickColor(save.color, seat), fk: null, pet: petOf(save) };
       mates.set(seat, { p, at: now, save, fresh, fishAt: 0, bugAt: 0, pickAt: 0, questAt: -Infinity });
-      const boat = ride ? restoreBoat(seat, ride) : null;
+      const boat = ride ? (from === undefined ? restoreBoat(seat, ride) : backBoat(seat, ride, from)) : null;
       if (cast) quiet.restore(seat, cast);
       const players = [...mates].filter(([s]) => s !== seat).map(([s, o]) => ({ s, p: o.p }));
       const bob = cast ? { x: cast.x, y: cast.y } : null;
@@ -631,12 +663,36 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         case "drop": {
           const c = dropItem(m.save, msg.i);
           if (!c) return no(seat, "bad");
-          if (c === "stock" || c.bug || c.find) return [changed(seat, m)];
-          // 물고기는 발밑에 버린다: 데리고 다니는 펫이 먹는다
-          const pet = m.save.pets.find((p) => p.kind === m.save.pet);
+          const x = Math.round(m.p.x);
+          const y = Math.round(m.p.y);
+          const fish = !("key" in c) && !c.bug && !c.find;
+          // 물고기는 발밑에 버린다: 데리고 다니는 펫이 먹는다 (먹은 것은 다시 못 줍는다)
+          const pet = fish ? m.save.pets.find((p) => p.kind === m.save.pet) : undefined;
           if (pet) pet.fed = now;
-          const drop: Out = { to: "all", m: { k: "dropped", who: seat, sp: c.sp, size: c.size, x: Math.round(m.p.x), y: Math.round(m.p.y), ate: !!pet } };
-          return [drop, ...(pet ? petChanged(seat, m) : [changed(seat, m)])];
+          const out: Out[] = [];
+          // 뭍에서 버린 것만 남겨 둔다 (배·선실에서는 바로 없어진다)
+          if (!pet && !boatOf(seat) && !m.p.cabin) {
+            const kept: Kept = { id: ++dropSeq, at: now, x, y, item: c };
+            m.drops = [...(m.drops ?? []).filter((d) => now - d.at < DROP_BACK * 1000), kept].slice(-DROP_BACK_MAX);
+            out.push({ to: seat, m: { k: "kept", id: kept.id, x, y, item: c } });
+          }
+          if (fish) out.push({ to: "all", m: { k: "dropped", who: seat, sp: c.sp, size: c.size, x, y, ate: !!pet } });
+          return [...out, ...(pet ? petChanged(seat, m) : [changed(seat, m)])];
+        }
+        case "undrop": {
+          if (!Number.isInteger(msg.id)) return no(seat, "bad");
+          const key = `d:${msg.id}`;
+          if (now - m.pickAt < PICK_GAP * 1000) return no(seat, "fast", key);
+          const d = m.drops?.find((k) => k.id === msg.id);
+          if (!d || now - d.at > DROP_BACK * 1000 + DROP_LATE) return no(seat, "gone", key);
+          if (boatOf(seat) || m.p.cabin || dist(d, m.p) > DROP_REACH) return no(seat, "far", key);
+          if (!undropItem(m.save, d.item)) return no(seat, "full", key);
+          m.pickAt = now;
+          m.drops = m.drops!.filter((k) => k !== d);
+          if ("key" in d.item) return [changed(seat, m)];
+          // 평소 줍기와 같게: 모두에게 주운 모습 (손에 들어 보인다, 바닥 물고기는 치운다)
+          const c = d.item;
+          return [{ to: "all", m: { k: "found", who: seat, key, sp: c.sp, size: c.size, bug: c.bug, find: c.find, at: { x: d.x, y: d.y }, rec: null } }, changed(seat, m)];
         }
         case "wear": {
           if (msg.hat !== -1 && !m.save.hats.includes(msg.hat)) return no(seat, "bad");

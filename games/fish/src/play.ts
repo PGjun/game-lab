@@ -17,7 +17,7 @@ import type { Furn } from "./ships";
 import { createTank } from "./tankui";
 import { shipIndex } from "./boats";
 import { canRecall, launchSpot, nearCabinDoor } from "./boats";
-import { createPets } from "./petctl";
+import { createPets, dropSpot } from "./petctl";
 import { createPetShop } from "./petshopui";
 import { createCollector } from "./collectorui";
 import { createStash } from "./stashui";
@@ -55,6 +55,7 @@ import {
   CAST_THROW, MAX_PLAYERS, SEND_HZ, SWING_TIME, WALK_SPEED,
   type Bug, type Catch, type NetMsg, type NoWhy, type Player, type Shadow, type Vec, type WorldIn, type WorldOut,
 } from "./types";
+import { createDropBack } from "./dropback";
 import { buildView } from "./view";
 import { castTarget, nearBoatShop, nearCollector, nearCostume, nearHall, nearPetShop, nearShop, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
 
@@ -148,6 +149,8 @@ export function startFish(gc: GameContext): () => void {
   let boatBar = "";
   /** 펫들 (내 화면에서 움직인다) · 쓰다듬을 수 있는 펫 (주인 자리) · 쓰다듬기 연달아 막기 */
   const pets = createPets();
+  /** 내가 방금 버린 것 (잠깐 나만 다시 주울 수 있다) */
+  const dropBack = createDropBack(() => myColor);
   let patSeat = -1;
   let patWait = 0;
 
@@ -394,13 +397,19 @@ export function startFish(gc: GameContext): () => void {
     toWorld({ k: "net", key: b.key });
   };
 
-  /** 발밑의 것 줍기: 그쪽으로 쪼그려 앉아 집는다 (주웠는지는 서버가) */
+  /** 발밑의 것 줍기 (떨어진 것 또는 내가 방금 버린 것 중 가까운 것): 그쪽으로 쪼그려 앉아 집는다 (주웠는지는 서버가) */
   const pick = () => {
     const f = life.findNear(seen.finds, myPos);
-    if (!f) return;
+    const k = dropBack.near(myPos);
+    const far = (p: { x: number; y: number } | null) => (p ? Math.hypot(p.x - myPos.x, p.y - myPos.y) : Infinity);
+    const target = far(k) <= far(f) ? k : f;
+    if (!target) return;
     pickWait = PICK_TIME;
-    crowd.pick(me, { x: Math.sign(f.x - myPos.x) || 1, y: 0 });
-    toWorld({ k: "pick", key: f.key });
+    crowd.pick(me, { x: Math.sign(target.x - myPos.x) || 1, y: 0 });
+    if (k && target === k) {
+      dropBack.take(k);
+      toWorld({ k: "undrop", id: k.id });
+    } else if (f) toWorld({ k: "pick", key: f.key });
   };
 
   /** 곁에서 파티 요청할 수 있는 가장 가까운 사람 (파티가 없거나 내가 파티장일 때) */
@@ -595,8 +604,9 @@ export function startFish(gc: GameContext): () => void {
   const offLang = onLangChange(texts);
 
   /** 서버가 확인한 포획: 물고기는 찌에서 끌어 올리고, 곤충·주운 것은 잠깐 뒤에 손에 든다 */
-  function caughtBy(who: number, c: Catch, rec: DexRec) {
-    const from = who === me ? myReelFrom : (players[who]?.bob ?? null);
+  /** 잡음·주움 (picked: 바닥에서 주운 것: 찌에서 끌려오지 않고 바로 손에 든다) */
+  function caughtBy(who: number, c: Catch, rec: DexRec, picked = false) {
+    const from = picked ? null : who === me ? myReelFrom : (players[who]?.bob ?? null);
     if (who === me) myReelFrom = null;
     landing.add(who, c, rec, from);
   }
@@ -709,6 +719,7 @@ export function startFish(gc: GameContext): () => void {
       myPos.x = m.p.x;
       myPos.y = m.p.y;
     } else if (m.k === "dropped") pets.dropped(m);
+    else if (m.k === "kept") dropBack.add(m);
     else if (m.k === "save") {
       if (importing) {
         importing = false;
@@ -754,14 +765,16 @@ export function startFish(gc: GameContext): () => void {
       }
       caughtBy(m.who, { sp: m.sp, size: m.size, bug: true }, m.rec);
     } else if (m.k === "found") {
+      // 떨어진 것 또는 방금 버린 것 (at: 버린 자리, 바닥 물고기면 치운다)
+      const at = m.at ? dropSpot(m.at.x, m.at.y) : findByKey(life.seedOf(), m.key, life.clock());
       // 다른 사람: 그 사람이 주운 쪽으로 앉아서 줍는 모습
       if (m.who !== me) {
-        const f = findByKey(life.seedOf(), m.key, life.clock());
         const p = posOf(m.who);
-        crowd.pick(m.who, { x: f ? Math.sign(f.x - p.x) || 1 : 1, y: 0 });
+        crowd.pick(m.who, { x: at ? Math.sign(at.x - p.x) || 1 : 1, y: 0 });
       }
-      life.caught(m.key);
-      caughtBy(m.who, { sp: m.sp, size: m.size, find: true }, m.rec);
+      if (m.at) pets.undropped({ who: m.who, ...m.at });
+      else life.caught(m.key);
+      caughtBy(m.who, { sp: m.sp, size: m.size, bug: m.bug, find: m.find }, m.rec, true);
     } else if (m.k === "no") {
       if (m.key === "loot") {
         if (m.why === "far") fx.float(myPos.x, myPos.y - 40, t().tooFar, "#bfe6ff");
@@ -810,6 +823,12 @@ export function startFish(gc: GameContext): () => void {
       }
       // 옷가게·상점에서 안 됨 (색을 누가 먼저 가져감 등): 창만 다시
       if (m.why === "bad" && !m.key) return costume.refresh();
+      // 버린 것 다시 줍기: 안 되면 바닥에 되돌린다 (글자는 가방 꽉일 때만)
+      if (m.key?.startsWith("d:")) {
+        dropBack.refused(m.key, m.why);
+        if (m.why === "full") fx.float(myPos.x, myPos.y - 40, t().act_full, "#ffd1e3");
+        return;
+      }
       // 떨어진 것: 이미 없으면 내 화면에서도 치운다 (도망간 게 아니라 글자는 가방 꽉일 때만)
       if (m.key?.startsWith("p:")) {
         if (m.why === "gone") life.caught(m.key);
@@ -922,7 +941,7 @@ export function startFish(gc: GameContext): () => void {
     aim = free ? castTarget(myPos, lastDir, CAST_THROW + ROD_RANGE * save.rod) : null;
     mate = free && ashore ? mateNear() : -1;
     const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : boardNear ? "board" : null;
-    const findHere = free && !!life.findNear(f.finds, myPos);
+    const findHere = free && (!!life.findNear(f.finds, myPos) || (ashore && !!dropBack.near(myPos)));
     // 쓰다듬기는 던질 수 없을 때만 (펫이 늘 곁에 있어서 물가에서는 낚시가 먼저)
     patSeat = free && ashore && !aim ? pets.near(myPos) : -1;
     kind = netWait > 0 || pickWait > 0 || !ready || boat?.moving ? "busy" : fisher.act(aim, spot, findHere, free && !!life.bugNear(f.bugs, myPos), patSeat >= 0, mate >= 0);
@@ -989,6 +1008,7 @@ export function startFish(gc: GameContext): () => void {
       : crowd.update(players, me, { ...mine, x: myPos.x, y: myPos.y }, fisher.shownBob(), myHeld, (s) => boats.rider(s, s === me ? boats.myOn() : (players[s]?.on ?? null)), dt);
     // 펫: 내 펫은 내 저장에서, 다른 사람 펫은 서버가 넣어 준 것 (선실에는 안 따라온다: 섬에 그대로)
     const myPet = save.pets.find((p) => p.kind === save.pet) ?? null;
+    dropBack.update(dt);
     if (!inCabin) pets.update(dt, chars.map((c) => ({ seat: c.seat, pos: c.pos, pet: c.seat === me ? myPet : (players[c.seat]?.pet ?? null) })), life.now(), clock);
     for (const b of bubbles) b.t -= dt;
     bubbles = bubbles.filter((b) => b.t > 0);
@@ -1010,6 +1030,7 @@ export function startFish(gc: GameContext): () => void {
       }, time),
       bugs: f.bugs,
       finds: f.finds,
+      kept: inCabin ? [] : dropBack.all(),
       cam,
       chars: chars.filter((c) => c.seat === me ? !indoors : players[c.seat]?.tent === undefined && !players[c.seat]?.cabin),
       now: life.now(),

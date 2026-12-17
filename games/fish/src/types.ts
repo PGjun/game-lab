@@ -1,7 +1,7 @@
 import type { Boat } from "./boats";
 import type { Deco } from "./decos";
 import type { DexRec } from "./dex";
-import type { Goods, Sale, Save } from "./economy";
+import type { Goods, Sale, Save, StockSlot } from "./economy";
 import type { Zone } from "./fishes";
 import type { Pet } from "./pets";
 import type { QuestMessage } from "./quests";
@@ -118,8 +118,9 @@ export type WorldIn =
   /** 팔기 (냥이 상점·잡화점 앞, 서버가 계산) · 사기 */
   | ({ k: "sell" } & Sale)
   | { k: "buy"; g: Goods }
-  /** 가방 칸 i 버리기 (물고기는 발밑에 떨어진다: 데리고 다니는 펫이 먹는다) */
+  /** 가방 칸 i 버리기 (물고기는 발밑에 떨어진다: 데리고 다니는 펫이 먹는다) · 방금 버린 것 다시 줍기 (버린 사람만) */
   | { k: "drop"; i: number }
+  | { k: "undrop"; id: number }
   /** 개인 창고: 가방 i번째를 맡기기 · 창고 i번째를 꺼내기 (창고 곁에서만) */
   | { k: "stash" | "unstash"; i: number }
   /** 펫샵: 가진 펫 데리고 다니기 · 이름 짓기 ("" = 종류 이름) */
@@ -180,12 +181,15 @@ export type WorldOut =
   /** rec: 잡은 사람 도감에 처음 · 최고 크기 */
   | { k: "caught"; who: number; key: string; sp: number; size: number; rec: DexRec }
   | { k: "bugged"; who: number; key: string; sp: number; size: number; rec: DexRec }
-  | { k: "found"; who: number; key: string; sp: number; size: number; rec: DexRec }
+  /** 주움: 떨어진 것 (key "p:…") 또는 방금 버린 것을 버린 사람이 다시 (key "d:…", at: 버린 자리). 모두 같은 모습으로 손에 든다 */
+  | { k: "found"; who: number; key: string; sp: number; size: number; bug?: boolean; find?: boolean; at?: Vec; rec: DexRec }
   | { k: "save"; save: Save }
   | { k: "loot-result"; id: string; reward: number | null }
   | { k: "quest-paid"; amount: number }
   /** 물고기를 버림 (그 사람 발밑에): 펫이 먹었나 */
   | { k: "dropped"; who: number; sp: number; size: number; x: number; y: number; ate: boolean }
+  /** 내가 버린 것: 잠깐 나만 다시 주울 수 있다 (버린 자리) */
+  | { k: "kept"; id: number; x: number; y: number; item: Catch | StockSlot }
   /** 배 목록 (생김·탐·내림·키가 바뀔 때, 내 배가 말이 안 되게 움직였을 때) · 다른 사람이 모는 배 자리 */
   | { k: "boats"; boats: Boat[] }
   /** 탄 배 주인의 선실 가구 (손님이 선실에 들어갈 때와, 주인이 가구를 바꿀 때 선실 안 손님에게만) */
