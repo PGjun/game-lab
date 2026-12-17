@@ -147,12 +147,12 @@ export type Talker = { seat: number; pos: Vec; color: number; emote: { e: number
 
 /** 사람들 머리 위 말풍선과 감정 (섬과 선실이 같이 쓴다. 감정은 말풍선이 있으면 그 위로) */
 export function drawTalk(ctx: CanvasRenderingContext2D, people: readonly Talker[], bubbles: readonly Bubble[], font: string): void {
+  for (const c of people) {
+    if (c.emote) drawEmote(ctx, headOf(c.pos), c.emote.e, c.emote.age, c.emote.left, bubbles.some((b) => b.who === c.seat) ? 34 : 0);
+  }
   for (const b of bubbles) {
     const c = people.find((c) => c.seat === b.who);
     if (c) drawBubble(ctx, headOf(c.pos), b.text, kidColors(c.color)[1], font, Math.min(1, b.t * 2));
-  }
-  for (const c of people) {
-    if (c.emote) drawEmote(ctx, headOf(c.pos), c.emote.e, c.emote.age, c.emote.left, bubbles.some((b) => b.who === c.seat) ? 34 : 0);
   }
 }
 

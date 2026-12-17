@@ -413,7 +413,6 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
 
   lap("글자·눈");
   if (!sc.reducedMotion) snowfall(ctx, t, cam);
-  drawTalk(ctx, sc.chars, sc.bubbles, fx.font);
   drawNames(ctx, sc.chars, sc.bubbles, sc.names, fx.font);
   for (const p of sc.pets) {
     if (!seen(cam, p)) continue;
@@ -423,6 +422,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   if (sc.greet) drawBubble(ctx, { x: SHOP.x + SHOP.w / 2, y: SHOP.y - 80 }, sc.greet, "#ffb27d", fx.font, 1);
   if (sc.boatman) drawBubble(ctx, headOf(BOATMAN), sc.boatman, "#6fb7e0", fx.font, 1);
   if (sc.collector) drawBubble(ctx, { x: COLLECTOR.x, y: headOf(COLLECTOR).y - 16 }, sc.collector, "#92b09b", fx.font, 1);
+  drawTalk(ctx, sc.chars, sc.bubbles, fx.font);
 
   if (sc.ring) drawRing(ctx, sc.ring.ring, sc.ring.left, sc.ring.flash);
   lap(null);

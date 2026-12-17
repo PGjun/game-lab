@@ -180,8 +180,8 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
       const items: { y: number; draw: () => void }[] = chars.map((c) => ({ y: c.pos.y + BLOB_R, draw: () => drawChar(ctx, c, stage) }));
       items.push(...furnItems(ctx, furn(), time));
       items.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
-      drawTalk(ctx, chars, bubbles, stage.font);
       drawNames(ctx, chars, bubbles, names, stage.font);
+      drawTalk(ctx, chars, bubbles, stage.font);
     },
   };
 }
