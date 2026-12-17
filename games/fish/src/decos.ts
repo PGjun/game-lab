@@ -15,6 +15,8 @@ import { BOATSHOP, COLLECTOR, COSTUME, HALL, onPier, PETSHOP, SEATS, SHOP, SPAWN
 export const CELL = 32;
 /** 방 하나에 놓을 수 있는 수 */
 export const DECO_MAX = 200;
+/** 방 하나에 놓을 수 있는 밭 수 (DECO_MAX 안에서) */
+export const GARDEN_MAX = 40;
 /** 한 사람이 한 종류를 가질 수 있는 수 */
 export const DECO_HOLD = 99;
 /** 놓기·치우기가 닿는 거리 (칸 가운데까지) */

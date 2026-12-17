@@ -1,5 +1,6 @@
 import { drawParcel, treeDecorations } from "./christmasArt";
 import { CHRISTMAS } from "./personalLoot";
+import { lap } from "@party/core";
 import { Bone, Fish, Heart } from "lucide";
 import { applyView, BLOB_R, fillOutside, type Fx } from "@party/art";
 import { iconImage } from "@party/ui";
@@ -186,7 +187,9 @@ function drawDropped(ctx: CanvasRenderingContext2D, f: Find, t: number) {
   ctx.globalAlpha = 1;
 }
 
+/** 마을 한 장 그리기. 구간(lap)은 프레임 시간 재기(F2)를 켰을 때만 잰다 */
 export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
+  lap("땅");
   const { t, fx, cam } = sc;
   const { night } = light(sc.time);
   fillOutside(ctx);
@@ -245,6 +248,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   const lifting = sc.decos.find((d) => d.id === sc.lift);
   if (lifting) cellMark(decoRect(lifting.kind, lifting.cx, lifting.cy), "rgba(255,179,92,0.35)");
 
+  lap("물건·사람");
   // 앞뒤 (y) 순서로: 나무 · 건물·가게 · 모닥불 · 의자 · 등불 · 배 · 캐릭터 (배는 탄 사람과 한 덩어리)
   const items: { y: number; draw: () => void }[] = [];
   if (CHRISTMAS.enabled && seen(cam, CHRISTMAS.at, 100)) {
@@ -315,6 +319,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   }
   items.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
 
+  lap("효과");
   // 끌려 오는 물고기 (사람 위로)
   for (const r of sc.reeling) {
     ctx.save();
@@ -348,6 +353,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   }
   fx.draw(ctx);
 
+  lap("빛");
   // 하루 빛 + 밤에는 불빛이 따뜻하게 (모닥불은 낮에도 조금), 반딧불이가 반짝
   ctx.fillStyle = light(sc.time).tint;
   ctx.fillRect(cam.x0, cam.y0, cam.w, cam.h);
@@ -400,6 +406,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   }
   ctx.restore();
 
+  lap("글자·눈");
   if (!sc.reducedMotion) snowfall(ctx, t, cam);
   drawTalk(ctx, sc.chars, sc.bubbles, fx.font);
   for (const p of sc.pets) {
@@ -422,4 +429,5 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   if (sc.collector) drawBubble(ctx, { x: COLLECTOR.x, y: headOf(COLLECTOR).y - 16 }, sc.collector, "#92b09b", fx.font, 1);
 
   if (sc.ring) drawRing(ctx, sc.ring.ring, sc.ring.left, sc.ring.flash);
+  lap(null);
 }

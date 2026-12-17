@@ -36,6 +36,7 @@
 ## 앱 틀 (`app`)
 
 - 오른쪽 위 메뉴(가이드·설정): `index.html`의 `#corner`, 여닫기 `src/main.ts` / 설정 창: `shared/ui/src/settings.ts`
+- 프레임 시간 재기 (개발 서버에서 F2로 켜고 끄기): `shared/core/src/perf.ts` (재기는 `loop.ts`의 `startLoop`, 구간 나누기 `lap`, 마을 그리기 구간은 `render.ts`의 `draw`). 큰 기능·효과를 넣으면 한 번 켜서 "간격"이 16.7ms(1초 60장) 안인지 본다. 간격이 긴데 JS가 짧으면 그리기 명령 자체(그림 크기·흐림·빛)가 무거운 것
 - 끊기면 다시 붙기 (배포·통신 끊김·폰에서 잠깐 다른 앱): `src/rejoin.ts` (서버가 방을 받아 주면 페이지를 새로 불러 같은 방에 바로 들어간다. 앱이 뒤로 가 있는 동안은 기다렸다가 돌아오면 바로. 끊긴 까닭은 `shared/net/src/room.ts`의 `DisconnectWhy`), 거는 곳 `src/town.ts`, 이어 들어가기 `src/main.ts`
 - 끊겼다 1분 안에 같은 방에 돌아오면 있던 자리·탄 배로 (배포 때도): 방 서버가 움직일 때마다 도장 찍은 자리 쪽지를 기기에 주고(`shared/server/src/spot.ts`, 보내기 `room.ts`의 `sendSpots`, 저장 안 함), 기기는 이 탭에 두었다가 들어갈 때 지금 자리와 같이 보인다(`games/fish/src/spot.ts`). 서버는 쪽지 자리에서 몇 걸음 안만 받는다(`claimed`). 배 되돌리기 `village.ts`(`backBoat`)
 

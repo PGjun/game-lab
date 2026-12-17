@@ -1,4 +1,4 @@
-import { canPlace, DECO_HOLD, DECO_KINDS, DECO_MAX, DECO_REACH, decoRect, GARDEN_DECO, nearStructure, plotCenter, PLOT_REACH, TENT_DECO, type Deco } from "./decos";
+import { canPlace, DECO_HOLD, DECO_KINDS, DECO_MAX, DECO_REACH, decoRect, GARDEN_DECO, GARDEN_MAX, nearStructure, plotCenter, PLOT_REACH, TENT_DECO, type Deco } from "./decos";
 import { CROPS, CROP_HOLD, cropStage, GARDEN_SLOTS } from "./crops";
 import { bagFull, type Save } from "./economy";
 import type { NoWhy, Vec, WorldIn } from "./types";
@@ -32,7 +32,7 @@ export function createDecoBoard(start: Deco[]) {
       if (!turn(seat, now)) return "fast";
       if (!((save.decos[kind] ?? 0) > 0)) return "bad";
       if (list.length >= DECO_MAX) return "full";
-      if (kind === GARDEN_DECO && list.filter((d) => d.kind === GARDEN_DECO).length >= 24) return "full";
+      if (kind === GARDEN_DECO && list.filter((d) => d.kind === GARDEN_DECO).length >= GARDEN_MAX) return "full";
       if (!canPlace(list, kind, cx, cy, p)) return "far";
       save.decos[kind]--;
       const d: Deco = { id: next++, kind, cx, cy };

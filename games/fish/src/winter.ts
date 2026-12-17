@@ -77,10 +77,14 @@ const height = Math.max(...SNOW_EDGE.map(p => p.y)) - top;
 const outside = (x: number, y: number, w: number, h: number) =>
   x + w < left || y + h < top || x > left + width || y > top + height;
 
+/** 눈송이 밝기 단계: 같은 단계는 한 번에 칠한다 (송이마다 칠하면 숲 모양으로 자르는 일을 송이 수만큼 한다) */
+const SNOW_LAYERS = 4;
+
 const random = seeded(1225);
-const flakes = Array.from({ length: Math.ceil(width * height / 1950) }, () => ({
-  x: left + random() * width, y: random() * height, phase: random() * tau, depth: random(),
-}));
+const flakes = Array.from({ length: Math.ceil(width * height / 1950) }, () => {
+  const depth = random();
+  return { x: left + random() * width, y: random() * height, phase: random() * tau, depth, layer: Math.min(SNOW_LAYERS - 1, Math.floor(depth * SNOW_LAYERS)) };
+});
 
 let forest: Path2D | undefined;
 let east: Path2D | undefined;
@@ -101,18 +105,25 @@ function clipForest(ctx: CanvasRenderingContext2D) {
 
 export function snowfall(ctx: CanvasRenderingContext2D, t: number, { x0, y0, w, h }: Cam) {
   if (outside(x0, y0, w, h)) return;
-  ctx.save();
-  clipForest(ctx);
   // 눈송이는 마을 좌표에서 움직이고 카메라는 화면 밖 눈송이만 걸러낸다.
+  const layers = Array.from({ length: SNOW_LAYERS }, () => new Path2D());
   for (const f of flakes) {
     if (f.x < x0 - 15 || f.x > x0 + w + 15) continue;
     const y = top + (f.y + t * (21 + 33 * f.depth)) % height;
     if (y < y0 - 3 || y > y0 + h + 3) continue;
     const x = f.x + Math.sin(f.phase + t * 0.8) * 12;
     const r = 1.1 + f.depth * 1.6;
-    ctx.globalAlpha = 0.55 + f.depth * 0.43;
-    oval(ctx, x, y, r, r, "#fff");
+    const p = layers[f.layer];
+    p.moveTo(x + r, y);
+    p.arc(x, y, r, 0, tau);
   }
+  ctx.save();
+  clipForest(ctx);
+  ctx.fillStyle = "#fff";
+  layers.forEach((p, i) => {
+    ctx.globalAlpha = 0.55 + (i + 0.5) / SNOW_LAYERS * 0.43;
+    ctx.fill(p);
+  });
   ctx.restore();
 }
 
@@ -139,15 +150,25 @@ export function drawSnowfield(ctx: CanvasRenderingContext2D, x: number, y: numbe
   ctx.restore();
 }
 
+/** 소나무 눈 모양 (층마다 얹는 눈, 꼭대기 눈): 나무마다 매 프레임 쓰니 한 번만 만든다 */
+let pineCap: Path2D | undefined;
+let pineTip: Path2D | undefined;
+
 export function snowPine(ctx: CanvasRenderingContext2D, sway: number) {
+  pineCap ??= new Path2D("M-33 11 L-24 2 Q-16 6 -8 4 Q4 2 12 6 Q20 7 25 3 L33 11 Q23 15 16 12 Q8 18 -3 13 Q-15 17 -21 12 Q-27 14 -33 11Z");
+  pineTip ??= new Path2D("M0 -59 l10 18 q-5 3 -10 -2 q-6 4 -10 1Z");
+  ctx.fillStyle = "#f7fcff";
   for (const [w, y] of [[34, 0], [28, -18], [20, -34]]) {
     ctx.save();
     ctx.translate(sway * (1 - y / 40), y);
     ctx.scale(w / 34, 1);
-    fill(ctx, "M-33 11 L-24 2 Q-16 6 -8 4 Q4 2 12 6 Q20 7 25 3 L33 11 Q23 15 16 12 Q8 18 -3 13 Q-15 17 -21 12 Q-27 14 -33 11Z", "#f7fcff");
+    ctx.fill(pineCap);
     ctx.restore();
   }
-  fill(ctx, `M${sway * 1.4} -59 l10 18 q-5 3 -10 -2 q-6 4 -10 1Z`, "#f7fcff");
+  ctx.save();
+  ctx.translate(sway * 1.4, 0);
+  ctx.fill(pineTip);
+  ctx.restore();
   oval(ctx, 0, 28, 11, 3, "#f7fcff");
 }
 
