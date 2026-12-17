@@ -259,9 +259,15 @@ function drawHeldStats(ctx: CanvasRenderingContext2D, x: number, y: number, c: H
   ctx.fillText(c.name, x, y - 16);
 }
 
+/** 120cm까지는 기존 크기, 그 위로는 제곱근에 비례해 1000cm에서 약 225까지 커진다. */
+function heldFishLength(cm: number): number {
+  if (cm <= 120) return Math.min(78, 11 + cm * 0.56);
+  return 78 * Math.sqrt(Math.min(cm, 1000) / 120);
+}
+
 /** 기존 캐릭터 손과 포획물을 함께 올리고 내린다. */
 export function heldPose(ctx: CanvasRenderingContext2D, p: Vec, c: Held, font: string, reducedMotion: boolean): NonNullable<KidLook["heldItem"]> {
-  const length = c.find ? 26 : c.bug ? Math.min(54, Math.max(25, bugLen(c.sp, c.size))) : Math.min(78, 11 + c.size * 0.56);
+  const length = c.find ? 26 : c.bug ? Math.min(54, Math.max(25, bugLen(c.sp, c.size))) : heldFishLength(c.size);
   const rise = reducedMotion ? 1 : Math.max(0, Math.min(1, (c.duration - c.left) / 0.32, c.left / 0.24));
   const oneHand = usesOneHand(c.size);
   const handY = 6 - (oneHand ? 12 : 17) * rise;
