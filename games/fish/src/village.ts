@@ -11,6 +11,7 @@ import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_
 import { BOATSHOP, nearBoatShop, nearCollector, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { cleanName, type Pet } from "./pets";
+import { cleanNick, nickKey } from "./nick";
 import { BOAT_KINDS, boatFits, boatsTouch, canBoard, deckWorld, freeBerth, landingSpot, LAUNCH_SLACK, launchSpot, nearHelm, onDeck, BOAT_LANDING, canRecall, RENT_PRICE, shipIndex, speedOf, spotOf, type Boat } from "./boats";
 import { furnLift, furnPlace, hasCabinStash, tankPut, tankTake } from "./cabin";
 import { dressShip, SHIP_ROOM, upgradeSpeed } from "./ships";
@@ -72,8 +73,10 @@ const TALK_R = 60;
 /** 펫샵 문 앞에서 이만큼 */
 const PETSHOP_R = 72;
 const QUEST_GAP = 250;
+/** 닉네임 정하기는 이보다 자주 못 한다 (ms, 겹치면 다시 고르는 사이) */
+const NICK_GAP = 800;
 
-type Mate = Gait & { p: Player; cabinAt?: Vec; cabinTick?: number; save: Save; fresh: boolean; fishAt: number; bugAt: number; pickAt: number; questAt: number; drops?: Kept[] };
+type Mate = Gait & { p: Player; cabinAt?: Vec; cabinTick?: number; save: Save; fresh: boolean; fishAt: number; bugAt: number; pickAt: number; questAt: number; nickAt: number; drops?: Kept[] };
 /** 방금 버린 것: 버린 사람만 DROP_BACK 초 안에 다시 주울 수 있다 (방 메모리만, 저장 안 함) */
 type Kept = { id: number; at: number; x: number; y: number; item: Catch | StockSlot };
 /** 다시 줍기: 늦게 온 메시지를 봐주는 시간 (ms), 버린 자리에서 닿는 거리 (화면은 발 앞에 놓는다) */
@@ -186,8 +189,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     const outfit = p.outfit === -1 || m.save.outfits.includes(p.outfit) ? p.outfit : -1;
     const fk = typeof p.fk === "string" && p.fk.length <= 24 ? p.fk : null;
     const on = p.on && num(p.on.x) && num(p.on.y) ? { x: p.on.x, y: p.on.y } : null;
-    // 색은 서버가 정한 것 그대로 (기기가 보낸 값은 안 믿는다)
-    return { x: p.x, y: p.y, on, bob, hat, hair, eye, blush, shape, outfit, color: m.p.color, fk, pet: petOf(m.save), cabin: m.p.cabin };
+    // 색·닉네임은 서버가 정한 것 그대로 (기기가 보낸 값은 안 믿는다)
+    return { x: p.x, y: p.y, on, bob, hat, hair, eye, blush, shape, outfit, color: m.p.color, fk, pet: petOf(m.save), nick: m.p.nick, cabin: m.p.cabin };
   }
 
   function claimFish(seat: number, m: Mate, key: unknown, now: number): Out[] {
@@ -541,8 +544,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       const near = at && inMap(at) ? nearWalkable(at, AT_NEAR) : null;
       // 배 위에서 끊겼으면 (배는 없어졌으니) 선착장 끝에서
       const start = near ?? (at && zoneAt(at) ? BOAT_LANDING : SPAWN[seat]);
-      const p: Player = { ...start, on: null, bob: null, hat: save.hats.includes(save.hat) ? save.hat : -1, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfits.includes(save.outfit) ? save.outfit : -1, color: pickColor(save.color, seat), fk: null, pet: petOf(save) };
-      mates.set(seat, { p, ...gait(now, WALK_SPEED), save, fresh, fishAt: 0, bugAt: 0, pickAt: 0, questAt: -Infinity });
+      const p: Player = { ...start, on: null, bob: null, hat: save.hats.includes(save.hat) ? save.hat : -1, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfits.includes(save.outfit) ? save.outfit : -1, color: pickColor(save.color, seat), fk: null, pet: petOf(save), nick: save.nick || undefined };
+      mates.set(seat, { p, ...gait(now, WALK_SPEED), save, fresh, fishAt: 0, bugAt: 0, pickAt: 0, questAt: -Infinity, nickAt: -Infinity });
       const boat = ride ? (from === undefined ? restoreBoat(seat, ride) : backBoat(seat, ride, from)) : null;
       if (cast) quiet.restore(seat, cast);
       const players = [...mates].filter(([s]) => s !== seat).map(([s, o]) => ({ s, p: o.p }));
@@ -780,6 +783,27 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         }
       }
       return [];
+    },
+    /**
+     * 닉네임 정하기 1: 정할 수 있으면 이름과 겹침 열쇠 (아직 안 바꾼다), 안 되면 보낼 거절.
+     * 방이 이름 목록(shared/server/src/nick.ts)에 열쇠를 물어 비었으면 nickSet. 처음 한 번만 (바꾸기는 아직 없다)
+     */
+    nickWant(seat: number, raw: unknown, now: number): { name: string; key: string } | Out[] {
+      const m = mates.get(seat);
+      if (!m) return [];
+      if (m.save.nick) return no(seat, "bad", "nick");
+      if (now - m.nickAt < NICK_GAP) return no(seat, "fast", "nick");
+      m.nickAt = now;
+      const name = cleanNick(raw);
+      return name ? { name, key: nickKey(name) } : no(seat, "bad", "nick");
+    },
+    /** 닉네임 정하기 2: 이름 목록이 받아 줬다 → 저장하고 모두에게 */
+    nickSet(seat: number, name: string): Out[] {
+      const m = mates.get(seat);
+      if (!m || m.save.nick) return [];
+      m.save.nick = name;
+      m.p = { ...m.p, nick: name };
+      return [changed(seat, m), { to: "others", m: { k: "me", s: seat, p: m.p } }];
     },
     /** 이 사람 지금 저장 */
     saveOf: (seat: number) => mates.get(seat)?.save ?? null,

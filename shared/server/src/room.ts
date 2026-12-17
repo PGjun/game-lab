@@ -40,6 +40,8 @@ export class Room extends DurableObject<Env> {
   /** 자리 쪽지 도장 열쇠 (방 저장소) · 연결마다 마지막으로 준 쪽지 */
   private spotKeyLoad: Promise<CryptoKey> | null = null;
   private spotSent = new WeakMap<WebSocket, { at: number; key: string }>();
+  /** 닉네임을 이름 목록에 묻는 중인 자리 (두 번 눌러도 이름을 하나만 잡게) */
+  private naming = new Set<number>();
 
   private members() {
     return this.ctx.getWebSockets().filter((m) => !this.gone.has(m));
@@ -185,11 +187,32 @@ export class Room extends DurableObject<Env> {
       if (!v.has(tag.seat)) return;
       if (m.k === "join") return this.sendSpots(v);
     } else if (m.k === "join") return;
+    if (m.k === "nick") return this.nick(ws, tag, v, m.name);
     this.dispatch(v.take(tag.seat, m, Date.now()), tag.seat);
     this.keepPos(ws, v);
     if (m.k !== "me") this.keepRides(v);
     this.scheduleFlush();
     await this.sendSpots(v);
+  }
+
+  /** 닉네임: 규칙은 마을 심판이 보고, 남과 겹치는지는 이름 목록(Nick, 이름마다 하나)에 묻는다. 받아 주면 저장은 평소처럼 모아서 */
+  private async nick(ws: WebSocket, tag: Tag, v: Village, raw: unknown) {
+    if (this.naming.has(tag.seat)) return;
+    const want = v.nickWant(tag.seat, raw, Date.now());
+    if (Array.isArray(want)) return this.dispatch(want, tag.seat);
+    this.naming.add(tag.seat);
+    let free: boolean | null = null;
+    try {
+      free = await this.env.NICKS.get(this.env.NICKS.idFromName(want.key)).claim(tag.pid);
+    } catch {
+      // 잠깐 오류: 다시 누르게
+    } finally {
+      this.naming.delete(tag.seat);
+    }
+    if (this.gone.has(ws)) return;
+    if (!free) return send(ws, { t: "world", data: { k: "no", why: free === false ? "taken" : "bad", key: "nick" } });
+    this.dispatch(v.nickSet(tag.seat, want.name), tag.seat);
+    this.scheduleFlush();
   }
 
   private spotKey(): Promise<CryptoKey> {

@@ -7,7 +7,7 @@ import type { Save } from "./economy";
 import { drawChar, type Char, type CharStage } from "./chardraw";
 import { FURN_STASH, furnFits, SHIP_ROOM, type Furn, type Look } from "./ships";
 import { walkOn } from "./slide";
-import { drawTalk, type Bubble } from "./sprites";
+import { drawNames, drawTalk, type Bubble, type NameTag } from "./sprites";
 import { WALK_SPEED, type Player, type Vec } from "./types";
 
 /** 가구 모양의 칸 영역을 섬 장식품 종류로 (섬과 같은 걷기·놓기·치우기 규칙을 쓴다): 어항 3×2 = 텐트 · 창고 1×1 = 꽃 화분 */
@@ -146,8 +146,8 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
       walkOn(pos, dir, WALK_SPEED, dt, (p) => p.x >= r.left + 14 && p.x <= r.right - 14 && p.y >= r.top + 1 && p.y <= r.bottom - BLOB_R && !decoBlocks(decos(), p));
     },
     target,
-    /** 그리기 (장면 좌표를 화면에 맞춰 가운데에). chars: 선실에 보이는 사람들 (crowd 가 만든 것, 섬과 같은 그리기), bubbles: 머리 위 말 */
-    draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, time: number, chars: readonly Char[], stage: CharStage, bubbles: readonly Bubble[]) {
+    /** 그리기 (장면 좌표를 화면에 맞춰 가운데에). chars: 선실에 보이는 사람들 (crowd 가 만든 것, 섬과 같은 그리기), bubbles: 머리 위 말, names: 곁에 온 사람 닉네임 */
+    draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, time: number, chars: readonly Char[], stage: CharStage, bubbles: readonly Bubble[], names: readonly NameTag[]) {
       const look0 = guest()?.look ?? save.ships[ship()]?.look;
       if (!look0) return;
       const r = room();
@@ -181,6 +181,7 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
       items.push(...furnItems(ctx, furn(), time));
       items.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
       drawTalk(ctx, chars, bubbles, stage.font);
+      drawNames(ctx, chars, bubbles, names, stage.font);
     },
   };
 }

@@ -96,6 +96,10 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
         invite: party.invite,
         openHall: () => openHall({ ...hallState(), pick }),
         colors: (c) => pui.paint(c),
+        nick: (name) => {
+          ui.nickName.textContent = name;
+          ui.nickRow.hidden = !name;
+        },
       },
     });
     pui.bar(party.members(), true);

@@ -22,6 +22,8 @@ import { createPets, dropSpot } from "./petctl";
 import { createPetShop } from "./petshopui";
 import { createCollector } from "./collectorui";
 import { createStash } from "./stashui";
+import { createNickPop } from "./nickui";
+import { createNameTags } from "./nametags";
 import { createCamera } from "./camera";
 import { createSnowTracks } from "./winter";
 import { BUGS } from "./bugs";
@@ -333,6 +335,15 @@ export function startFish(gc: GameContext): () => void {
   const dex = createDex(v, save, panels);
   const collector = createCollector(v, save, panels, life.now, toWorld);
   const stash = createStash(v, save, panels, () => myColor, toWorld);
+  /** 닉네임: 아직 없으면 정하는 창 (서버가 받아 주면 닫힌다) · 곁에 온 사람 머리 위 이름 · 메인 화면(설정 창)에 알린 내 이름 */
+  const nickPop = createNickPop(v.root, () => ({ hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor }), () => fx.font, (name) => toWorld({ k: "nick", name }));
+  const nameTags = createNameTags();
+  let toldNick = "";
+  /** 닉네임이 없으면 정하는 창 (첫 로딩창이 다 걷힌 뒤에), 있으면 닫는다 */
+  const askNick = () => {
+    if (save.nick) nickPop.close();
+    else if (ready && v.loading.hidden) nickPop.open();
+  };
   const emotes = createEmotePicker(v.emoteBtn, v.emotePop, (e) => {
     crowd.emote(me, e);
     gc.send({ k: "emote", e } satisfies NetMsg);
@@ -393,6 +404,8 @@ export function startFish(gc: GameContext): () => void {
     // 고른 색이 바뀜 = 옷가게에서 바꾼 게 받아들여짐
     if (s.color >= 0 && s.color !== save.color) myColor = s.color;
     Object.assign(save, s);
+    if (save.nick !== toldNick) gc.town?.nick((toldNick = save.nick));
+    askNick();
     if (seedInHand !== null && !(save.seeds[seedInHand] > 0)) seedInHand = null;
     hud.update(dayTime(life.clock()), save);
     bag.refresh();
@@ -484,7 +497,7 @@ export function startFish(gc: GameContext): () => void {
     toWorld({ k: "loot", id: CHRISTMAS.id });
   }
   const act = () => {
-    if (panels.current() || !ready || watering.has(me)) return;
+    if (panels.current() || nickPop.isOpen() || !ready || watering.has(me)) return;
     if (inCabin) {
       const target = cabinRoom.target();
       if (!target) return;
@@ -634,7 +647,7 @@ export function startFish(gc: GameContext): () => void {
     },
     act,
     actUp: letGo,
-    bag: () => { if (!indoors) { if (panels.current() === v.bagPanel) panels.close(); else bag.open(); } },
+    bag: () => { if (!indoors && !nickPop.isOpen()) { if (panels.current() === v.bagPanel) panels.close(); else bag.open(); } },
   });
 
   const texts = () => {
@@ -648,6 +661,7 @@ export function startFish(gc: GameContext): () => void {
     collector.refresh();
     stash.refresh();
     farm.refresh();
+    nickPop.refresh();
     boatBar = "";
   };
   texts();
@@ -689,7 +703,10 @@ export function startFish(gc: GameContext): () => void {
     const wait = Math.max(0, LOADING_MIN - (performance.now() - loadingAt));
     loadingTimer = window.setTimeout(() => {
       v.loading.classList.add("done");
-      loadingTimer = window.setTimeout(() => (v.loading.hidden = true), LOADING_FADE);
+      loadingTimer = window.setTimeout(() => {
+        v.loading.hidden = true;
+        askNick();
+      }, LOADING_FADE);
     }, wait);
   }
 
@@ -867,6 +884,7 @@ export function startFish(gc: GameContext): () => void {
       else life.caught(m.key);
       caughtBy(m.who, { sp: m.sp, size: m.size, bug: m.bug, find: m.find }, m.rec, true);
     } else if (m.k === "no") {
+      if (m.key === "nick") return nickPop.refused(m.why);
       if (m.key === "sell") pendingSale = false;
       if (m.key === "garden") pendingCrop = null;
       if (m.key === "loot") {
@@ -972,7 +990,7 @@ export function startFish(gc: GameContext): () => void {
     thanksT = Math.max(0, thanksT - dt);
 
     // 걷기 (창이 열려 있으면 멈춤)
-    const open = !!panels.current() || indoors;
+    const open = !!panels.current() || indoors || nickPop.isOpen();
     if (open) {
       input.release();
       emotes.close();
@@ -1100,6 +1118,7 @@ export function startFish(gc: GameContext): () => void {
       ? crowd.update(cabinRoom.view(players), me, { ...mine, ...cabinRoom.pos(), on: null, bob: null }, null, myHeld, () => null, dt)
       : crowd.update(players, me, { ...mine, x: myPos.x, y: myPos.y }, fisher.shownBob(), myHeld, (s) => boats.rider(s, s === me ? boats.myOn() : (players[s]?.on ?? null)), dt);
     const visibleChars = inCabin ? chars : chars.filter(c => c.seat === me ? !indoors : players[c.seat]?.tent === undefined && !players[c.seat]?.cabin);
+    const names = nameTags.step(dt, me, visibleChars, (s) => players[s]?.nick ?? "");
     const shownBoats = boats.all();
     if (ready) sound.update(dt, me, myPos, inCabin ? cabinRoom.pos() : null, indoors, boat,
       visibleChars, seat => seat === me ? on : crowd.get(seat)?.deck ?? null, shownBoats);
@@ -1118,7 +1137,7 @@ export function startFish(gc: GameContext): () => void {
     // 던지기 버튼을 누르는 중: 낚싯대를 들고, 꾹 누르면 게이지와 떨어질 곳
     const far = fisher.aiming(reach());
     const castHold = kind === "cast" && fisher.holding() ? { gauge: fisher.gauge(), mark: far === null ? null : castTarget(myPos, lastDir, far) } : null;
-    if (inCabin) cabinRoom.draw(ctx, v.canvas, time, chars, { t: time, font: fx.font, reducedMotion: reducedMotion.matches, me, pick: null, seedInHand: null, watering: NO_WATERING, dip: 0, cast: null }, bubbles);
+    if (inCabin) cabinRoom.draw(ctx, v.canvas, time, chars, { t: time, font: fx.font, reducedMotion: reducedMotion.matches, me, pick: null, seedInHand: null, watering: NO_WATERING, dip: 0, cast: null }, bubbles, names);
     else draw(ctx, {
       time: day,
       snowTracks,
@@ -1154,6 +1173,7 @@ export function startFish(gc: GameContext): () => void {
       pets: pets.all(),
       foods: pets.foods(),
       patPick: patSeat,
+      names,
       decos: decos.all(),
       ghost,
       lift: liftId,

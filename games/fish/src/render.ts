@@ -29,7 +29,7 @@ import { drawDeco } from "./decoart";
 import type { Watering } from "./gardenart";
 import type { DecoGhost } from "./decoctl";
 import { decoFoot, decoRect, GARDEN_DECO, LANTERN_DECO, type Deco } from "./decos";
-import { drawBubble, drawCastMark, drawShadow, drawTalk, type Bubble } from "./sprites";
+import { drawBubble, drawCastMark, drawNames, drawNameTag, drawShadow, drawTalk, type Bubble, type NameTag } from "./sprites";
 import { drawGround, drawWaterStructures } from "./terrain";
 import { snowfall, type createSnowTracks } from "./winter";
 import { drawBoulder, drawLighthouse, drawWreck, LIGHTHOUSE_LAMP } from "./landmarks";
@@ -105,6 +105,8 @@ export type Scene = {
   pets: ShownPet[];
   foods: Food[];
   patPick: number;
+  /** 곁에 온 사람 머리 위 닉네임 (nametags.ts) */
+  names: readonly NameTag[];
   /** 놓인 장식품 · 놓을 칸 미리 보기 · 치울 것 (번호, 없으면 -1) */
   decos: Deco[];
   ghost: DecoGhost | null;
@@ -412,20 +414,11 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   lap("글자·눈");
   if (!sc.reducedMotion) snowfall(ctx, t, cam);
   drawTalk(ctx, sc.chars, sc.bubbles, fx.font);
+  drawNames(ctx, sc.chars, sc.bubbles, sc.names, fx.font);
   for (const p of sc.pets) {
     if (!seen(cam, p)) continue;
     if (p.happy || p.hungry) drawPetMark(ctx, p, t);
-    if (p.seat === sc.patPick && p.name) {
-      ctx.font = `13px ${fx.font}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "alphabetic";
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "rgba(255,255,255,0.9)";
-      const y = p.y - petTop(p.kind) - (p.happy || p.hungry ? 34 : 6);
-      ctx.strokeText(p.name, p.x, y);
-      ctx.fillStyle = "#5a4636";
-      ctx.fillText(p.name, p.x, y);
-    }
+    if (p.seat === sc.patPick && p.name) drawNameTag(ctx, p.name, p.x, p.y - petTop(p.kind) - (p.happy || p.hungry ? 34 : 6), fx.font);
   }
   if (sc.greet) drawBubble(ctx, { x: SHOP.x + SHOP.w / 2, y: SHOP.y - 80 }, sc.greet, "#ffb27d", fx.font, 1);
   if (sc.boatman) drawBubble(ctx, headOf(BOATMAN), sc.boatman, "#6fb7e0", fx.font, 1);

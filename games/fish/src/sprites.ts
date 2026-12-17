@@ -156,6 +156,49 @@ export function drawTalk(ctx: CanvasRenderingContext2D, people: readonly Talker[
   }
 }
 
+/** 이름표: 흰 테두리 + 갈색 글자 (사람 닉네임·펫 이름 같이 씀) */
+export function drawNameTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, font: string, alpha = 1): void {
+  if (alpha <= 0 || !text) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = `13px ${font}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "rgba(255,255,255,0.9)";
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = "#5a4636";
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+/** 머리 위 무엇이 있는지: 모자, 말풍선, 감정 */
+export type Above = { hat: boolean; bubble: boolean; emote: boolean };
+
+/** 사람 이름표 글자 밑줄 높이: 머리 위 (모자면 더 위). 말풍선·감정이 있으면 그 위로 (펫 이름이 하트 위로 올라가듯) */
+export function nameY(pos: Vec, a: Above): number {
+  const head = headOf(pos).y;
+  let y = head - (a.hat ? 40 : 28);
+  // drawBubble 은 머리 62 위에서, drawEmote 는 머리 64 위 가운데 반지름 19 (말풍선이 있으면 34 더 위)
+  if (a.bubble) y = Math.min(y, head - 66);
+  if (a.emote) y = Math.min(y, head - 87 - (a.bubble ? 34 : 0));
+  return y;
+}
+
+/** 보일 이름 하나: 자리, 닉네임, 보이는 정도 (0~1, nametags.ts) */
+export type NameTag = { seat: number; text: string; a: number };
+
+/** 곁에 온 사람들 머리 위 닉네임 (섬·선실 같이 씀) */
+export function drawNames(ctx: CanvasRenderingContext2D, people: readonly (Talker & { hat: number })[], bubbles: readonly Bubble[], tags: readonly NameTag[], font: string): void {
+  for (const n of tags) {
+    const c = people.find((c) => c.seat === n.seat);
+    if (!c) continue;
+    const y = nameY(c.pos, { hat: c.hat >= 0, bubble: bubbles.some((b) => b.who === c.seat), emote: !!c.emote });
+    drawNameTag(ctx, n.text, c.pos.x, y, font, n.a);
+  }
+}
+
 /** 머리 위 말풍선 */
 export function drawBubble(ctx: CanvasRenderingContext2D, p: Vec, text: string, color: string, font: string, alpha: number): void {
   ctx.save();

@@ -9,9 +9,11 @@
  */
 import type { ServerMsg } from "@party/net/protocol";
 import { account } from "./account";
+import type { Nick } from "./nick";
 import type { Player } from "./player";
 import { ID_RE, KEY_RE, type Room } from "./room";
 import type { Transfer } from "./transfer";
+export { Nick } from "./nick";
 export { Player } from "./player";
 export { Room } from "./room";
 export { Transfer } from "./transfer";
@@ -20,6 +22,7 @@ export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
   PLAYERS: DurableObjectNamespace<Player>;
   TRANSFERS: DurableObjectNamespace<Transfer>;
+  NICKS: DurableObjectNamespace<Nick>;
 }
 
 export default {

@@ -14,7 +14,8 @@ import { currentGame, enterTown } from "./town";
 import { copyText, show, ui } from "./ui";
 
 const settings = mountSettings();
-// 방 번호 · 나가기는 설정 창 안에 (방에 있을 때만 보인다), 그 아래 계정 코드
+// 내 닉네임은 설정 창 맨 위, 방 번호 · 나가기는 그 안에 (둘 다 방에 있을 때만 보인다), 그 아래 계정 코드
+settings.panel.prepend(ui.nickRow);
 settings.panel.append(ui.roomRows);
 const account = setupAccount(settings.panel);
 mountIcons(document, {

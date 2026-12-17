@@ -478,6 +478,17 @@
   color: var(--wood-dark);
 }
 .g-fish .pet-name-input:focus { outline: none; box-shadow: 0 0 0 3px var(--apricot) inset; }
+/* 닉네임 정하기 창 (nickui.ts) */
+.g-fish .nick-panel { --panel-width: 340px; }
+.g-fish .nick-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 16px 18px; }
+.g-fish .nick-art { display: block; width: 100%; height: 146px; border-radius: 14px; }
+.g-fish .nick-row { display: flex; align-items: center; gap: 8px; }
+.g-fish .nick-row .pet-name-input { flex: 1; font-size: 18px; padding: 10px 14px; user-select: text; }
+.g-fish .nick-row .icon-btn { flex: none; }
+.g-fish .nick-info { display: flex; justify-content: space-between; gap: 8px; min-height: 20px; font-size: 14px; }
+.g-fish .nick-msg { color: var(--danger); }
+.g-fish .nick-count { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.g-fish .nick-ok { width: 100%; }
 .g-fish .color-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .g-fish .color-pick {
   display: flex;

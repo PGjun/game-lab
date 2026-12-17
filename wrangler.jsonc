@@ -13,13 +13,15 @@
     "bindings": [
       { "name": "ROOMS", "class_name": "Room" },
       { "name": "PLAYERS", "class_name": "Player" },
-      { "name": "TRANSFERS", "class_name": "Transfer" }
+      { "name": "TRANSFERS", "class_name": "Transfer" },
+      { "name": "NICKS", "class_name": "Nick" }
     ]
   },
-  // 방(Room)은 사람이 있을 때만, 사람마다 저장(Player)은 작게 남는다. 계정 코드(Transfer)는 코드마다 id 하나만. 모두 무료 요금제에서 되는 sqlite 방식
+  // 방(Room)은 사람이 있을 때만, 사람마다 저장(Player)은 작게 남는다. 계정 코드(Transfer)는 코드마다, 닉네임(Nick)은 이름마다 id 하나만. 모두 무료 요금제에서 되는 sqlite 방식
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
     { "tag": "v2", "new_sqlite_classes": ["Player"] },
-    { "tag": "v3", "new_sqlite_classes": ["Transfer"] }
+    { "tag": "v3", "new_sqlite_classes": ["Transfer"] },
+    { "tag": "v4", "new_sqlite_classes": ["Nick"] }
   ]
 }

@@ -30,6 +30,7 @@
 - 서버 심판 (방 서버가 가져다 씀): `village.ts`, 돈·가방 셈 `economy.ts`
 - 캐릭터 그림: `kid.ts`, `kidface.ts`, `kidhair.ts` / 사람 한 명 그리기 (몸 + 든 것 + 찌 + 내 표시, 섬·선실 같이 씀): `chardraw.ts` / 보이는 사람 따라가기 (섬 또는 선실, 보는 곳이 바뀌면 `clear`): `crowd.ts`
 - 옷가게 그림은 `kid.ts`(옷 0~7), `hats.ts`(장식 0~14), `costumeart.ts`(옷 8~18과 장식 15~20). 이름은 `shop.ts`, 가격은 `economy.ts`에서 같은 번호로 맞춘다. 장식 10~14는 선물 전용이라 가격이 없다. `app/src/outfit-preview.ts`는 판매품 그림을 공유한다.
+- 닉네임 (처음 들어올 때 한 번, 남과 겹치면 안 됨, 바꾸기는 아직 없음): 규칙 `nick.ts`·금칙어 `nickban.ts`(기본만, 늘릴 땐 목록에 한 줄)(둘 다 서버도 씀), 저장 `Save.nick`, 심판 `village.ts`(`nickWant`·`nickSet`). 겹침은 방 서버가 이름마다 하나인 `shared/server/src/nick.ts`(`Nick`, 한 번 잡으면 그 사람 것)에 묻는다(`room.ts`의 `nick`). 정하는 창 `nickui.ts`(저장에 닉네임이 없으면 첫 로딩창이 걷힌 뒤 열린다, `play.ts`의 `askNick`), 곁에 온 사람 머리 위 이름 `nametags.ts`(그리기 `sprites.ts`의 `drawNames`, 펫 이름과 같은 `drawNameTag`), 내 이름은 머리 위 대신 앱 설정 창 맨 위(`TownLink.nick` → `app/src/town.ts`)
 - 머리 위 말풍선·감정 그리기 (섬·선실 같이 씀): `sprites.ts`의 `drawTalk` / 보내기·받기 `play.ts` (`emote`·`say`, 서버 안 거치고 방 사람에게 바로)
 - 문구 (한국어·일본어): `texts.ts`
 
@@ -56,6 +57,8 @@
 - 크리스마스 선물상자·개인 수령·옷가게 체험은 `gift-preview.ts`다. 그림은 실제 게임과 공유하고 시안의 수령 기록은 저장하지 않는다.
 
 - 깊은 숲 크리스마스트리와 강 동쪽 눈 시안: `winter-preview.ts`
+
+- 닉네임 시안 (첫 입장 창·곁에 가면 남의 머리 위 이름·내 이름은 설정 창 맨 위, 돌아다니는 사람 이름과 겹치면 거절): `nickname-preview.ts`. 창·이름표·규칙은 게임 `nickui.ts`·`nametags.ts`·`nick.ts`를 그대로, 마을·사람은 게임 `render.ts`·첫 화면 `title-cast.ts`, 설정 창은 공용 `mountSettings`. 저장하지 않는다.
 
 - 섬 전체 보기: `island-view.ts` / 섬 시안: `island-preview.ts` / 배 꾸미기·어항 창 UI 시안: `boat-ui-preview.ts`·`boat-tank-ui.ts`
 

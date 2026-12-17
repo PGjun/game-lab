@@ -99,8 +99,8 @@ export const BLUSH_COUNT = 6;
 export const SHAPE_COUNT = 4;
 /** 캐릭터 색 수 (@party/art 의 PLAYER_COLORS). 남과 겹쳐도 된다 */
 export const COLOR_COUNT = 16;
-/** 캐릭터: 위치, 찌, 머리 장식(-1 없음), 머리 모양, 눈·볼·얼굴형, 옷(-1 기본), 색 (서버가 정한다), 찌에 오는 물고기 이름표, 배에 탔으면 갑판 자리 (배 기준), 데리고 다니는 펫 (서버가 저장에서 넣는다) */
-export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair: number; eye: number; blush: number; shape: number; outfit: number; color: number; fk: string | null; pet: Pet | null; tent?: number; cabin?: true };
+/** 캐릭터: 위치, 찌, 머리 장식(-1 없음), 머리 모양, 눈·볼·얼굴형, 옷(-1 기본), 색 (서버가 정한다), 찌에 오는 물고기 이름표, 배에 탔으면 갑판 자리 (배 기준), 데리고 다니는 펫·닉네임 (서버가 저장에서 넣는다, 닉네임은 정한 뒤에만) */
+export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair: number; eye: number; blush: number; shape: number; outfit: number; color: number; fk: string | null; pet: Pet | null; nick?: string; tent?: number; cabin?: true };
 
 /** 내 화면 → 방 서버의 마을 */
 export type WorldIn =
@@ -135,6 +135,8 @@ export type WorldIn =
   | { k: "dress"; outfit: number }
   /** 옷가게: 색 바꾸기 (공짜, 다른 사람이 쓰는 색은 안 됨) */
   | { k: "color"; color: number }
+  /** 닉네임 정하기 (처음 한 번, 규칙 nick.ts). 남과 겹치면 no "taken" */
+  | { k: "nick"; name: string }
   /** 예전 기기 저장을 처음 한 번만 옮기기 */
   | { k: "import"; save: unknown }
   /** 예전에 이 기기에만 남던 도감 (물고기·곤충) 옮기기 */
@@ -168,8 +170,8 @@ export type WorldIn =
   | { k: "tent-exit" }
   | { k: "tent"; id: number };
 
-/** 받아 주지 않은 까닭: 이미 없음 · 너무 멂 · 가방 꽉 · 너무 잦음 · 돈 모자람 등 · 이미 빌린 배가 있음 */
-export type NoWhy = "gone" | "far" | "full" | "fast" | "bad" | "own";
+/** 받아 주지 않은 까닭: 이미 없음 · 너무 멂 · 가방 꽉 · 너무 잦음 · 돈 모자람 등 · 이미 빌린 배가 있음 · 남이 쓰는 닉네임 */
+export type NoWhy = "gone" | "far" | "full" | "fast" | "bad" | "own" | "taken";
 
 /** 방 서버의 마을 → 내 화면 */
 export type WorldOut =
