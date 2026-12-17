@@ -74,6 +74,8 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
     closeHall();
     current = mod;
     if (import.meta.env.DEV && devGrantRow) devGrantRow.hidden = mod !== TOWN;
+    // 닉네임 바꾸기 창은 마을에 있다 (미니게임 중엔 이름만)
+    ui.nickEdit.hidden = mod !== TOWN;
     const root = document.createElement("div");
     root.className = "game-root";
     ui.play.replaceChildren(root);
@@ -96,9 +98,10 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
         invite: party.invite,
         openHall: () => openHall({ ...hallState(), pick }),
         colors: (c) => pui.paint(c),
-        nick: (name) => {
+        nick: (name, change) => {
           ui.nickName.textContent = name;
           ui.nickRow.hidden = !name;
+          ui.nickEdit.onclick = change;
         },
       },
     });

@@ -195,24 +195,34 @@ export class Room extends DurableObject<Env> {
     await this.sendSpots(v);
   }
 
-  /** 닉네임: 규칙은 마을 심판이 보고, 남과 겹치는지는 이름 목록(Nick, 이름마다 하나)에 묻는다. 받아 주면 저장은 평소처럼 모아서 */
+  /**
+   * 닉네임 정하기·바꾸기: 규칙은 마을 심판이 보고, 남과 겹치는지는 이름 목록(Nick, 이름마다 하나)에 묻는다.
+   * 바꿨으면 저장을 바로 쓴 뒤에 예전 이름을 놓는다 (저장이 예전 이름인 채로 남이 그 이름을 잡는 일이 없게)
+   */
   private async nick(ws: WebSocket, tag: Tag, v: Village, raw: unknown) {
     if (this.naming.has(tag.seat)) return;
     const want = v.nickWant(tag.seat, raw, Date.now());
     if (Array.isArray(want)) return this.dispatch(want, tag.seat);
     this.naming.add(tag.seat);
-    let free: boolean | null = null;
     try {
-      free = await this.env.NICKS.get(this.env.NICKS.idFromName(want.key)).claim(tag.pid);
-    } catch {
-      // 잠깐 오류: 다시 누르게
+      let free: boolean | null = null;
+      try {
+        free = await this.nicks(want.key).claim(tag.pid);
+      } catch {
+        // 잠깐 오류: 다시 누르게
+      }
+      if (this.gone.has(ws)) return;
+      if (!free) return send(ws, { t: "world", data: { k: "no", why: free === false ? "taken" : "bad", key: "nick" } });
+      this.dispatch(v.nickSet(tag.seat, want.name), tag.seat);
+      this.scheduleFlush();
+      if (want.old && want.old !== want.key && (await this.storeSave(tag.seat))) await this.nicks(want.old).release(tag.pid).catch(() => {});
     } finally {
       this.naming.delete(tag.seat);
     }
-    if (this.gone.has(ws)) return;
-    if (!free) return send(ws, { t: "world", data: { k: "no", why: free === false ? "taken" : "bad", key: "nick" } });
-    this.dispatch(v.nickSet(tag.seat, want.name), tag.seat);
-    this.scheduleFlush();
+  }
+
+  private nicks(key: string) {
+    return this.env.NICKS.get(this.env.NICKS.idFromName(key));
   }
 
   private spotKey(): Promise<CryptoKey> {

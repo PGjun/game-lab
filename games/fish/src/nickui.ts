@@ -1,9 +1,9 @@
 import { BLOB_R, fillLawn } from "@party/art";
 import { applyTexts, mountIcons } from "@party/ui";
 import { getLang } from "@party/ui/lang";
-import { Dices } from "lucide";
+import { Dices, X } from "lucide";
 import { drawKid, type KidLookPick } from "./kid";
-import { NICK_MAX, nickLen, nickProblem, tidyNick } from "./nick";
+import { NICK_MAX, nickLen, nickProblem, randomNick, tidyNick } from "./nick";
 import { drawNameTag, nameY } from "./sprites";
 import { t } from "./texts";
 import type { NoWhy } from "./types";
@@ -15,37 +15,25 @@ export type NickLook = KidLookPick & { color: number };
 const VIEW_H = 100;
 const GROUND = 94;
 
-/** 주사위: 꾸밈말 + 동물 (NICK_MAX 안, 금칙어 없음) */
-const WORDS = {
-  ko: {
-    a: ["졸린", "신난", "배고픈", "용감한", "느긋한", "반짝", "몽글", "새침한"],
-    b: ["수달", "펭귄", "고래", "다람쥐", "너구리", "해달", "병아리", "고슴도치"],
-    gap: " ",
-  },
-  ja: {
-    a: ["ねむい", "げんきな", "はらぺこ", "のんびり", "きらきら", "ふわふわ"],
-    b: ["ラッコ", "ペンギン", "クジラ", "リス", "タヌキ", "ヒヨコ"],
-    gap: "",
-  },
-};
-const any = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
-const randomNick = () => {
-  const w = WORDS[getLang()];
-  return tidyNick(any(w.a) + w.gap + any(w.b));
-};
+/** 자동 이름이 남과 겹치면 다른 이름으로 다시 보내는 횟수 · 사이 (ms, 서버 NICK_GAP 보다 길게) */
+const AUTO_TRIES = 5;
+const AUTO_GAP = 1000;
 
 /**
- * 닉네임 정하기 창 (처음 들어올 때, 아직 없으면): 내 캐릭터 머리 위에 이름이 어떻게 보이는지, 입력칸 · 주사위 · 글자 수 · 확인.
- * 닫기는 없다: 서버가 받아 주면(close) 닫힌다. 남이 쓰는 이름이면 refused 로 다시 고르게.
- * send: 확인을 누르면 (규칙은 nick.ts, 기기에서 먼저 보고 서버가 다시 본다)
+ * 닉네임: 처음 들어오면 자동 이름(용감한수달4551)을 서버에 보내 바로 놀고, 바꾸기는 설정 창의 "변경" → 이 창 (open).
+ * 창: 내 캐릭터 머리 위에 이름이 어떻게 보이는지, 입력칸 · 주사위 · 글자 수 · 확인 · 닫기. 서버가 받아 주면 닫히고, 남이 쓰는 이름이면 알린다.
+ * send: 서버에 보낸다 (규칙은 nick.ts, 기기에서 먼저 보고 서버가 다시 본다)
  */
-export function createNickPop(parent: HTMLElement, look: () => NickLook, font: () => string, send: (name: string) => void) {
+export function createNick(parent: HTMLElement, look: () => NickLook, font: () => string, send: (name: string) => void) {
   const root = document.createElement("section");
   root.className = "overlay panel-overlay nick-overlay";
   root.hidden = true;
   root.innerHTML = `
     <form class="panel panel-window nick-panel" role="dialog" aria-labelledby="fish-nick-title">
-      <header class="panel-header"><h2 class="panel-title" id="fish-nick-title" data-t="nickTitle"></h2></header>
+      <header class="panel-header">
+        <h2 class="panel-title" id="fish-nick-title" data-t="nickTitle"></h2>
+        <button type="button" class="icon-btn panel-close" data-t-label="shut"><i data-icon="x"></i></button>
+      </header>
       <div class="nick-body">
         <canvas class="nick-art" aria-hidden="true"></canvas>
         <div class="nick-row">
@@ -66,10 +54,15 @@ export function createNickPop(parent: HTMLElement, look: () => NickLook, font: (
   const art = q<HTMLCanvasElement>(".nick-art");
   const ctx = art.getContext("2d")!;
   applyTexts(root, t());
-  mountIcons(root, { Dices });
-  /** 서버 답을 기다리는 중 · 서버가 남이 쓴다고 한 이름 */
+  mountIcons(root, { Dices, X });
+  /** 서버 저장의 내 이름 · 창에서 보낸 이름의 답을 기다리는 중 · 서버가 남이 쓴다고 한 이름 */
+  let current = "";
   let waiting = false;
   let taken = "";
+  /** 자동 이름: 남은 다시 보내기 (0 아직 안 함, -1 그만둠) */
+  let autoLeft = 0;
+  let autoTimer = 0;
+  const auto = () => send(randomNick(getLang(), true));
 
   /** 내 캐릭터 + 이름표 */
   const paint = () => {
@@ -90,14 +83,15 @@ export function createNickPop(parent: HTMLElement, look: () => NickLook, font: (
   };
 
   const update = () => {
-    const n = nickLen(input.value);
-    const why = nickProblem(input.value);
+    const name = input.value.trim();
+    const n = nickLen(name);
+    const why = nickProblem(name);
     const tx = t();
     count.textContent = `${n}/${NICK_MAX}`;
     // 한 글자일 때만 "2자 이상" (비었을 때는 말없이 버튼만 잠근다)
-    msg.textContent = taken && input.value.trim() === taken ? tx.nickTaken
+    msg.textContent = taken && name === taken ? tx.nickTaken
       : why === "char" ? tx.nickChar : why === "banned" ? tx.nickBanned : why === "short" && n > 0 ? tx.nickShort : "";
-    ok.disabled = waiting || why !== null || (!!taken && input.value.trim() === taken);
+    ok.disabled = waiting || why !== null || name === current || (!!taken && name === taken);
     paint();
   };
   const tidy = () => {
@@ -105,17 +99,22 @@ export function createNickPop(parent: HTMLElement, look: () => NickLook, font: (
     if (v !== input.value) input.value = v;
     update();
   };
+  const hide = () => {
+    root.hidden = true;
+    waiting = false;
+  };
 
   // 한글·가나 조합 중에는 자르지 않고 조합이 끝나면 다듬는다
   input.addEventListener("input", (e) => ((e as InputEvent).isComposing ? update() : tidy()));
   input.addEventListener("compositionend", tidy);
   q<HTMLButtonElement>(".nick-dice").onclick = () => {
-    input.value = randomNick();
+    input.value = randomNick(getLang(), false);
     update();
   };
+  q<HTMLButtonElement>(".panel-close").onclick = hide;
   form.onsubmit = (e) => {
     e.preventDefault();
-    if (waiting || nickProblem(input.value)) return;
+    if (ok.disabled) return;
     waiting = true;
     update();
     send(input.value.trim());
@@ -124,27 +123,45 @@ export function createNickPop(parent: HTMLElement, look: () => NickLook, font: (
   void document.fonts.ready.then(paint);
 
   return {
-    /** 연다 (이미 열려 있으면 그대로) */
+    /** 서버 저장의 내 이름 (들어옴·바뀜마다). 없으면 자동 이름을 보낸다, 창에서 바꾼 게 받아들여졌으면 창을 닫는다 */
+    saved(nick: string) {
+      if (waiting && nick !== current) hide();
+      current = nick;
+      if (nick) {
+        autoLeft = 0;
+        clearTimeout(autoTimer);
+      } else if (autoLeft === 0) {
+        autoLeft = AUTO_TRIES;
+        auto();
+      }
+    },
+    /** 바꾸기 창 (지금 이름을 넣어 둔다) */
     open() {
-      if (!root.hidden) return;
-      input.value = "";
+      if (!root.hidden || !current) return;
+      input.value = current;
       waiting = false;
       taken = "";
       root.hidden = false;
       update();
       input.focus();
+      input.select();
     },
-    /** 서버가 받아 줌 */
-    close: () => void (root.hidden = true),
-    /** 서버가 안 받아 줌: 남이 쓰는 이름이면 그렇게 알리고, 아니면 다시 누를 수 있게만 */
+    /** 서버가 안 받아 줌: 창이면 남이 쓰는 이름인지 알리고 다시 누를 수 있게, 자동 이름이면 다른 이름으로 조금 뒤에 */
     refused(why: NoWhy) {
-      waiting = false;
-      if (why === "taken") taken = input.value.trim();
-      update();
-      input.focus();
+      if (waiting) {
+        waiting = false;
+        if (why === "taken") taken = input.value.trim();
+        update();
+        input.focus();
+      } else if (autoLeft > 0) {
+        autoLeft = autoLeft > 1 ? autoLeft - 1 : -1;
+        if (autoLeft > 0) autoTimer = window.setTimeout(auto, AUTO_GAP);
+      }
     },
     isOpen: () => !root.hidden,
     /** 알림 글자를 다시 (언어가 바뀜, 나머지 글자는 게임이 root 째로 바꾼다) */
     refresh: () => void (!root.hidden && update()),
+    /** 게임을 끝낼 때 */
+    stop: () => clearTimeout(autoTimer),
   };
 }

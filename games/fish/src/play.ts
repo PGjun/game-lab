@@ -22,7 +22,7 @@ import { createPets, dropSpot } from "./petctl";
 import { createPetShop } from "./petshopui";
 import { createCollector } from "./collectorui";
 import { createStash } from "./stashui";
-import { createNickPop } from "./nickui";
+import { createNick } from "./nickui";
 import { createNameTags } from "./nametags";
 import { createCamera } from "./camera";
 import { createSnowTracks } from "./winter";
@@ -333,15 +333,10 @@ export function startFish(gc: GameContext): () => void {
   const dex = createDex(v, save, panels);
   const collector = createCollector(v, save, panels, life.now, toWorld);
   const stash = createStash(v, save, panels, () => myColor, toWorld);
-  /** 닉네임: 아직 없으면 정하는 창 (서버가 받아 주면 닫힌다) · 곁에 온 사람 머리 위 이름 · 메인 화면(설정 창)에 알린 내 이름 */
-  const nickPop = createNickPop(v.root, () => ({ hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor }), () => fx.font, (name) => toWorld({ k: "nick", name }));
+  /** 닉네임: 없으면 자동 이름, 바꾸기 창 (설정 창에서 연다) · 곁에 온 사람 머리 위 이름 · 메인 화면(설정 창)에 알린 내 이름 */
+  const nickPop = createNick(v.root, () => ({ hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor }), () => fx.font, (name) => toWorld({ k: "nick", name }));
   const nameTags = createNameTags();
   let toldNick = "";
-  /** 닉네임이 없으면 정하는 창 (첫 로딩창이 다 걷힌 뒤에), 있으면 닫는다 */
-  const askNick = () => {
-    if (save.nick) nickPop.close();
-    else if (ready && v.loading.hidden) nickPop.open();
-  };
   const emotes = createEmotePicker(v.emoteBtn, v.emotePop, (e) => {
     crowd.emote(me, e);
     gc.send({ k: "emote", e } satisfies NetMsg);
@@ -385,8 +380,8 @@ export function startFish(gc: GameContext): () => void {
     // 고른 색이 바뀜 = 옷가게에서 바꾼 게 받아들여짐
     if (s.color >= 0 && s.color !== save.color) myColor = s.color;
     Object.assign(save, s);
-    if (save.nick !== toldNick) gc.town?.nick((toldNick = save.nick));
-    askNick();
+    if (save.nick !== toldNick) gc.town?.nick((toldNick = save.nick), nickPop.open);
+    nickPop.saved(save.nick);
     if (seedInHand !== null && !(save.seeds[seedInHand] > 0)) seedInHand = null;
     hud.update(dayTime(life.clock()), save);
     bag.refresh();
@@ -685,10 +680,7 @@ export function startFish(gc: GameContext): () => void {
     const wait = Math.max(0, LOADING_MIN - (performance.now() - loadingAt));
     loadingTimer = window.setTimeout(() => {
       v.loading.classList.add("done");
-      loadingTimer = window.setTimeout(() => {
-        v.loading.hidden = true;
-        askNick();
-      }, LOADING_FADE);
+      loadingTimer = window.setTimeout(() => (v.loading.hidden = true), LOADING_FADE);
     }, wait);
   }
 
@@ -1168,6 +1160,7 @@ export function startFish(gc: GameContext): () => void {
     sound.destroy();
     spot.stop();
     clearTimeout(loadingTimer);
+    nickPop.stop();
     say.stop();
     fisher.reset();
     wake.destroy();

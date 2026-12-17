@@ -135,7 +135,7 @@ export type WorldIn =
   | { k: "dress"; outfit: number }
   /** 옷가게: 색 바꾸기 (공짜, 다른 사람이 쓰는 색은 안 됨) */
   | { k: "color"; color: number }
-  /** 닉네임 정하기 (처음 한 번, 규칙 nick.ts). 남과 겹치면 no "taken" */
+  /** 닉네임 정하기·바꾸기 (처음엔 기기가 자동 이름을, 규칙 nick.ts). 남과 겹치면 no "taken" */
   | { k: "nick"; name: string }
   /** 예전 기기 저장을 처음 한 번만 옮기기 */
   | { k: "import"; save: unknown }

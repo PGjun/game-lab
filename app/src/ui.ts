@@ -55,6 +55,7 @@ export const ui = {
   toast: $("party-toast"),
   nickRow: $("nick-row"),
   nickName: $("nick-name"),
+  nickEdit: $<HTMLButtonElement>("nick-edit"),
   roomRows: $("room-rows"),
   roomCode: $("room-code"),
   copy: $<HTMLButtonElement>("copy"),

@@ -73,7 +73,7 @@ const TALK_R = 60;
 /** 펫샵 문 앞에서 이만큼 */
 const PETSHOP_R = 72;
 const QUEST_GAP = 250;
-/** 닉네임 정하기는 이보다 자주 못 한다 (ms, 겹치면 다시 고르는 사이) */
+/** 닉네임 정하기·바꾸기는 이보다 자주 못 한다 (ms, 겹치면 다시 고르는 사이) */
 const NICK_GAP = 800;
 
 type Mate = Gait & { p: Player; cabinAt?: Vec; cabinTick?: number; save: Save; fresh: boolean; fishAt: number; bugAt: number; pickAt: number; questAt: number; nickAt: number; drops?: Kept[] };
@@ -785,22 +785,23 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       return [];
     },
     /**
-     * 닉네임 정하기 1: 정할 수 있으면 이름과 겹침 열쇠 (아직 안 바꾼다), 안 되면 보낼 거절.
-     * 방이 이름 목록(shared/server/src/nick.ts)에 열쇠를 물어 비었으면 nickSet. 처음 한 번만 (바꾸기는 아직 없다)
+     * 닉네임 정하기·바꾸기 1: 되면 새 이름·겹침 열쇠와 지금 이름의 열쇠 (old, 없으면 null) (아직 안 바꾼다), 안 되면 보낼 거절.
+     * 방이 이름 목록(shared/server/src/nick.ts)에 새 열쇠를 물어 비었으면 nickSet, 그다음 예전 이름을 놓아 준다
      */
-    nickWant(seat: number, raw: unknown, now: number): { name: string; key: string } | Out[] {
+    nickWant(seat: number, raw: unknown, now: number): { name: string; key: string; old: string | null } | Out[] {
       const m = mates.get(seat);
       if (!m) return [];
-      if (m.save.nick) return no(seat, "bad", "nick");
       if (now - m.nickAt < NICK_GAP) return no(seat, "fast", "nick");
       m.nickAt = now;
       const name = cleanNick(raw);
-      return name ? { name, key: nickKey(name) } : no(seat, "bad", "nick");
+      if (!name) return no(seat, "bad", "nick");
+      if (name === m.save.nick) return [];
+      return { name, key: nickKey(name), old: m.save.nick ? nickKey(m.save.nick) : null };
     },
-    /** 닉네임 정하기 2: 이름 목록이 받아 줬다 → 저장하고 모두에게 */
+    /** 닉네임 정하기·바꾸기 2: 이름 목록이 받아 줬다 → 저장하고 모두에게 */
     nickSet(seat: number, name: string): Out[] {
       const m = mates.get(seat);
-      if (!m || m.save.nick) return [];
+      if (!m) return [];
       m.save.nick = name;
       m.p = { ...m.p, nick: name };
       return [changed(seat, m), { to: "others", m: { k: "me", s: seat, p: m.p } }];

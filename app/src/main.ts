@@ -1,5 +1,5 @@
 import {
-  ArrowDownToLine, ArrowLeft, CircleQuestionMark, Copy, DoorOpen, House, KeyRound, LogIn, Menu, Plus, RefreshCw, Settings,
+  ArrowDownToLine, ArrowLeft, CircleQuestionMark, Copy, DoorOpen, House, KeyRound, LogIn, Menu, Pencil, Plus, RefreshCw, Settings,
   TriangleAlert, UserRound, X,
 } from "lucide";
 import { applyTexts, mountIcons, mountSettings, onLangChange } from "@party/ui";
@@ -14,12 +14,12 @@ import { currentGame, enterTown } from "./town";
 import { copyText, show, ui } from "./ui";
 
 const settings = mountSettings();
-// 내 닉네임은 설정 창 맨 위, 방 번호 · 나가기는 그 안에 (둘 다 방에 있을 때만 보인다), 그 아래 계정 코드
+// 내 닉네임(연필: 바꾸기 창, 설정 창은 닫는다)은 설정 창 맨 위, 방 번호 · 나가기는 그 안에 (둘 다 방에 있을 때만 보인다), 그 아래 계정 코드
 settings.panel.prepend(ui.nickRow);
 settings.panel.append(ui.roomRows);
 const account = setupAccount(settings.panel);
 mountIcons(document, {
-  ArrowDownToLine, ArrowLeft, CircleQuestionMark, Copy, DoorOpen, House, KeyRound, LogIn, Menu, Plus, RefreshCw, Settings,
+  ArrowDownToLine, ArrowLeft, CircleQuestionMark, Copy, DoorOpen, House, KeyRound, LogIn, Menu, Pencil, Plus, RefreshCw, Settings,
   TriangleAlert, UserRound, X,
 });
 
@@ -90,4 +90,5 @@ ui.help.onclick = (e) => {
 };
 
 ui.leave.addEventListener("click", settings.close);
+ui.nickEdit.addEventListener("click", settings.close);
 ui.copy.onclick = () => copyText(ui.copy, ui.roomCode.textContent ?? "");

@@ -24,7 +24,7 @@ import { furnLift, furnPlace, tankPut, tankTake } from "../src/cabin";
 import { dressShip, loadShips, lookCost, lookPrice, SPEED_STEPS, upgradeSpeed } from "../src/ships";
 import type { Vec } from "../src/types";
 import { onPier, SPAWN, TREES, walk, walkable } from "../src/world";
-import { cleanNick, nickKey, nickProblem } from "../src/nick";
+import { cleanNick, NICK_MAX, NICK_WORDS, nickKey, nickProblem } from "../src/nick";
 import { isBanned } from "../src/nickban";
 import { findWords } from "../src/saysearch";
 import { cleanSay, PHRASES, SAY_MAX, sentence, WORDS } from "../src/saywords";
@@ -400,12 +400,16 @@ if (CHRISTMAS.enabled) {
   check("자리 쪽지: 몇 걸음 안의 지금 자리·배 자리는 받고, 멀면 쪽지 자리", near.at.x > 100 && near.ride?.x === 520 && far.at.x === 100 && far.ride?.x === 500);
 }
 
-// 닉네임: 규칙 (기기·서버 같이), 저장, 심판은 처음 한 번만
+// 닉네임: 규칙 (기기·서버 같이), 자동 이름 낱말, 저장, 심판 (정하기·바꾸기)
 {
   check("닉네임: 금칙어는 빈칸·숫자·가타카나로 피해 가도 막는다", nickProblem("씨 1발") === "banned" && nickProblem("ADMIN") === "banned" && nickProblem("シネ") === "banned" && nickProblem("gm") === "banned");
   check("닉네임: 보통 이름은 되고 짧음·기호는 안 된다", nickProblem("몽글 수달") === null && nickProblem("ふわふわラッコ") === null && nickProblem("Momo2") === null
     && nickProblem("모") === "short" && nickProblem("모모!") === "char" && nickProblem("모모🐟") === "char");
-  check("닉네임: 서버가 받는 이름은 다듬고 8자까지", cleanNick("  모모   하루  ") === "모모 하루" && cleanNick("가나다라마바사아자") === "가나다라마바사아" && cleanNick(42) === null && cleanNick("관리자") === null);
+  check("닉네임: 서버가 받는 이름은 다듬고 12자까지", cleanNick("  모모   하루  ") === "모모 하루" && cleanNick("가나다라마바사아자차카타파") === "가나다라마바사아자차카타" && cleanNick(42) === null && cleanNick("관리자") === null);
+  // 자동 이름(꾸밈말+동물+숫자 4자리)·주사위(꾸밈말 동물)가 될 수 있는 모든 짝이 규칙을 지나고 글자 수 안에 든다
+  const words = Object.values(NICK_WORDS).flatMap((w) => w.a.flatMap((a) => w.b.flatMap((b) => [a + b + "0000", `${a} ${b}`])));
+  const badWord = words.find((n) => nickProblem(n) !== null || [...n].length > NICK_MAX);
+  check("닉네임: 자동 이름·주사위 낱말은 모두 쓸 수 있는 이름", !badWord, badWord);
   check("닉네임: 겹침은 빈칸·대소문자 없이 본다", nickKey("모 모") === nickKey("모모") && nickKey("Momo") === nickKey("momo") && nickKey("모모") !== nickKey("모모2"));
   const old = { ...freshSave(), nick: "운영자" };
   check("닉네임: 저장을 따라가고, 이상한 이름·예전 기기 저장은 비운다", loadedSave(JSON.parse(JSON.stringify({ ...freshSave(), nick: "모모" }))).nick === "모모"
@@ -418,12 +422,14 @@ if (CHRISTMAS.enabled) {
   const want = v.nickWant(0, " 모모 ", 3000);
   const fast = v.nickWant(0, "하루", 3100);
   const set = Array.isArray(want) ? [] : v.nickSet(0, want.name);
-  const again = v.nickWant(0, "하루", 9000);
   const other = set.find((o) => o.to === "others" && o.m.k === "me");
-  check("닉네임: 심판은 규칙을 보고, 정하면 저장·남에게 알리고, 두 번은 안 된다",
-    Array.isArray(bad) && !Array.isArray(want) && want.name === "모모" && want.key === nickKey("모모") && Array.isArray(fast)
-    && s.nick === "모모" && other?.m.k === "me" && other.m.p.nick === "모모" && Array.isArray(again) && again[0]?.m.k === "no",
-    JSON.stringify({ want, fast, set: set.map((o) => o.m.k), again }));
+  const same = v.nickWant(0, "모모", 9000);
+  const again = v.nickWant(0, "하루", 20_000);
+  check("닉네임: 심판은 규칙을 보고, 정하면 저장·남에게 알리고, 바꿀 땐 놓아 줄 예전 이름을 준다",
+    Array.isArray(bad) && !Array.isArray(want) && want.name === "모모" && want.key === nickKey("모모") && want.old === null && Array.isArray(fast)
+    && s.nick === "모모" && other?.m.k === "me" && other.m.p.nick === "모모" && Array.isArray(same) && same.length === 0
+    && !Array.isArray(again) && again.name === "하루" && again.old === nickKey("모모"),
+    JSON.stringify({ want, fast, set: set.map((o) => o.m.k), same, again }));
   const moved = v.take(0, { k: "me", p: { ...SPAWN[0], x: SPAWN[0].x + 5, on: null, bob: null, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfit: -1, color: 0, fk: null, pet: null, nick: "가짜" } }, 10_000);
   const meOut = moved.find((o) => o.m.k === "me");
   check("닉네임: 걸음에 실어 보낸 이름은 안 믿는다", meOut?.m.k === "me" && meOut.m.p.nick === "모모", JSON.stringify(moved.map((o) => o.m)));

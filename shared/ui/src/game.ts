@@ -35,8 +35,8 @@ export type TownLink = {
   openHall(): void;
   /** 자리마다 색 번호 (옷가게에서 바꾼다, 바뀔 때만 알린다) */
   colors(c: number[]): void;
-  /** 내 닉네임 (설정 창 맨 위에 보인다, 바뀔 때만 알린다. "" 아직 없음) */
-  nick(name: string): void;
+  /** 내 닉네임 (설정 창 맨 위에 보인다, 바뀔 때만 알린다. "" 아직 없음) · 그 줄의 변경 버튼을 누르면 부를 것 (게임의 바꾸기 창) */
+  nick(name: string, change: () => void): void;
 };
 
 /** 게임 목록에 올라가는 게임 하나 */
