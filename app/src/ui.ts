@@ -8,6 +8,7 @@ export const ui = {
   back: $<HTMLButtonElement>("back"),
   corner: $("corner"),
   menuBtn: $<HTMLButtonElement>("menu-btn"),
+  titleSettings: $<HTMLButtonElement>("title-settings"),
   menuPop: $("menu-pop"),
   menuGame: $("menu-game"),
   helpBtn: $<HTMLButtonElement>("help-btn"),
@@ -74,9 +75,16 @@ export async function copyText(btn: HTMLButtonElement, text: string): Promise<vo
 
 export type Screen = "home" | "play";
 
-/** 화면 하나만 보이게. 메뉴의 가이드·방 줄은 방에 있을 때만, 뒤로(마을로) 버튼은 따로 켠다. 마을 배경은 첫 화면에서만 */
+/**
+ * 화면 하나만 보이게. 메뉴의 가이드·방 줄은 방에 있을 때만, 뒤로(마을로) 버튼은 따로 켠다. 마을 배경은 첫 화면에서만.
+ * 첫 화면은 메뉴 대신 설정 버튼 (메뉴에 설정뿐이라)
+ */
 export function show(screen: Screen): void {
   ui.home.hidden = screen !== "home";
+  ui.titleSettings.hidden = screen !== "home";
+  ui.menuBtn.hidden = screen === "home";
+  ui.menuPop.hidden = true;
+  ui.menuBtn.setAttribute("aria-expanded", "false");
   titleBackdrop(ui.titleBg, screen === "home");
   ui.play.hidden = screen !== "play";
   ui.back.hidden = true;

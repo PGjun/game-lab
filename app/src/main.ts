@@ -4,7 +4,7 @@ import {
 } from "lucide";
 import { applyTexts, mountIcons, mountSettings, onLangChange } from "@party/ui";
 import "./style.css";
-import { refreshAccount, setupAccount } from "./accountui";
+import { greetAccount, refreshAccount, setupAccount } from "./accountui";
 import { refreshHall } from "./hall";
 import { refreshMsg, setMsg, setupHome } from "./home";
 import { drawRecent, refreshRecent } from "./recentui";
@@ -34,7 +34,7 @@ ui.menuPop.addEventListener("click", (e) => {
 document.addEventListener("pointerdown", (e) => {
   if (!ui.menuPop.hidden && !ui.corner.contains(e.target as Node)) showMenu(false);
 });
-ui.settingsBtn.onclick = () => {
+ui.settingsBtn.onclick = ui.titleSettings.onclick = () => {
   account.open();
   settings.open();
 };
@@ -74,7 +74,7 @@ const again = takeRejoin();
 if (again) {
   showRejoin(true);
   void home.join(again).finally(() => showRejoin(false));
-}
+} else greetAccount();
 
 void refreshRecent();
 

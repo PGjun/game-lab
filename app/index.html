@@ -14,6 +14,8 @@
       <button id="load-back" class="icon-btn" data-t-label="goBack" hidden><i data-icon="arrow-left"></i></button>
     </div>
     <div id="corner" class="corner">
+      <!-- 첫 화면은 메뉴에 설정뿐이라 설정 버튼을 바로 -->
+      <button id="title-settings" class="icon-btn" data-t-label="settings"><i data-icon="settings"></i></button>
       <button id="menu-btn" class="icon-btn" data-t-label="menu" aria-expanded="false" aria-controls="menu-pop"><i data-icon="menu"></i></button>
       <div id="menu-pop" class="panel menu-pop" hidden>
         <div id="menu-game" class="menu-game"></div>
@@ -50,7 +52,7 @@
         <p id="msg" class="msg"></p>
       </div>
       <button id="acct-link" class="acct-link" data-t="acctLoad"></button>
-      <div id="acct-toast" class="pill acct-toast" hidden></div>
+      <div id="acct-toast" class="acct-toast" role="status" hidden></div>
     </section>
 
     <div id="play" class="play" hidden></div>

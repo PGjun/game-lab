@@ -6,10 +6,12 @@ import { copyText, ui } from "./ui";
  * 계정 (서버 account.ts, 기기 @party/net 의 account.ts).
  * - 첫 화면: 계정 없는 기기는 "게스트로 시작" 뒤에 방 만들기·입장. 오른쪽 아래 "계정 불러오기"는 모두에게 (계정이 있으면 사라진다고 알림)
  * - 설정 창: 계정 코드 보기 → 그 자리가 "새 코드" (예전 코드는 못 쓰게)
- * 불러오면 이 기기의 계정이 바뀌니 페이지를 새로 부른다 (다시 불린 뒤 한 번 알림).
+ * - 첫 화면에 들어오면 아래에 잠깐 "게스트로 로그인했어요" (자동으로 들어간 걸 알게)
+ * 불러오면 이 기기의 계정이 바뀌니 페이지를 새로 부른다 (다시 불린 뒤엔 "계정을 불러왔어요").
  */
 const LOADED = "party.loaded";
-const TOAST_TIME = 2200;
+/** 알림이 떠 있는 시간 (ms, style.css 의 acct-toast 애니메이션과 같게) */
+const TOAST_TIME = 2600;
 
 type View = "guest" | "home" | "load";
 /** 언어가 바뀌면 다시 쓰려고 글자 키로 기억 */
@@ -24,6 +26,17 @@ function view(v: View) {
   ui.acctLink.hidden = v === "load";
 }
 const homeView = () => view(hasIdentity() ? "home" : "guest");
+
+let toastTimer = 0;
+/** 아래에 잠깐 뜨는 알림 */
+function toast(key: TextKey) {
+  ui.acctToast.textContent = t()[key];
+  ui.acctToast.hidden = true;
+  void ui.acctToast.offsetWidth; // 떠 있는 중에 또 오면 애니메이션을 처음부터
+  ui.acctToast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (ui.acctToast.hidden = true), TOAST_TIME);
+}
 
 function setLoadMsg(key: TextKey | null) {
   loadMsg = key;
@@ -67,6 +80,7 @@ export function setupAccount(settingsPanel: HTMLElement): { open: () => void } {
   ui.guest.onclick = () => {
     identity();
     view("home");
+    toast("guestIn");
   };
   ui.acctLink.onclick = () => {
     ui.acctInput.value = "";
@@ -102,13 +116,15 @@ export function setupAccount(settingsPanel: HTMLElement): { open: () => void } {
   ui.acctCopy.onclick = () => copyText(ui.acctCopy, ui.acctCode.textContent ?? "");
 
   homeView();
+  return { open: resetRows };
+}
+
+/** 페이지를 열어 첫 화면에 왔을 때 (끊겨서 바로 방에 다시 들어갈 때는 안 부른다): 계정이 있으면 자동으로 들어갔다고 알린다 */
+export function greetAccount(): void {
   if (sessionStorage.getItem(LOADED)) {
     sessionStorage.removeItem(LOADED);
-    ui.acctToast.textContent = t().acctLoaded;
-    ui.acctToast.hidden = false;
-    setTimeout(() => (ui.acctToast.hidden = true), TOAST_TIME);
-  }
-  return { open: resetRows };
+    toast("acctLoaded");
+  } else if (hasIdentity()) toast("guestIn");
 }
 
 /** 언어가 바뀌었을 때 남아 있는 알림 글 다시 쓰기 */

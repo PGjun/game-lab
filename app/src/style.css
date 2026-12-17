@@ -330,7 +330,31 @@
   text-shadow: 0 1px 3px rgba(60, 40, 20, 0.6);
   cursor: pointer;
 }
-.acct-toast { position: fixed; top: 60px; left: 50%; z-index: 46; transform: translateX(-50%); font-size: 17px; white-space: nowrap; pointer-events: none; }
+/* 아래에 잠깐 뜨는 알림 (게스트로 로그인 · 계정 불러옴): 흔한 검은 반투명 알림, 2.6초 (accountui.ts 의 TOAST_TIME) */
+.acct-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 48px);
+  z-index: 46;
+  max-width: calc(100vw - 32px);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 15px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: toast-life 2.6s ease both;
+}
+@keyframes toast-life {
+  0% { opacity: 0; transform: translate(-50%, 6px); }
+  10%, 85% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .acct-toast { animation: none; }
+}
 /* 설정 창 계정 코드 줄 */
 .acct-rows { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 2px solid var(--line); }
 .btn.acct-small { padding: 7px 16px; font-size: 17px; }
