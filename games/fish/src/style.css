@@ -213,14 +213,15 @@
   right: calc(100% + 8px);
   gap: 6px;
   width: 310px;
-  height: min(340px, 56dvh);
+  height: auto;
   max-width: none;
   max-height: none;
-  padding: 8px 8px 0;
+  padding: 8px;
   border-radius: 16px;
 }
 .g-fish .say-line {
   display: flex;
+  box-sizing: border-box;
   touch-action: manipulation; /* 단어나 지우기 버튼을 연달아 눌러도 확대하지 않는다. */
   flex: none;
   align-items: center;
@@ -231,29 +232,46 @@
   background: #fffaf0;
   box-shadow: 0 0 0 2px var(--line) inset;
 }
-.g-fish .say-chips { display: flex; flex: 1; flex-wrap: wrap; gap: 4px; min-width: 0; }
-.g-fish .say-chip { padding: 4px 9px; border-radius: 999px; background: var(--apricot); color: #fff; font-size: 15px; line-height: 1.2; }
+.g-fish .say-chips {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.g-fish .say-chip { flex: none; white-space: nowrap; padding: 4px 6px; border-radius: 999px; background: var(--apricot); color: #fff; font-size: 15px; line-height: 1.2; }
 .g-fish .say-chip:active { opacity: 0.7; }
 .g-fish .say-line .icon-btn { flex: none; width: 36px; height: 36px; font-size: 15px; }
 .g-fish .say-erase { background: transparent; box-shadow: none; }
 .g-fish .say-send { background: var(--mint); color: #fff; box-shadow: 0 3px 0 var(--mint-dark); }
 .g-fish .say-line .icon-btn:disabled { opacity: 0.35; }
-.g-fish .say-find {
+.g-fish .say-nav, .g-fish .say-find {
   display: flex;
-  flex: none;
+  flex: 0 0 36px;
   align-items: center;
-  gap: 6px;
-  padding: 0 10px;
-  border-radius: 10px;
-  background: var(--cream);
-  box-shadow: 0 0 0 2px var(--line) inset;
+  min-width: 0;
+  gap: 4px;
   color: var(--muted);
+  border-radius: 18px;
+  background: var(--cream-dark);
 }
-.g-fish .say-find:focus-within { box-shadow: 0 0 0 3px var(--apricot) inset; }
+.g-fish .say-find { padding-left: 10px; background: var(--cream); box-shadow: 0 0 0 2px var(--line) inset; }
+.g-fish .say-find:focus-within { box-shadow: 0 0 0 2px var(--apricot) inset; }
+.g-fish .say-search, .g-fish .say-cancel {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+}
+.g-fish .say-find svg, .g-fish .say-search svg { width: 18px; height: 18px; }
 .g-fish .say-input {
   flex: 1;
   min-width: 0;
-  padding: 7px 0;
+  padding: 0;
   border: none;
   background: none;
   color: var(--wood-dark);
@@ -263,24 +281,26 @@
   user-select: text;
 }
 /* 탭: 바로(번개) · 한마디 · 누구·것 · 때·곳 · 하기 · 느낌 (좁으면 옆으로 밀린다) */
-.g-fish .say-tabs { flex: none; justify-content: space-between; padding: 3px; overflow-x: auto; scrollbar-width: none; }
-.g-fish .say-tabs button { flex: none; padding: 5px 4px; font-size: 14px; white-space: nowrap; }
+.g-fish .say-tabs { flex: 1; min-width: 0; justify-content: space-between; padding: 3px 0 3px 3px; overflow-x: auto; scrollbar-width: none; }
+.g-fish .say-tabs button { flex: none; padding: 0 3px; height: 30px; font-size: 13px; white-space: nowrap; }
 .g-fish .say-tabs svg { display: block; width: 18px; height: 18px; }
-/* 목록: 단어(알약, 누르면 위 줄에) · 바로 탭은 문장(머리 위 말풍선 모양, 누르면 바로 말한다) */
+/* 목록: 단어(알약, 누르면 조합 줄에) · 바로 탭은 문장(머리 위 말풍선 모양, 누르면 바로 말한다) */
 .g-fish .say-list {
   display: flex;
-  flex: 1;
+  box-sizing: content-box;
+  /* 단어 세 줄과 두 줄 간격. 자판 위 공간이 좁으면 목록만 줄인다. */
+  flex: 0 1 calc(3 * 36px + 2 * 5px);
   flex-wrap: wrap;
   align-content: flex-start;
   gap: 5px;
-  margin: 0 -6px 8px 0;
+  margin: 0 -6px 0 0;
   padding: 2px 6px 4px 0;
 }
 .g-fish .say-word, .g-fish .say-sentence { min-height: 36px; padding: 5px 10px; color: var(--wood-dark); font-size: 16px; line-height: 1.2; }
 .g-fish .say-word { border-radius: 999px; background: #fffaf0; box-shadow: 0 0 0 1px var(--line) inset, 0 2px 0 var(--line); }
 .g-fish .say-word:active { translate: 0 2px; box-shadow: 0 0 0 1px var(--line) inset; }
 .g-fish .say-word:disabled { opacity: 0.4; }
-.g-fish .say-sentence { position: relative; margin-bottom: 5px; border-radius: 12px; background: #fff; word-break: keep-all; box-shadow: 0 0 0 1.5px var(--line) inset; }
+.g-fish .say-sentence { position: relative; min-height: 32px; margin-bottom: 4px; border-radius: 12px; background: #fff; word-break: keep-all; box-shadow: 0 0 0 1.5px var(--line) inset; }
 .g-fish .say-sentence::after {
   content: "";
   position: absolute;

@@ -1,14 +1,14 @@
 import { applyTexts, mountIcons } from "@party/ui";
 import { getLang } from "@party/ui/lang";
-import { Delete, Search, SendHorizontal, Zap } from "lucide";
+import { Delete, Search, SendHorizontal, X, Zap } from "lucide";
 import { findSplit, findWords } from "./saysearch";
 import { CATS, type Cat, cleanSay, PHRASES, SAY_MAX, type SayPick, sentence, wordChoices, WORDS } from "./saywords";
 import { t, type Texts } from "./texts";
 
 /**
- * 말풍선 창: 위 줄(고른 단어 · 지우기 · 보내기), 찾기, 탭(바로 · 한마디 · 누구·것 · 때·곳 · 하기 · 느낌), 목록 한 화면.
- * 바로 탭(번개 아이콘)은 말풍선 모양 문장 (최근에 한 말, 그 뒤에 바로 쓰는 말) 이라 누르면 바로 말한다. 다른 탭·찾기는 단어라 누르면 위 줄에 붙는다
- * (위 줄 단어를 누르면 빠진다). 찾기에서 Enter 는 첫 단어, 빈 찾기에서 Enter 는 보내기. 최근은 이 기기에 남긴다.
+ * 말풍선 창: 목록, 탭 또는 찾기, 아래 조합 줄(고른 단어 · 지우기 · 보내기).
+ * 바로 탭은 누르면 바로 말한다. 다른 탭·찾기는 누르면 조합 줄에 붙고 다시 누르면 빠진다.
+ * 찾기에서 Enter 는 첫 단어, 빈 찾기에서 Enter 는 보내기. 최근은 이 기기에 남긴다.
  * 자리: 말풍선 버튼 왼쪽 (예전 말풍선 창 자리, 조금 크게). 폰 자판이 올라와 가리면 그만큼 위로 올라간다.
  */
 
@@ -49,21 +49,31 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
   root.dataset.tLabel = "speech";
   root.hidden = true;
   root.innerHTML = `
+    <div class="panel-content say-list"></div>
+    <div class="say-nav">
+      <div class="seg say-tabs">${TABS.map(tabHtml).join("")}</div>
+      <button type="button" class="say-search" data-t-label="talkFind"><i data-icon="search"></i></button>
+    </div>
+    <div class="say-find" hidden>
+      <i data-icon="search"></i>
+      <input class="say-input" autocomplete="off" enterkeyhint="go" spellcheck="false" data-t-label="talkFind">
+      <button type="button" class="say-cancel" data-t-label="talkCancel"><i data-icon="x"></i></button>
+    </div>
     <div class="say-line">
       <div class="say-chips"></div>
       <button type="button" class="icon-btn say-erase" data-t-label="talkErase"><i data-icon="delete"></i></button>
       <button type="button" class="icon-btn say-send" data-t-label="talkSend"><i data-icon="send-horizontal"></i></button>
-    </div>
-    <label class="say-find"><i data-icon="search"></i><input class="say-input" autocomplete="off" enterkeyhint="go" spellcheck="false" data-t-label="talkFind"></label>
-    <div class="seg say-tabs">${TABS.map(tabHtml).join("")}</div>
-    <div class="panel-content say-list"></div>`;
+    </div>`;
   anchor.parentElement!.append(root);
-  mountIcons(root, { Delete, Search, SendHorizontal, Zap });
+  mountIcons(root, { Delete, Search, SendHorizontal, X, Zap });
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   const chips = q(".say-chips");
   const erase = q<HTMLButtonElement>(".say-erase");
   const sendBtn = q<HTMLButtonElement>(".say-send");
   const input = q<HTMLInputElement>(".say-input");
+  const nav = q(".say-nav");
+  const find = q(".say-find");
+  const search = q<HTMLButtonElement>(".say-search");
   const list = q(".say-list");
   const tabBtns = [...root.querySelectorAll<HTMLButtonElement>(".say-tabs button")];
 
@@ -90,6 +100,7 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
       picked.splice(i, 1);
       draw();
     })));
+    chips.scrollLeft = chips.scrollWidth;
     erase.disabled = sendBtn.disabled = picked.length === 0;
   };
 
@@ -109,11 +120,12 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     const tx = t();
     const query = input.value.trim();
     tabBtns.forEach((b) => b.classList.toggle("on", !query && b.dataset.tab === tab));
-    if (!query && tab === "quick") {
+    if (find.hidden && tab === "quick") {
       list.replaceChildren(...sentences().map((p) => button("say-sentence", sayText(p), () => pick(p))));
       return;
     }
-    const ids = query ? findWords(query, lang) : wordChoices.filter((id) => WORDS[id]!.cat === tab);
+    const category = tab === "quick" ? "short" : tab;
+    const ids = query ? findWords(query, lang) : wordChoices.filter((id) => WORDS[id]!.cat === category);
     if (!ids.length) {
       const empty = document.createElement("p");
       empty.className = "say-empty";
@@ -143,8 +155,8 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
       const pair = findSplit(input.value, lang);
       input.value = pair?.[0] === id && picked.length < SAY_MAX
         ? pair.slice(1).map((part) => WORDS[part]![lang]).join(" ") : "";
-      if (document.activeElement !== input) input.focus();
     }
+    if (!find.hidden && document.activeElement !== input) input.focus({ preventScroll: true });
     draw();
   };
 
@@ -152,14 +164,31 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
    *  보이는 화면 아래로 넘치면 (폰 자판이 올라옴) 넘친 만큼 위로 올린다 */
   const lift = () => {
     root.style.maxWidth = `${anchor.getBoundingClientRect().left - GAP - EDGE}px`;
+    root.style.maxHeight = `${(visualViewport?.height ?? innerHeight) - EDGE * 2}px`;
     root.style.translate = "";
     const r = root.getBoundingClientRect();
     const vTop = visualViewport?.offsetTop ?? 0;
     const vBottom = vTop + (visualViewport?.height ?? innerHeight);
     const over = r.bottom - (vBottom - EDGE);
-    if (over > 0) root.style.translate = `0 ${-Math.min(over, r.top - vTop - EDGE)}px`;
+    const shift = Math.max(vTop + EDGE - r.top, Math.min(0, -over));
+    if (shift) root.style.translate = `0 ${shift}px`;
   };
 
+  const setSearch = (active: boolean) => {
+    nav.hidden = active;
+    find.hidden = !active;
+    input.value = "";
+    drawList();
+    list.scrollTop = 0;
+    (active ? input : search).focus({ preventScroll: true });
+  };
+  search.onclick = () => setSearch(true);
+  q(".say-cancel").onclick = () => setSearch(false);
+  root.addEventListener("keydown", (e) => {
+    if (find.hidden || e.key !== "Escape" || e.isComposing) return;
+    e.stopPropagation();
+    setSearch(false);
+  });
   tabBtns.forEach((b) => (b.onclick = () => {
     tab = b.dataset.tab as Tab;
     input.value = "";
@@ -171,7 +200,10 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     draw();
   };
   sendBtn.onclick = () => picked.length && pick({ words: [...picked] });
-  input.addEventListener("input", drawList);
+  input.addEventListener("input", () => {
+    drawList();
+    list.scrollTop = 0;
+  });
   input.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing) return;
     e.preventDefault();
@@ -190,7 +222,14 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     return b;
   }
 
+  // 글꼴 로딩이나 화면 회전으로 창 크기가 달라져도 마지막 단어와 창 아래쪽이 보이게 한다.
+  const resize = new ResizeObserver(() => {
+    lift();
+    chips.scrollLeft = chips.scrollWidth;
+  });
   function watch(on: boolean) {
+    if (on) resize.observe(root);
+    else resize.disconnect();
     const f = on ? addEventListener : removeEventListener;
     f("resize", lift);
     if (visualViewport) {
@@ -211,14 +250,15 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
   function open() {
     if (!root.hidden) return;
     if (!picked.length) tab = "quick";
+    nav.hidden = false;
+    find.hidden = true;
+    input.value = "";
     root.hidden = false;
     anchor.setAttribute("aria-expanded", "true");
     draw();
     lift();
     watch(true);
     list.scrollTop = 0;
-    // 마우스·키보드 기기만 바로 찾기에 (폰은 자판이 목록을 가리지 않게)
-    if (matchMedia("(pointer: fine)").matches) input.focus();
   }
 
   const refresh = () => {
