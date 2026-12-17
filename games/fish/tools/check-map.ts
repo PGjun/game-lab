@@ -449,6 +449,11 @@ if (CHRISTMAS.enabled) {
     sentence(s, "ko") === "나 오늘 밥 먹어" && sentence(s, "ja") === "わたし きょう ごはん たべる" && sentence([id("어디"), id("?")], "ko") === "어디?",
     sentence(s, "ja"));
   const first = (q: string, l: "ko" | "ja") => WORDS[findWords(q, l)[0] ?? -1]?.ko;
+  check("말풍선: 일본어 부정형과 질문, 지시어 검색",
+    sentence(["나는", "안", "먹어"].map(id), "ja") === "わたしは たべない" &&
+    sentence(["너도", "갈래", "?"].map(id), "ja") === "きみも いく？" &&
+    sentence(["안", "가"].map(id), "ko") === "안 가" &&
+    first("이건", "ko") === "이거" && first("거기", "ko") === "거기");
   check("말풍선: 찾기는 치는 중인 글자·초성·비슷한 말·히라가나로도 된다",
     first("머", "ko") === "먹어" && first("ㅂㄱㅍ", "ko") === "배고파" && first("냥이", "ko") === "고양이" && first("ねこ", "ja") === "고양이" && first("すなはま", "ja") === "모래사장",
     JSON.stringify([first("머", "ko"), first("ㅂㄱㅍ", "ko"), first("냥이", "ko"), first("ねこ", "ja"), first("すなはま", "ja")]));
