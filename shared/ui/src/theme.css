@@ -179,6 +179,17 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
 /* 설정 창 */
 .settings-window { --panel-width: 360px; }
 .settings-window .setting-row { flex-wrap: wrap; gap: 8px 12px; }
+.settings-window .sound-row { flex-wrap: nowrap; min-height: 40px; }
+.sound-row input[type="range"] { width: 46%; min-width: 72px; accent-color: var(--apricot); }
+.sound-row input[role="switch"] {
+  appearance: none; flex: none; width: 46px; height: 26px; padding: 3px; border-radius: 20px;
+  background: var(--muted); cursor: pointer;
+}
+.sound-row input[role="switch"]::before {
+  content: ""; display: block; width: 20px; height: 20px; border-radius: 50%; background: white;
+}
+.sound-row input[role="switch"]:checked { background: var(--apricot); }
+.sound-row input[role="switch"]:checked::before { transform: translateX(20px); }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .setting-label { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 18px; }
 .seg { display: flex; padding: 4px; border-radius: 999px; background: var(--cream-dark); }

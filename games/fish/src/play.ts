@@ -1,3 +1,4 @@
+import { createTownSound } from "./townSound";
 import { getLang } from "@party/ui/lang";
 import { CHRISTMAS, lootReady, nearLoot } from "./personalLoot";
 import { drawParcel } from "./christmasArt";
@@ -31,7 +32,7 @@ import { createCrowd, PICK_TIME } from "./crowd";
 import { createDecoCtl, type DecoGhost } from "./decoctl";
 import { gardenTarget, nearStructure, plotCenter, TENT_DECO, type Deco } from "./decos";
 import { WATER_ANIM_TIME, type Watering } from "./gardenart";
-import { cropStage } from "./crops";
+import { cropStage, GARDEN_SLOTS } from "./crops";
 import { DEX_MOVES, type DexRec } from "./dex";
 import { createDex } from "./dexui";
 import { freshSave, ROD_RANGE, type Save } from "./economy";
@@ -88,13 +89,22 @@ const NO_WATERING: ReadonlyMap<number, Watering> = new Map();
  */
 export function startFish(gc: GameContext): () => void {
   const v = buildView(gc.root, gc.menu);
+  const sound = createTownSound(gc.root, v);
   const loadingAt = performance.now();
   let loadingTimer = 0;
   const ctx = v.canvas.getContext("2d")!;
   const fx = new Fx();
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const me = gc.me;
-  const toWorld = (m: WorldIn) => gc.world.send(m);
+  let pendingSale = false;
+  let pendingCrop: { id: number; slot: number; action: "plant" | "harvest"; confirmed: boolean } | null = null;
+  const toWorld = (m: WorldIn) => {
+    if (m.k === "sell") pendingSale = true;
+    if (m.k === "plant" || m.k === "harvest") {
+      pendingCrop = { id: m.id, slot: m.slot, action: m.k, confirmed: false };
+    }
+    gc.world.send(m);
+  };
 
   /** 서버가 보내 준 내 저장 (첫 소식 전에는 빈 것) */
   const save: Save = freshSave();
@@ -179,10 +189,13 @@ export function startFish(gc: GameContext): () => void {
 
   const hud = createHud(v);
   const wake = createWakeLock();
-  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.supplyPanel]);
+  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.supplyPanel], (sheet, visible) => {
+    if (sheet === v.bagPanel || sheet === v.stashPanel) sound.play(visible ? "open" : "close");
+  });
   const farm = createFarmUI(v, save, panels, () => myColor, toWorld);
 
   const fisher = createFisher({
+    sound: sound.play,
     save,
     fx,
     caught: (key) => {
@@ -400,6 +413,7 @@ export function startFish(gc: GameContext): () => void {
     const dir = { x: (b.x - myPos.x) / d, y: (b.y - myPos.y) / d };
     lastDir = dir;
     netWait = SWING_TIME;
+    sound.play("net");
     crowd.swing(me, dir);
     toWorld({ k: "net", key: b.key });
   };
@@ -412,6 +426,7 @@ export function startFish(gc: GameContext): () => void {
     const target = far(k) <= far(f) ? k : f;
     if (!target) return;
     pickWait = PICK_TIME;
+    sound.play("pick");
     crowd.pick(me, { x: Math.sign(target.x - myPos.x) || 1, y: 0 });
     if (k && target === k) {
       dropBack.take(k);
@@ -614,7 +629,16 @@ export function startFish(gc: GameContext): () => void {
   /** 잡음·주움 (picked: 바닥에서 주운 것: 찌에서 끌려오지 않고 바로 손에 든다) */
   function caughtBy(who: number, c: Catch, rec: DexRec, picked = false) {
     const from = picked ? null : who === me ? myReelFrom : (players[who]?.bob ?? null);
-    if (who === me) myReelFrom = null;
+    if (who === me) {
+      if (!c.find && !c.bug && from) sound.play("reel");
+      myReelFrom = null;
+    }
+    if (who !== me) {
+      const pos = players[who];
+      if (pos && !pos.cabin && pos.tent === undefined) {
+        sound.nearby(picked ? "pick" : c.bug ? "net" : "reel", crowd.pos(who) ?? pos);
+      }
+    }
     landing.add(who, c, rec, from);
   }
 
@@ -623,9 +647,13 @@ export function startFish(gc: GameContext): () => void {
     const p = posOf(who);
     fx.burst(p.x, p.y - 30, [...PETALS, itemColor(c)], 14);
     if (who === me) {
+      sound.play("catch");
       if (rec) catchNotice(v.discoveries, c, rec === "new" ? "isNew" : "isBest");
       myHeld = holdItem(c, CATCH_TIME);
-    } else if (players[who]) crowd.hold(who, holdItem(c, CATCH_TIME), players[who]);
+    } else if (players[who]) {
+      if (!players[who].cabin && players[who].tent === undefined) sound.nearby("catch", p);
+      crowd.hold(who, holdItem(c, CATCH_TIME), players[who]);
+    }
   }
 
   /** 첫 입장 로딩창: 내 저장(모습·자리)이 처음 오면 걷는다 (다시 연결될 때는 안 띄운다) */
@@ -659,6 +687,8 @@ export function startFish(gc: GameContext): () => void {
       myPos.y = m.p.y;
       if (!ready || far) camera = createCamera(myPos);
       if (!ready) hideLoading();
+      pendingSale = false;
+      pendingCrop = null;
       ready = true;
       setSave(m.save);
       myColor = m.color;
@@ -697,12 +727,24 @@ export function startFish(gc: GameContext): () => void {
     else if (m.k === "decos") {
       decos.set(m.decos);
     } else if (m.k === "garden") {
+      const before = decos.all().find(d => d.id === m.deco.id);
       decos.update(m.deco);
       if (m.water) {
         const { who, slot } = m.water;
         const p = who === me ? myPos : players[who] ?? plotCenter(m.deco, slot);
         watering.set(who, { started: time, left: plotCenter(m.deco, slot).x < p.x });
-        if (m.water.who === me) input.release();
+        if (who === me) { sound.play("water"); input.release(); }
+        else sound.nearby("water", p);
+      } else if (before) {
+        for (let i = 0; i < GARDEN_SLOTS; i++) {
+          const planted = !!m.deco.plants?.[i];
+          if (planted === !!before.plants?.[i]) continue;
+          const action = planted ? "plant" : "harvest";
+          if (pendingCrop?.confirmed && pendingCrop.action === action && pendingCrop.id === m.deco.id && pendingCrop.slot === i) {
+            sound.play(action);
+            pendingCrop = null;
+          } else sound.nearby(action, plotCenter(m.deco, i));
+        }
       }
     } else if (m.k === "tent") {
       indoors = m.id !== null;
@@ -729,6 +771,19 @@ export function startFish(gc: GameContext): () => void {
     else if (m.k === "kept") dropBack.add(m);
     else if (m.k === "spot") spot.got(m.t);
     else if (m.k === "save") {
+      if (!importing) {
+        if (m.save.coins < save.coins) sound.play("buy");
+        if (pendingSale && m.save.coins > save.coins) {
+          sound.play("sell");
+          pendingSale = false;
+        }
+        // 심기·수확은 개인 저장이 해당 밭 변경보다 먼저 도착한다.
+        if (pendingCrop) {
+          pendingCrop.confirmed = pendingCrop.action === "plant"
+            ? save.seeds.some((n, i) => n > (m.save.seeds[i] ?? 0))
+            : m.save.produce.some((n, i) => n > (save.produce[i] ?? 0));
+        }
+      }
       if (importing) {
         importing = false;
         dropOldSave();
@@ -784,6 +839,8 @@ export function startFish(gc: GameContext): () => void {
       else life.caught(m.key);
       caughtBy(m.who, { sp: m.sp, size: m.size, bug: m.bug, find: m.find }, m.rec, true);
     } else if (m.k === "no") {
+      if (m.key === "sell") pendingSale = false;
+      if (m.key === "garden") pendingCrop = null;
       if (m.key === "loot") {
         if (m.why === "far") fx.float(myPos.x, myPos.y - 40, t().tooFar, "#bfe6ff");
         return;
@@ -1014,6 +1071,10 @@ export function startFish(gc: GameContext): () => void {
     const chars = inCabin
       ? crowd.update(cabinRoom.view(players), me, { ...mine, ...cabinRoom.pos(), on: null, bob: null }, null, myHeld, () => null, dt)
       : crowd.update(players, me, { ...mine, x: myPos.x, y: myPos.y }, fisher.shownBob(), myHeld, (s) => boats.rider(s, s === me ? boats.myOn() : (players[s]?.on ?? null)), dt);
+    const visibleChars = inCabin ? chars : chars.filter(c => c.seat === me ? !indoors : players[c.seat]?.tent === undefined && !players[c.seat]?.cabin);
+    const shownBoats = boats.all();
+    if (ready) sound.update(dt, me, myPos, inCabin ? cabinRoom.pos() : null, indoors, boat,
+      visibleChars, seat => seat === me ? on : crowd.get(seat)?.deck ?? null, shownBoats);
     // 펫: 내 펫은 내 저장에서, 다른 사람 펫은 서버가 넣어 준 것 (선실에는 안 따라온다: 섬에 그대로)
     const myPet = save.pets.find((p) => p.kind === save.pet) ?? null;
     dropBack.update(dt);
@@ -1040,7 +1101,7 @@ export function startFish(gc: GameContext): () => void {
       finds: f.finds,
       kept: inCabin ? [] : dropBack.all(),
       cam,
-      chars: chars.filter((c) => c.seat === me ? !indoors : players[c.seat]?.tent === undefined && !players[c.seat]?.cabin),
+      chars: visibleChars,
       now: life.now(),
       color: myColor,
       seedInHand: editing ? null : seedInHand,
@@ -1053,7 +1114,7 @@ export function startFish(gc: GameContext): () => void {
       alert: fisher.alert(),
       bubbles,
       greet: thanksT > 0 ? t().thanks : shopNear ? t().welcome : null,
-      boats: boats.all(),
+      boats: shownBoats,
       boatman: boatShopNear ? t().boatman : null,
       collector: collectorNear && !panels.current() ? t().collectorHello : null,
       ring: fisher.ring(),
@@ -1070,6 +1131,7 @@ export function startFish(gc: GameContext): () => void {
   });
 
   return () => {
+    sound.destroy();
     spot.stop();
     clearTimeout(loadingTimer);
     fisher.reset();

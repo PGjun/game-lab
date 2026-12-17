@@ -22,7 +22,7 @@ type Mate = {
 
 const FOLLOW = 12;
 /** 걸은 거리당 걸음 위상, 걷기 시작·멈출 때 빠르기 */
-const STEP = 0.18;
+export const STEP = 0.18;
 const STRIDE_EASE = 10;
 /** 앉아서 줍기: 앉음 · 손 뻗어 집음 · 일어남 (초). 다 하면 손에 들어 보인다 */
 const PICK_DOWN = 0.18;

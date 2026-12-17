@@ -1,3 +1,4 @@
+import type { FishingSound } from "./townSound";
 import type { Fx } from "@party/art";
 import {
   BITE_WINDOW, CAST_TIME, hook, nibbleGap, pressRing, REEL_PAUSE, spinRing, startNibble, type Fishing, type Hooked,
@@ -11,6 +12,7 @@ import type { Vec } from "./types";
 export function createFisher(o: {
   save: Save;
   fx: Fx;
+  sound(key: FishingSound): void;
   /** 서버에 알리기: 낚았다 (가방에 넣는 건 서버가 확인하고) · 놓쳤다 */
   caught(key: string): void;
   lost(key: string): void;
@@ -22,6 +24,7 @@ export function createFisher(o: {
   let cast: { from: Vec; t: number } | null = null;
   let flash: { kind: string; t: number } | null = null;
   let dip = 0;
+  let taps = 0;
 
   const done = (time: number) => {
     bob = null;
@@ -74,6 +77,7 @@ export function createFisher(o: {
     press(pos: Vec, aim: Vec | null): boolean {
       if (f.k === "idle") {
         if (!aim || bagFull(o.save)) return false;
+        o.sound("cast");
         bob = { ...aim };
         cast = { from: { x: pos.x + 10, y: pos.y - 22 }, t: 0 };
         f = { k: "wait" };
@@ -84,6 +88,7 @@ export function createFisher(o: {
         f = { k: "idle" };
       } else if (f.k === "nibble") fled(f.fish, t().early);
       else if (f.k === "bite") {
+        o.sound("hook");
         const r = hook(f.fish, o.save.rod);
         if (r === "caught") success(f.fish);
         else f = r;
@@ -98,6 +103,8 @@ export function createFisher(o: {
     /** 내 찌를 물었다 (미끼는 낚으면 서버가 하나 쓴다) */
     bite(fish: Hooked, immediate = false): void {
       if (f.k !== "wait") return o.lost(fish.key); // 그새 걷었음
+      taps = 0;
+      if (immediate) o.sound("bite");
       f = immediate ? { k: "bite", fish, t: BITE_WINDOW } : startNibble(fish);
     },
     /** 움직이면 찌를 걷는다 (툭툭 중이면 도망). 원·챔질·들고 있을 때는 못 움직임 */
@@ -112,6 +119,7 @@ export function createFisher(o: {
     },
     update(dt: number): void {
       if (cast && (cast.t += dt) >= CAST_TIME) {
+        if (bob) o.sound("splash");
         if (bob) o.fx.burst(bob.x, bob.y, ["#ffffff", "#bfe6ff"], 8);
         cast = null;
       }
@@ -121,8 +129,12 @@ export function createFisher(o: {
           if (f.left > 0) {
             f.left--;
             f.t = nibbleGap();
+            o.sound(taps++ ? "tap2" : "tap");
             dip = 0.25;
-          } else f = { k: "bite", fish: f.fish, t: BITE_WINDOW };
+          } else {
+            o.sound("bite");
+            f = { k: "bite", fish: f.fish, t: BITE_WINDOW };
+          }
         }
       } else if (f.k === "bite") {
         if ((f.t -= dt) <= 0) fled(f.fish, t().fled);
