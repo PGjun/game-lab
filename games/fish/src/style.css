@@ -221,6 +221,7 @@
 }
 .g-fish .say-line {
   display: flex;
+  touch-action: manipulation; /* 단어나 지우기 버튼을 연달아 눌러도 확대하지 않는다. */
   flex: none;
   align-items: center;
   gap: 4px;
