@@ -1,6 +1,7 @@
 import { iconEl } from "@party/ui";
 import { Check, Copy } from "lucide";
 import { titleBackdrop } from "./title-backdrop";
+import { titleMusic } from "./title-music";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -86,6 +87,7 @@ export function show(screen: Screen): void {
   ui.menuPop.hidden = true;
   ui.menuBtn.setAttribute("aria-expanded", "false");
   titleBackdrop(ui.titleBg, screen === "home");
+  titleMusic(screen === "home");
   ui.play.hidden = screen !== "play";
   ui.back.hidden = true;
   ui.helpBtn.hidden = screen !== "play";

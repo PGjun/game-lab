@@ -6,6 +6,7 @@ import { groups, stepGain, synthCue, type Cue } from "../../games/fish/src/sound
 import { drawCue, previewWalk } from "./sound-cue-scene"
 import { effect, parts, pickupSequence } from "../../games/fish/src/soundEffects"
 import { drawScene } from "./sound-scene"
+import { campTitle } from "./camp-title"
 
 const rate = 24000
 const ja = getLang() === "ja"
@@ -23,12 +24,12 @@ main.querySelector("small")!.textContent = ja
   ? "ゲーム内の音量で始まります。ここでの変更は保存されません。↻ は繰り返し再生します。"
   : "게임 설정 음량으로 시작해요. 여기서 바꾼 음량은 저장되지 않아요. ↻ 표시는 반복 재생돼요."
 
-type Channel = "ambience" | "effects" | "ui"
-type Slot = "coast" | "ambient" | "action"
+type Channel = "music" | "ambience" | "effects" | "ui"
+type Slot = "music" | "coast" | "ambient" | "action"
 type Clip = {
   name: string
   draw: (time: number) => void
-  make: () => Float32Array
+  make: () => Float32Array | readonly [Float32Array, Float32Array]
   slot?: Slot
   volume?: number
   fire?: boolean
@@ -112,9 +113,9 @@ async function play(button: HTMLButtonElement, clip: Clip, channel: Channel) {
       }
     } else {
       const data = clip.make()
-      buffer = context.createBuffer(slot === "coast" ? 2 : 1,data.length,rate)
-      buffer.getChannelData(0).set(data)
-      if (slot === "coast") buffer.getChannelData(1).set(clip.make())
+      const channels = data instanceof Float32Array ? [data] : data
+      buffer = context.createBuffer(channels.length,channels[0].length,rate)
+      channels.forEach((samples,i)=>buffer!.getChannelData(i).set(samples))
     }
     cache.set(cacheKey,buffer)
   }
@@ -204,10 +205,13 @@ function item(cue: Cue): Clip {
 
 const [environment,steps,gather,ui] = groups
 const [fire,boat] = environment[2]
+const music = section("music",ja ? "BGM" : "배경음악")(ja ? "タイトル曲の試聴 · 32秒" : "타이틀곡 시안 · 32초")
+music({name:ja ? "焚き火のそばの空席" : "모닥불 옆 빈자리",slot:"music",wide:true,
+  draw:t=>drawScene(0,t),make:()=>campTitle(rate)})
 const ambience = section("ambience",environment[ja ? 1 : 0])()
-ambience({name:ja ? "海岸の波" : "해안가 파도",slot:"coast",volume:.48,draw:t=>drawScene(5,t),make:()=>shore(rate)})
+ambience({name:ja ? "海岸の波" : "해안가 파도",slot:"coast",volume:.48,draw:t=>drawScene(5,t),make:()=>[shore(rate),shore(rate)]})
 ambience({name:ja ? "穏やかな沖合" : "잔잔한 먼바다",slot:"coast",volume:.48,
-  draw:t=>drawCue(ctx,boat,t,!active.has("ambient") || !!active.get("ambient")?.clip.fire),make:()=>openSea(rate)})
+  draw:t=>drawCue(ctx,boat,t,!active.has("ambient") || !!active.get("ambient")?.clip.fire),make:()=>[openSea(rate),openSea(rate)]})
 ambience({...item(boat),slot:"ambient",volume:.55})
 ambience({...item(fire),slot:"ambient",fire:true})
 
