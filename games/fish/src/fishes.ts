@@ -106,6 +106,14 @@ export function rollSpecies(zone: Zone, part: DayPart, rnd: () => number): numbe
   return pool[0].i;
 }
 
-/** 상점에 팔 때 값: 등급 값 × 크기 (큰 것일수록 비싸다) */
+/** 물고기 값 배율: 낚시가 메인 돈벌이라 등급 값보다 비싸게 (곤충·줍는 것은 등급 값에 따로 곱한다) */
+const FISH_PRICE = 1.5;
+/**
+ * 곳마다 값 배율: 곳마다 나오는 등급이 달라 시간당 수입이 벌어지는 걸 맞춘다 (pnpm balance 로 보고 정한다).
+ * 내리면 가방·창고에 든 물고기 값도 내려가니 올리기만 하고, 새 물고기는 그 물고기 odds 로 맞춘다.
+ */
+const ZONE_PRICE: Record<Zone, number> = { river: 1.6, pond: 1.2, sea: 1.6, deep: 1, open: 1.15 };
+
+/** 상점에 팔 때 값: 등급 값 × 배율 × 크기 (큰 것일수록 비싸다) */
 export const priceOf = (sp: number, size: number) =>
-  Math.round(RARITY[SPECIES[sp].rarity].price * (0.8 + 0.5 * sizeRatio(sp, size)));
+  Math.round(RARITY[SPECIES[sp].rarity].price * FISH_PRICE * ZONE_PRICE[SPECIES[sp].zone] * (0.8 + 0.5 * sizeRatio(sp, size)));

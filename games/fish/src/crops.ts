@@ -1,12 +1,12 @@
 import { HOUR } from "./types";
 
-/** hours: 물 준 뒤 다 자라기까지 게임 시간 (씨앗 값에 맞춰 당근 24 ~ 고구마 72) */
+/** hours: 물 준 뒤 다 자라기까지 게임 시간 (씨앗 값에 맞춰 당근 36 ~ 고구마 108) */
 export const CROPS = [
-  { ko: "당근", ja: "にんじん", seed: 30, sale: 90, hours: 24 },
-  { ko: "무", ja: "だいこん", seed: 35, sale: 105, hours: 32 },
-  { ko: "양파", ja: "たまねぎ", seed: 45, sale: 130, hours: 48 },
-  { ko: "감자", ja: "じゃがいも", seed: 50, sale: 145, hours: 56 },
-  { ko: "고구마", ja: "さつまいも", seed: 60, sale: 175, hours: 72 },
+  { ko: "당근", ja: "にんじん", seed: 30, sale: 90, hours: 36 },
+  { ko: "무", ja: "だいこん", seed: 35, sale: 105, hours: 48 },
+  { ko: "양파", ja: "たまねぎ", seed: 45, sale: 130, hours: 72 },
+  { ko: "감자", ja: "じゃがいも", seed: 50, sale: 145, hours: 84 },
+  { ko: "고구마", ja: "さつまいも", seed: 60, sale: 175, hours: 108 },
 ] as const;
 
 export const CROP_HOLD = 99;

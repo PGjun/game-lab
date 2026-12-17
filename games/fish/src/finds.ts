@@ -43,7 +43,7 @@ export const FINDS: FindSpecies[] = [
 ];
 
 /** 줍는 것 값은 같은 등급 물고기보다 싸다 */
-const FIND_PRICE = 0.7;
+const FIND_PRICE = 0.665;
 export const findPrice = (sp: number, size: number) => {
   const f = FINDS[sp];
   const ratio = (size - f.min) / Math.max(1, f.max - f.min);
@@ -61,7 +61,7 @@ const HOMES: FindHome[] = ["orchard", "beach", "shore", "palm", "rock"];
 /** 해변은 동·남·서·북 쪽마다 6자리 (자리 번호 % 4 = 쪽): 놓여 있는 몫 0.5 라 쪽마다 동시에 3개쯤 */
 const SLOTS: Record<FindHome, number> = { orchard: 3, beach: FIND_SIDES * 6, shore: 2, palm: 4, rock: 4 };
 /** 한 생 길이 (초), 그중 놓여 있는 몫 */
-const LIFE: [number, number] = [150, 240];
+const LIFE: [number, number] = [165, 264];
 const STAY: Record<FindHome, number> = { orchard: 0.45, beach: 0.5, shore: 0.45, palm: 0.45, rock: 0.5 };
 /** 잡힌 걸 서버가 기억할 시간 (한 생보다 길게, ms) */
 export const FIND_KEEP = LIFE[1] * 1000 + 10_000;

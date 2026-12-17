@@ -8,10 +8,10 @@ import { fishingTable } from "./fishing";
 import { bugRun, findRun } from "./gather";
 import { baitEach, farmRows, gardenPrice, questRows, rerollPrice, shopRows } from "./extras";
 
-/** 마을 씨앗 · 셈을 시작하는 마을 시계 (초) · 줍기·곤충을 흉내 내는 시간 (초) */
+/** 마을 씨앗 · 셈을 시작하는 마을 시계 (초) · 줍기·곤충을 흉내 내는 시간 (초, 귀한 것 운이 고르게 섞이게 길게) */
 const SEED = 1;
 const T0 = 20_000;
-const GATHER_TIME = 3600;
+const GATHER_TIME = 12 * 3600;
 
 const n = (v: number | null) => (v === null ? "-" : Math.round(v).toLocaleString("ko-KR"));
 const d1 = (v: number) => (Math.round(v * 10) / 10).toString();

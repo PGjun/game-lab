@@ -69,14 +69,18 @@ export function rollBugSize(sp: number, rnd: () => number): number {
   return Math.round(b.min + (b.max - b.min) * r * Math.sqrt(r));
 }
 
+/** 등급마다 나오는 확률 배율 (등급 무게에 곱한다): 곤충은 많이 잡혀서 귀함부터 덜 나오게 */
+const BUG_ODDS = [1, 1, 0.9, 0.9, 0.9];
+
 /** 이 곳·시간에 나오는 곤충 하나 (없으면 -1) */
 export function rollBug(home: Habitat, part: DayPart, rnd: () => number): number {
   const pool = BUGS.map((b, i) => ({ b, i })).filter(({ b }) => b.home === home && b.when.includes(part));
   if (!pool.length) return -1;
-  const total = pool.reduce((a, { b }) => a + RARITY[b.rarity].weight, 0);
+  const weight = (b: BugSpecies) => RARITY[b.rarity].weight * BUG_ODDS[b.rarity];
+  const total = pool.reduce((a, { b }) => a + weight(b), 0);
   let r = rnd() * total;
   for (const { b, i } of pool) {
-    r -= RARITY[b.rarity].weight;
+    r -= weight(b);
     if (r <= 0) return i;
   }
   return pool[0].i;
