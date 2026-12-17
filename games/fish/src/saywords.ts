@@ -6,12 +6,6 @@ import type { Lang } from "@party/ui/lang";
  * 사람끼리 바로 주고받는다 (서버는 전해 주기만). 번호를 쓰니 새 말·새 단어는 맨 뒤에만 붙인다. DOM 없음 (check-map 이 본다).
  */
 
-/** 바로 쓰는 말 (texts.ts 글자 키, 번호 = 보낼 번호) */
-export const PHRASES = [
-  "sayHi", "sayBye", "sayWhat", "sayWait", "sayHurry", "sayCome", "sayEat", "sayLook", "saySilly", "sayGo",
-  "sayLetsGo", "sayWellDone", "sayHungry", "sayLove", "saySleepy", "sayGoodNight", "sayHappy", "sayCute", "sayOkay", "saySorry",
-] as const;
-
 /** 묶음: 한마디(인사·대답·감탄·물음·이음·기호) · 누구·것 · 때·곳 · 하기 · 느낌 */
 export const CATS = ["short", "thing", "when", "do", "feel"] as const;
 export type Cat = (typeof CATS)[number];
@@ -452,13 +446,120 @@ export const WORDS: readonly Word[] = [
   w("feel", "원래", "もともと"),
   w("feel", "역시", "やっぱり"),
   w("feel", "천재", "てんさい"),
+  // 검색으로만 찾던 표현과 게임 조작
+  w("short", "어이", "おい"),
+  w("short", "ㅇㅇ", "うんうんっ"),
+  w("short", "예", "はーい"),
+  w("short", "ㄴㄴ", "いやいや"),
+  w("short", "ㅇㅋ", "りょ"),
+  w("short", "오키", "おっけ〜"),
+  w("short", "물론", "もちろんだよ"),
+  w("short", "쳇", "ちぇー"),
+  w("short", "ㅎㅎ", "ふふ"),
+  w("short", "하이", "やっほー"),
+  w("short", "바이", "バイバイ"),
+  w("short", "감사", "ありがと"),
+  w("short", "부탁해", "おねがいね"),
+  w("short", "하트", "ハート"),
+  w("short", "...", "...", { glue: true }),
+  w("short", "파이팅", "がんばれ"),
+  w("short", "바부", "ばか"),
+  w("thing", "저", "わたくし"),
+  w("thing", "난", "ぼく"),
+  w("thing", "나야", "おれ"),
+  w("thing", "나말야", "あたし"),
+  w("thing", "당신", "あなた"),
+  w("thing", "우리들", "ぼくたち"),
+  w("thing", "모두", "ぜんいん"),
+  w("thing", "어머니", "おかあさん"),
+  w("thing", "아버지", "おとうさん"),
+  w("thing", "뉴비", "しんまい"),
+  w("thing", "프로", "プロ級", { kana: "ぷろきゅう" }),
+  w("thing", "생선", "おさかな"),
+  w("thing", "월척", "大物ゲット", { kana: "おおものげっと" }),
+  w("thing", "희귀", "きちょう"),
+  w("thing", "곤충", "こんちゅう"),
+  w("thing", "문어", "たこさん"),
+  w("thing", "씨", "たねつぶ"),
+  w("thing", "야채", "おやさい"),
+  w("thing", "식사", "しょくじ"),
+  w("thing", "보트", "ボート"),
+  w("thing", "잠자리채", "むしとりあみ"),
+  w("thing", "코인", "コイン"),
+  w("thing", "퀘스트", "クエスト"),
+  w("thing", "냥이", "にゃんこ"),
+  w("thing", "멍멍이", "わんこ"),
+  w("thing", "개", "わんちゃん"),
+  w("thing", "반려동물", "うちのペット"),
+  w("thing", "닉네임", "ニックネーム"),
+  w("thing", "다", "すべて"),
+  w("thing", "내거", "ぼくの"),
+  w("thing", "내것", "わたしのもの"),
+  w("thing", "이게", "これが"),
+  w("thing", "저게", "あれが"),
+  w("thing", "그게", "それが"),
+  w("thing", "이건", "これは"),
+  w("thing", "저건", "あれは"),
+  w("thing", "그건", "それは"),
+  w("thing", "버튼", "ボタン"),
+  w("thing", "설정", "せってい"),
+  w("thing", "채팅", "チャット"),
+  w("when", "해변", "ビーチ"),
+  w("when", "농장", "のうじょう"),
+  w("when", "부두", "ふとう"),
+  w("when", "상점", "ショップ"),
+  w("when", "밑", "したのほう"),
+  w("do", "해냈어", "やったぞ"),
+  w("do", "낚았어", "つれた"),
+  w("do", "갖고싶어", "ほしいな"),
+  w("do", "알려줘", "おしえてね"),
+  w("do", "자자", "ねよう"),
+  w("do", "함께", "いっしょ"),
+  w("do", "클릭", "クリック"),
+  w("do", "눌러", "おして"),
+  w("do", "터치", "タッチ"),
+  w("do", "선택", "せんたく"),
+  w("do", "확인", "かくにん"),
+  w("do", "취소", "キャンセル"),
+  w("do", "이동", "いどう"),
+  w("feel", "좋아해", "すきだよ"),
+  w("feel", "럭키", "やったー"),
+  w("feel", "배고프다", "おなかすいた"),
+  w("feel", "피곤해", "くたくた"),
+  w("feel", "아주", "すっごく"),
+  w("do", "따라", "ついて"),
+  w("do", "놀러", "あそびに"),
+  w("do", "돌아", "もどって"),
+  w("do", "도와", "てつだって"),
+  w("do", "보여", "みせてね"),
+  w("do", "그만", "もうやめよう"),
+  w("do", "잘", "じょうずに"),
+  w("do", "못", "むり"),
 ];
+
+// 예전 단어 번호는 받은 말과 최근 기록에 남겨 두고, 새로 고를 때는 두 단어로 나눈다.
+const pairs = [
+  "따라 와", "따라 갈게", "놀러 와", "돌아 갈게", "도와 줘", "도와 줄게", "보여 줘",
+  "그만 해", "시작 하자", "잘 했어", "빨리 와", "밥 먹자", "이거 봐",
+];
+const joined = new Map(pairs.map((pair) => [pair, WORDS.find((w) => w.ko === pair.replace(" ", ""))!]));
+const retired = new Set(joined.values());
+export const wordChoices = WORDS.flatMap((w, id) => retired.has(w) ? [] : [id]);
+// 예전 표현을 통째로 검색하면 조합할 두 단어를 순서대로 보여 준다.
+export const splitSearch = Array.from(joined, ([pair, word]) => ({
+  word, ids: pair.split(" ").map((part) => WORDS.findIndex((w) => w.ko === part)),
+}));
 
 /** 한 번에 고르는 단어 수 (말풍선 한 줄에 들어가게) */
 export const SAY_MAX = 5;
 
-/** 고른 말: 바로 쓰는 말 번호, 또는 단어 번호들 */
-export type SayPick = { phrase: number } | { words: number[] };
+export type SayPick = { words: number[] };
+
+/** 예전 phrase 번호 순서. 바로 쓰는 말도 직접 고른 문장과 같은 단어 번호로 보낸다. */
+export const PHRASES: SayPick[] = [
+  "안녕", "잘가", "뭐해", "기다려", "빨리와", "따라와", "밥먹자", "이거봐", "바보", "화이팅",
+  "아자아자", "잘했어", "배고파", "사랑해", "졸려", "잘자", "행복해", "귀여워", "괜찮아", "미안해",
+].map((ko) => ({ words: splitSearch.find((s) => s.word.ko === ko)?.ids ?? [WORDS.findIndex((w) => w.ko === ko)] }));
 
 /** 한국어의 '안'은 일본어에서 뒤에 오는 말과 합쳐 부정형으로 쓴다. */
 const negativeJa = new Map<string, string>([
@@ -479,8 +580,15 @@ export function sentence(ids: readonly number[], lang: Lang): string {
     const word = WORDS[ids[i]!];
     if (!word) continue;
     let text = word[lang];
-    if (lang === "ja" && word.ko === "안") {
-      const next = WORDS[ids[i + 1]!];
+    const next = WORDS[ids[i + 1]!];
+    const pair = next && joined.get(word.ko + " " + next.ko);
+    if (pair && (lang === "ja" || ["따라", "돌아", "잘", "그만", "시작"].includes(word.ko))) {
+      text = pair[lang];
+      i++;
+    } else if (lang === "ja" && word.ko === "못" && next?.ko === "해") {
+      text = "できない";
+      i++;
+    } else if (lang === "ja" && word.ko === "안") {
       const negative = next && negativeJa.get(next.ko);
       if (negative) {
         text = negative;
@@ -497,8 +605,10 @@ export function sentence(ids: readonly number[], lang: Lang): string {
 export function cleanSay(v: unknown): SayPick | null {
   if (typeof v !== "object" || v === null) return null;
   const { phrase, words } = v as { phrase?: unknown; words?: unknown };
-  if (Number.isInteger(phrase) && (phrase as number) >= 0 && (phrase as number) < PHRASES.length) return { phrase: phrase as number };
+  if (Number.isInteger(phrase)) return PHRASES[phrase as number] ?? null;
   if (!Array.isArray(words) || words.length === 0 || words.length > SAY_MAX) return null;
   if (!words.every((id) => Number.isInteger(id) && id >= 0 && id < WORDS.length)) return null;
-  return { words: words as number[] };
+  const ids = words as number[];
+  const expanded = ids.flatMap((id) => splitSearch.find((s) => s.word === WORDS[id])?.ids ?? [id]);
+  return { words: expanded.length <= SAY_MAX ? expanded : ids };
 }

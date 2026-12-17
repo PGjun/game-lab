@@ -1,8 +1,8 @@
 import { applyTexts, mountIcons } from "@party/ui";
 import { getLang } from "@party/ui/lang";
 import { Delete, Search, SendHorizontal, Zap } from "lucide";
-import { findWords } from "./saysearch";
-import { CATS, type Cat, cleanSay, PHRASES, SAY_MAX, type SayPick, sentence, WORDS } from "./saywords";
+import { findSplit, findWords } from "./saysearch";
+import { CATS, type Cat, cleanSay, PHRASES, SAY_MAX, type SayPick, sentence, wordChoices, WORDS } from "./saywords";
 import { t, type Texts } from "./texts";
 
 /**
@@ -26,7 +26,7 @@ const RECENT_MAX = 8;
 const EDGE = 8;
 const GAP = 8;
 
-const keyOf = (p: SayPick) => ("words" in p ? `w${p.words.join()}` : `p${p.phrase}`);
+const keyOf = (p: SayPick) => p.words.join();
 
 function loadRecent(): SayPick[] {
   try {
@@ -38,7 +38,7 @@ function loadRecent(): SayPick[] {
 }
 
 /** 말풍선에 보일 글자 (지금 언어) */
-export const sayText = (p: SayPick): string => ("words" in p ? sentence(p.words, getLang()) : t()[PHRASES[p.phrase]!]);
+export const sayText = (p: SayPick): string => sentence(p.words, getLang());
 
 /** anchor: 말풍선 버튼 (창은 버튼을 감싼 .quick-tool 안에 붙는다) · send: 고른 것 (보내기 간격은 부르는 쪽이 본다) */
 export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
@@ -95,8 +95,13 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
 
   /** 바로 탭: 최근에 한 말 다음에 아직 안 한 바로 쓰는 말 */
   const sentences = (): SayPick[] => {
-    const used = new Set(recent.map(keyOf));
-    return [...recent, ...PHRASES.flatMap((_, phrase) => (used.has(`p${phrase}`) ? [] : [{ phrase }]))];
+    const used = new Set<string>();
+    return [...recent, ...PHRASES].filter((p) => {
+      const key = keyOf(p);
+      if (used.has(key)) return false;
+      used.add(key);
+      return true;
+    });
   };
 
   const drawList = () => {
@@ -108,7 +113,7 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
       list.replaceChildren(...sentences().map((p) => button("say-sentence", sayText(p), () => pick(p))));
       return;
     }
-    const ids = query ? findWords(query, lang) : WORDS.flatMap((w, id) => (w.cat === tab ? [id] : []));
+    const ids = query ? findWords(query, lang) : wordChoices.filter((id) => WORDS[id]!.cat === tab);
     if (!ids.length) {
       const empty = document.createElement("p");
       empty.className = "say-empty";
@@ -134,7 +139,10 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     if (picked.length >= SAY_MAX) return;
     picked.push(id);
     if (input.value) {
-      input.value = "";
+      const lang = getLang();
+      const pair = findSplit(input.value, lang);
+      input.value = pair?.[0] === id && picked.length < SAY_MAX
+        ? pair.slice(1).map((part) => WORDS[part]![lang]).join(" ") : "";
       if (document.activeElement !== input) input.focus();
     }
     draw();

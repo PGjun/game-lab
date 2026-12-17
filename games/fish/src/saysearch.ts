@@ -1,5 +1,5 @@
 import type { Lang } from "@party/ui/lang";
-import { WORDS } from "./saywords";
+import { SAY_MAX, splitSearch, wordChoices, WORDS } from "./saywords";
 
 /**
  * 단어 찾기: 한국어는 자모로 풀어서 본다 (입력 중인 "머"도 "먹어"를 찾는다), 자음만 치면 초성으로 (ㅂㄱ → 배고파).
@@ -40,17 +40,57 @@ function initials(s: string): string {
   return out;
 }
 
+// 완성된 단어와 예전 합성 표현을 같은 표에서 찾는다. 초성·부분 입력은 기존 검색에 맡긴다.
+function buildIndex(lang: Lang) {
+  const index = new Map<string, number[]>();
+  for (const id of wordChoices) {
+    const word = WORDS[id]!;
+    index.set(norm(word[lang]), [id]);
+    if (lang === "ja" && word.kana) index.set(norm(word.kana), [id]);
+  }
+  for (const { word, ids } of splitSearch) {
+    index.set(norm(word[lang]), ids);
+    if (lang === "ja" && word.kana) index.set(norm(word.kana), ids);
+  }
+  return index;
+}
+const indexes = { ko: buildIndex("ko"), ja: buildIndex("ja") };
+
+export function findSplit(query: string, lang: Lang): number[] | undefined {
+  const q = norm(query);
+  if (!q || q.length > SAY_MAX * 8) return;
+  const index = indexes[lang];
+  const exact = index.get(q);
+  if (exact) return exact.length > 1 ? exact : undefined;
+  // 각 위치부터 끝까지 이어지는 가장 짧은 조합. 같은 개수면 긴 앞말을 우선한다.
+  const best: (number[] | undefined)[] = [];
+  best[q.length] = [];
+  for (let i = q.length - 1; i >= 0; i--) {
+    for (let j = q.length; j > i; j--) {
+      const rest = best[j];
+      if (!rest) continue;
+      const head = index.get(q.slice(i, j));
+      if (head && head.length + rest.length < (best[i]?.length ?? SAY_MAX + 1)) best[i] = [...head, ...rest];
+    }
+  }
+  return best[0];
+}
+
 /** 찾는 말에 맞는 단어 번호들 (똑같은 것 → 앞이 맞는 것 → 안에 있는 것, 같으면 단어가 비슷한 말보다 먼저, 그다음 표 순서) */
 export function findWords(query: string, lang: Lang): number[] {
   const q = norm(query);
   if (!q) return [];
+  const split = findSplit(query, lang);
+  if (split) return [...split];
   const choOnly = lang === "ko" && [...q].every((c) => CHO.includes(c));
   const want = choOnly ? q : jamo(q);
   const shape = (s: string) => (choOnly ? initials(norm(s)) : jamo(norm(s)));
   const ranked: { id: number; rank: number }[] = [];
-  WORDS.forEach((w, id) => {
+  wordChoices.forEach((id) => {
+    const w = WORDS[id]!;
     const main = [w[lang], w.kana ?? ""].filter(Boolean);
-    let rank = Infinity;
+    // ㅎㅎ, ㅇㅇ 같은 채팅 표현은 같은 초성의 다른 단어보다 먼저 보여 준다.
+    let rank = choOnly && w[lang] === q ? -1 : Infinity;
     for (const [keys, extra] of [[main, 0], [w.also ?? [], 1]] as const) {
       for (const k of keys) {
         const s = shape(k);

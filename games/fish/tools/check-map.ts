@@ -27,7 +27,7 @@ import { onPier, SPAWN, TREES, walk, walkable } from "../src/world";
 import { cleanNick, NICK_MAX, NICK_WORDS, nickKey, nickProblem } from "../src/nick";
 import { isBanned } from "../src/nickban";
 import { findWords } from "../src/saysearch";
-import { cleanSay, PHRASES, SAY_MAX, sentence, WORDS } from "../src/saywords";
+import { cleanSay, PHRASES, SAY_MAX, sentence, wordChoices, WORDS } from "../src/saywords";
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = ""): void {
@@ -449,13 +449,35 @@ if (CHRISTMAS.enabled) {
     sentence(s, "ko") === "나 오늘 밥 먹어" && sentence(s, "ja") === "わたし きょう ごはん たべる" && sentence([id("어디"), id("?")], "ko") === "어디?",
     sentence(s, "ja"));
   const first = (q: string, l: "ko" | "ja") => WORDS[findWords(q, l)[0] ?? -1]?.ko;
+  check("말풍선: 기본 숏컷과 예전 기록도 직접 고른 단어 조합으로 표시",
+    PHRASES.every((p) => p.words.every((n) => wordChoices.includes(n))) &&
+    cleanSay({ phrase: 7 })?.words.join() === [id("이거"), id("봐")].join() &&
+    cleanSay({ words: [id("밥먹자")] })?.words.join() === [id("밥"), id("먹자")].join());
+  check("말풍선: 붙인 문장도 최대 다섯 단어까지 검색",
+    findWords("나랑같이낚시가자!", "ko").join() === ["나랑", "같이", "낚시", "가자", "!"].map(id).join() &&
+    findWords("버튼 눌러", "ko").join() === ["버튼", "눌러"].map(id).join() &&
+    findWords("ボタンおして", "ja").join() === ["버튼", "눌러"].map(id).join());
+  check("말풍선: 안해·못해는 한 단어로도 고른다",
+    first("안해", "ko") === "안해" && first("못해", "ko") === "못해" &&
+    sentence([id("못"), id("해")], "ja") === "できない");
+  check("말풍선: 예전 표현을 검색하면 두 단어로 나뉘고 기존 기록도 읽는다",
+    findWords("따라갈게", "ko").join() === [id("따라"), id("갈게")].join() &&
+    !findWords("따라", "ko").includes(id("따라와")) &&
+    sentence([id("따라"), id("갈게")], "ko") === "따라갈게" &&
+    sentence([id("따라갈게")], "ja") === "ついていく" &&
+    sentence([id("도와"), id("줄게")], "ja") === "てつだう" &&
+    sentence([id("밥"), id("먹자")], "ko") === "밥 먹자");
   check("말풍선: 일본어 부정형과 질문, 지시어 검색",
     sentence(["나는", "안", "먹어"].map(id), "ja") === "わたしは たべない" &&
     sentence(["너도", "갈래", "?"].map(id), "ja") === "きみも いく？" &&
     sentence(["안", "가"].map(id), "ko") === "안 가" &&
-    first("이건", "ko") === "이거" && first("거기", "ko") === "거기");
+    first("이건", "ko") === "이건" && first("거기", "ko") === "거기");
+  check("말풍선: 별칭도 직접 고르고 채팅 표현은 초성 검색보다 먼저 나온다",
+    WORDS.every((w) => w.also?.every((a) => WORDS.some((v) => v.ko === a || v.ja === a)) ?? true) &&
+    ["ㅎㅎ", "ㅇㅇ", "ㅇㅋ", "ㄴㄴ", "클릭", "눌러"].every((q) => first(q, "ko") === q) &&
+    sentence(["버튼", "눌러"].map(id), "ja") === "ボタン おして");
   check("말풍선: 찾기는 치는 중인 글자·초성·비슷한 말·히라가나로도 된다",
-    first("머", "ko") === "먹어" && first("ㅂㄱㅍ", "ko") === "배고파" && first("냥이", "ko") === "고양이" && first("ねこ", "ja") === "고양이" && first("すなはま", "ja") === "모래사장",
+    first("머", "ko") === "먹어" && first("ㅂㄱㅍ", "ko") === "배고파" && first("냥이", "ko") === "냥이" && findWords("냥이", "ko").includes(id("고양이")) && first("ねこ", "ja") === "고양이" && first("すなはま", "ja") === "모래사장",
     JSON.stringify([first("머", "ko"), first("ㅂㄱㅍ", "ko"), first("냥이", "ko"), first("ねこ", "ja"), first("すなはま", "ja")]));
   check("말풍선: 받은 말은 번호 범위·단어 수를 본다",
     cleanSay({ k: "say", phrase: 0 }) !== null && cleanSay({ phrase: PHRASES.length }) === null && cleanSay({ words: s }) !== null
