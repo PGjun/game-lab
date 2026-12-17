@@ -1,3 +1,4 @@
+import { groundStep, softSwing } from "./soundTextures"
 import { effect, parts } from "./soundEffects"
 
 function footsteps(key: "grass" | "sand" | "snow" | "deck", ko: string, ja: string) {
@@ -9,8 +10,7 @@ function footsteps(key: "grass" | "sand" | "snow" | "deck", ko: string, ja: stri
 
 export const groups = [
   ["환경음", "環境音", [
-    ["fireA","모닥불 A · 잔잔한 불길","焚き火 A・穏やかな炎",10],
-    ["fireB","모닥불 B · 가까운 장작","焚き火 B・近くの薪",10],
+    ["fireB","모닥불","焚き火",10],
     ["boat","배가 가르는 물살","船の引き波",8],
   ]],
   ["발소리", "足音", [
@@ -35,9 +35,20 @@ export type Cue = typeof groups[number][2][number]
 export const stepCount = 6
 export const bugCatch = .6
 
-export function synthCue([action,,,duration,interval]: Cue, rate: number, singleStep = false) {
+export function stepGain(deck: boolean, pace: number) {
+  const strength = 1 + .12*(Math.random()+Math.random()-1)
+  return deck ? strength : strength*(1-.12*pace)
+}
+
+export function synthCue([action,,,duration,interval]: Cue, rate: number) {
   const key = action==="chest" ? "open" : action==="chestClose" ? "close" : action
-  const data = new Float32Array(Math.round((singleStep ? .36 : duration)*rate))
+  const fast = interval === .23
+  if (key === "grass" || key === "sand" || key === "snow") {
+    const step = groundStep(key,fast,rate)
+    for (let i=0;i<step.length;i++) step[i]*=1.1
+    return step
+  }
+  const data = new Float32Array(Math.round((interval ? .36 : duration)*rate))
   function add(start: number, length: number, sample: (t: number,u: number)=>number) {
     const offset = Math.round(start*rate)
     for (let i=0; i<length*rate; i++) {
@@ -68,48 +79,47 @@ export function synthCue([action,,,duration,interval]: Cue, rate: number, single
         for (let j=0;j<6;j++) brush(at+random()*.2,.072,.036*crest,.48)
       }
       break
-    case "grass": case "snow": case "sand": case "deck":
-      if (!interval) break
-      for (let i=0;i<(singleStep ? 1 : stepCount);i++) {
-        const at=(singleStep ? .032 : .12)+i*interval, weight=i%2 ? .84 : 1
-        const fast=interval<.3
-        const contact=fast ? .7 : 1
-        if (key==="deck") {
-          tone(at,131+i%2*9,.14*weight,.23*contact,-14)
-          tone(at,296+random()*15,.066,.108*contact)
-          brush(at,.059*contact,.18,.35,.08)
-          tone(at+.054*contact,198,.046,.11*contact)
-        } else if (key==="sand") {
-          // 발바닥이 닿을 때 낮게 눌리고, 발끝에서 고운 모래가 뒤로 쓸린다.
-          brush(at-.018,.125*contact,.19*weight,.083,.26)
-          brush(at+.012,.215*contact,.087*weight,.21,.4)
-          brush(at+.088*contact,.17*contact,fast ? .067 : .052,.35,.28)
-        } else {
-          tone(at,96+random()*16,.039*weight,.14*contact,-24)
-          const snow=key==="snow"
-          brush(at-.032,(snow ? .29 : .14)*contact,.115*weight,snow ? .18 : .33,.23)
-          for (let j=0;j<(snow?52:12);j++) {
-            brush(at+random()**2*(snow ? .21 : .115)*contact,(snow ? .011 : .038)*contact,snow ? .018 : .027,snow ? .44 : .28)
-          }
-          if (!snow) brush(at+.084*contact,.095*contact,.035,.46,.48)
-        }
-      }
+    case "deck": {
+      const contact = fast ? .7 : 1
+      tone(.032,131,.14,.23*contact,-14)
+      tone(.032,296+random()*15,.066,.108*contact)
+      brush(.032,.059*contact,.18,.35,.08)
+      tone(.032+.054*contact,198,.046,.11*contact)
+      for (let i=0;i<data.length;i++) data[i]*=.65
       break
+    }
     case "net": case "bug":
-      brush(0,.28,.31,.18,.53)
-      brush(.046,.21,.16,.67,.57)
-      brush(.18,.14,.105,.41,.12)
-      tone(.19,203,.07,.095,-52)
+      data.set(softSwing(rate))
       if (key==="bug") data.set(effect(true,rate,parts.length-1),Math.round(bugCatch*rate))
       break
-    case "water":
-      brush(.12,.58,.13,.37,.45)
-      for (let i=0;i<62;i++) {
-        const at=.17+random()*.49
-        brush(at,.044,.074,.69)
-        tone(at,480+random()*1050,.026,.039,350)
+    case "water": {
+      // 물뿌리개가 기울면 여러 구멍에서 물이 쏟아지고, 잠시 뒤 흙에 닿는다.
+      let stream=0, spray=0, low=0
+      add(.12,.56,(t,u)=>{
+        const flow=Math.min(1,t/.085,(.56-t)/.14)
+        const white=random()*2-1
+        stream+=.068*(white-stream)
+        spray+=.31*(white-spray)
+        low+=.019*(stream-low)
+        return .75*flow*(.19*(stream-low)+.058*(spray-stream))*(.94+.06*Math.sin(28*u))
+      })
+      // 작은 물방울은 부드럽게 부서지고, 큰 방울만 짧게 울린다.
+      function patter(at: number, size: number) {
+        brush(at,.018+.026*size,.045+.061*size,.26+.22*random(),.16)
+        if (size<.62) return
+        const hz=(340+random()*470)/size
+        add(at+.002,.034+.029*size,(t,u)=>
+          .052*size*Math.exp(-5*u)*Math.sin(2*Math.PI*hz*t*(1+.24*u)))
       }
+      for (let i=0;i<120;i++) {
+        const at=.18+.49*random()
+        patter(at,random()*Math.min(1,(at-.16)/.105,(.7-at)/.115))
+      }
+      patter(.684,.88)
+      patter(.733,.69)
+      patter(.815,.43)
       break
+    }
     case "plant": case "harvest":
       brush(.12,.26,.17,.22,.66)
       if (key==="plant") {

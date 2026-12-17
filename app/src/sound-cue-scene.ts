@@ -37,7 +37,7 @@ const images = new Map(Object.entries(icons).map(([name,node])=>[name,iconImage(
 export function drawCue(ctx: CanvasRenderingContext2D, [key,name,ja,duration,interval]: Cue, t: number, stillBoat = false) {
   const {clientWidth:w,clientHeight:h} = ctx.canvas
   const scale = Math.min(devicePixelRatio,2)
-  const fire = key==="fireA" || key==="fireB"
+  const fire = key==="fireB"
   const shop = key==="buy" || key==="sell"
   const center = key==="snow" ? {x:OLD_TREE.x,y:OLD_TREE.y+130} :
     key==="sand" ? beach : fire ? CAMPFIRE : shop ? SHOP.front :

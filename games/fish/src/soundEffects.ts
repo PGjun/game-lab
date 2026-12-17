@@ -1,3 +1,4 @@
+import { softSwing } from "./soundTextures"
 import { PICK_TIME } from "./crowd"
 import { CAST_TIME } from "./fishing"
 
@@ -29,7 +30,7 @@ export function pickupSequence(rate: number) {
 
 export const splashPart = 1
 
-export function effect(fish: boolean, rate: number, part?: number, variant = 0) {
+export function effect(fish: boolean, rate: number, part?: number) {
   const data = new Float32Array(Math.round(rate * (fish ? fishing.end : .85)))
   function mix(at: number, duration: number, sample: (t: number, u: number) => number) {
     const offset = Math.round(at*rate)
@@ -61,38 +62,18 @@ export function effect(fish: boolean, rate: number, part?: number, variant = 0) 
         return gain*Math.sin(2*Math.PI*cycles)*Math.exp(-6*u)
       })
     }
-    if (variant === 0) {
-      // 가벼운 찌 하나가 수면을 뚫는 짧고 둥근 소리
-      rush(at,.062,.21,.54,.12)
-      drop(.009,365,.26,.17,.68)
-      drop(.038,740,.063,.10,.28)
-      rush(at+.025,.15,.085,.32,.06)
-    } else if (variant === 1) {
-      // 수면 아래로 깊게 잠긴 뒤 공기가 한 번 더 빠져나온다.
-      rush(at,.12,.32,.25,.055)
-      drop(.006,148,.29,.27,.48)
-      drop(.083,268,.17,.24,.69)
-      rush(at+.095,.23,.11,.17,.035)
-      drop(.218,620,.05,.12,.23)
-    } else {
-      // 얕게 퍼지는 잔물보라와 불규칙하게 떨어지는 작은 물방울
-      rush(at,.074,.32,.72,.22)
-      rush(at+.018,.26,.22,.36,.055)
-      drop(.013,305,.15,.115,.23)
-      for (let i=0; i<34; i++) {
-        const delay = .024+.36*Math.random()**2
-        drop(delay,470+Math.random()*1450,.046*(1-delay*2),.04+Math.random()*.07,.16)
-      }
-    }
+    // 수면 아래로 깊게 잠긴 뒤 공기가 한 번 더 빠져나온다.
+    rush(at,.12,.32,.25,.055)
+    drop(.006,148,.29,.27,.48)
+    drop(.083,268,.17,.24,.69)
+    rush(at+.095,.23,.11,.17,.035)
+    drop(.218,620,.05,.12,.23)
   }
   if (fish) {
     const { splash,taps,bite,hook,catch: landed } = fishing
     // 챔질과 릴처럼 시간이 겹치는 소리도 개별 재생할 수 있게 분리한다.
     const sounds = [
-      () => {
-        rush(0,.29,.31,.09,.72)
-        ring(.015,192,.12,.16)
-      },
+      () => data.set(softSwing(rate)),
       () => castSplash(splash),
       ...taps.map((at,i) => () => {
         ring(at,390-i*65,.14,.15,.002)

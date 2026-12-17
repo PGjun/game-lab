@@ -1,9 +1,9 @@
 import { onTownVolumeChange, townVolume } from "@party/ui";
 import { campfire, scatterPops, shore } from "./ambience";
 import { COAST, onLawn, polyDist } from "./island";
-import { openSea, groundStep, softSwing } from "./soundTextures";
+import { openSea, softSwing } from "./soundTextures";
 import { speedOf } from "./boats";
-import { groups, synthCue, type Cue } from "./soundCues";
+import { groups, stepGain, synthCue, type Cue } from "./soundCues";
 import { effect, splashPart } from "./soundEffects";
 import type { Char } from "./chardraw";
 import type { ShownBoat } from "./boatctl";
@@ -94,14 +94,9 @@ export function createTownSound(root: HTMLElement, view: FishView) {
     const sound = buffer(swing ? "swing" : (fast ? key + "-fast" : key) + sample, () => {
       if (swing) return softSwing(RATE);
       if (key === "pick") return effect(false, RATE);
-      if (key in fishingParts) return effect(true, RATE, fishingParts[key as FishingSound], 0);
-      if (!ground) return synthCue(cues.find(c => c[0] === key)!, RATE);
-      const step = key === "deck"
-        ? synthCue(cues.find(c => c[0] === "deck" && (c[4] === .23) === fast)!, RATE, true)
-        : groundStep(key, fast, RATE);
-      const baseGain = key === "deck" ? .65 : 1.1;
-      for (let i = 0; i < step.length; i++) step[i] *= baseGain;
-      return step;
+      if (key in fishingParts) return effect(true, RATE, fishingParts[key as FishingSound]);
+      const cue = cues.find(c => c[0] === key && (!ground || (c[4] === .23) === fast))!;
+      return synthCue(cue, RATE);
     });
     const source = context.createBufferSource();
     source.buffer = sound;
@@ -219,11 +214,8 @@ export function createTownSound(root: HTMLElement, view: FishView) {
     const fast = distance > dt * 120;
     const floor = deck || onPier(pos) || onBridge(pos) ? "deck" : !onLawn(pos) ? "sand" :
       inWinterForest(pos) && !onPath(pos, 23) ? "snow" : "grass";
-    // 두 난수의 합으로 기본 음량에 가까운 걸음이 더 자주 나오게 한다.
-    const strength = 1 + .12 * (Math.random() + Math.random() - 1);
     const pace = Math.max(0, Math.min(1, (distance/dt - 90)/(WALK_SPEED - 90)));
-    const gain = floor === "deck" ? 1 : 1 - .12*pace;
-    play(floor, fast, mine ? undefined : c.pos, strength * gain);
+    play(floor, fast, mine ? undefined : c.pos, stepGain(floor === "deck", pace));
   }
   return {
     play, nearby,

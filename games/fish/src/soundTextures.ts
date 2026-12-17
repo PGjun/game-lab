@@ -1,12 +1,3 @@
-import { stepCount, type Cue } from "./soundCues"
-
-export const variants = [
-  ["grass","잔디 A · 폭신한 풀밭","芝生 A・やわらかな芝"],
-  ["grass","잔디 B · 풀잎 스침","芝生 B・葉ずれ"],
-  ["sand","모래 A · 고운 모래","砂 A・細かな砂"],
-  ["sand","모래 B · 젖은 백사장","砂 B・濡れた砂浜"],
-] as const
-
 // 완만하게 시작하고 끝나는 마찰음. 두 필터의 차이로 날카로운 고역을 줄인다.
 function texture(data: Float32Array, rate: number) {
   return (at: number, seconds: number, gain: number, band: number, peak: number) => {
@@ -32,7 +23,7 @@ export function softSwing(rate: number) {
   let low = 0
   for (let i=0;i<data.length;i++) {
     low += .22*(data[i]-low)
-    data[i] = low
+    data[i] = low * 1.3
   }
   return data
 }
@@ -75,38 +66,6 @@ export function groundStep(surface: "grass" | "sand" | "snow", fast: boolean, ra
     smooth += .36*(data[i]-smooth)
     data[i] = smooth
   }
-  return data
-}
-
-export function trialSteps(cue: Cue, variant: number, rate: number, singleStep=false) {
-  const interval=cue[4]!
-  const data=new Float32Array(Math.round((singleStep ? .36 : cue[3])*rate))
-  const brush=texture(data,rate)
-  const speed=interval/.36
-  for (let i=0;i<(singleStep ? 1 : stepCount);i++) {
-    const at=(singleStep ? .032 : .12)+i*interval
-    const weight=(i%2 ? .85 : 1)*(.93+.14*Math.random())
-    const len=speed*(.93+.14*Math.random())
-    if (variant===0) {
-      brush(at-.02,.147*len,.093*weight,.055,.27)
-      brush(at+.024*len,.116*len,.027*weight,.16,.46)
-    } else if (variant===1) {
-      brush(at-.03,.112*len,.06*weight,.072,.45)
-      for (let j=0;j<5;j++) {
-        brush(at+Math.random()*.093*len,.075*len,.019*weight,.16+Math.random()*.13,.46)
-      }
-    } else if (variant===2) {
-      brush(at-.02,.13*len,.082*weight,.075,.3)
-      brush(at+.052*len,.207*len,.039*weight,.19,.35)
-      for (let j=0;j<16;j++) brush(at+(.077+Math.random()*.12)*len,.022*len,.009,.31,.35)
-    } else {
-      brush(at-.016,.1*len,.119*weight,.063,.29)
-      brush(at+.092*len,.122*len,.063*weight,.108,.68)
-      brush(at+.16*len,.062*len,.026*weight,.23,.25)
-    }
-  }
-  const gain = [1.65,1.85,1.38,1.28][variant]
-  for (let i=0;i<data.length;i++) data[i]*=gain
   return data
 }
 

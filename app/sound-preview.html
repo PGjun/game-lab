@@ -10,22 +10,18 @@
     html:root, html body { height: auto; overflow: visible }
     .bug-scale canvas { height: clamp(180px, 30svh, 260px) }
     .tests button { scroll-margin-top: calc(30svh + 60px) }
-    .cue-grid { grid-template-columns: repeat(auto-fit,minmax(210px,1fr)) }
-    .footsteps { grid-template-columns: 1fr 1fr }
-    .tests.footsteps button { font-size: 14px; padding: 10px }
-    .cue-grid span { color: #567148; margin-left: 6px }
-    .splashes { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px }
-    .tests .splashes button { padding: 10px; text-align: center; font-size: 14px }
-    .splashes button[aria-pressed=true] { border-color: #598049 }
-    .parts { display: grid; grid-template-columns: repeat(auto-fit,minmax(105px,1fr)); gap: 6px }
-    .tests .parts button { padding: 8px; text-align: center; font-size: 14px }
-    button.playing { background: #d7e7a9 }
-    h2 { font-size: 18px; margin-top: 28px }
-    .tests button { text-align: left; padding: 16px; border: 0; font-weight: bold }
-    button[aria-pressed=true], button:active { background: #d7e7a9 }
-    small { font-weight: normal }
-    span { float: right }
-    input { accent-color: #598049; flex: 1; min-width: 80px }
+    h2 { margin: 0; font-size: 20px }
+    h3 { font-size: 15px; margin: 18px 0 8px }
+    .controls { margin: 26px 0 12px; padding-bottom: 9px; border-bottom: 1px solid #dfcfc0 }
+    .controls label { display: flex; align-items: center; gap: 8px; margin-left: auto }
+    input { accent-color: #598049; width: min(32vw, 148px) }
+    .controls span { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums }
+    .tests { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
+    .tests button { text-align: left; padding: 12px; border: 0; font-size: 14px }
+    button[aria-pressed=true] { background: #d7e7a9 }
+    button span { float: right; color: #567148; margin-left: 4px }
+    .wide { grid-column: 1 / -1 }
+    small { display: block; line-height: 1.5 }
   </style>
 </head>
 <body>
@@ -33,35 +29,7 @@
     <a href="/tests.html">← 테스트 목록</a>
     <h1>아워타운 소리 시안</h1>
     <div class="bug-scale"><output></output><canvas aria-hidden="true"></canvas></div>
-    <label class="controls">전체 음량 <input type="range" min="0" max="100" value="55"></label>
-    <h2>배경음 · 반복 재생</h2>
-    <div class="tests">
-      <button aria-pressed="false"><span>▶ 재생</span><strong>빨래가 마르는 오후</strong><small>나일론 기타풍의 느슨한 세 박자 · 64 BPM</small></button>
-      <button aria-pressed="false"><span>▶ 재생</span><strong>등대에 불이 켜지면</strong><small>낮은 건반과 숨결 섞인 피리 · 54 BPM</small></button>
-    </div>
-    <div class="tests">
-      <button data-song="nap" aria-pressed="false"><span>▶ 재생</span><strong>나무 그늘에서 낮잠</strong><small>부드러운 피아노와 긴 쉼표 · 52 BPM</small></button>
-      <button data-song="tide" aria-pressed="false"><span>▶ 재생</span><strong>물이 잔잔해질 때</strong><small>천천히 겹치는 현과 낮은 목관 · 48 BPM</small></button>
-    </div>
-    <h2>효과음 · 배경음과 함께 듣기</h2>
-    <div class="tests">
-      <button><span>▶ 듣기</span><strong>낚시 한 판</strong><small>던지기 → 퐁당 → 입질 → 챔질 → 릴 감기 → 포획 · 6.6초</small></button>
-      <div class="parts"></div>
-      <small>퐁당 비교 · 누르면 바로 들리고 낚시 한 판에도 적용돼요.</small>
-      <div class="splashes">
-        <button aria-pressed="true">▶ A · 톡<small>가볍고 짧게</small></button>
-        <button aria-pressed="false">▶ B · 퐁당<small>깊고 둥글게</small></button>
-        <button aria-pressed="false">▶ C · 촤락<small>잔물보라가 퍼지게</small></button>
-      </div>
-      <button><span>▶ 듣기</span><strong>줍기</strong><small>모래 위의 소라를 손으로 집는 소리</small></button>
-      <button><span>▶ 듣기</span><strong>줍기 → 포획</strong><small>소라를 줍고 들어 보이기 · 2.9초</small></button>
-    </div>
-    <h2>해안 환경음 · 반복 재생</h2>
-    <div class="tests">
-      <button aria-pressed="false"><span>▶ 재생</span><strong>모래사장</strong><small>밀려와 부서지고 천천히 빠지는 파도</small></button>
-      <button aria-pressed="false"><span>▶ 재생</span><strong>잔잔한 먼바다</strong><small>배를 멈추고 듣는 너울 · 배가 가르는 물살과 함께 재생 가능</small></button>
-    </div>
-    <label class="controls">파도 음량 <input id="sea" type="range" min="0" max="100" value="48"></label>
+    <small></small>
   </main>
   <script type="module" src="/src/sound-preview.ts"></script>
 </body>
