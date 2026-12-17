@@ -36,7 +36,7 @@
 
 ## 앱 틀 (`app`)
 
-- 오른쪽 위 메뉴(가이드·설정): `index.html`의 `#corner`, 여닫기 `src/main.ts` / 설정 창: `shared/ui/src/settings.ts`
+- 오른쪽 위 메뉴(가이드·설정): `index.html`의 `#corner`, 여닫기 `src/main.ts` / 설정 창: `shared/ui/src/settings.ts` (소리 조절은 한 단계 안쪽 화면, 머리의 ‹ 로 돌아온다)
 - 프레임 시간 재기 (개발 서버에서 F2로 켜고 끄기): `shared/core/src/perf.ts` (재기는 `loop.ts`의 `startLoop`, 구간 나누기 `lap`, 마을 그리기 구간은 `render.ts`의 `draw`). 큰 기능·효과를 넣으면 한 번 켜서 "간격"이 16.7ms(1초 60장) 안인지 본다. 간격이 긴데 JS가 짧으면 그리기 명령 자체(그림 크기·흐림·빛)가 무거운 것
 - 첫 화면 배경 (진짜 마을을 그대로 그려 천천히 훑는다, 페이지를 열 때마다 장소 하나): `src/title-backdrop.ts`, 돌아다니는·낚시하는 사람들 `src/title-cast.ts`, 차림(모자·옷 세트, 얼굴은 아무거나) `src/title-looks.ts`. 첫 화면에서만 그리고 마을에 들어가면 멈춘다 (`src/ui.ts`의 `show`)
 - 계정 (기기에 남는 id·열쇠 `shared/net/src/identity.ts`): 첫 화면 "게스트로 시작"(계정 없는 기기만)·"계정 불러오기"·설정 창 계정 코드 줄 `src/accountui.ts`, 요청 `shared/net/src/account.ts`, 코드 글자 `shared/net/src/account-code.ts`(서버도 씀). 서버는 `shared/server/src/account.ts`(`/account/code`·`/account/redeem`), 코드→사람 찾아보기 `transfer.ts`, 기기 열쇠 목록(최대 8, 넘치면 가장 오래 안 쓴 기기가 빠짐)·코드 확인(한 번만, 새 코드면 예전 것 못 씀) `player.ts`
