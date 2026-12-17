@@ -257,7 +257,8 @@ function bodyShadow(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: num
   }
   layer.setTransform(k, 0, 0, k, 0, 0);
   layer.clearRect(0, 0, 113, 113);
-  const pose = o.heldItem ? { ...o, heldItem: { ...o.heldItem, draw: skipItem } } : o;
+  // 손 높이(handY)는 마을 좌표라서, 몸을 (56, 80)으로 옮겨 그리는 이 판에서는 손도 같이 옮긴다
+  const pose = o.heldItem ? { ...o, heldItem: { ...o.heldItem, handY: o.heldItem.handY - p.y + 80, draw: skipItem } } : o;
   drawFigure(layer, { x: 56, y: 80 }, color, t, pose);
   ctx.save();
   // 원본은 화면 왼쪽 밖에 두고 그림자만 캐릭터 위치에 합성한다.
