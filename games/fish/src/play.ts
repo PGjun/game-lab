@@ -190,7 +190,10 @@ export function startFish(gc: GameContext): () => void {
   const hud = createHud(v);
   const wake = createWakeLock();
   const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.supplyPanel], (sheet, visible) => {
-    if (sheet === v.bagPanel || sheet === v.stashPanel) sound.play(visible ? "open" : "close");
+    if (!visible) return;
+    if (sheet === v.bagPanel || sheet === v.stashPanel || sheet === v.collectorPanel ||
+      sheet === v.shopPanel || sheet === v.costumePanel || sheet === v.boatShopPanel ||
+      sheet === v.petShopPanel || sheet === v.supplyPanel) sound.play("click");
   });
   const farm = createFarmUI(v, save, panels, () => myColor, toWorld);
 
@@ -521,7 +524,11 @@ export function startFish(gc: GameContext): () => void {
     if (kind === "pick") return pick();
     if (kind === "net") return swing();
     if (kind === "party") return gc.town?.invite(mate);
-    if (kind === "hall") return gc.town?.openHall();
+    if (kind === "hall") {
+      if (!gc.town) return;
+      sound.play("click");
+      return gc.town.openHall();
+    }
     // 낚시 버튼을 누르면 끌던 조이스틱을 놓는다 (손가락이 남아 있으면 바로 "움직임"으로 찌를 걷어 버린다)
     if (fisher.press(myPos, aim)) return input.release();
     if (kind === "shop") shop.open();

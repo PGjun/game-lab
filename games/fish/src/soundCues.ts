@@ -25,10 +25,11 @@ export const groups = [
     ["harvest","수확","収穫",1.2],
   ]],
   ["UI·알림", "操作・通知", [
-    ["open","가방 열기","かばんを開く",.75], ["close","가방 닫기","かばんを閉じる",.75],
+    ["open","가방 열기","かばんを開く",.75],
     ["click","버튼 클릭","ボタン",.48], ["buy","구매","購入",.8], ["sell","판매","売却",.8],
     ["notice","공통 알림 · 도감 등록·자랑","共通通知・図鑑・自慢",1.45],
-    ["chest","상자 열기","箱を開く",.75], ["chestClose","상자 닫기","箱を閉じる",.75],
+    ["chest","상자 열기","箱を開く",.75],
+    ["shop","가게 열기","お店を開く",.75],
   ]],
 ] as const
 export type Cue = typeof groups[number][2][number]
@@ -41,7 +42,7 @@ export function stepGain(deck: boolean, pace: number) {
 }
 
 export function synthCue([action,,,duration,interval]: Cue, rate: number) {
-  const key = action==="chest" ? "open" : action==="chestClose" ? "close" : action
+  const key = action==="open" || action==="chest" || action==="shop" ? "click" : action
   const fast = interval === .23
   if (key === "grass" || key === "sand" || key === "snow") {
     const step = groundStep(key,fast,rate)
@@ -130,11 +131,6 @@ export function synthCue([action,,,duration,interval]: Cue, rate: number) {
         tone(.34,189,.16,.16,530)
         brush(.39,.25,.12,.39)
       }
-      break
-    case "open": case "close":
-      for (let i=0;i<10;i++) brush(.012*i,.021,.06,key==="open"?.22+i*.033:.55-i*.033)
-      brush(0,.18,.087,.29,.41)
-      tone(.104,key==="open"?348:232,.061,.12,key==="open"?120:-60)
       break
     case "click":
       brush(0,.026,.066,.5,.1)

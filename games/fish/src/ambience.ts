@@ -17,6 +17,9 @@ export function shore(rate: number) {
         swell += strength * Math.exp(-((d / (d < 0 ? 1.45 : 2.3)) ** 2))
         wash += strength * Math.exp(-(((d - .92) / 1.6) ** 2))
       }
+      // 작은 파도는 그대로 두고 크게 부서지는 마루와 뒤따르는 포말만 누른다.
+      swell -= .42 * Math.max(0, swell - .4) ** 2
+      wash -= .5 * Math.max(0, wash - .4) ** 2
     }
     const white = Math.random() * 2 - 1
     low += .034 * (white - low)

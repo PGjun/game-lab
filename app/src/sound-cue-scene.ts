@@ -1,7 +1,7 @@
 import { fillLawn } from "@party/art"
 import { getLang } from "@party/ui/lang"
 import { iconImage } from "@party/ui"
-import { Backpack, Bell, Coins, MousePointerClick, Package, PackageOpen, ShoppingBasket } from "lucide"
+import { Backpack, Bell, Coins, MousePointerClick, PackageOpen, ShoppingBasket } from "lucide"
 import { drawBoatBack, drawBoatFront } from "../../games/fish/src/boat"
 import type { ShownBoat } from "../../games/fish/src/boatctl"
 import { kindOf } from "../../games/fish/src/boats"
@@ -29,8 +29,8 @@ const beach = shoreToward({x:1560,y:4000},38)
 const pier = NORTH_PIER.end
 const butterfly = holdItem({bug:true,sp:0,size:5},2.28)
 const icons = {
-  open: Backpack, close: Backpack, click: MousePointerClick, buy: ShoppingBasket,
-  sell: Coins, notice: Bell, chest: PackageOpen, chestClose: Package,
+  open: Backpack, click: MousePointerClick, buy: ShoppingBasket, shop: ShoppingBasket,
+  sell: Coins, notice: Bell, chest: PackageOpen,
 }
 const images = new Map(Object.entries(icons).map(([name,node])=>[name,iconImage(node,"#62473e")]))
 
@@ -38,7 +38,7 @@ export function drawCue(ctx: CanvasRenderingContext2D, [key,name,ja,duration,int
   const {clientWidth:w,clientHeight:h} = ctx.canvas
   const scale = Math.min(devicePixelRatio,2)
   const fire = key==="fireB"
-  const shop = key==="buy" || key==="sell"
+  const shop = key==="shop" || key==="buy" || key==="sell"
   const center = key==="snow" ? {x:OLD_TREE.x,y:OLD_TREE.y+130} :
     key==="sand" ? beach : fire ? CAMPFIRE : shop ? SHOP.front :
     key==="deck" ? {x:pier.x+90,y:pier.y+48} :
@@ -107,10 +107,10 @@ export function drawCue(ctx: CanvasRenderingContext2D, [key,name,ja,duration,int
     if (key==="plant" && t<.36) look.heldItem={oneHand:true,spread:9,handY:p.y+4+9*crouch,
       draw:(_,x,y)=>drawSeedPacket(ctx,0,x,y)}
   }
-  if (key==="chest" || key==="chestClose") {
+  if (key==="chest") {
     p.x-=34
     const progress=Math.min(1,t/.15)
-    const lift=13*Math.sin(Math.PI/2*(key==="chest" ? progress : 1-progress))
+    const lift=13*Math.sin(Math.PI/2*progress)
     ctx.save()
     ctx.translate(cx+22,p.y+16)
     // 기존 상자 그림을 이음새에서 나눠 뚜껑만 위로 연다.
@@ -138,7 +138,7 @@ export function drawCue(ctx: CanvasRenderingContext2D, [key,name,ja,duration,int
   const width=ctx.measureText(label).width+52
   const k=Math.min(1,t/.1,(duration-t)/.16)
   ctx.globalAlpha=Math.max(0,k)
-  ctx.translate(notice?x0+12:cx-width/2,notice?y0+12:cy-76+(key==="close"?t*30:7*(1-k)))
+  ctx.translate(notice?x0+12:cx-width/2,notice?y0+12:cy-76+7*(1-k))
   ctx.fillStyle="#fff9ef"
   ctx.beginPath()
   ctx.roundRect(0,0,width,34,12)

@@ -17,14 +17,14 @@ const fishingParts = { cast: 0, splash: splashPart, tap: 2, tap2: 3, bite: 4, ho
 export type FishingSound = keyof typeof fishingParts;
 type Step = "grass" | "sand" | "snow" | "deck";
 type Action = FishingSound | "pick" | "net" | "water" | "plant" | "harvest" |
-  "open" | "close" | "click" | "notice" | "buy" | "sell";
+  "click" | "notice" | "buy" | "sell";
 type Loop = "fire" | "waves" | "sea" | "boat";
 const cues: readonly Cue[] = groups.flatMap(([, , items]) => Array.from<Cue>(items));
 
 export function createTownSound(root: HTMLElement, view: FishView) {
   let context: AudioContext | undefined;
   let buses: Record<"ambience" | "effects" | "ui" | "others", GainNode>;
-  const uiSounds = new Set<Action | Step>(["open", "close", "click", "notice", "buy", "sell"]);
+  const uiSounds = new Set<Action | Step>(["click", "notice", "buy", "sell"]);
   let volume = townVolume();
   const events = new AbortController();
   const buffers = new Map<string, AudioBuffer>();
@@ -129,10 +129,7 @@ export function createTownSound(root: HTMLElement, view: FishView) {
     const level = targets[key];
     let track = loops.get(key);
     if (!track && level > 0) {
-      if (key === "fire" && !(buffers.has("fireB") && buffers.has("pops"))) {
-        if (!loadingFire && performance.now() >= retryAfter) void loadFire(context);
-        return;
-      }
+      if (key === "fire" && !(buffers.has("fireB") && buffers.has("pops"))) return;
       const source = context.createBufferSource();
       source.buffer = key === "fire" ? buffers.get("fireB")! : buffer(key, () =>
         key === "waves" ? shore(RATE) : key === "sea" ? openSea(RATE) : synthCue(cues.find(c => c[0] === "boat")!, RATE));
@@ -140,7 +137,7 @@ export function createTownSound(root: HTMLElement, view: FishView) {
       const gain = context.createGain();
       gain.gain.value = 0;
       source.connect(gain).connect(buses.ambience);
-      source.start(0, key === "fire" ? 0 : context.currentTime % source.buffer.duration);
+      source.start(0, context.currentTime % source.buffer.duration);
       if (key === "fire") scatterPops(context, source, gain, buffers.get("pops")!);
       track = { source, gain, level: 0, retireAt: Infinity };
       loops.set(key, track);
@@ -149,11 +146,11 @@ export function createTownSound(root: HTMLElement, view: FishView) {
     const now = context.currentTime;
     if (track.level !== level) {
       const rising = level > track.level;
-      const fade = key === "fire" ? (level ? .24 : .12)
+      const fade = key === "fire" ? (rising ? .45 : .62)
         : key === "boat" ? (rising ? .32 : .74) : (rising ? .55 : .85);
       track.level = level;
       track.gain.gain.setTargetAtTime(level, now, fade);
-      // 감쇠 중 다시 가까워지거나 출발하면 재생 중인 물소리를 그대로 이어 쓴다.
+      // 감쇠 중 다시 가까워지거나 출발하면 재생 중인 환경음을 그대로 이어 쓴다.
       track.retireAt = level ? Infinity : now + 7*fade;
     }
     if (now >= track.retireAt) {
@@ -239,7 +236,11 @@ export function createTownSound(root: HTMLElement, view: FishView) {
       if (nextMix > 0) return;
       nextMix = .12;
       const outside = volume.ambience > 0 && !inCabin && !tent;
-      targets.fire = outside ? Math.max(0, Math.min(1, (180-Math.hypot(world.x-CAMPFIRE.x,world.y-CAMPFIRE.y))/105)) : 0;
+      const fireDistance = Math.hypot(world.x-CAMPFIRE.x,world.y-CAMPFIRE.y);
+      if (outside && fireDistance < 340 && !loadingFire && performance.now() >= retryAfter &&
+          (!buffers.has("fireB") || !buffers.has("pops"))) void loadFire(context);
+      const warmth = outside ? Math.max(0, Math.min(1, (180-fireDistance)/105)) : 0;
+      targets.fire = warmth*warmth*(3-2*warmth);
       // 내륙의 가청 범위는 유지하고 긴 잔교와 등대 방파제 끝까지 파도가 닿게 한다.
       const waveRange = !aboard && onPier(world) ? 720 : 265;
       const shoreMix = outside ? Math.max(0, 1-polyDist(world,COAST)/waveRange) : 0;

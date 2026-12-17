@@ -226,7 +226,7 @@ for (const cue of gather[2]) collect(item(cue))
 const controls = section("ui",ja ? "操作音" : "UI 소리")()
 for (const cue of ui[2]) {
   const key = cue[0]
-  const shared = key === "chest" ? "open" : key === "chestClose" ? "close" : key
+  const shared = key === "open" || key === "chest" || key === "shop" ? "click" : key
   controls({...item(cue),shared})
 }
 
