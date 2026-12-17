@@ -118,7 +118,7 @@ export function createBoatShop(
           dress.disabled = out;
           dress.onclick = () => on.dress(i);
           const box = document.createElement("span");
-          box.className = "row-btns";
+          box.className = "buy-btns";
           box.append(dress, btn);
           btn = box as unknown as HTMLButtonElement;
         }

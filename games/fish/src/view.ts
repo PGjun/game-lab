@@ -127,7 +127,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
           <span class="sell-sum boatshop-sell-sum"></span>
           <button type="button" class="btn mint small boatshop-sell-go" data-t="sell"></button>
         </footer>
-      </div>`, false)}
+      </div>`)}
     ${sheet("dress-panel", `<span class="dress-title"></span>`, `
       <div class="sheet-fixed boat-view"><canvas class="boat-canvas"></canvas></div>
       <div class="sheet-fixed dress-nav"><div class="seg dress-tabs"></div><div class="dress-subs"></div></div>

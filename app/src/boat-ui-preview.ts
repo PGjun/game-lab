@@ -119,7 +119,7 @@ function mountShop(root: HTMLElement, open: (kind: number) => void) {
     text.append(el("b", "", name), el("small", "", fx));
     r.append(ic, text);
     if (btns.length > 1) {
-      const wrap = el("div", "row-btns");
+      const wrap = el("div", "buy-btns");
       wrap.append(...btns);
       r.append(wrap);
     } else r.append(...btns);

@@ -565,7 +565,6 @@
 }
 
 /* 배 꾸미기 창 (중형·대형 선박) */
-.g-fish .row-btns { display: flex; gap: 6px; align-items: center; }
 .g-fish .dress-panel .panel-window { height: min(640px, 92vh); }
 /* 꾸미기 창 이중 탭: 큰 탭(외관·내부·성능) 아래에 같은 틀 안에서 작은 탭이 이어진다 */
 .g-fish .dress-nav { display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 22px; background: var(--cream-dark); }
