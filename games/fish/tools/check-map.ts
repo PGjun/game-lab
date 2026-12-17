@@ -25,6 +25,9 @@ import { dressShip, loadShips, lookCost, lookPrice, SPEED_STEPS, upgradeSpeed } 
 import type { Vec } from "../src/types";
 import { onPier, SPAWN, TREES, walk, walkable } from "../src/world";
 import { cleanNick, nickKey, nickProblem } from "../src/nick";
+import { isBanned } from "../src/nickban";
+import { findWords } from "../src/saysearch";
+import { cleanSay, PHRASES, SAY_MAX, sentence, WORDS } from "../src/saywords";
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = ""): void {
@@ -424,6 +427,29 @@ if (CHRISTMAS.enabled) {
   const moved = v.take(0, { k: "me", p: { ...SPAWN[0], x: SPAWN[0].x + 5, on: null, bob: null, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfit: -1, color: 0, fk: null, pet: null, nick: "가짜" } }, 10_000);
   const meOut = moved.find((o) => o.m.k === "me");
   check("닉네임: 걸음에 실어 보낸 이름은 안 믿는다", meOut?.m.k === "me" && meOut.m.p.nick === "모모", JSON.stringify(moved.map((o) => o.m)));
+}
+
+// 말풍선: 단어 표 (번호로 주고받는다), 찾기, 받은 말 확인
+{
+  const id = (ko: string) => WORDS.findIndex((w) => w.ko === ko);
+  const twice = (["ko", "ja"] as const).flatMap((l) => WORDS.map((w) => w[l]).filter((v, i, a) => a.indexOf(v) !== i));
+  check("말풍선: 단어는 언어마다 하나씩 (같은 글자가 두 번 안 나온다)", twice.length === 0, twice.join(" "));
+  const odd = WORDS.filter((w) => !w.ko.trim() || !w.ja.trim() || [...w.ko].length > 8 || [...w.ja].length > 8 || (/\p{Script=Han}/u.test(w.ja) && !w.kana));
+  check("말풍선: 단어는 8자까지, 한자 단어는 읽기가 있다", odd.length === 0, odd.map((w) => w.ko).join(" "));
+  const bad = WORDS.filter((w) => isBanned(w.ko) || isBanned(w.ja));
+  check("말풍선: 단어에 금칙어가 없다", bad.length === 0, bad.map((w) => w.ko).join(" "));
+  const s = [id("나"), id("오늘"), id("밥"), id("먹어")];
+  check("말풍선: 단어를 이으면 두 언어 문장, ? ! 는 붙여 쓴다",
+    sentence(s, "ko") === "나 오늘 밥 먹어" && sentence(s, "ja") === "わたし きょう ごはん たべる" && sentence([id("어디"), id("?")], "ko") === "어디?",
+    sentence(s, "ja"));
+  const first = (q: string, l: "ko" | "ja") => WORDS[findWords(q, l)[0] ?? -1]?.ko;
+  check("말풍선: 찾기는 치는 중인 글자·초성·비슷한 말·히라가나로도 된다",
+    first("머", "ko") === "먹어" && first("ㅂㄱㅍ", "ko") === "배고파" && first("냥이", "ko") === "고양이" && first("ねこ", "ja") === "고양이" && first("すなはま", "ja") === "모래사장",
+    JSON.stringify([first("머", "ko"), first("ㅂㄱㅍ", "ko"), first("냥이", "ko"), first("ねこ", "ja"), first("すなはま", "ja")]));
+  check("말풍선: 받은 말은 번호 범위·단어 수를 본다",
+    cleanSay({ k: "say", phrase: 0 }) !== null && cleanSay({ phrase: PHRASES.length }) === null && cleanSay({ words: s }) !== null
+    && cleanSay({ words: [] }) === null && cleanSay({ words: Array(SAY_MAX + 1).fill(0) }) === null && cleanSay({ words: [WORDS.length] }) === null
+    && cleanSay({ words: [1.5] }) === null && cleanSay("say") === null);
 }
 
 console.log(failed ? `\n실패 ${failed}개` : "\n모두 통과");

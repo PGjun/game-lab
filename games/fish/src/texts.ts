@@ -24,6 +24,16 @@ const ko = {
   finds: "줍는 것",
   emote: "감정 표현",
   speech: "말풍선",
+  talkQuick: "바로 말하기",
+  talkShort: "한마디",
+  talkThing: "누구·것",
+  talkWhen: "때·곳",
+  talkDo: "하기",
+  talkFeel: "느낌",
+  talkFind: "찾기",
+  talkNone: "없음",
+  talkErase: "지우기",
+  talkSend: "보내기",
   clock: "시계",
   loading: "내 정보를 불러오는 중",
   quickHide: "빠른 메뉴 접기",
@@ -232,7 +242,7 @@ const ko = {
   rule12: "모래사장 배 가게에서 배를 빌리거나(500) 사요. 산 배는 언제든 띄워요. 앞바다에 나온 배로 다가가 타요. 먼바다엔 크고 귀한 물고기가 많아요. 배가 서 있을 때 낚시하고 타고 내려요",
 };
 
-type Texts = typeof ko;
+export type Texts = typeof ko;
 
 const ja: Texts = {
   editMode: "配置",
@@ -257,6 +267,16 @@ const ja: Texts = {
   finds: "ひろいもの",
   emote: "きもち",
   speech: "ふきだし",
+  talkQuick: "すぐ言う",
+  talkShort: "ひとこと",
+  talkThing: "もの",
+  talkWhen: "いつどこ",
+  talkDo: "する",
+  talkFeel: "きもち",
+  talkFind: "さがす",
+  talkNone: "なし",
+  talkErase: "けす",
+  talkSend: "おくる",
   clock: "時計",
   loading: "プレイヤー情報を読み込み中",
   quickHide: "メニューをとじる",

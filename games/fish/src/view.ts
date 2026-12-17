@@ -40,9 +40,6 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     <div class="side">
       <div class="quick-tools" id="fish-quick-tools">
         <div class="quick-tool">
-          <div class="panel panel-window speech-pop" id="fish-speech" role="group" data-t-label="speech" hidden>
-            <div class="panel-content speech-list" tabindex="-1"></div>
-          </div>
           <button class="icon-btn speech-btn" data-t-label="speech" aria-expanded="false" aria-controls="fish-speech"><i data-icon="message-circle"></i></button>
         </div>
         <div class="quick-tool">
@@ -195,8 +192,6 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     emoteBtn: q<HTMLButtonElement>(".emote-btn"),
     emotePop: q(".emote-pop"),
     speechBtn: q<HTMLButtonElement>(".speech-btn"),
-    speechPop: q(".speech-pop"),
-    speechList: q(".speech-list"),
     quickTools: q(".quick-tools"),
     quickToggle: q<HTMLButtonElement>(".quick-toggle"),
     dexBtn,

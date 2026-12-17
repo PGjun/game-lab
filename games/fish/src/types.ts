@@ -210,10 +210,11 @@ export type WorldOut =
   | { k: "rejoin" }
   | { k: "no"; why: NoWhy; key?: string };
 
-/** 사람끼리 바로: 자랑 (모두에게), 자랑에 하트 (자랑한 사람에게), 감정 표현, 펫 쓰다듬기 (s: 펫 주인 자리) */
+/** 사람끼리 바로: 자랑 (모두에게), 자랑에 하트 (자랑한 사람에게), 감정 표현, 펫 쓰다듬기 (s: 펫 주인 자리), 말풍선 (바로 쓰는 말 번호 또는 단어 번호들, saywords.ts) */
 export type NetMsg =
   | { k: "brag"; c: Catch }
   | { k: "cheer" }
   | { k: "emote"; e: number }
   | { k: "pat"; s: number }
-  | { k: "say"; phrase: number };
+  | { k: "say"; phrase: number }
+  | { k: "say"; words: number[] };

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>말풍선 조합 시안</title>
+  <style>
+    .say-back {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      z-index: 40;
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--cream);
+      box-shadow: 0 0 0 3px var(--line) inset;
+      color: var(--text);
+      font-size: 15px;
+      text-decoration: none;
+    }
+    .say-lang {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      z-index: 40;
+    }
+    .say-lang button { min-height: 40px; padding: 6px 12px; font-size: 15px; }
+    /* 게임처럼 오른쪽 가운데쯤 (창은 버튼 왼쪽에 버튼 높이에서 아래로) */
+    .g-fish .quick-tool.say-tool {
+      position: fixed;
+      top: 45%;
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 40;
+    }
+    .say-other {
+      position: fixed;
+      left: 50%;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      z-index: 40;
+      translate: -50% 0;
+      max-width: calc(100vw - 24px);
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(255, 248, 230, 0.92);
+      box-shadow: 0 0 0 2px var(--line) inset;
+      color: var(--wood-dark);
+      font-size: 15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .say-other[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="g-fish">
+    <canvas class="stage"></canvas>
+    <a class="say-back" href="/tests.html" data-t="back"></a>
+    <div class="seg say-lang">
+      <button type="button" data-lang="ko">한국어</button>
+      <button type="button" data-lang="ja">日本語</button>
+    </div>
+    <div class="quick-tool say-tool"><button type="button" class="icon-btn say-btn" data-t-label="speech"><i data-icon="message-circle"></i></button></div>
+    <p class="say-other" hidden></p>
+  </div>
+  <script type="module" src="/src/say-preview.ts"></script>
+</body>
+</html>

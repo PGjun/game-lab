@@ -52,6 +52,8 @@ import { draw } from "./render";
 import { createLanding } from "./landing";
 import { holdItem, type Bubble, type Held } from "./sprites";
 import { dropOldDex, dropOldSave, takeOldDex, takeOldSave } from "./save";
+import { cleanSay } from "./saywords";
+import { createSay, sayText } from "./sayui";
 import { createShop } from "./shopui";
 import { t } from "./texts";
 import {
@@ -75,10 +77,6 @@ const LOADING_FADE = 300;
 /** 파티 요청은 나란히 붙어 섰을 때만 (몸 반폭 둘 사이에 틈이 거의 없다) */
 const PARTY_R = BLOB_R * 2 + 2;
 
-const PHRASES = [
-  "sayHi", "sayBye", "sayWhat", "sayWait", "sayHurry", "sayCome", "sayEat", "sayLook", "saySilly", "sayGo",
-  "sayLetsGo", "sayWellDone", "sayHungry", "sayLove", "saySleepy", "sayGoodNight", "sayHappy", "sayCute", "sayOkay", "saySorry",
-] as const;
 const SPEECH_GAP_MS = 1000;
 /** 선실에는 물 주는 사람이 없다 (사람 그리기에 넘길 빈 것) */
 const NO_WATERING: ReadonlyMap<number, Watering> = new Map();
@@ -348,45 +346,28 @@ export function startFish(gc: GameContext): () => void {
     crowd.emote(me, e);
     gc.send({ k: "emote", e } satisfies NetMsg);
   });
+  // 말풍선: 바로 쓰는 말·단어 조합 (sayui.ts), 번호로 보내 받는 사람 언어로 보인다
   let nextSpeech = 0;
-  const showSpeech = (open: boolean) => {
-    v.speechPop.hidden = !open;
-    v.speechBtn.setAttribute("aria-expanded", String(open));
-  };
-  const closeSpeech = () => {
-    showSpeech(false);
-    v.speechBtn.focus();
-  };
-  PHRASES.forEach((key, phrase) => {
-    const button = document.createElement("button");
-    button.className = "speech-phrase";
-    button.dataset.t = key;
-    button.onclick = () => {
-      closeSpeech();
-      const now = performance.now();
-      if (now < nextSpeech) return;
-      nextSpeech = now + SPEECH_GAP_MS;
-      bubble(me, t()[key]);
-      gc.send({ k: "say", phrase } satisfies NetMsg);
-    };
-    v.speechList.append(button);
+  const say = createSay(v.speechBtn, (p) => {
+    const now = performance.now();
+    if (now < nextSpeech) return;
+    nextSpeech = now + SPEECH_GAP_MS;
+    bubble(me, sayText(p));
+    gc.send({ k: "say", ...p } satisfies NetMsg);
   });
-  v.speechBtn.onclick = (e) => {
+  v.speechBtn.onclick = () => {
     emotes.close();
-    if (!v.speechPop.hidden) {
-      closeSpeech();
-      return;
-    }
-    showSpeech(true);
-    if (e.detail === 0) v.speechList.focus({ preventScroll: true });
+    say.toggle();
   };
   const closeSpeechOnEscape = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && !v.speechPop.hidden) closeSpeech();
+    if (e.key !== "Escape" || !say.isOpen()) return;
+    say.close();
+    v.speechBtn.focus();
   };
   addEventListener("keydown", closeSpeechOnEscape);
   const closeSpeechOutside = (e: PointerEvent) => {
     const target = e.target as Node;
-    if (!v.speechPop.contains(target) && !v.speechBtn.contains(target)) showSpeech(false);
+    if (!say.root.contains(target) && !v.speechBtn.contains(target)) say.close();
   };
   addEventListener("pointerdown", closeSpeechOutside);
 
@@ -396,7 +377,7 @@ export function startFish(gc: GameContext): () => void {
     v.quickToggle.setAttribute("aria-label", t()[hidden ? "quickShow" : "quickHide"]);
     v.quickToggle.setAttribute("aria-expanded", String(!hidden));
     emotes.close();
-    showSpeech(false);
+    say.close();
   };
 
   /** 서버가 준 저장으로 바꾸고 화면을 다시 */
@@ -662,6 +643,7 @@ export function startFish(gc: GameContext): () => void {
     stash.refresh();
     farm.refresh();
     nickPop.refresh();
+    say.refresh();
     boatBar = "";
   };
   texts();
@@ -973,9 +955,9 @@ export function startFish(gc: GameContext): () => void {
     }
     if (m.k === "emote") crowd.emote(from, m.e);
     if (m.k === "pat" && Number.isInteger(m.s)) pets.pat(m.s, crowd.pos(from));
-    if (m.k === "say" && Number.isInteger(m.phrase)) {
-      const key = PHRASES[m.phrase];
-      if (key) bubble(from, t()[key]);
+    if (m.k === "say") {
+      const p = cleanSay(m);
+      if (p) bubble(from, sayText(p));
     }
   });
   gc.world.onMessage((data) => onWorld(data as WorldOut));
@@ -994,7 +976,7 @@ export function startFish(gc: GameContext): () => void {
     if (open) {
       input.release();
       emotes.close();
-      if (!v.speechPop.hidden) showSpeech(false);
+      say.close();
     }
     for (const [seat, action] of watering) {
       if (time - action.started >= WATER_ANIM_TIME) watering.delete(seat);
@@ -1186,6 +1168,7 @@ export function startFish(gc: GameContext): () => void {
     sound.destroy();
     spot.stop();
     clearTimeout(loadingTimer);
+    say.stop();
     fisher.reset();
     wake.destroy();
     toWorld({ k: "leave" });
