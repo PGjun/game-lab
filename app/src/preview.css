@@ -243,3 +243,8 @@ html:has(.variant-shine-preview), html:has(.variant-preview) { height: auto; ove
 .variant-shine-preview canvas { width: auto; max-width: 100%; border-radius: 12px; }
 .variant-shine-preview h2 { font-size: 18px; margin: 18px 0 8px; }
 
+
+/* 큰 물고기 그림자 */
+html:has(.whale-shadow-preview), .whale-shadow-preview { height: auto; overflow: auto; user-select: auto; }
+.whale-shadow-preview main { max-width: 760px; }
+.whale-shadow-preview canvas { max-width: 100%; border-radius: 12px; }
