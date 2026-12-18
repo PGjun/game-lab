@@ -3,6 +3,7 @@ import { applyTexts, getLang } from "@party/ui/lang";
 import { createCamera, type Cam } from "../../games/fish/src/camera";
 import { OLD_TREE, onLawn } from "../../games/fish/src/island";
 import { drawKid } from "../../games/fish/src/kid";
+import { drawNight as drawGameNight } from "../../games/fish/src/lights";
 import { drawTree } from "../../games/fish/src/props";
 import { createSnowTracks, snowfall } from "../../games/fish/src/winter";
 import { drawGround, drawWaterStructures } from "../../games/fish/src/terrain";
@@ -13,13 +14,13 @@ import { RIVER_HW, RIVER_PTS, TREES, type Tree } from "../../games/fish/src/worl
 const labels = getLang() === "ja" ? {
   back: "← テスト一覧", title: "深い森のクリスマスツリー", scene: "森の広場と冬の降雪プレビュー",
   view: "表示範囲", tree: "森の広場", river: "川の両岸", decorate: "クリスマスツリー", snow: "雪",
-  night: "夜", dark: "暗さ", glowLabel: "あかり", nightMode: "夜のかけ方", fog: "いま (重ねる)", hole: "あかりで穴をあける",
+  night: "夜", dark: "暗さ", glowLabel: "あかり", nightMode: "夜のかけ方", game: "ゲームそのまま", fog: "前 (重ねる)", hole: "穴をあける (調整)",
   warmMode: "黄色い光", warmTint: "黄色く染める", warmAdd: "黄色を足す (いまと同じ)", warm: "黄色さ", spread: "広がり", soft: "ぼかし",
   hint: "矢印キー・WASDか雪の上をタップして歩けます。足跡は3秒間残ります。",
 } : {
   back: "← 테스트 목록", title: "깊은 숲의 크리스마스트리", scene: "깊은 숲 빈터와 동쪽 지역의 눈 시안",
   view: "보기 범위", tree: "트리 가까이", river: "강 양쪽 보기", decorate: "크리스마스트리", snow: "눈 내리기",
-  night: "밤", dark: "어둡기", glowLabel: "불빛", nightMode: "밤 까는 방식", fog: "지금 (덮고 더하기)", hole: "구멍 뚫기",
+  night: "밤", dark: "어둡기", glowLabel: "불빛", nightMode: "밤 까는 방식", game: "게임 그대로", fog: "예전 (덮고 더하기)", hole: "구멍 뚫기 (조절)",
   warmMode: "노란빛 방식", warmTint: "노랗게 물들이기", warmAdd: "노랑 더하기 (지금처럼)", warm: "노란빛", spread: "퍼짐", soft: "흐림",
   hint: "방향키나 WASD로 걷거나 눈밭을 눌러 보세요. 발자국은 3초 동안 남아요.",
 };
@@ -31,7 +32,7 @@ const ctx = canvas.getContext("2d")!;
 const view = document.querySelector<HTMLSelectElement>("#view")!;
 const decorate = document.querySelector<HTMLInputElement>("#decorate")!;
 const snow = document.querySelector<HTMLInputElement>("#snow")!;
-// 밤: 게임 render.ts 의 밤빛(남색 30,40,100 · 지금 진하기 0.6)과 트리·사람 불빛을 같은 셈으로 얹는다. 어둡기·불빛 세기를 바꿔 본다
+// 밤: 게임 render.ts 의 밤빛(남색 30,40,100 · 지금 진하기 0.7)과 트리·사람 불빛을 같은 셈으로 얹는다. 어둡기·불빛 세기를 바꿔 본다
 const night = document.querySelector<HTMLInputElement>("#night")!;
 const dark = document.querySelector<HTMLInputElement>("#dark")!;
 const glowK = document.querySelector<HTMLInputElement>("#glow")!;
@@ -66,7 +67,7 @@ function falloff(g: CanvasGradient, rgb: string, a: number) {
 const shade = document.createElement("canvas");
 const sctx = shade.getContext("2d")!;
 const showValues = () => {
-  document.querySelector("#dark-v")!.textContent = `${dark.value}${dark.value === "0.6" ? " (지금)" : ""}`;
+  document.querySelector("#dark-v")!.textContent = `${dark.value}${dark.value === "0.7" ? " (지금)" : ""}`;
   document.querySelector("#glow-v")!.textContent = `${glowK.value}배`;
 };
 dark.oninput = glowK.oninput = showValues;
@@ -201,8 +202,13 @@ function addGlow(spots: [Vec, number, number][], k0: number) {
 function drawNight(cam: Cam, t: number) {
   const spots = lightSpots(t);
   const k0 = Number(glowK.value);
+  if (nightMode.value === "game") {
+    // 게임 lights.ts 의 drawNight 그대로 (밤 진하기 0.7, 아래 조절 칸은 안 먹는다)
+    drawGameNight(ctx, "rgba(30,40,100,0.7)", spots);
+    return;
+  }
   if (nightMode.value === "fog") {
-    // 지금 게임: 남색을 덮고, 불빛은 더해 밝힌다
+    // 예전 게임: 남색을 덮고, 불빛은 더해 밝힌다
     ctx.fillStyle = `rgba(30,40,100,${dark.value})`;
     ctx.fillRect(cam.x0, cam.y0, cam.w, cam.h);
     addGlow(spots, k0);
