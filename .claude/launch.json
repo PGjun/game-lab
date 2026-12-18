@@ -34,6 +34,21 @@
         "--strictPort"
       ],
       "port": 5174
+    },
+    {
+      "name": "design-preview",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "C:/Users/GGjun/.codex/worktrees/design-preview/game-party",
+        "--filter",
+        "@party/app",
+        "dev",
+        "--port",
+        "5176",
+        "--strictPort"
+      ],
+      "port": 5176
     }
   ]
 }
