@@ -1,6 +1,6 @@
 import { applyTexts, mountIcons } from "@party/ui";
 import { getLang } from "@party/ui/lang";
-import { Clock, Delete, Search, SendHorizontal, X, Zap } from "lucide";
+import { Check, Clock, Delete, Pencil, Search, SendHorizontal, X, Zap } from "lucide";
 import { findSplit, findWords } from "./saysearch";
 import { CATS, type Cat, cleanSay, DEFAULT_SHORTCUTS, SAY_MAX, type SayPick, sentence, wordChoices, WORDS } from "./saywords";
 import { t, type Texts } from "./texts";
@@ -63,14 +63,12 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     </div>
     <div class="say-line">
       <div class="say-chips"></div>
-      <button type="button" class="say-add"><i data-icon="zap"></i></button>
       <button type="button" class="icon-btn say-erase" data-t-label="talkErase"><i data-icon="delete"></i></button>
       <button type="button" class="icon-btn say-send" data-t-label="talkSend"><i data-icon="send-horizontal"></i></button>
     </div>`;
   anchor.parentElement!.append(root);
   mountIcons(root, { Clock, Delete, Search, SendHorizontal, X, Zap });
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
-  const draftAdd = q<HTMLButtonElement>(".say-line .say-add");
   const chips = q(".say-chips");
   const erase = q<HTMLButtonElement>(".say-erase");
   const sendBtn = q<HTMLButtonElement>(".say-send");
@@ -84,7 +82,7 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     chips.before(fields);
     const selected = document.createElement("div");
     selected.className = "say-selected";
-    selected.append(chips, draftAdd, erase);
+    selected.append(chips, erase);
     fields.append(selected, find);
     find.hidden = false;
     cancel.hidden = true;
@@ -93,6 +91,14 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
   const tabBtns = [...root.querySelectorAll<HTMLButtonElement>(".say-tabs button")];
 
   let tab: Tab = "quick";
+  let editing = false;
+  const editButton = button("say-edit", "", () => {
+    editing = !editing;
+    list.scrollTop = 0;
+    drawList();
+  });
+  editButton.hidden = true;
+  root.append(editButton);
   let picked: number[] = [];
   let recent = load(RECENT_KEY, RECENT_MAX);
   let shortcuts = load(SHORTCUT_KEY, Infinity, DEFAULT_SHORTCUTS);
@@ -120,15 +126,8 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     draw();
   };
 
-  draftAdd.onclick = () => addShortcut({ words: [...picked] });
-
   const drawLine = () => {
     const lang = getLang();
-    const added = hasShortcut({ words: picked });
-    draftAdd.disabled = !picked.length || added;
-    draftAdd.classList.toggle("empty", !picked.length);
-    draftAdd.title = added ? t().talkShortcutAdded : t().talkShortcutAdd;
-    draftAdd.setAttribute("aria-label", draftAdd.title);
     chips.replaceChildren(...picked.map((id, i) => button("say-chip", WORDS[id]![lang], () => {
       picked.splice(i, 1);
       draw();
@@ -141,6 +140,18 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     const lang = getLang();
     const tx = t();
     const query = input.value.trim();
+    const canEdit = !nav.hidden;
+    editButton.hidden = !canEdit;
+    root.classList.toggle("say-quick-edit", canEdit);
+    if (!canEdit) editing = false;
+    if (canEdit) {
+      editButton.innerHTML = editing ? '<i data-icon="check"></i>' : tab === "quick" ? '<i data-icon="pencil"></i>' : '<i data-icon="zap"></i>';
+      const label = editing ? tx.talkEditDone : tab === "quick" ? tx.talkShortcutEdit : tx.talkShortcutAddMode;
+      editButton.setAttribute("aria-label", label);
+      editButton.setAttribute("aria-pressed", String(editing));
+      editButton.title = label;
+      mountIcons(editButton, { Check, Pencil, Zap });
+    }
     tabBtns.forEach((b) => b.classList.toggle("on", !query && b.dataset.tab === tab));
     if (!nav.hidden && (tab === "quick" || tab === "recent")) {
       const quick = tab === "quick";
@@ -162,7 +173,10 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
         action.disabled = added;
         action.title = quick ? words.talkShortcutRemove : added ? words.talkShortcutAdded : words.talkShortcutAdd;
         action.setAttribute("aria-label", action.title + " " + sayText(p));
-        pair.append(button("say-sentence", sayText(p), () => pick(p)), action);
+        const message = button("say-sentence", sayText(p), () => pick(p));
+        message.disabled = editing;
+        pair.append(message);
+        if (editing) pair.append(action);
         return pair;
       }));
       mountIcons(list, { X, Zap });
@@ -187,8 +201,20 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     list.replaceChildren(...ids.map((id) => {
       const b = button("say-word", WORDS[id]![lang], () => add(id));
       b.disabled = full;
-      return b;
+      if (!editing) return b;
+      const pair = document.createElement("div");
+      pair.className = "say-word-pair";
+      const p = { words: [id] };
+      const action = button("say-add", "", () => addShortcut(p));
+      action.innerHTML = '<i data-icon="zap"></i>';
+      action.disabled = hasShortcut(p);
+      action.title = action.disabled ? tx.talkShortcutAdded : tx.talkShortcutAdd;
+      action.setAttribute("aria-label", action.title + " " + sayText(p));
+      b.disabled = true;
+      pair.append(b, action);
+      return pair;
     }));
+    if (editing) mountIcons(list, { Zap });
   };
 
   const draw = () => {
@@ -241,6 +267,7 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     setSearch(false);
   });
   tabBtns.forEach((b) => (b.onclick = () => {
+    editing = false;
     tab = b.dataset.tab as Tab;
     input.value = "";
     drawList();
@@ -292,6 +319,7 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
 
   function close() {
     if (root.hidden) return;
+    editing = false;
     input.blur();
     root.hidden = true;
     anchor.setAttribute("aria-expanded", "false");
