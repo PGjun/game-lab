@@ -13,10 +13,12 @@ import { RIVER_HW, RIVER_PTS, TREES, type Tree } from "../../games/fish/src/worl
 const labels = getLang() === "ja" ? {
   back: "← テスト一覧", title: "深い森のクリスマスツリー", scene: "森の広場と冬の降雪プレビュー",
   view: "表示範囲", tree: "森の広場", river: "川の両岸", decorate: "クリスマスツリー", snow: "雪",
+  night: "夜", dark: "暗さ", glowLabel: "あかり",
   hint: "矢印キー・WASDか雪の上をタップして歩けます。足跡は3秒間残ります。",
 } : {
   back: "← 테스트 목록", title: "깊은 숲의 크리스마스트리", scene: "깊은 숲 빈터와 동쪽 지역의 눈 시안",
   view: "보기 범위", tree: "트리 가까이", river: "강 양쪽 보기", decorate: "크리스마스트리", snow: "눈 내리기",
+  night: "밤", dark: "어둡기", glowLabel: "불빛",
   hint: "방향키나 WASD로 걷거나 눈밭을 눌러 보세요. 발자국은 3초 동안 남아요.",
 };
 applyTexts(document, labels);
@@ -27,6 +29,16 @@ const ctx = canvas.getContext("2d")!;
 const view = document.querySelector<HTMLSelectElement>("#view")!;
 const decorate = document.querySelector<HTMLInputElement>("#decorate")!;
 const snow = document.querySelector<HTMLInputElement>("#snow")!;
+// 밤: 게임 render.ts 의 밤빛(남색 30,40,100 · 지금 진하기 0.4)과 트리·사람 불빛을 같은 셈으로 얹는다. 어둡기·불빛 세기를 바꿔 본다
+const night = document.querySelector<HTMLInputElement>("#night")!;
+const dark = document.querySelector<HTMLInputElement>("#dark")!;
+const glowK = document.querySelector<HTMLInputElement>("#glow")!;
+const showValues = () => {
+  document.querySelector("#dark-v")!.textContent = `${dark.value}${dark.value === "0.4" ? " (지금)" : ""}`;
+  document.querySelector("#glow-v")!.textContent = `${glowK.value}배`;
+};
+dark.oninput = glowK.oninput = showValues;
+showValues();
 const old = TREES.find(tr => tr.x === OLD_TREE.x && tr.y === OLD_TREE.y)!;
 const footY = old.y + 28 * old.s;
 function bankX(y: number) {
@@ -121,15 +133,41 @@ function render() {
       drawTree(ctx, tr, breeze, decorate.checked);
     }
     if (!drawn) drawPlayer();
+    if (night.checked) drawNight(cam, t);
     if (snow.checked) snowfall(ctx, breeze, cam);
     frame = requestAnimationFrame(draw);
   }
   draw(last);
 }
 
+/** 게임 render.ts 의 밤빛과 같은 순서: 남색을 덮고, 불빛은 더해 밝힌다 */
+function drawNight(cam: Cam, t: number) {
+  ctx.fillStyle = `rgba(30,40,100,${dark.value})`;
+  ctx.fillRect(cam.x0, cam.y0, cam.w, cam.h);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const k0 = Number(glowK.value);
+  const glow = (p: Vec, r: number, k: number) => {
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    g.addColorStop(0, `rgba(255,200,120,${k * k0})`);
+    g.addColorStop(1, "rgba(255,200,120,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+  };
+  glow(player, 90, 0.22);
+  if (decorate.checked) {
+    const pulse = Math.sin(t * 1.25);
+    glow({ x: old.x, y: footY - 193 }, 100, 0.45 + 0.05 * pulse);
+    glow({ x: old.x, y: footY - 101 }, 124, 0.24);
+    for (const side of [-1, 1]) glow({ x: old.x + side * 48, y: footY - 42 }, 95, 0.17);
+    glow({ x: old.x, y: footY + 8 }, 195, 0.28);
+  }
+  ctx.restore();
+}
+
 const controls = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyW", "KeyA", "KeyS", "KeyD"];
 window.addEventListener("keydown", event => {
-  if (!controls.includes(event.code) || event.metaKey || event.ctrlKey || event.altKey || event.target === view) return;
+  if (!controls.includes(event.code) || event.metaKey || event.ctrlKey || event.altKey || event.target === view || event.target === dark || event.target === glowK) return;
   event.preventDefault();
   keys.add(event.code);
   target = undefined;
