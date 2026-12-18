@@ -22,7 +22,7 @@ export const rarityTag = (c: Catch) => tag(t()[`r${itemRarity(c)}` as "r0"], ite
 /** 변종 표 (보통 물고기면 없음) */
 const VARIANT_LOOK = { color: { text: "vColor", color: "#d96bb5" } } as const;
 /** 변종 이름과 표 색 (보통 물고기면 null) */
-export function variantLook(v = 0): { text: string; color: string } | null {
+function variantLook(v = 0): { text: string; color: string } | null {
   const kind = VARIANT_KIND[v];
   if (!kind || kind === "none") return null;
   const look = VARIANT_LOOK[kind];

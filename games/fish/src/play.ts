@@ -26,7 +26,7 @@ import { createNameTags } from "./nametags";
 import { createCamera } from "./camera";
 import { createSnowTracks } from "./winter";
 import { BUGS } from "./bugs";
-import { bragNotice, catchNotice, variantLook } from "./cards";
+import { bragNotice, catchNotice } from "./cards";
 import { itemColor } from "./catalog";
 import { createCostume } from "./costumeui";
 import { createCrowd, PICK_TIME } from "./crowd";
@@ -673,8 +673,6 @@ export function startFish(gc: GameContext): () => void {
   function holdUp(who: number, c: Catch, rec: DexRec) {
     const p = posOf(who);
     fx.burst(p.x, p.y - 30, [...PETALS, itemColor(c)], 14);
-    const look = variantLook(c.v);
-    if (look) fx.float(p.x, p.y - 62, look.text, look.color);
     if (who === me) {
       sound.play("catch");
       if (rec) catchNotice(v.discoveries, c, rec === "new" ? "isNew" : "isBest");
