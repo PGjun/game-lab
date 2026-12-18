@@ -16,7 +16,7 @@ export type ShownPet = Vec & {
 };
 /** 바닥에 버린 물고기 (left: 남은 시간) */
 /** 바닥에 버린 물고기 (who: 버린 사람) */
-export type Food = Vec & { who: number; sp: number; size: number; left: number };
+export type Food = Vec & { who: number; sp: number; size: number; v?: number; left: number };
 
 /** 버린 것이 놓이는 자리: 버린 사람 발 앞 (물가면 걸을 수 있는 곳으로) */
 export const dropSpot = (x: number, y: number): Vec => nearWalkable({ x: x + 18, y: y + 10 }, 30) ?? { x, y };
@@ -142,10 +142,10 @@ export function createPets() {
       foods = foods.filter((f) => f.left > 0);
     },
     /** 누가 물고기를 버림 (그 사람 발 앞에). 펫이 먹었으면 그 펫이 가서 먹는다 */
-    dropped(m: { who: number; sp: number; size: number; x: number; y: number; ate: boolean }) {
+    dropped(m: { who: number; sp: number; size: number; v?: number; x: number; y: number; ate: boolean }) {
       const at = dropSpot(m.x, m.y);
       const s = m.ate ? pets.get(m.who) : undefined;
-      const food: Food = { ...at, who: m.who, sp: m.sp, size: m.size, left: s ? FOOD_WAIT : FOOD_TIME };
+      const food: Food = { ...at, who: m.who, sp: m.sp, size: m.size, v: m.v, left: s ? FOOD_WAIT : FOOD_TIME };
       foods.push(food);
       if (s) {
         if (s.food) foods = foods.filter((f) => f !== s.food);

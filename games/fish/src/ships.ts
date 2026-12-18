@@ -1,3 +1,4 @@
+import { VARIANT_COUNT } from "./fishes";
 /**
  * 중형·대형 선박 꾸미기 규칙 (서버 village.ts 와 기기가 같이 쓴다: DOM 넣지 않는다).
  * 외관 옵션 (선체·선실·돛·갑판·색·선실색) · 내부 옵션 (벽지·바닥) · 속도 단계는 배마다 저장한다.
@@ -37,7 +38,7 @@ export const SHIP_ROOM = [
   { left: 64, right: 480, top: 96, bottom: 256 },
 ];
 /** 어항 속 물고기 (종류 번호 · 크기) */
-export type TankFish = { sp: number; size: number };
+export type TankFish = { sp: number; size: number; v?: number };
 /** 놓인 가구: 종류, 왼쪽 위 칸 (장면 칸 번호), 든 물고기 */
 export type Furn = { kind: number; cx: number; cy: number; fish: TankFish[] };
 
@@ -162,10 +163,14 @@ export function loadShips(v: unknown): ShipSave[] {
       const cx = int(o?.cx, 0, 99);
       const cy = int(o?.cy, 0, 99);
       if (kind === null || cx === null || cy === null || !furnFits(i, s.furn, kind, cx, cy)) continue;
-      const fish = (Array.isArray(o.fish) ? o.fish : [])
-        .map((c) => ({ sp: int(c?.sp, 0, 999), size: int(c?.size, 1, 9999) }))
-        .filter((c): c is TankFish => c.sp !== null && c.size !== null)
-        .slice(0, FURN[kind].fish);
+      const fish: TankFish[] = [];
+      for (const c of Array.isArray(o.fish) ? o.fish : []) {
+        if (fish.length >= FURN[kind].fish) break;
+        const sp = int(c?.sp, 0, 999);
+        const size = int(c?.size, 1, 9999);
+        const v = int(c?.v, 1, VARIANT_COUNT - 1);
+        if (sp !== null && size !== null) fish.push(v === null ? { sp, size } : { sp, size, v });
+      }
       s.furn.push({ kind, cx, cy, fish });
     }
     return s;

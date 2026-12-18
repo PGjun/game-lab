@@ -36,7 +36,7 @@ export function tankPut(s: Save, i: number, cx: unknown, cy: unknown, bagAt: unk
   if (!f || !idx(bagAt, s.bag.length - 1) || f.fish.length >= FURN[f.kind].fish) return false;
   const c = s.bag[bagAt];
   if (c.bug || c.find) return false;
-  f.fish.push({ sp: c.sp, size: c.size });
+  f.fish.push(c.v ? { sp: c.sp, size: c.size, v: c.v } : { sp: c.sp, size: c.size });
   s.bag.splice(bagAt, 1);
   return true;
 }

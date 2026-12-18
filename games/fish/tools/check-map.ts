@@ -10,9 +10,10 @@ import { CHRISTMAS, claimLoot, lootReady } from "../src/personalLoot";
 import { DAY_LEN, WALK_SPEED } from "../src/types";
 import { DEX_MOVES, freshDex, noteDex } from "../src/dex";
 import { findsAt } from "../src/finds";
-import { SPECIES } from "../src/fishes";
+import { COLOR_PALETTES, fishVariant, SPECIES } from "../src/fishes";
+import { PALETTE_COUNT } from "../src/fishart";
 import { BUGS } from "../src/bugs";
-import { importSave, parseGoods, bagUsed, buy, DROP_BACK, freshSave, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE } from "../src/economy";
+import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, freshSave, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE } from "../src/economy";
 import { HATS, OUTFITS } from "../src/shop";
 import { canPlace, FURN_DECO } from "../src/decos";
 import { BOAT_WAIT, boatFits, boatsTouch, canBoard, freeBerth, hullBox, launchSpot, LIFEBOAT, lifeboatSpot, RETIRED_BOAT, RETIRED_BOAT_TO } from "../src/boats";
@@ -124,6 +125,19 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
     if (x.ships[0].look.color === x.ships[0].look.roof) all.add("same");
   }
   check("선박 색은 여러 가지, 선체색과 선실색은 다름", all.size > 20 && !all.has("same"));
+}
+
+// 물고기 변종: 저장·어항을 거쳐도 남고, 이상한 번호는 버리고, 색 묶음 그림 수가 맞다
+{
+  const s = loadedSave({ ...freshSave(), bag: [{ sp: 3, size: 20, v: 2 }, { sp: 3, size: 20, v: 99 }, { sp: 1, size: 5, bug: true, v: 2 }] });
+  check("변종: 불러와도 남고 이상한 번호·곤충 변종은 버린다", s.bag[0].v === 2 && s.bag[1].v === undefined && s.bag[2].v === undefined);
+  check("변종: 값이 더 비싸다", itemPrice(s.bag[0]) > itemPrice(s.bag[1]));
+  const ships = loadShips([{ furn: [{ kind: 1, cx: 5, cy: 3, fish: [{ sp: 3, size: 20, v: 2 }] }] }]);
+  check("변종: 어항에서도 남는다", ships[0]?.furn[0]?.fish[0]?.v === 2);
+  check("변종: 색 묶음 그림 수 = COLOR_PALETTES", PALETTE_COUNT === COLOR_PALETTES);
+  let n = 0;
+  for (let i = 0; i < 40000; i++) if (fishVariant(7, `f:1:${i % 50}:${i}`)) n++;
+  check("변종: 색변종이 1/40 쯤", n > 800 && n < 1200, `${n} / 40000`);
 }
 
 // 없앤 고래호: 불러올 때 중형 선박이 되고 (이미 있으면 하나만), 더 팔지 않는다

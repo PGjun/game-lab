@@ -6,6 +6,7 @@ import { itemColor, itemName, itemRarity } from "./catalog";
 import { itemPrice } from "./economy";
 import { findCanvas } from "./findart";
 import { fishCanvas } from "./fishart";
+import { VARIANT_KIND } from "./fishes";
 import { t } from "./texts";
 import type { Catch } from "./types";
 
@@ -18,6 +19,19 @@ export function tag(text: string, color: string, cls = ""): HTMLElement {
   return el;
 }
 export const rarityTag = (c: Catch) => tag(t()[`r${itemRarity(c)}` as "r0"], itemColor(c));
+/** 변종 표 (보통 물고기면 없음) */
+const VARIANT_LOOK = { color: { text: "vColor", color: "#d96bb5" } } as const;
+/** 변종 이름과 표 색 (보통 물고기면 null) */
+export function variantLook(v = 0): { text: string; color: string } | null {
+  const kind = VARIANT_KIND[v];
+  if (!kind || kind === "none") return null;
+  const look = VARIANT_LOOK[kind];
+  return { text: t()[look.text], color: look.color };
+}
+export function variantTags(c: Catch): HTMLElement[] {
+  const look = variantLook(c.v);
+  return look ? [tag(look.text, look.color)] : [];
+}
 export function priceTag(c: Catch): HTMLElement {
   const el = tag(String(itemPrice(c)), "", "price");
   el.prepend(iconEl(Coins));
@@ -25,8 +39,8 @@ export function priceTag(c: Catch): HTMLElement {
 }
 
 /** 물고기·곤충·주운 것 그림 (dark: 아직 못 잡음) */
-export const itemCanvas = (c: Pick<Catch, "sp" | "bug" | "find">, w: number, h: number, dark = false) =>
-  c.find ? findCanvas(c.sp, w, h, dark) : c.bug ? bugCanvas(c.sp, w, h, dark) : fishCanvas(c.sp, w, h, dark);
+export const itemCanvas = (c: Pick<Catch, "sp" | "bug" | "find" | "v">, w: number, h: number, dark = false) =>
+  c.find ? findCanvas(c.sp, w, h, dark) : c.bug ? bugCanvas(c.sp, w, h, dark) : fishCanvas(c.sp, w, h, dark, c.v);
 
 function itemNotice(box: HTMLElement, c: Catch, titleText: string, showSize: boolean): HTMLDivElement {
   return discoveryNotice(box, itemCanvas(c, 36, 34), titleText, itemName(c), showSize ? c.size : undefined);

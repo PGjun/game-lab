@@ -1,7 +1,7 @@
 import { claimLoot, LOOT_SOURCES, nearLoot } from "./personalLoot";
 import { bugByKey, dayPart, dayTime, fishByKey, heldByKey } from "./ambient";
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
-import { isNightOnly } from "./fishes";
+import { fishVariant, isNightOnly } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
 import { bagFull, buy, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, importSave, itemPrice, parseGoods, payStyle, sellItems, STASH_MAX, stashPut, stashTake, stashUsed, undropItem, type Save, type StockSlot } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
@@ -199,11 +199,12 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     m.fishAt = now;
     remember(f.key, now);
     if (f.key.startsWith("q:")) quiet.watch(seat, null, clock(now));
-    const c = { sp: f.sp, size: f.size };
+    const v = fishVariant(data.seed, f.key);
+    const c: Catch = v ? { sp: f.sp, size: f.size, v } : { sp: f.sp, size: f.size };
     m.save.bag.push(c);
     if (m.save.bait > 0) m.save.bait--;
     const rec = noteDex(m.save.dex, c);
-    return [{ to: "all", m: { k: "caught", who: seat, key: f.key, sp: f.sp, size: f.size, rec } }, changed(seat, m)];
+    return [{ to: "all", m: { k: "caught", who: seat, key: f.key, sp: f.sp, size: f.size, v: c.v, rec } }, changed(seat, m)];
   }
 
   function claimBug(seat: number, m: Mate, key: unknown, now: number): Out[] {
@@ -376,7 +377,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
           m.drops = [...(m.drops ?? []).filter((d) => now - d.at < DROP_BACK * 1000), kept].slice(-DROP_BACK_MAX);
           out.push({ to: seat, m: { k: "kept", id: kept.id, x, y, item: c } });
         }
-        if (fish) out.push({ to: "all", m: { k: "dropped", who: seat, sp: c.sp, size: c.size, x, y, ate: !!pet } });
+        if (fish) out.push({ to: "all", m: { k: "dropped", who: seat, sp: c.sp, size: c.size, v: c.v, x, y, ate: !!pet } });
         return [...out, ...(pet ? petChanged(seat, m) : [changed(seat, m)])];
       }
       case "undrop": {
@@ -392,7 +393,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         if ("key" in d.item) return [changed(seat, m)];
         // 평소 줍기와 같게: 모두에게 주운 모습 (손에 들어 보인다, 바닥 물고기는 치운다)
         const c = d.item;
-        return [{ to: "all", m: { k: "found", who: seat, key, sp: c.sp, size: c.size, bug: c.bug, find: c.find, at: { x: d.x, y: d.y }, rec: null } }, changed(seat, m)];
+        return [{ to: "all", m: { k: "found", who: seat, key, sp: c.sp, size: c.size, v: c.v, bug: c.bug, find: c.find, at: { x: d.x, y: d.y }, rec: null } }, changed(seat, m)];
       }
       case "wear": {
         if (msg.hat !== -1 && !m.save.hats.includes(msg.hat)) return no(seat, "bad");

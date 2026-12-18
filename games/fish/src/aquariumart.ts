@@ -95,7 +95,7 @@ export function drawTank(ctx: CanvasRenderingContext2D, kind: number, foot: { x:
     ctx.save();
     ctx.translate(slot[1] + Math.sin(p) * 7, slot[2] + Math.cos(p * 1.3) * 3);
     if (Math.cos(p) < 0) ctx.scale(-1, 1);
-    drawFish(ctx, c.sp, 0, 0, slot[3]);
+    drawFish(ctx, c.sp, 0, 0, slot[3], c.v);
     ctx.restore();
   });
   ctx.restore();

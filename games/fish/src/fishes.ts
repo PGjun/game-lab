@@ -117,3 +117,35 @@ const ZONE_PRICE: Record<Zone, number> = { river: 1.6, pond: 1.2, sea: 1.6, deep
 /** 상점에 팔 때 값: 등급 값 × 배율 × 크기 (큰 것일수록 비싸다) */
 export const priceOf = (sp: number, size: number) =>
   Math.round(RARITY[SPECIES[sp].rarity].price * FISH_PRICE * ZONE_PRICE[SPECIES[sp].zone] * (0.8 + 0.5 * sizeRatio(sp, size)));
+
+/** 색변종 하나가 나올 확률 (색 묶음은 이 안에서 고르게) */
+const COLOR_RATE = 1 / 40;
+/** 색변종 색 묶음 수 (그림은 fishart.ts 의 PALETTES, 같은 순서·같은 수) */
+export const COLOR_PALETTES = 8;
+/** 변종 값 배율 */
+const VARIANT_PRICE = 1.5;
+
+/**
+ * 변종 번호 (0: 보통, 1~COLOR_PALETTES: 색변종 색 묶음). 저장이 번호를 쓰니 새 변종(빛나는 것 등)은 맨 뒤에 붙인다.
+ * VARIANT_KIND·VARIANT_RATE 는 번호마다. 서버가 잡을 때 정하고 기기는 받은 값을 그린다
+ */
+export type VariantKind = "none" | "color";
+export const VARIANT_KIND: readonly VariantKind[] = ["none", ...Array<VariantKind>(COLOR_PALETTES).fill("color")];
+const VARIANT_RATE: readonly number[] = [0, ...Array<number>(COLOR_PALETTES).fill(COLOR_RATE / COLOR_PALETTES)];
+export const VARIANT_COUNT = VARIANT_KIND.length;
+export const variantPrice = (v = 0) => (v ? VARIANT_PRICE : 1);
+/** 물고기 하나 값의 기대 배율 (밸런스 표용) */
+export const VARIANT_GAIN = VARIANT_RATE.reduce((a, r, v) => a + r * (variantPrice(v) - 1), 1);
+
+/** 물고기 이름표(key)마다 정해진 변종: 씨앗과 key 만으로 셈해 rnd 순서를 건드리지 않는다 */
+export function fishVariant(seed: number, key: string): number {
+  let h = (seed ^ 0x9e3779b9) | 0;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d);
+  h ^= h >>> 12;
+  const r = (h >>> 0) / 2 ** 32;
+  let edge = 0;
+  for (let v = VARIANT_COUNT - 1; v > 0; v--) if (r < (edge += VARIANT_RATE[v])) return v;
+  return 0;
+}

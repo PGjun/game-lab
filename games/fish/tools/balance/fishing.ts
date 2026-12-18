@@ -8,7 +8,7 @@
 import { fishesAt } from "../../src/ambient";
 import { BOAT_KINDS } from "../../src/boats";
 import { CAST_TIME, REEL_PAUSE } from "../../src/fishing";
-import { priceOf, RARITY, SPECIES, type Zone } from "../../src/fishes";
+import { fishVariant, priceOf, RARITY, SPECIES, variantPrice, type Zone } from "../../src/fishes";
 import { MAP } from "../../src/island";
 import { APPROACH, BAIT_NOTICE, GIVE_UP, HOVER, HOVER_R, MIN_LEFT, NOTICE_RATE, SHY } from "../../src/life";
 import { quietFish, QUIET_GAP, QUIET_WAIT } from "../../src/quietbite";
@@ -115,7 +115,7 @@ export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: 
     t += rings * (RING_TO_ZONE / r.speed) + REEL_PAUSE + CAST_TIME;
     caught.add(key);
     run.fish++;
-    run.coins += priceOf(sp, size);
+    run.coins += Math.round(priceOf(sp, size) * variantPrice(fishVariant(seed, key)));
     recast();
   };
   while (t < t0 + dur) {

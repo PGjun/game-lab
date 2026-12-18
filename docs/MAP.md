@@ -18,6 +18,7 @@
 - 나무·야자·상점 그림: `props.ts` / 등대·난파선: `landmarks.ts` / 건물: `buildings.ts`
 - 그리는 순서·낮밤 빛: `render.ts` (가로등·등불 빛은 겹쳐도 더 안 밝아지게 `lights.ts`) / 카메라: `camera.ts`
 - 물고기·곤충 (씨앗+시계로 정해짐): `ambient.ts`, 종류 표 `fishes.ts`·`bugs.ts`, 물고기 붙박이 자리·헤엄 길(자리마다 구역을 나눠 맡아 한곳에 안 몰린다) `world.ts`의 `fishStart`·`fishStep`
+- 물고기 변종 (번호 하나 `Catch.v`: 1~8 색변종 색 묶음, 빛나는 것 등은 뒤 번호로): 확률·종류·값 `fishes.ts`(`COLOR_RATE`·`VARIANT_KIND`·`variantPrice`·`fishVariant`, 씨앗+이름표 해시라 rnd 순서와 상관없다), 서버가 잡을 때 넣는다(`village.ts`의 `awardFish`), 색 묶음 그림 `fishart.ts`(`PALETTES`), 표·이름 `cards.ts`(`variantLook`)
 - 조용한 입질: `quietbite.ts` / 찌·입질·챔질: `fisher.ts`, `fishing.ts`, `life.ts` / 던지기(톡: 가장 멀리, 꾹: 왔다 갔다 게이지만큼): 거리 셈 `fishing.ts`의 `castPower`·`castThrow`, 누름·뗌 `play.ts`(`letGo`), 게이지·떨어질 곳 그림 `sprites.ts`(`drawCastGauge`·`drawCastMark`) / 낚시 중 화면 안 꺼지게: `wakelock.ts`
 - 줍는 것(사과·조개·낙지·코코넛·소라게 등): `finds.ts`, 그림 `findart.ts` (종류 번호 순서). 놓이는 곳은 과수원·모래사장·밤 물가(`world.ts`의 `findSpot`)와 야자수 밑·북서쪽 갯바위 바위 위(`finds.ts`의 `palmSpot`·`rockSpot`). 소라게·게처럼 `walk`가 있는 것은 처음 자리 둘레를 서성인다(`walkPath`, 기기·서버 같은 셈)
 - 배: 규칙 `boats.ts`, 서버 심판 `villageboat.ts` (`village.ts`가 부른다. 운전은 주인만. 주인이 내려도 배는 남는다. 주인이 회수·다른 물가에서 띄우기·바꾸기 하면 탄 손님은 곁의 땅, 없으면 구명보트로: `dropBoat`. 주인이 나가면 배는 주인 없이(`owner` -1, 예전 자리 `was`, 나간 때 `away`) `BOAT_WAIT`(1분) 멈춰 기다리고 끝 `BOAT_BLINK` 동안 깜빡인다(`render.ts`). 서버는 타이머 없이 다음 메시지 때 `expire`로 치우고 남은 손님은 그 자리 구명보트로. 마지막 손님이 스스로 떠나(구명보트·내리기) 비면 바로 없앤다(`dropEmpty`, 1분 안에 주인이 오면 `backBoat`가 그 자리에 다시 띄운다). 기기는 시간이 다 되면 `lifeboat`를 한 번 보내 깨운다(`play.ts`)), 조종 `boatctl.ts`, 그림 `boat.ts` / 구명보트(손님은 언제든 `구명보트` 버튼, `boats.ts`의 `LIFEBOAT`, 종류 표 `BOAT_KINDS` 밖 번호라 가게·저장과 상관없다): 늘 키를 잡은 채 몰기·땅에 내리기·남의 배 타기만(`villageboat.ts`의 `RAFT_OK`, 내리거나 옮겨 타면 없어진다), 다른 배와 부딪힌다(나올 때 안 겹치는 바다가 없으면 땅으로 `lifeboatSpot`), 그림 `lifeboatart.ts`(시안 `app/src/lifeboat-preview.ts` 3번) / 중형·대형 선박 꾸미기 규칙(옵션·값·소장·속도 단계, 서버도 씀): `ships.ts` / 중형·대형 선박 그림(GPT 시안에서 옮김): 그리기 `shipart.ts`, 선체 `shiphull.ts`·선실 `shipcabin.ts`·돛 `shipsail.ts`·공용 도구 `shiputil.ts`, 크기·키 자리 `shipgeom.ts`(서버도 씀) / 배 적용·해제: 배 가게 창 `boatshopui.ts`, 꾸미기 창 `shipdressui.ts`(목록 칸 그림은 배 일부를 잘라 그린다 `shipthumb.ts`)(배 가게에서만 연다) / 선실(내 중형·대형 배에 타면 `선실` 버튼): 규칙 `cabin.ts`(서버도 씀), 걷는 방(섬 장식품 규칙 `decos.ts`를 그대로 씀, 마을 지도와 따로. 같은 선실 사람끼리는 `cabin-at`으로 걸음을 서로 보고, 서버는 저장 없이 전해 주기만) `cabinroom.ts`, 벽지·바닥·틀 `cabinfinish.ts`, 어항 그림(GPT 시안) `aquariumart.ts`, 어항 창 `tankui.ts`, 가구(어항·창고)는 장식품 뒤 종류(`decos.ts`의 `FURN_DECO`)라서 가방·창고·팔기는 장식품과 같고, 배 가게 아저씨가 팔며(`boatshopui.ts`) 섬에는 못 놓는다. 가방 칸에서 골라 놓는다 (`bag.ts`, 그림 `furnart.ts`), 물가 띄우기 자리 `boats.ts`(`launchSpot`), 띄우기·회수 버튼 `play.ts`(`showBoatBar`)
@@ -53,17 +54,16 @@
 
 ## 시안 페이지 (`app/src`)
 
+- 목록 `app/tests.html`, 페이지 `app/*-preview.html`, 코드 `app/src/*-preview.ts`, 모양 `app/src/preview.css`.
+- main에는 확정된 시안만 둔다. 정해지지 않은(작업 중) 시안은 `codex/design-preview` 브랜치의 작업 폴더(`C:\Users\GGjun\.codex\worktrees\design-preview\game-party`)에서 만들고 커밋한다. 그 브랜치의 `tests.html`은 확정 목록 아래 "작업 중" 칸에 둔다.
+- 시안이 확정되면 그 페이지·코드만 main으로 옮기고(`git checkout codex/design-preview -- 파일들`) main 목록에 한 줄 넣는다. 탈락한 시안은 브랜치에서 지운다.
+- 시안 때문에 게임 코드(`games/`·`shared/`)를 바꾸지 않는다(필요하면 시안 파일 안에 그린다). 게임 그림을 그대로 불러 쓰는 시안은 게임 코드가 main에 커밋되고 브랜치에 합쳐진 뒤에 보인다.
 - 줍는 것 전체 그림과 해변·야자·갯바위 줍기 체험은 `find-preview.ts` (그림은 게임 `findart.ts`를 그대로 쓴다). 시안에서만 쓰는 번호는 본게임 저장에 넣지 않는다.
-
 - 크리스마스 선물상자·개인 수령·옷가게 체험은 `gift-preview.ts`다. 그림은 실제 게임과 공유하고 시안의 수령 기록은 저장하지 않는다.
-
 - 깊은 숲 크리스마스트리와 강 동쪽 눈 시안: `winter-preview.ts`
-
 - 닉네임 시안 (첫 입장 자동 이름·설정 창 맨 위 내 이름과 연필로 바꾸기·곁에 가면 남의 머리 위 이름, 돌아다니는 사람 이름과 겹치면 거절): `nickname-preview.ts`. 창·이름표·규칙은 게임 `nickui.ts`·`nametags.ts`·`nick.ts`를 그대로, 마을·사람은 게임 `render.ts`·첫 화면 `title-cast.ts`, 설정 창은 공용 `mountSettings`. 저장하지 않는다.
-
 - 말풍선 시안 (게임 말풍선 창 그대로, 마을 사람들도 조합한 말을 하고, 만든 문장이 다른 언어로 어떻게 보이는지 아래 줄에): `say-preview.ts`. 창·단어·찾기는 게임 `sayui.ts`·`saywords.ts`·`saysearch.ts`.
-
-- 섬 전체 보기: `island-view.ts` / 섬 시안: `island-preview.ts` (세 섬 버튼: 물길로 나눈 시안 `island-split.ts`) / 배 꾸미기·어항 창 UI 시안: `boat-ui-preview.ts`·`boat-tank-ui.ts`
+- 섬 전체 보기: `island-view.ts` / 배 꾸미기·어항 창 UI 시안: `boat-ui-preview.ts`·`boat-tank-ui.ts`
 
 ## 공용 UI (새로 만들지 말고 이걸 쓴다)
 
