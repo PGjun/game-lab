@@ -46,6 +46,17 @@ export function catchNotice(box: HTMLElement, c: Catch, kind: "isNew" | "isBest"
   itemNotice(box, c, t()[kind], kind === "isBest");
 }
 
+/** 변종(색변종·빛나는 것)을 낚을 때마다: 처음·최고 알림 대신 제목·이름·크기 아래 변종 표 */
+export function variantNotice(box: HTMLElement, c: Catch): void {
+  const tx = t();
+  const title = c.v && c.shine ? tx.caughtBoth : c.shine ? tx.caughtShine : tx.caughtColor;
+  const notice = itemNotice(box, c, title, true);
+  const tags = document.createElement("div");
+  tags.className = "tags";
+  tags.append(...variantTags(c));
+  notice.lastElementChild!.append(tags);
+}
+
 /** 다른 사람의 자랑을 보여 주고 하트로 답한다. */
 export function bragNotice(box: HTMLElement, c: Catch, color: string, onCheer: () => void): void {
   const tx = t();
