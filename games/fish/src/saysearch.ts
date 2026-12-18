@@ -101,5 +101,12 @@ export function findWords(query: string, lang: Lang): number[] {
     }
     if (rank < Infinity) ranked.push({ id, rank });
   });
-  return ranked.sort((a, b) => a.rank - b.rank || a.id - b.id).map((r) => r.id);
+  if (ranked.length) return ranked.sort((a, b) => a.rank - b.rank || a.id - b.id).map((r) => r.id);
+
+  // 일부만 등록된 문장은 입력 안의 완성된 단어를 긴 것부터 찾는다.
+  const matches = [...indexes[lang]].filter(([key]) => key.length >= 2 && q.includes(key))
+    .sort(([a], [b]) => b.length - a.length || q.indexOf(a) - q.indexOf(b));
+  const found = new Set<number>();
+  for (const [, ids] of matches) for (const id of ids) found.add(id);
+  return [...found];
 }

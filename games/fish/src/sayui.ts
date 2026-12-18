@@ -1,8 +1,8 @@
 import { applyTexts, mountIcons } from "@party/ui";
 import { getLang } from "@party/ui/lang";
-import { Delete, Search, SendHorizontal, X, Zap } from "lucide";
+import { Clock, Delete, Search, SendHorizontal, X, Zap } from "lucide";
 import { findSplit, findWords } from "./saysearch";
-import { CATS, type Cat, cleanSay, PHRASES, SAY_MAX, type SayPick, sentence, wordChoices, WORDS } from "./saywords";
+import { CATS, type Cat, cleanSay, DEFAULT_SHORTCUTS, SAY_MAX, type SayPick, sentence, wordChoices, WORDS } from "./saywords";
 import { t, type Texts } from "./texts";
 
 /**
@@ -12,15 +12,18 @@ import { t, type Texts } from "./texts";
  * 자리: 말풍선 버튼 왼쪽 (예전 말풍선 창 자리, 조금 크게). 폰 자판이 올라와 가리면 그만큼 위로 올라간다.
  */
 
-type Tab = "quick" | Cat;
-const TABS: readonly Tab[] = ["quick", ...CATS];
+type Tab = "quick" | "recent" | Cat;
+const TABS: readonly Tab[] = ["quick", "recent", ...CATS];
 const TAB_TEXT: Record<Cat, keyof Texts> = { short: "talkShort", thing: "talkThing", when: "talkWhen", do: "talkDo", feel: "talkFeel" };
 /** 탭 단추: 바로 탭은 번개 아이콘 (글자는 읽어 주기용) */
-const tabHtml = (c: Tab) => (c === "quick"
+const tabHtml = (c: Tab) => (c === "recent"
+  ? `<button type="button" data-tab="recent"><i data-icon="clock"></i></button>`
+  : c === "quick"
   ? `<button type="button" data-tab="quick" data-t-label="talkQuick"><i data-icon="zap"></i></button>`
   : `<button type="button" data-tab="${c}" data-t="${TAB_TEXT[c]}"></button>`);
 /** 최근에 한 말: 기기에 남기는 열쇠 · 수 */
 const RECENT_KEY = "fish.say";
+const SHORTCUT_KEY = "fish.say.shortcuts";
 const RECENT_MAX = 8;
 /** 화면 가장자리와 띄우는 만큼 · 창이 버튼과 띄우는 만큼 (style.css 의 right 와 같게) (px) */
 const EDGE = 8;
@@ -28,12 +31,12 @@ const GAP = 8;
 
 const keyOf = (p: SayPick) => p.words.join();
 
-function loadRecent(): SayPick[] {
+function load(key: string, limit: number, fallback: SayPick[] = []): SayPick[] {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
-    return Array.isArray(raw) ? raw.flatMap((r) => cleanSay(r) ?? []).slice(0, RECENT_MAX) : [];
+    const raw: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    return Array.isArray(raw) ? raw.flatMap((r) => cleanSay(r) ?? []).filter(p => p.words.every(id => wordChoices.includes(id))).slice(0, limit) : fallback;
   } catch {
-    return [];
+    return fallback;
   }
 }
 
@@ -49,53 +52,83 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
   root.dataset.tLabel = "speech";
   root.hidden = true;
   root.innerHTML = `
-    <div class="panel-content say-list"></div>
     <div class="say-nav">
       <div class="seg say-tabs">${TABS.map(tabHtml).join("")}</div>
-      <button type="button" class="say-search" data-t-label="talkFind"><i data-icon="search"></i></button>
     </div>
-    <div class="say-find" hidden>
+    <div class="panel-content say-list"></div>
+    <div class="say-find">
       <i data-icon="search"></i>
       <input class="say-input" autocomplete="off" enterkeyhint="go" spellcheck="false" data-t-label="talkFind">
       <button type="button" class="say-cancel" data-t-label="talkCancel"><i data-icon="x"></i></button>
     </div>
     <div class="say-line">
       <div class="say-chips"></div>
+      <button type="button" class="say-add"><i data-icon="zap"></i></button>
       <button type="button" class="icon-btn say-erase" data-t-label="talkErase"><i data-icon="delete"></i></button>
       <button type="button" class="icon-btn say-send" data-t-label="talkSend"><i data-icon="send-horizontal"></i></button>
     </div>`;
   anchor.parentElement!.append(root);
-  mountIcons(root, { Delete, Search, SendHorizontal, X, Zap });
+  mountIcons(root, { Clock, Delete, Search, SendHorizontal, X, Zap });
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+  const draftAdd = q<HTMLButtonElement>(".say-line .say-add");
   const chips = q(".say-chips");
   const erase = q<HTMLButtonElement>(".say-erase");
   const sendBtn = q<HTMLButtonElement>(".say-send");
   const input = q<HTMLInputElement>(".say-input");
   const nav = q(".say-nav");
   const find = q(".say-find");
-  const search = q<HTMLButtonElement>(".say-search");
+  const cancel = q<HTMLButtonElement>(".say-cancel");
+  {
+    const fields = document.createElement("div");
+    fields.className = "say-fields";
+    chips.before(fields);
+    const selected = document.createElement("div");
+    selected.className = "say-selected";
+    selected.append(chips, draftAdd, erase);
+    fields.append(selected, find);
+    find.hidden = false;
+    cancel.hidden = true;
+  }
   const list = q(".say-list");
   const tabBtns = [...root.querySelectorAll<HTMLButtonElement>(".say-tabs button")];
 
   let tab: Tab = "quick";
   let picked: number[] = [];
-  let recent = loadRecent();
+  let recent = load(RECENT_KEY, RECENT_MAX);
+  let shortcuts = load(SHORTCUT_KEY, Infinity, DEFAULT_SHORTCUTS);
 
-  const pick = (p: SayPick) => {
+  const save = (key: string, rows: SayPick[]) => {
+    try { localStorage.setItem(key, JSON.stringify(rows)); } catch { /* 이번 화면에서만 유지 */ }
+  };
+  const remember = (p: SayPick) => {
     recent = [p, ...recent.filter((r) => keyOf(r) !== keyOf(p))].slice(0, RECENT_MAX);
-    try {
-      localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
-    } catch {
-      // 저장 못 해도 이번 판엔 남는다
-    }
+    save(RECENT_KEY, recent);
+  };
+  const pick = (p: SayPick) => {
+    remember(p);
     picked = [];
     input.value = "";
     close();
     send(p);
   };
 
+  const hasShortcut = (p: SayPick) => shortcuts.some((v) => keyOf(v) === keyOf(p));
+  const addShortcut = (p: SayPick) => {
+    if (!p.words.length || hasShortcut(p)) return;
+    shortcuts = [p, ...shortcuts];
+    save(SHORTCUT_KEY, shortcuts);
+    draw();
+  };
+
+  draftAdd.onclick = () => addShortcut({ words: [...picked] });
+
   const drawLine = () => {
     const lang = getLang();
+    const added = hasShortcut({ words: picked });
+    draftAdd.disabled = !picked.length || added;
+    draftAdd.classList.toggle("empty", !picked.length);
+    draftAdd.title = added ? t().talkShortcutAdded : t().talkShortcutAdd;
+    draftAdd.setAttribute("aria-label", draftAdd.title);
     chips.replaceChildren(...picked.map((id, i) => button("say-chip", WORDS[id]![lang], () => {
       picked.splice(i, 1);
       draw();
@@ -104,27 +137,44 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     erase.disabled = sendBtn.disabled = picked.length === 0;
   };
 
-  /** 바로 탭: 최근에 한 말 다음에 아직 안 한 바로 쓰는 말 */
-  const sentences = (): SayPick[] => {
-    const used = new Set<string>();
-    return [...recent, ...PHRASES].filter((p) => {
-      const key = keyOf(p);
-      if (used.has(key)) return false;
-      used.add(key);
-      return true;
-    });
-  };
-
   const drawList = () => {
     const lang = getLang();
     const tx = t();
     const query = input.value.trim();
     tabBtns.forEach((b) => b.classList.toggle("on", !query && b.dataset.tab === tab));
-    if (find.hidden && tab === "quick") {
-      list.replaceChildren(...sentences().map((p) => button("say-sentence", sayText(p), () => pick(p))));
+    if (!nav.hidden && (tab === "quick" || tab === "recent")) {
+      const quick = tab === "quick";
+      const rows = quick ? shortcuts : recent;
+      const words = t();
+      list.replaceChildren(...rows.map((p) => {
+        const pair = document.createElement("div");
+        pair.className = "say-pair";
+        const added = !quick && hasShortcut(p);
+        const action = button(quick ? "say-remove" : "say-add", "", () => {
+          if (!quick) return addShortcut(p);
+          shortcuts = shortcuts.filter((v) => keyOf(v) !== keyOf(p));
+          // 기본 문장도 최근 탭에서 되돌릴 수 있게 한다.
+          if (!recent.some((v) => keyOf(v) === keyOf(p))) remember(p);
+          save(SHORTCUT_KEY, shortcuts);
+          draw();
+        });
+        action.innerHTML = quick ? '<i data-icon="x"></i>' : '<i data-icon="zap"></i>';
+        action.disabled = added;
+        action.title = quick ? words.talkShortcutRemove : added ? words.talkShortcutAdded : words.talkShortcutAdd;
+        action.setAttribute("aria-label", action.title + " " + sayText(p));
+        pair.append(button("say-sentence", sayText(p), () => pick(p)), action);
+        return pair;
+      }));
+      mountIcons(list, { X, Zap });
+      if (!rows.length) {
+        const empty = document.createElement("p");
+        empty.className = "say-empty";
+        empty.textContent = quick ? words.talkShortcutEmpty : words.talkRecentEmpty;
+        list.append(empty);
+      }
       return;
     }
-    const category = tab === "quick" ? "short" : tab;
+    const category = tab === "quick" || tab === "recent" ? "short" : tab;
     const ids = query ? findWords(query, lang) : wordChoices.filter((id) => WORDS[id]!.cat === category);
     if (!ids.length) {
       const empty = document.createElement("p");
@@ -156,7 +206,7 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
       input.value = pair?.[0] === id && picked.length < SAY_MAX
         ? pair.slice(1).map((part) => WORDS[part]![lang]).join(" ") : "";
     }
-    if (!find.hidden && document.activeElement !== input) input.focus({ preventScroll: true });
+    if (nav.hidden && document.activeElement !== input) input.focus({ preventScroll: true });
     draw();
   };
 
@@ -176,16 +226,17 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
 
   const setSearch = (active: boolean) => {
     nav.hidden = active;
-    find.hidden = !active;
+    cancel.hidden = !active;
     input.value = "";
     drawList();
     list.scrollTop = 0;
-    (active ? input : search).focus({ preventScroll: true });
+    if (active) input.focus({ preventScroll: true });
+    else input.blur();
   };
-  search.onclick = () => setSearch(true);
+  input.addEventListener("focus", () => { if (!nav.hidden) setSearch(true); });
   q(".say-cancel").onclick = () => setSearch(false);
   root.addEventListener("keydown", (e) => {
-    if (find.hidden || e.key !== "Escape" || e.isComposing) return;
+    if (!nav.hidden || e.key !== "Escape" || e.isComposing) return;
     e.stopPropagation();
     setSearch(false);
   });
@@ -241,6 +292,7 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
 
   function close() {
     if (root.hidden) return;
+    input.blur();
     root.hidden = true;
     anchor.setAttribute("aria-expanded", "false");
     watch(false);
@@ -251,7 +303,7 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     if (!root.hidden) return;
     if (!picked.length) tab = "quick";
     nav.hidden = false;
-    find.hidden = true;
+    cancel.hidden = true;
     input.value = "";
     root.hidden = false;
     anchor.setAttribute("aria-expanded", "true");
@@ -263,6 +315,9 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
 
   const refresh = () => {
     applyTexts(root, t());
+    const history = q('[data-tab="recent"]');
+    history.title = t().talkRecent;
+    history.setAttribute("aria-label", history.title);
     input.placeholder = t().talkFind;
     if (!root.hidden) draw();
   };

@@ -343,9 +343,9 @@ export const WORDS: readonly Word[] = [
   // 바로 쓰는 말 중 한마디로도 골라 쓸 수 있는 표현
   w("short", "바보", "おばか", { also: ["ばか"] }),
   w("short", "뭐해", "なにしてる"),
-  w("short", "빨리와", "はやくきて"),
+  w("do", "빨리와", "はやくきて"),
   w("short", "밥먹자", "ごはんたべよう"),
-  w("short", "이거봐", "これ見て", { kana: "これみて" }),
+  w("do", "이거봐", "これ見て", { kana: "これみて" }),
   w("short", "화이팅", "ファイト", { also: ["파이팅"] }),
   w("short", "아자아자", "いけいけ"),
   w("short", "잘했어", "よくやったね"),
@@ -535,6 +535,42 @@ export const WORDS: readonly Word[] = [
   w("do", "그만", "もうやめよう"),
   w("do", "잘", "じょうずに"),
   w("do", "못", "むり"),
+  w("feel", "멋있어", "かっこいいね"),
+  w("do", "하지마", "しないで"),
+  w("short", "힘내", "がんばって"),
+  w("short", "누구야", "だれなの"),
+  w("short", "조심해", "きをつけて"),
+  w("short", "알았어", "わかった"),
+  w("short", "어떡해", "どうしよう〜"),
+  w("short", "오잉", "あれれ"),
+  w("short", "힝", "えーん"),
+  w("thing", "비밀", "ひみつ"),
+  w("thing", "약속", "やくそく"),
+  w("thing", "커플", "カップル"),
+  w("thing", "동생", "きょうだい"),
+  w("thing", "언니", "おねえちゃん"),
+  w("thing", "오빠", "おにいちゃん"),
+  w("thing", "누나", "おねえさん"),
+  w("thing", "형", "おにいさん"),
+  w("thing", "주인", "もちぬし"),
+  w("thing", "가격", "ねだん"),
+  w("when", "이따", "あとでね"),
+  w("when", "밖에", "そとに"),
+  w("do", "타봐", "のってみて"),
+  w("do", "비켜", "どいて"),
+  w("do", "열어", "あけて"),
+  w("do", "닫아", "しめて"),
+  w("feel", "편해", "らく"),
+  w("feel", "어려워", "むずかしい"),
+  w("feel", "쉬워", "かんたん"),
+  w("feel", "맛있어", "おいしい"),
+  w("feel", "맛없어", "まずい"),
+  w("feel", "이상해", "へん"),
+  w("feel", "억울해", "くやしい"),
+  w("feel", "치사해", "ずるい"),
+  w("feel", "다행이야", "よかった"),
+  w("feel", "착해", "やさしい"),
+  w("feel", "소중해", "たいせつ"),
 ];
 
 // 예전 단어 번호는 받은 말과 최근 기록에 남겨 두고, 새로 고를 때는 두 단어로 나눈다.
@@ -543,10 +579,12 @@ const pairs = [
   "그만 해", "시작 하자", "잘 했어", "빨리 와", "밥 먹자", "이거 봐",
 ];
 const joined = new Map(pairs.map((pair) => [pair, WORDS.find((w) => w.ko === pair.replace(" ", ""))!]));
-const retired = new Set(joined.values());
-export const wordChoices = WORDS.flatMap((w, id) => retired.has(w) ? [] : [id]);
+const keep = new Set(["안녕","응","아니","야","뭐해","뭐야","어때","이거봐","따라와","가자","기다려","빨리와","고마워","미안해","좋아해","사랑해","잘했어","바보","우와","대박","헉","헐","ㅋㅋ","ㅎㅎ","ㅠㅠ","귀여워","멋있어","괜찮아","축하해","도와줘","보여줘","잠깐","하지마","잘가","잘자","배고파","졸려","재밌어","신기해","부러워","행복해","웃겨","힘들어","아쉬워","슬퍼","화이팅","힘내","아자아자","누구야"]);
+const retired = new Set([...joined.values()].filter(w => !keep.has(w.ko)));
+const polite = new Set(["아니요", "네", "예"]);
+export const wordChoices = WORDS.flatMap((w, id) => retired.has(w) || polite.has(w.ko) ? [] : [id]);
 // 예전 표현을 통째로 검색하면 조합할 두 단어를 순서대로 보여 준다.
-export const splitSearch = Array.from(joined, ([pair, word]) => ({
+export const splitSearch = Array.from(joined).filter(([, word]) => retired.has(word)).map(([pair, word]) => ({
   word, ids: pair.split(" ").map((part) => WORDS.findIndex((w) => w.ko === part)),
 }));
 
@@ -612,3 +650,5 @@ export function cleanSay(v: unknown): SayPick | null {
   const expanded = ids.flatMap((id) => splitSearch.find((s) => s.word === WORDS[id])?.ids ?? [id]);
   return { words: expanded.length <= SAY_MAX ? expanded : ids };
 }
+
+export const DEFAULT_SHORTCUTS: SayPick[] = ["안녕","응","아니","야","뭐해","뭐야","어때","이거봐","따라와","가자","기다려","빨리와","고마워","미안해","좋아해","사랑해","잘했어","바보","우와","대박","헉","헐","ㅋㅋ","ㅎㅎ","ㅠㅠ","귀여워","멋있어","괜찮아","축하해","도와줘","보여줘","잠깐","하지마","잘가","잘자","배고파","졸려","재밌어","신기해","부러워","행복해","웃겨","힘들어","아쉬워","슬퍼","화이팅","힘내","아자아자","누구야"].map(ko => ({ words: [WORDS.findIndex(w => w.ko === ko)] }));
