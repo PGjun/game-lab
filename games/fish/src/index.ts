@@ -2,7 +2,6 @@ import { Fish, Gamepad2, Leaf } from "lucide";
 import { helpSection, type GameModule } from "@party/ui";
 import { startFish } from "./play";
 import { t } from "./texts";
-import { MAX_PLAYERS } from "./types";
 
 export const fish: GameModule = {
   id: "fish",
@@ -11,7 +10,7 @@ export const fish: GameModule = {
   icon: Fish,
   color: "#4a9be0",
   minPlayers: 1,
-  maxPlayers: MAX_PLAYERS,
+  maxPlayers: 20,
   start: startFish,
   help(el) {
     const tx = t();

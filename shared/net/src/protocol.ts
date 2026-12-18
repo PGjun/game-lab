@@ -21,5 +21,7 @@ export type ServerMsg =
   | { t: "world"; data: unknown };
 
 export const ROOM_SIZE = 20;
+/** 자리 번호 수: 정원 + 새로고침 중 겹치는 예전 연결 몫 (예전 것은 곧 "elsewhere"로 나간다) */
+export const ROOM_SEATS = ROOM_SIZE + 4;
 /** 로컬 개발 때 방 서버(wrangler dev) 포트 */
 export const DEV_PORT = 8787;

@@ -15,7 +15,8 @@ export const H = 3600;
 /** 내 위치를 보내는 최대 횟수 (초당, 움직일 때만) */
 export const SEND_HZ = 10;
 /** 한 마을에 최대 (방 자리 수와 같다) */
-export const MAX_PLAYERS = 20;
+/** 자리 번호 수 (`ROOM_SEATS`와 같게: 정원 20 + 새로고침 겹침 4). 정원은 index.ts */
+export const MAX_PLAYERS = 24;
 
 /** 하루 한 바퀴 (초, 실제 12분). 끝나지 않고 계속 돈다 */
 export const DAY_LEN = 720;

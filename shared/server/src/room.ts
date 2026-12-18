@@ -4,7 +4,7 @@ import { freshSave, loadedSave } from "@party/fish/economy";
 import { loadDecos } from "@party/fish/decos";
 import type { Vec, WorldIn } from "@party/fish/types";
 import { createVillage, type Cast, type Out, type Village, type VillageData } from "@party/fish/village";
-import { ROOM_SIZE, type ClientMsg, type ServerMsg } from "@party/net/protocol";
+import { ROOM_SEATS, ROOM_SIZE, type ClientMsg, type ServerMsg } from "@party/net/protocol";
 import type { Env } from "./index";
 import { MAX_MSG, newBucket, spend, type Bucket } from "./limit";
 import { claimed, makeSpot, readSpot, SPOT_GAP, SPOT_REFRESH, spotKey, type Spot } from "./spot";
@@ -89,7 +89,7 @@ export class Room extends DurableObject<Env> {
     const [client, server] = Object.values(new WebSocketPair());
     // 정원은 나 말고 센다: 새로고침하면 예전 연결이 닫히기 전에 새 연결이 오는데, 예전 것은 열 때 "elsewhere"로 내보낸다
     const others = members.filter((m) => tagOf(m).pid !== pid).length;
-    if (mode === "join" && (!owned || others >= ROOM_SIZE)) {
+    if (mode === "join" && (!owned || others >= ROOM_SIZE || members.length >= ROOM_SEATS)) {
       // 방에 넣지 않고(acceptWebSocket X) 이유만 알리고 닫는다
       server.accept();
       send(server, { t: "error", reason: owned ? "full" : "no-room" });
