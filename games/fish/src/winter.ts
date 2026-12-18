@@ -1,22 +1,20 @@
 import { BLOB_R } from "@party/art";
 import type { Cam } from "./camera";
 import { onLawn } from "./island";
+import { drawGlowImage, glowImage } from "./glow";
 import { fill, line, oval, round } from "./shiputil";
 import type { Vec } from "./types";
 import { inWinterForest, SNOW_EDGE, onBridge, onPath, onPier, RIVER_PTS, seeded, zoneAt, type Tree } from "./world";
 
 const tau = 2 * Math.PI;
 
+const TWINKLE = [[0, "#fffbd8"], [0.35, "#ffdc62ad"], [1, "#ffd55500"]] as const;
+
 function twinkle(ctx: CanvasRenderingContext2D, x: number, y: number, light: number, radius: number) {
   ctx.save();
   ctx.translate(x, y);
   ctx.globalAlpha = light;
-  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
-  glow.addColorStop(0, "#fffbd8");
-  glow.addColorStop(0.35, "#ffdc62ad");
-  glow.addColorStop(1, "#ffd55500");
-  ctx.fillStyle = glow;
-  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+  drawGlowImage(ctx, glowImage(TWINKLE), 0, 0, radius);
   const s = 0.55 + light * 0.65;
   ctx.scale(s, s);
   fill(ctx, "M0 -8 Q1 -1 6 0 Q1 1 0 8 Q-1 1 -6 0 Q-1 -1 0 -8Z", "#fffef0");

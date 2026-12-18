@@ -1,7 +1,7 @@
 import { drawSnowfield } from "./winter";
 import { inWinterForest } from "./world";
 import { drawFlowers, fillLawn, makeFlowers, type Flower } from "@party/art";
-import type { Cam } from "./camera";
+import { screenDpr, type Cam } from "./camera";
 import { drawSailboat } from "./sailboat";
 import {
   BREAKWATER, COAST, DEEP_RING, HEAD_SLABS, inPoly, LAWN, MAP, NORTH_PIER, onIsland, onLawn, OPEN_RING, polyDist, SHALLOW,
@@ -307,7 +307,7 @@ function headland(ctx: CanvasRenderingContext2D) {
 
 /** 보이는 조각들을 붙인다 (배율이 바뀌면 다시 굽는다) */
 function drawChunks(ctx: CanvasRenderingContext2D, c: Cam): void {
-  const res = Math.min(2.5, Math.max(0.5, Math.round((devicePixelRatio || 1) * c.scale * 4) / 4));
+  const res = Math.min(2.5, Math.max(0.5, Math.round(screenDpr() * c.scale * 4) / 4));
   if (res !== chunkRes) {
     chunks.clear();
     spare.length = 0;

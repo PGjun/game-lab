@@ -1,9 +1,10 @@
 import { boatFits, boatOverlap, canBoard, clampDeck, deckLocal, deckWorld, landingSpot, nearHelm, speedOf, spotOf, type Boat } from "./boats";
+import { createTrail, type Trail } from "./follow";
 import { slideStep } from "./slide";
 import { SEND_HZ, type Vec, type WorldIn } from "./types";
 
-/** 다른 사람이 모는 배는 받은 자리로 부드럽게 */
-const FOLLOW = 8;
+/** 남이 모는 배가 이만큼 넘게 옮겨지면 미끄러지지 않고 바로 (되돌리기·다른 물가에서 띄우기) */
+const JUMP = 300;
 /** 내가 모는 배: 빨라지고 느려지는 정도 */
 const ACCEL = 2.2;
 /** 내가 모는 배가 서버 자리와 이만큼 넘게 다르면 서버 자리로 (말이 안 된다고 되돌려 보냄) */
@@ -19,8 +20,10 @@ export type ShownBoat = Boat & { vx: number; vy: number; moving: boolean };
  */
 export function createBoats(me: number) {
   let shown = new Map<number, ShownBoat>();
-  /** 받은 자리 (다른 사람이 모는 배가 따라갈 곳) */
+  /** 서버가 아는 배 자리 (가장 최근에 받은 것) */
   const goal = new Map<number, Vec>();
+  /** 남이 모는 배·안 모는 배가 보일 자리 (받은 자리 사이를 고르게 잇는다) */
+  const trails = new Map<number, Trail>();
   let sendIn = 0;
   let lastSent = "";
   /** 내 갑판 자리 (안 탔으면 null) */
@@ -43,8 +46,15 @@ export function createBoats(me: number) {
         }
         next.set(b.id, s);
         goal.set(b.id, { x: b.x, y: b.y });
+        if (b.helm === me) trails.delete(b.id);
+        else {
+          let tr = trails.get(b.id);
+          if (!tr) trails.set(b.id, (tr = createTrail(s, JUMP)));
+          tr.hear(b.x, b.y);
+        }
       }
       for (const id of goal.keys()) if (!next.has(id)) goal.delete(id);
+      for (const id of trails.keys()) if (!next.has(id)) trails.delete(id);
       const was = mine()?.id;
       shown = next;
       // 내린 배·옮겨 탄 배(구명보트 등)면 갑판 자리를 새로 잡는다
@@ -55,11 +65,13 @@ export function createBoats(me: number) {
       const b = shown.get(id);
       if (!b || b.helm === me) return;
       goal.set(id, { x, y });
+      trails.get(id)?.hear(x, y);
       b.f = f;
     },
     clear() {
       shown = new Map();
       goal.clear();
+      trails.clear();
       lastSent = "";
       myOn = null;
     },
@@ -122,17 +134,15 @@ export function createBoats(me: number) {
      * 보낼 것이 있으면 돌려준다
      */
     update(dt: number, dir: Vec): WorldIn | null {
-      const k = 1 - Math.exp(-dt * FOLLOW);
       const my = mine();
       for (const b of shown.values()) {
         if (b === my && driving(b)) continue;
-        const g = goal.get(b.id);
-        if (!g) continue;
-        const dx = g.x - b.x;
-        const dy = g.y - b.y;
-        b.x += dx * k;
-        b.y += dy * k;
-        b.moving = Math.hypot(dx, dy) > 3;
+        const tr = trails.get(b.id);
+        if (!tr) continue;
+        const p = tr.pos();
+        b.x = p.x;
+        b.y = p.y;
+        b.moving = tr.moving();
       }
       if (!driving(my)) return null;
       const speed = speedOf(my);

@@ -204,7 +204,7 @@ function drawNight(cam: Cam, t: number) {
   const k0 = Number(glowK.value);
   if (nightMode.value === "game") {
     // 게임 lights.ts 의 drawNight 그대로 (밤 진하기 0.7, 아래 조절 칸은 안 먹는다)
-    drawGameNight(ctx, "rgba(30,40,100,0.7)", spots);
+    drawGameNight(ctx, [30, 40, 100, 0.7], spots);
     return;
   }
   if (nightMode.value === "fog") {

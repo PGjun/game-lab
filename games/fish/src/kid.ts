@@ -242,34 +242,92 @@ export type KidLook = {
 };
 
 export const BODY_SHADOW_ALPHA = 0.10;
+/** 몸 그림자 흐림 (마을 px), 흐림이 번질 여백 (그림 네모 112 둘레) */
+const SHADOW_BLUR = 2.4;
+const SHADOW_PAD = 6;
+const SHADOW_BOX = 112 + SHADOW_PAD * 2;
+/** 흐린 그림자라 화면의 반 해상도로 구워 늘려 붙여도 같아 보인다 */
+const SHADOW_RES = 0.5;
+/** 구운 그림자를 이만큼까지 두고, 오래 안 쓴 것부터 버린다 */
+const SHADOW_KEEP = 96;
+/** 걸음 위상을 한 바퀴에 이만큼으로 나눠 굽는다 (팔다리 차이 0.5px 안: 흐린 그림자라 안 보인다) */
+const STEP_BINS = 24;
+/** 시간 따라 반짝이는 머리 장식 (왕관): 그림자도 시간 따라 굽는다 */
+const CROWN = 4;
 let silhouette: CanvasRenderingContext2D | undefined;
+/** 모습마다 구운 그림자 (넣은 순서 = 최근에 쓴 순서) */
+const shadows = new Map<string, HTMLCanvasElement>();
+/** 시안 옷처럼 모습을 글자로 못 나타내는 것: 굽기를 한 판에 매번 */
+let shadowScratch: HTMLCanvasElement | undefined;
 const skipItem = () => {};
+const snap = (v: number, s: number) => Math.round(v / s) * s;
 
-/** 발밑과 손에 든 물건을 제외한 전신을 한 번에 흐린다. */
+/** 그림자 한 장 굽기: 몸을 판에 그리고 흐린 그림자만 out 에 남긴다 (res: 마을 1px 당 픽셀) */
+function bakeShadow(out: HTMLCanvasElement, color: number, t: number, pose: KidLook, alpha: number, res: number): HTMLCanvasElement {
+  const layer = (silhouette ??= document.createElement("canvas").getContext("2d")!);
+  const size = Math.ceil(112 * res);
+  if (layer.canvas.width !== size || layer.canvas.height !== size) layer.canvas.width = layer.canvas.height = size;
+  layer.setTransform(res, 0, 0, res, 0, 0);
+  layer.clearRect(0, 0, 113, 113);
+  drawFigure(layer, { x: 56, y: 80 }, color, t, pose);
+  const box = Math.ceil(SHADOW_BOX * res);
+  if (out.width !== box || out.height !== box) out.width = out.height = box;
+  const c = out.getContext("2d")!;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, box, box);
+  // 원본은 판 왼쪽 밖에 두고 그림자만 판 안에 남긴다
+  const off = box + size;
+  c.shadowOffsetX = off;
+  c.shadowColor = `rgba(128, 69, 44, ${alpha})`;
+  c.shadowBlur = SHADOW_BLUR * res;
+  c.drawImage(layer.canvas, SHADOW_PAD * res - off, SHADOW_PAD * res);
+  c.shadowColor = "transparent";
+  return out;
+}
+
+/** 발밑과 손에 든 물건을 제외한 전신을 한 번에 흐린 그림자. 모습마다 한 번 구워 두고 붙인다 (매 프레임 그려 흐리면 폰에서 무겁다) */
 function bodyShadow(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: number, o: KidLook, alpha: number) {
   const m = ctx.getTransform();
-  const k = Math.hypot(m.a, m.b);
-  if (!k) return;
-  const layer = silhouette ??= document.createElement("canvas").getContext("2d")!;
-  const size = Math.ceil(112 * k);
-  if (layer.canvas.width !== size || layer.canvas.height !== size) {
-    layer.canvas.width = layer.canvas.height = size;
+  const res = snap(Math.hypot(m.a, m.b) * SHADOW_RES, 0.25);
+  if (!res) return;
+  // 굽는 모습은 잘게 나눈 값으로 (같은 칸이면 같은 그림자): 걸음·고개·앉음·손 높이
+  const step = snap(((o.step % TAU) + TAU) % TAU, TAU / STEP_BINS);
+  const h = o.heldItem;
+  // 손 높이(handY)는 마을 좌표라서, 몸을 (56, 80)으로 옮겨 그리는 판에서는 손도 같이 옮긴다
+  const held = h && { ...h, spread: Math.round(h.spread), handY: Math.round(h.handY - p.y) + 80, draw: skipItem };
+  const pose: KidLook = {
+    ...o,
+    look: { x: snap(o.look.x, 0.25), y: snap(o.look.y, 0.25) },
+    step,
+    stride: snap(o.stride, 0.25),
+    crouch: snap(o.crouch ?? 0, 0.125),
+    reach: snap(o.reach ?? 0, 0.125),
+    heldItem: held,
+  };
+  const tq = o.hat === CROWN ? snap(t, 1 / 8) : 0;
+  const key = o.draft || o.faceSkin || o.softShadowAlpha || o.faceShadowAlpha ? null : [
+    res, color, alpha, o.hair, o.eye, o.blush, o.shape, o.outfit, o.hat, tq,
+    pose.look.x, pose.look.y, step, pose.stride, pose.crouch, pose.reach,
+    held ? `${held.spread}/${held.handY}/${held.oneHand ? 1 : 0}/${held.left ? 1 : 0}` : "",
+  ].join();
+  let img = key === null ? undefined : shadows.get(key);
+  if (img && key !== null) {
+    shadows.delete(key);
+    shadows.set(key, img);
+  } else if (key === null) {
+    img = bakeShadow((shadowScratch ??= document.createElement("canvas")), color, tq, pose, alpha, res);
+  } else {
+    // 가득 차면 가장 오래 안 쓴 판을 다시 쓴다
+    let reuse: HTMLCanvasElement | undefined;
+    if (shadows.size >= SHADOW_KEEP) {
+      const [old, cv] = shadows.entries().next().value!;
+      shadows.delete(old);
+      reuse = cv;
+    }
+    img = bakeShadow(reuse ?? document.createElement("canvas"), color, tq, pose, alpha, res);
+    shadows.set(key, img);
   }
-  layer.setTransform(k, 0, 0, k, 0, 0);
-  layer.clearRect(0, 0, 113, 113);
-  // 손 높이(handY)는 마을 좌표라서, 몸을 (56, 80)으로 옮겨 그리는 이 판에서는 손도 같이 옮긴다
-  const pose = o.heldItem ? { ...o, heldItem: { ...o.heldItem, handY: o.heldItem.handY - p.y + 80, draw: skipItem } } : o;
-  drawFigure(layer, { x: 56, y: 80 }, color, t, pose);
-  ctx.save();
-  // 원본은 화면 왼쪽 밖에 두고 그림자만 캐릭터 위치에 합성한다.
-  // 밀어낼 거리는 캐릭터의 화면 자리에서 잰다: 화면 오른쪽 밖에 그려지는 캐릭터(배 가게 아저씨 등)도 원본이 화면 안에 들어오지 않게.
-  const offset = m.a * p.x + m.c * p.y + m.e + size * 2;
-  ctx.setTransform(m.a, m.b, m.c, m.d, m.e - offset, m.f);
-  ctx.shadowOffsetX = offset;
-  ctx.shadowColor = `rgba(128, 69, 44, ${alpha})`;
-  ctx.shadowBlur = 2.4 * k;
-  ctx.drawImage(layer.canvas, p.x - 56, p.y - 80, size / k, size / k);
-  ctx.restore();
+  ctx.drawImage(img, p.x - 56 - SHADOW_PAD, p.y - 80 - SHADOW_PAD, SHADOW_BOX, SHADOW_BOX);
 }
 
 /** 꼬마 하나 그리기 (p: 공 캐릭터 가운데와 같은 자리, color: PLAYER_COLORS 번호). 머리 가운데를 돌려준다 */

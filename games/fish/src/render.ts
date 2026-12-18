@@ -36,7 +36,7 @@ import { drawBoulder, drawLighthouse, drawWreck, LIGHTHOUSE_LAMP } from "./landm
 import { BOULDERS, LIGHTHOUSE, OLD_TREE, WRECK } from "./island";
 import type { Food, ShownPet } from "./petctl";
 import { drawKept, type KeptDrop } from "./dropback";
-import { drawNight, LIGHT_SPREAD, type LightSpot } from "./lights";
+import { drawNight, LIGHT_SPREAD, type LightSpot, type Tint } from "./lights";
 import { drawPet, petTop } from "./petart";
 import { PET_KINDS } from "./pets";
 import { DAY_LEN, HOUR, PART_START, type Bug, type Shadow, type Vec } from "./types";
@@ -61,7 +61,8 @@ function light(time: number) {
   const k = Math.max(0, 1 - (PART_END[i] - time) / FADE);
   const j = (i + 1) % 4;
   const m = (n: number) => TINTS[i][n] + (TINTS[j][n] - TINTS[i][n]) * k;
-  return { tint: `rgba(${m(0) | 0},${m(1) | 0},${m(2) | 0},${m(3)})`, night: NIGHT[i] + (NIGHT[j] - NIGHT[i]) * k };
+  const tint: Tint = [m(0), m(1), m(2), m(3)];
+  return { tint, night: NIGHT[i] + (NIGHT[j] - NIGHT[i]) * k };
 }
 
 export type Scene = {
@@ -195,7 +196,7 @@ function drawDropped(ctx: CanvasRenderingContext2D, f: Find, t: number) {
 export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   lap("땅");
   const { t, fx, cam } = sc;
-  const { night } = light(sc.time);
+  const { night, tint } = light(sc.time);
   fillOutside(ctx);
   applyView(ctx, cam, fx.shakeOffset());
 
@@ -403,7 +404,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
       glow(lanternLight({ x: p.x - 4, y: p.y }), 80, 0.32 * night);
     }
   }
-  drawNight(ctx, light(sc.time).tint, spots);
+  drawNight(ctx, tint, spots);
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   for (const b of sc.bugs) {

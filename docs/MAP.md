@@ -12,11 +12,12 @@
 - 첫 입장 로딩창 (내 저장이 처음 올 때까지): 틀 `view.ts`(`.loading`), 걷기 `play.ts`(`hideLoading`), 시안 `app/loading-preview.html`
 - 섬 모양·해안선·바다 띠·잔교·방파제·등대·난파선·야자 자리: `island.ts`
 - 길·연못·강·나무 배치, 걷기 판정·충돌(`walkable`, `walk`), 낚시 던질 자리, 줍는 자리: `world.ts`
+- 남(다른 사람·남이 모는 배)이 보일 자리: 받은 자리 사이를 고른 빠르기로 잇는다 `follow.ts`(`createTrail`, 사람 `crowd.ts`, 배 `boatctl.ts`)
 - 벽 따라 미끄러지기: `slide.ts` (사람·펫·배 공용), 사람 걷기 `walkOn` (섬·선실 같이 씀, 걸을 수 있는 곳만 공간마다 넘긴다)
 - 땅 그림 (미리 굽는 400px 칸 + 매 프레임 물결·거품): `terrain.ts`
 - 깊은 숲 눈밭·눈송이·발자국·크리스마스트리: `winter.ts` (눈밭 경계와 나무 배치는 `world.ts`의 `SNOW_EDGE`, `inWinterForest`)
 - 나무·야자·상점 그림: `props.ts` / 등대·난파선: `landmarks.ts` / 건물: `buildings.ts`
-- 그리는 순서·낮밤 빛: `render.ts` (불빛 자리마다 `glow`로 모아 `lights.ts`의 `drawNight`가 어둠에 구멍을 뚫는다: 불빛 아래는 원래 색, 노랗게 살짝 물들이고 주황빛 조금. 밤 진하기는 `render.ts`의 `TINTS`, 퍼짐·세기·노란빛은 `lights.ts`) / 카메라: `camera.ts`
+- 그리는 순서·낮밤 빛: `render.ts` (불빛 자리마다 `glow`로 모아 `lights.ts`의 `drawNight`가 어둠에 구멍을 뚫는다: 불빛 아래는 원래 색, 노랗게 살짝 물들이고 주황빛 조금. 밤 진하기는 `render.ts`의 `TINTS`, 퍼짐·세기·노란빛은 `lights.ts`, 불빛·반딧불이·트리 반짝임은 `glow.ts`로 미리 구운 그림을 붙이고 어둠 한 장은 작게 그려 늘린다) / 카메라: `camera.ts` (마을 캔버스 해상도 상한 2배 `screenDpr`, 캔버스 배율은 `@party/art`의 `canvasDpr`로 읽는다)
 - 물고기·곤충 (씨앗+시계로 정해짐): `ambient.ts`, 종류 표 `fishes.ts`·`bugs.ts`, 물고기 붙박이 자리·헤엄 길(자리마다 구역을 나눠 맡아 한곳에 안 몰린다) `world.ts`의 `fishStart`·`fishStep`
 - 물고기 변종 (`Catch.v`: 1~8 색변종 색 묶음 / `Catch.shine`: 빛나는 것, 색과 따로 굴려 겹칠 수 있다): 확률·종류·값 `fishes.ts`(`PALETTE_RATE`·드문 색 `RARE_PALETTES`·`VARIANT_KIND`·원래 값에 더하는 등급별 `VARIANT_BONUS`·`fishVariant`, 빛남 `SHINE_RATE`(색변종이면 `SHINE_RATE_COLOR`)·`SHINE_BONUS`·`fishShine`, 씨앗+이름표 해시라 rnd 순서와 상관없다), 서버가 잡을 때 넣는다(`village.ts`의 `awardFish`), 그림 `fishart.ts`(색 묶음 `PALETTES`, 빛남 `drawShine`), 표 `cards.ts`(`variantTags`)
 - 조용한 입질: `quietbite.ts` / 찌·입질·챔질: `fisher.ts`, `fishing.ts`, `life.ts` / 던지기(톡: 가장 멀리, 꾹: 왔다 갔다 게이지만큼): 거리 셈 `fishing.ts`의 `castPower`·`castThrow`, 누름·뗌 `play.ts`(`letGo`), 게이지·떨어질 곳 그림 `sprites.ts`(`drawCastGauge`·`drawCastMark`) / 낚시 중 화면 안 꺼지게: `wakelock.ts`
@@ -29,7 +30,7 @@
 - 도감 (물고기·곤충·줍는 것, 사람 저장): 규칙 `dex.ts` (서버가 잡을 때 적고 처음·최고를 `rec`로 알린다), 창 `dexui.ts`, 예전에 기기에만 남던 도감 옮기기 `save.ts`(`takeOldDex`)
 - 수집가 의뢰: 표·하루 횟수 `quests.ts`, 심판 `village.ts`(`questMsg`), 창 `collectorui.ts`
 - 서버 심판 (방 서버가 가져다 씀): `village.ts`, 배 `villageboat.ts`, 걸음 빠르기 셈 `villagemove.ts`, 돈·가방 셈 `economy.ts`
-- 캐릭터 그림: `kid.ts`, `kidface.ts`, `kidhair.ts` / 사람 한 명 그리기 (몸 + 든 것 + 찌 + 내 표시, 섬·선실 같이 씀): `chardraw.ts` / 보이는 사람 따라가기 (섬 또는 선실, 보는 곳이 바뀌면 `clear`): `crowd.ts`
+- 캐릭터 그림: `kid.ts`(흐린 몸 그림자는 모습마다 구워 두고 붙인다 `bodyShadow`), `kidface.ts`, `kidhair.ts` / 사람 한 명 그리기 (몸 + 든 것 + 찌 + 내 표시, 섬·선실 같이 씀): `chardraw.ts` / 보이는 사람 따라가기 (섬 또는 선실, 보는 곳이 바뀌면 `clear`): `crowd.ts`
 - 옷가게 그림은 `kid.ts`(옷 0~7), `hats.ts`(장식 0~14), `costumeart.ts`(옷 8~18과 장식 15~20). 이름은 `shop.ts`, 가격은 `economy.ts`에서 같은 번호로 맞춘다. 장식 10~14는 선물 전용이라 가격이 없다. `app/src/outfit-preview.ts`는 판매품 그림을 공유한다.
 - 닉네임 (처음 들어오면 자동 이름 `용감한수달4551`로 바로, 설정 창 내 이름 옆 연필로 바꾼다, 남과 겹치면 안 됨): 규칙·자동 이름 낱말 `nick.ts`(`randomNick`·`NICK_WORDS`)·금칙어 `nickban.ts`(기본만, 늘릴 땐 목록에 한 줄)(둘 다 서버도 씀), 저장 `Save.nick`, 심판 `village.ts`(`nickWant`·`nickSet`). 겹침은 방 서버가 이름마다 하나인 `shared/server/src/nick.ts`(`Nick`, 잡은 사람 것, 바꾸면 저장을 쓴 뒤 예전 이름을 `release`)에 묻는다(`room.ts`의 `nick`). 자동 이름 보내기·바꾸기 창 `nickui.ts`(`createNick`, 저장에 이름이 없으면 `saved`가 자동 이름을 보낸다, 겹치면 다른 이름으로 몇 번 더), 곁에 온 사람 머리 위 이름 `nametags.ts`(그리기 `sprites.ts`의 `drawNames`, 펫 이름과 같은 `drawNameTag`), 내 이름은 머리 위 대신 앱 설정 창 맨 위(`TownLink.nick` → `app/src/town.ts`)
 - 머리 위 말풍선·감정 그리기 (섬·선실 같이 씀): `sprites.ts`의 `drawTalk` / 보내기·받기 `play.ts` (`emote`·`say`, 서버 안 거치고 방 사람에게 바로)

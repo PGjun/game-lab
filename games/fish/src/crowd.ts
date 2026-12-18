@@ -1,5 +1,6 @@
 import { updateLook } from "@party/art";
 import { EMOTE_TIME } from "./emote";
+import { createTrail, type Trail } from "./follow";
 import type { Char } from "./chardraw";
 import type { Held } from "./sprites";
 import { SWING_TIME, type Player, type Vec } from "./types";
@@ -7,6 +8,9 @@ import { SWING_TIME, type Player, type Vec } from "./types";
 /** 한 사람의 보이는 모습 (내 화면에서만): 부드럽게 따라가는 위치, 눈, 걸음, 든 것, 잠자리채, 감정 */
 type Mate = {
   shown: Vec;
+  /** 남이면 받은 자리 사이를 고르게 잇는다 (마을 자리, 배 위면 갑판 자리) */
+  trail: Trail;
+  deckTrail: Trail | null;
   prev: Vec;
   look: Vec;
   step: number;
@@ -20,7 +24,8 @@ type Mate = {
   deck: Vec | null;
 };
 
-const FOLLOW = 12;
+/** 남이 이만큼 넘게 옮겨지면 걸어오지 않고 바로 (순간이동·되돌리기) */
+const JUMP = 200;
 /** 걸은 거리당 걸음 위상, 걷기 시작·멈출 때 빠르기 */
 export const STEP = 0.18;
 const STRIDE_EASE = 10;
@@ -41,7 +46,7 @@ function pickPose(t: number): { crouch: number; reach: number } {
 /** 내가 보는 곳(섬 또는 선실)에 있는 사람들 (자리 번호마다) */
 export function createCrowd() {
   const mates = new Map<number, Mate>();
-  const make = (p: Vec): Mate => ({ shown: { ...p }, prev: { ...p }, look: { x: 0, y: 1 }, step: 0, stride: 0, held: null, swing: null, emote: null, deck: null, pick: null });
+  const make = (p: Vec): Mate => ({ shown: { ...p }, trail: createTrail(p, JUMP), deckTrail: null, prev: { ...p }, look: { x: 0, y: 1 }, step: 0, stride: 0, held: null, swing: null, emote: null, deck: null, pick: null });
 
   return {
     /** 그 자리 사람 (없으면 null) */
@@ -78,7 +83,6 @@ export function createCrowd() {
       players: (Player | null)[], me: number, mine: Player, myBob: Vec | null, myHeld: Held | null,
       seated: (seat: number) => { pos: Vec; deck: Vec } | null, dt: number,
     ): Char[] {
-      const k = 1 - Math.exp(-dt * FOLLOW);
       const chars: Char[] = [];
       players.forEach((pl, seat) => {
         const p = seat === me ? mine : pl;
@@ -90,16 +94,24 @@ export function createCrowd() {
         let step: Vec;
         if (on) {
           const from = m.deck ?? on.deck;
-          const to = seat === me || !m.deck ? on.deck : { x: from.x + (on.deck.x - from.x) * k, y: from.y + (on.deck.y - from.y) * k };
+          let to = on.deck;
+          if (seat !== me) {
+            if (!m.deckTrail) m.deckTrail = createTrail(on.deck, JUMP);
+            m.deckTrail.hear(on.deck.x, on.deck.y);
+            to = m.deckTrail.pos();
+          }
           step = { x: to.x - from.x, y: to.y - from.y };
           m.deck = to;
           m.shown = { x: on.pos.x - on.deck.x + to.x, y: on.pos.y - on.deck.y + to.y };
         } else {
+          // 막 내렸으면 내린 자리에서 이어서 (배에 타기 전 자리에서 미끄러져 오지 않게)
+          if (m.deck) m.trail = createTrail(m.shown, JUMP);
           m.deck = null;
+          m.deckTrail = null;
           if (seat === me) m.shown = { x: p.x, y: p.y };
           else {
-            m.shown.x += (p.x - m.shown.x) * k;
-            m.shown.y += (p.y - m.shown.y) * k;
+            m.trail.hear(p.x, p.y);
+            m.shown = m.trail.pos();
           }
           step = { x: m.shown.x - m.prev.x, y: m.shown.y - m.prev.y };
         }

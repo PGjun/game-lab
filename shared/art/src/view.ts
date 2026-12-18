@@ -22,9 +22,14 @@ export function toWorld(canvas: HTMLCanvasElement, view: View, clientX: number, 
   return { x: (clientX - r.left - view.ox) / view.scale, y: (clientY - r.top - view.oy) / view.scale };
 }
 
+/** 캔버스 한 CSS px 에 든 픽셀 수 (화면 배율보다 낮게 잡은 캔버스도 맞게). 화면에 안 붙은 캔버스는 화면 배율 */
+export function canvasDpr(c: HTMLCanvasElement): number {
+  return c.clientWidth ? c.width / c.clientWidth : devicePixelRatio || 1;
+}
+
 /** 게임 좌표로 그리도록 변환을 건다 (흔들림 포함) */
 export function applyView(ctx: CanvasRenderingContext2D, view: View, shake: Vec = { x: 0, y: 0 }): void {
-  const dpr = devicePixelRatio || 1;
+  const dpr = canvasDpr(ctx.canvas);
   const k = dpr * view.scale;
   ctx.setTransform(k, 0, 0, k, dpr * view.ox + shake.x * k, dpr * view.oy + shake.y * k);
 }

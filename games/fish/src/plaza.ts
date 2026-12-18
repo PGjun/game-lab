@@ -20,17 +20,30 @@ function flame(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
   ctx.fill();
 }
 
+/** 모닥불 땅에 비친 불빛 (가로 120 × 세로 80, 굽는 배율 FIRE_RES) */
+const FIRE_RES = 3;
+let fireGround: HTMLCanvasElement | undefined;
+function bakeFireGround(): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = 120 * FIRE_RES;
+  c.height = 80 * FIRE_RES;
+  const x = c.getContext("2d")!;
+  x.scale(FIRE_RES, FIRE_RES);
+  const g = x.createRadialGradient(60, 40, 4, 60, 40, 60);
+  g.addColorStop(0, "rgba(255,190,110,0.45)");
+  g.addColorStop(1, "rgba(255,190,110,0)");
+  x.fillStyle = g;
+  x.beginPath();
+  x.ellipse(60, 40, 60, 40, 0, 0, TAU);
+  x.fill();
+  return c;
+}
+
 /** 모닥불: 돌 둘레, 엇갈린 장작, 일렁이는 불꽃, 올라가는 불티 */
 export function drawCampfire(ctx: CanvasRenderingContext2D, t: number): void {
   const { x, y } = CAMPFIRE;
-  // 땅에 비친 불빛
-  const g = ctx.createRadialGradient(x, y + 4, 4, x, y + 4, 60);
-  g.addColorStop(0, "rgba(255,190,110,0.45)");
-  g.addColorStop(1, "rgba(255,190,110,0)");
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.ellipse(x, y + 4, 60, 40, 0, 0, TAU);
-  ctx.fill();
+  // 땅에 비친 불빛 (안 바뀌니 한 번 구워 붙인다)
+  ctx.drawImage((fireGround ??= bakeFireGround()), x - 60, y + 4 - 40, 120, 80);
   // 돌 둘레
   for (let k = 0; k < 10; k++) {
     const a = (k / 10) * TAU;

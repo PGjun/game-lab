@@ -1,11 +1,12 @@
 import type { Ring } from "./fishing";
+import { canvasDpr } from "@party/art";
 
 const TAU = Math.PI * 2;
 const rad = (deg: number) => ((deg - 90) * Math.PI) / 180;
 
 /** 원 맞추기 (화면 좌표, 아래 가운데). left: 남은 횟수, flash: 방금 맞춘 결과 */
 export function drawRing(ctx: CanvasRenderingContext2D, ring: Ring, left: number, flash: { kind: string; t: number } | null): void {
-  const dpr = devicePixelRatio || 1;
+  const dpr = canvasDpr(ctx.canvas);
   const cw = ctx.canvas.width / dpr;
   const ch = ctx.canvas.height / dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

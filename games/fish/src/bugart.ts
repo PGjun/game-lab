@@ -1,4 +1,5 @@
 import { BUGS } from "./bugs";
+import { drawGlowImage, glowImage } from "./glow";
 import { silhouette } from "./silhouette";
 
 /** 크기(cm) → 그림 크기 (날개 폭 px) */
@@ -271,11 +272,7 @@ export function drawGlow(ctx: CanvasRenderingContext2D, sp: number, x: number, y
   if (b.kind !== "firefly") return;
   const pulse = 0.55 + 0.45 * Math.sin(t * 3 + id);
   const r = 16 + pulse * 10;
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, hexA(b.mark, 0.85 * pulse * alpha));
-  g.addColorStop(1, hexA(b.mark, 0));
-  ctx.fillStyle = g;
-  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  drawGlowImage(ctx, glowImage([[0, hexA(b.mark, 0.85)], [1, hexA(b.mark, 0)]]), x, y, r, pulse * alpha);
 }
 
 const hexA = (hex: string, a: number) => {

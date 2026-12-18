@@ -1,5 +1,5 @@
 /** 포근한 잔디밭 배경: 바깥 잔디, 울타리 안 잔디, 꽃, 나무 울타리 */
-import type { Vec } from "./view";
+import { canvasDpr, type Vec } from "./view";
 
 const cache = new WeakMap<CanvasRenderingContext2D, { outside: CanvasPattern; lawn: CanvasPattern }>();
 
@@ -56,7 +56,7 @@ function lawnPattern(ctx: CanvasRenderingContext2D): CanvasPattern {
 
 /** 캔버스 전체를 바깥 잔디로 채운다 (화면 좌표) */
 export function fillOutside(ctx: CanvasRenderingContext2D): void {
-  const dpr = devicePixelRatio || 1;
+  const dpr = canvasDpr(ctx.canvas);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = patterns(ctx).outside;
   ctx.fillRect(0, 0, ctx.canvas.width / dpr, ctx.canvas.height / dpr);
