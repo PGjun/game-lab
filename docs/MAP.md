@@ -16,7 +16,7 @@
 - 땅 그림 (미리 굽는 400px 칸 + 매 프레임 물결·거품): `terrain.ts`
 - 깊은 숲 눈밭·눈송이·발자국·크리스마스트리: `winter.ts` (눈밭 경계와 나무 배치는 `world.ts`의 `SNOW_EDGE`, `inWinterForest`)
 - 나무·야자·상점 그림: `props.ts` / 등대·난파선: `landmarks.ts` / 건물: `buildings.ts`
-- 그리는 순서·낮밤 빛: `render.ts` (가로등·등불 빛은 겹쳐도 더 안 밝아지게 `lights.ts`) / 카메라: `camera.ts`
+- 그리는 순서·낮밤 빛: `render.ts` (불빛 자리마다 `glow`로 모아 `lights.ts`의 `drawNight`가 어둠에 구멍을 뚫는다: 불빛 아래는 원래 색, 노랗게 살짝 물들이고 주황빛 조금. 밤 진하기는 `render.ts`의 `TINTS`, 퍼짐·세기·노란빛은 `lights.ts`) / 카메라: `camera.ts`
 - 물고기·곤충 (씨앗+시계로 정해짐): `ambient.ts`, 종류 표 `fishes.ts`·`bugs.ts`, 물고기 붙박이 자리·헤엄 길(자리마다 구역을 나눠 맡아 한곳에 안 몰린다) `world.ts`의 `fishStart`·`fishStep`
 - 물고기 변종 (`Catch.v`: 1~8 색변종 색 묶음 / `Catch.shine`: 빛나는 것, 색과 따로 굴려 겹칠 수 있다): 확률·종류·값 `fishes.ts`(`PALETTE_RATE`·드문 색 `RARE_PALETTES`·`VARIANT_KIND`·원래 값에 더하는 등급별 `VARIANT_BONUS`·`fishVariant`, 빛남 `SHINE_RATE`(색변종이면 `SHINE_RATE_COLOR`)·`SHINE_BONUS`·`fishShine`, 씨앗+이름표 해시라 rnd 순서와 상관없다), 서버가 잡을 때 넣는다(`village.ts`의 `awardFish`), 그림 `fishart.ts`(색 묶음 `PALETTES`, 빛남 `drawShine`), 표 `cards.ts`(`variantTags`)
 - 조용한 입질: `quietbite.ts` / 찌·입질·챔질: `fisher.ts`, `fishing.ts`, `life.ts` / 던지기(톡: 가장 멀리, 꾹: 왔다 갔다 게이지만큼): 거리 셈 `fishing.ts`의 `castPower`·`castThrow`, 누름·뗌 `play.ts`(`letGo`), 게이지·떨어질 곳 그림 `sprites.ts`(`drawCastGauge`·`drawCastMark`) / 낚시 중 화면 안 꺼지게: `wakelock.ts`

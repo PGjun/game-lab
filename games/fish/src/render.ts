@@ -36,7 +36,7 @@ import { drawBoulder, drawLighthouse, drawWreck, LIGHTHOUSE_LAMP } from "./landm
 import { BOULDERS, LIGHTHOUSE, OLD_TREE, WRECK } from "./island";
 import type { Food, ShownPet } from "./petctl";
 import { drawKept, type KeptDrop } from "./dropback";
-import { drawLights } from "./lights";
+import { drawNight, LIGHT_SPREAD, type LightSpot } from "./lights";
 import { drawPet, petTop } from "./petart";
 import { PET_KINDS } from "./pets";
 import { DAY_LEN, HOUR, PART_START, type Bug, type Shadow, type Vec } from "./types";
@@ -47,7 +47,7 @@ const TINTS: [number, number, number, number][] = [
   [255, 190, 140, 0.1],
   [255, 255, 255, 0],
   [255, 140, 80, 0.2],
-  [30, 40, 100, 0.6],
+  [30, 40, 100, 0.7],
 ];
 const NIGHT = [0, 0, 0.35, 1];
 const forestTree = TREES.find(tr => tr.x === OLD_TREE.x && tr.y === OLD_TREE.y)!;
@@ -367,18 +367,10 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   fx.draw(ctx);
 
   lap("빛");
-  // 하루 빛 + 밤에는 불빛이 따뜻하게 (모닥불은 낮에도 조금), 반딧불이가 반짝
-  ctx.fillStyle = light(sc.time).tint;
-  ctx.fillRect(cam.x0, cam.y0, cam.w, cam.h);
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
+  // 하루 빛 + 밤에는 불빛 자리만 어둠이 걷힌다 (모닥불은 낮에도 조금), 반딧불이가 반짝
+  const spots: LightSpot[] = [];
   const glow = (p: Vec, r: number, k: number) => {
-    if (!seen(cam, p, r)) return;
-    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-    g.addColorStop(0, `rgba(255,200,120,${k})`);
-    g.addColorStop(1, "rgba(255,200,120,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+    if (seen(cam, p, r * LIGHT_SPREAD)) spots.push([p, r, k]);
   };
   const flicker = 1 + Math.sin(t * 11) * 0.05 + Math.sin(t * 7) * 0.04;
   glow({ x: CAMPFIRE.x, y: CAMPFIRE.y - 10 }, 190 * flicker, 0.1 + 0.3 * night);
@@ -388,7 +380,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     glow({ x: BOATSHOP.x + BOATSHOP.w / 2, y: BOATSHOP.y }, 150, 0.22 * night);
     glow(LIGHTHOUSE_LAMP, 120, 0.4 * night);
     if (CHRISTMAS.enabled) {
-      // 밤색을 입힌 뒤 별과 전구, 눈밭에 번지는 빛을 합성한다.
+      // 트리 별과 전구, 눈밭에 번지는 빛
       const { x, y, s } = forestTree;
       const foot = y + 28 * s;
       const pulse = sc.reducedMotion ? 0 : Math.sin(t * 1.25);
@@ -403,15 +395,17 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     for (const w of petWindows()) glow(w, 60, 0.3 * night);
     for (const w of costumeWindows()) glow(w, 60, 0.3 * night);
     for (const w of supplyWindows()) glow(w, 60, 0.3 * night);
-    // 마을 가로등 + 놓은 등불: 붙어 있어도 겹친 곳이 하얗게 뜨지 않게
-    const lamps = [...TOWN_LAMPS];
+    // 마을 가로등 + 놓은 등불
+    for (const p of TOWN_LAMPS) glow(p, 80, 0.32 * night);
     for (const d of sc.decos) {
       if (d.kind !== LANTERN_DECO) continue;
       const p = decoFoot(d);
-      lamps.push(lanternLight({ x: p.x - 4, y: p.y }));
+      glow(lanternLight({ x: p.x - 4, y: p.y }), 80, 0.32 * night);
     }
-    drawLights(ctx, cam, lamps, 80, 0.32 * night);
   }
+  drawNight(ctx, light(sc.time).tint, spots);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
   for (const b of sc.bugs) {
     if (!seen(cam, b)) continue;
     const l = bugLook(b, t);
