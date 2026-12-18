@@ -4,6 +4,7 @@ import "@party/ui";
 import "../../games/fish/src/style.css";
 import { slotEl } from "../../games/fish/src/bag";
 import { itemCanvas, priceTag, rarityTag, variantTags } from "../../games/fish/src/cards";
+import { discoveryNotice } from "../../games/fish/src/discovery";
 import { itemColor, itemName } from "../../games/fish/src/catalog";
 import { COLOR_PALETTES, SPECIES } from "../../games/fish/src/fishes";
 import { t } from "../../games/fish/src/texts";
@@ -40,8 +41,23 @@ fx.font = getComputedStyle(document.documentElement).getPropertyValue("--font") 
 const at = { x: 180, y: 205 };
 let held: Held | null = null;
 
+// 변종 알림 (시안 안에서만): 게임 처음·최고 알림과 같은 틀에 제목만 바꾸고, 이름 아래 변종 표를 붙인다
+const notices = document.querySelector<HTMLElement>(".discovery-notices")!;
+const NOTICE = { color: "색변종을 낚았어요!", shine: "빛나는 물고기를 낚았어요!", both: "빛나는 색변종이에요!" };
+function variantNotice(c: Catch) {
+  if (!c.v && !c.shine) return;
+  const title = c.v && c.shine ? NOTICE.both : c.shine ? NOTICE.shine : NOTICE.color;
+  const n = discoveryNotice(notices, itemCanvas(c, 36, 34), title, itemName(c), c.size);
+  n.classList.add("variant-notice");
+  const tags = document.createElement("div");
+  tags.className = "tags";
+  tags.append(...variantTags(c));
+  n.lastElementChild!.append(tags);
+}
+
 function catchIt() {
   const c = pick();
+  variantNotice(c);
   fx.burst(at.x, at.y - 30, [...PETALS, itemColor(c)], 14);
   held = holdItem(c, CATCH_TIME);
   bag.unshift(c);
