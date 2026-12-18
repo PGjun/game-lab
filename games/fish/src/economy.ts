@@ -8,7 +8,7 @@ import { cleanName, PET_KINDS, type Pet } from "./pets";
 import { cleanNick } from "./nick";
 import { BUGS, bugPrice } from "./bugs";
 import { FINDS, findPrice } from "./finds";
-import { priceOf, SPECIES, VARIANT_COUNT, variantPrice } from "./fishes";
+import { priceOf, SPECIES, VARIANT_COUNT, variantBonus } from "./fishes";
 import { freshQuests, loadQuests, type QuestState } from "./quests";
 import { freshShip, loadShips, SHIP_COLORS, type ShipSave } from "./ships";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, HAIR_COUNT, SHAPE_COUNT, type Catch } from "./types";
@@ -91,7 +91,7 @@ function slotOf(items: Catch[], st: Stock, i: unknown): { item: number } | Stock
   return null;
 }
 
-export const itemPrice = (c: Catch) => (c.find ? findPrice(c.sp, c.size) : c.bug ? bugPrice(c.sp, c.size) : Math.round(priceOf(c.sp, c.size) * variantPrice(c.v)));
+export const itemPrice = (c: Catch) => (c.find ? findPrice(c.sp, c.size) : c.bug ? bugPrice(c.sp, c.size) : priceOf(c.sp, c.size) + variantBonus(c.sp, c.v));
 
 /** 낚싯대: 다음 단계 값, 단계마다 더 멀리 던짐 */
 const ROD_PRICE = [400, 1500, 5000];

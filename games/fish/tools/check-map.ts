@@ -137,7 +137,10 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
   check("변종: 색 묶음 그림 수 = COLOR_PALETTES", PALETTE_COUNT === COLOR_PALETTES);
   let n = 0;
   for (let i = 0; i < 40000; i++) if (fishVariant(7, `f:1:${i % 50}:${i}`)) n++;
-  check("변종: 색변종이 1/40 쯤", n > 800 && n < 1200, `${n} / 40000`);
+  check("변종: 색변종이 1/44 쯤", n > 750 && n < 1100, `${n} / 40000`);
+  let rare = 0;
+  for (let i = 0; i < 200000; i++) if (fishVariant(7, `f:2:${i % 50}:${i}`) === 8) rare++;
+  check("변종: 백금은 다른 색의 2/3쯤 (1/480)", rare > 330 && rare < 500, `${rare} / 200000`);
 }
 
 // 없앤 고래호: 불러올 때 중형 선박이 되고 (이미 있으면 하나만), 더 팔지 않는다
