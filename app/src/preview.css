@@ -1,0 +1,223 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f7eee7; color: #62473e; font: 16px system-ui, sans-serif; }
+main { max-width: 560px; margin: 6vh auto; padding: 20px; }
+h1 { font-size: clamp(24px, 7vw, 36px); margin: 12px 0 20px; }
+a { color: inherit; }
+.tests { display: grid; gap: 10px; padding: 0; list-style: none; }
+.tests a { display: block; padding: 14px; border-radius: 12px; background: #fff9ef; text-decoration: none; }
+.tests small { display: block; margin-top: 4px; }
+canvas { display: block; width: 100%; height: auto; border-radius: 16px; background: #d7e7a9; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+button, select { min-height: 44px; padding: 6px 10px; border: 1px solid #c8a992; border-radius: 10px; background: #fff9ef; font: inherit; color: inherit; }
+button { cursor: pointer; }
+
+.loading-preview { background: #2d64a3; color: #fff9ef; }
+.loading-screen {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  min-height: 100svh;
+  max-width: none;
+  overflow: hidden;
+  margin: 0;
+  padding: 0 20px;
+}
+.loading-back {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(18px, env(safe-area-inset-left));
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  text-underline-offset: 4px;
+}
+.loading-copy { translate: 0 78px; text-align: center; }
+.loading-copy p { margin: 0; color: #f5faff; font-size: 14px; letter-spacing: .02em; }
+.loading-float {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: 76px;
+  height: 28px;
+  translate: -50% -50%;
+}
+.loading-float::before, .loading-float::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #dcf6ff;
+  border-radius: 50%;
+  animation: loading-ripple 2.5s ease-out infinite;
+  content: "";
+}
+.loading-float::after { animation-delay: -1.25s; }
+.loading-float span {
+  position: absolute;
+  z-index: 1;
+  left: calc(50% - 12px);
+  bottom: 13px;
+  width: 24px;
+  height: 29px;
+  border-radius: 48% 48% 50% 50%;
+  background: linear-gradient(#fff1d8 45%, #ed846f 45%);
+  box-shadow: inset 0 -4px 0 #cb6f62;
+  animation: loading-bob 2.5s ease-in-out infinite;
+}
+.loading-float span::before {
+  position: absolute;
+  bottom: 100%;
+  left: 10px;
+  width: 4px;
+  height: 7px;
+  border-radius: 3px 3px 0 0;
+  background: #ed846f;
+  content: "";
+}
+@keyframes loading-ripple {
+  from { opacity: .8; transform: scale(.34); }
+  to { opacity: 0; transform: scale(1.18); }
+}
+@keyframes loading-bob {
+  0%, 100% { transform: translateY(1px) rotate(-7deg); }
+  50% { transform: translateY(-4px) rotate(5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-float span, .loading-float::before { animation: none; }
+  .loading-float::after { display: none; }
+}
+
+.catch-stage { position: relative; }
+.catch-stats { position: absolute; left: 50%; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; color: #49382f; font-size: clamp(13px, 3.6vw, 16px); font-weight: 650; font-variant-numeric: tabular-nums; pointer-events: none; }
+.catch-values { display: flex; gap: 12px; align-items: center; }
+.catch-stats span { display: inline-flex; align-items: center; gap: 4px; }
+.catch-stats svg { width: 1em; height: 1em; }
+
+.concept-page { background: #f5eee1; }
+.concept-page main { max-width: 940px; }
+.concept-page h1 { margin-bottom: 8px; }
+.concept-page p { margin: 0 0 12px; line-height: 1.5; }
+.concept-section-title { margin: 20px 0 10px; font-size: 18px; }
+.concept {
+  min-width: 0;
+  text-align: center;
+  border: 1px solid #e3d4bb;
+  border-radius: 18px;
+  background: #fffaf0;
+  overflow: hidden;
+}
+.concept h2 { margin: 15px 12px 4px; font-size: 18px; }
+
+/* 옷·얼굴 시안: 게임 옷가게 창을 페이지 안에 (게임 테마가 막은 스크롤을 다시 연다) */
+html:has(.outfit-page), .outfit-page { height: auto; overflow: auto; user-select: auto; }
+.outfit-shop { margin-top: 14px; }
+.outfit-shop .panel.panel-window { position: static; max-height: 460px; width: 100%; }
+.outfit-shop .costume-tabs { flex-wrap: wrap; }
+
+/* 배 꾸미기 UI 시안: 가게 창과 꾸미기 창을 나란히 */
+.boat-ui-page main { max-width: 980px; }
+.boat-ui-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; align-items: start; }
+.boat-ui-grid h2 { margin: 12px 0 6px; font-size: 16px; }
+.boat-ui .panel.panel-window { position: static; width: 100%; height: 600px; max-height: none; }
+.boat-ui .row-btns { display: flex; gap: 6px; align-items: center; }
+.boat-ui .tank-sizes { margin-bottom: 8px; flex-wrap: wrap; }
+.boat-ui .boat-view { padding: 0; }
+.boat-ui .boat-canvas { display: block; width: 100%; height: 130px; border-radius: 14px; background: linear-gradient(#cfe9f5 0 38%, #7fc0dc 38% 100%); }
+.boat-ui .speed-pips { display: flex; gap: 4px; margin: 2px 0; }
+.boat-ui .speed-pips i { width: 16px; height: 8px; border-radius: 4px; background: var(--line); }
+.boat-ui .speed-pips i.on { background: var(--mint-dark, #5fb98c); }
+.boat-ui .thumb { display: block; width: 34px; height: 24px; margin-bottom: 2px; background: var(--c); border-radius: 8px; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.08) inset; }
+.boat-ui .thumb.boat { border-radius: 4px 4px 16px 16px; }
+.boat-ui .thumb.sail { background: none; border-bottom: 22px solid var(--c); border-left: 8px solid transparent; border-right: 14px solid transparent; width: 0; height: 0; border-radius: 0; box-shadow: none; }
+.boat-ui .thumb.cabin { border-radius: 8px 8px 3px 3px; height: 20px; }
+.fish-preview main { max-width: 780px; }
+.bug-scale {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center;
+  flex-direction: column; gap: 6px; padding: 8px; margin-bottom: 14px;
+  background: #fff9ef; border-radius: 14px; box-shadow: 0 3px 10px #62473e20;
+}
+.bug-scale output { font-weight: 700; white-space: pre-line; }
+.bug-scale canvas { width: 100%; height: clamp(88px, 16svh, 144px); }
+.bug-preview .concept { position: relative; scroll-margin-top: 200px; }
+.bug-preview .concept button {
+  position: absolute; inset: 0; width: 100%; height: 100%; background: transparent;
+  border: 2px solid transparent; border-radius: inherit; scroll-margin-top: 200px;
+}
+.bug-preview .concept button[aria-pressed="true"] { border-color: #438575; }
+.fish-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.fish-preview .concept { padding: 0 12px 12px; }
+.fish-preview-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.fish-preview-pair figure { margin: 0; }
+.fish-preview-pair canvas { background: #e1eee9; border-radius: 10px; }
+.fish-preview-pair figcaption { margin-top: 5px; color: #62473e; font-size: 13px; }
+
+.garden-scenes, .crop-gallery { display: grid; gap: 14px; margin-top: 16px; }
+.garden-scenes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; }
+.garden-preview .concept { padding: 0 12px 12px; }
+.garden-preview .concept h2 { margin-bottom: 10px; }
+.garden-stage { position: relative; }
+.garden-choices { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.garden-choices button { padding-inline: 9px; font-size: 13px; }
+.garden-choices button[aria-pressed="true"] { background: #e3edc5; border-color: #9eb574; color: #405735; }
+.garden-join { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 10px; font-size: 14px; cursor: pointer; }
+.garden-cells {
+  position: absolute;
+  inset: 47.02% 41.875% 19.64% 40.625%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+.garden-cells button { min-height: 0; border: 0; padding: 0; background: transparent; border-radius: 0; }
+.garden-cells button:hover { background: #fff0c821; }
+.garden-cells button:focus-visible { outline: 3px solid #fff2bb; outline-offset: -3px; }
+.garden-preview .controls { justify-content: center; }
+.garden-preview #garden-status { margin: 12px 0 0; min-height: 2.8em; font-size: 14px; }
+.crop-gallery { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.crop-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.crop-stages figure { margin: 0; }
+.crop-stages canvas { background: #f4ead9; border-radius: 8px; }
+.crop-stages figcaption { margin-top: 5px; font-size: 12px; }
+
+.map-page main { max-width: 1100px; margin: 3vh auto; }
+.map-page canvas { border-radius: 12px; }
+.map-stats { margin: 10px 0; font-weight: 650; }
+.map-mode { display: flex; gap: 8px; }
+.map-mode button[aria-pressed="true"] { background: #e3edc5; border-color: #9eb574; color: #405735; }
+.zone-list { margin: 14px 0 0; padding-left: 24px; line-height: 1.6; }
+.zone-list b { margin-right: 4px; }
+.map-scroll { overflow: auto; max-height: 80vh; margin-top: 10px; border-radius: 12px; }
+.map-scroll canvas { display: block; max-width: none; }
+
+.boat-preview main { max-width: 1140px; }
+.boat-index { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 12px 0 24px; }
+.boat-index a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 9px; background: #fff9ef; text-decoration: none; }
+.boat-group { padding: 16px 0; border-top: 1px solid #deceb9; scroll-margin-top: 12px; }
+.boat-group + .boat-group { margin-top: 16px; }
+.boat-group h2 { margin: 0 0 6px; font-size: 22px; }
+.boat-scenes figure { min-width: 0; margin: 0; scroll-margin-top: 12px; }
+.boat-scenes figcaption { margin-bottom: 6px; font-weight: 650; }
+.boat-scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); gap: 16px; }
+.aquarium-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 12px; }
+.aquarium-gallery figure { margin: 0; min-width: 0; }
+.aquarium-gallery figcaption { margin-top: 6px; font-size: 14px; font-weight: 650; }
+.aquarium-gallery canvas { background: #e9ded0; }
+.boat-scenes .aquarium-caption { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.aquarium-caption label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; }
+.boat-scenes figure:has(+ figure .aquarium-caption) figcaption { display: flex; align-items: center; min-height: 44px; }
+.custom-boat-scenes h3, #archived-boats h3 { margin: 14px 0 8px; font-size: 17px; }
+.custom-boat-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 0 8px; font-size: 14px; }
+.custom-boat-controls label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.custom-cabin { position: relative; }
+.custom-cabin-move { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+.custom-cabin-move button { min-width: 44px; }
+.custom-bag-panel { padding: 10px; border: 1px solid #deceb9; border-radius: 10px; }
+.custom-edit[aria-pressed="true"] { background: #dce9cf; }
+.custom-cabin-status { min-height: 1.5em; font-size: 14px; }

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>섬 전체 보기</title>
+  <link rel="stylesheet" href="/src/preview.css">
+</head>
+<body class="map-page">
+  <main>
+    <a href="/tests.html">← 테스트 목록</a>
+    <h1>섬 전체 보기</h1>
+    <label>크기 <select id="zoom"><option value="fit" selected>전체</option><option value="0.3">크게</option><option value="0.6">더 크게</option></select></label>
+    <div class="map-scroll"><canvas id="map" role="img" aria-label="실제 게임 땅으로 그린 섬 전체"></canvas></div>
+  </main>
+  <script type="module" src="/src/island-view.ts"></script>
+</body>
+</html>

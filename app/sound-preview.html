@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>아워타운 소리 시안</title>
+  <link rel="stylesheet" href="/src/preview.css">
+  <style>
+    /* 인게임 모듈이 불러오는 공용 테마의 화면 고정을 해제한다. */
+    html:root, html body { height: auto; overflow: visible }
+    .bug-scale canvas { height: clamp(180px, 30svh, 260px) }
+    .tests button { scroll-margin-top: calc(30svh + 60px) }
+    h2 { margin: 0; font-size: 20px }
+    h3 { font-size: 15px; margin: 18px 0 8px }
+    .controls { margin: 26px 0 12px; padding-bottom: 9px; border-bottom: 1px solid #dfcfc0 }
+    .controls label { display: flex; align-items: center; gap: 8px; margin-left: auto }
+    input { accent-color: #598049; width: min(32vw, 148px) }
+    .controls span { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums }
+    .tests { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
+    .tests button { text-align: left; padding: 12px; border: 0; font-size: 14px }
+    button[aria-pressed=true] { background: #d7e7a9 }
+    button span { float: right; color: #567148; margin-left: 4px }
+    .wide { grid-column: 1 / -1 }
+    small { display: block; line-height: 1.5 }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="/tests.html">← 테스트 목록</a>
+    <h1>아워타운 소리 시안</h1>
+    <div class="bug-scale"><output></output><canvas aria-hidden="true"></canvas></div>
+    <small></small>
+  </main>
+  <script type="module" src="/src/sound-preview.ts"></script>
+</body>
+</html>

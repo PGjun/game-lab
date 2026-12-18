@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>옷·얼굴 시안 테스트</title>
+  <link rel="stylesheet" href="/src/preview.css">
+</head>
+<body class="outfit-page">
+  <main>
+    <a href="/tests.html">← 테스트 목록</a>
+    <h1>옷·얼굴 시안</h1>
+    <canvas width="480" height="320" role="img" aria-label="고른 모습의 캐릭터"></canvas>
+    <div class="controls"><button type="button" id="walk">걷기</button></div>
+    <div class="g-fish outfit-shop">
+      <div class="panel panel-window sheet">
+        <header class="panel-header"><h2 class="panel-title">옷가게</h2></header>
+        <div class="sheet-body">
+          <div class="sheet-fixed shop-top"><div class="seg costume-tabs"></div></div>
+          <div class="panel-content shop-buy costume-list"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="/src/outfit-preview.ts"></script>
+</body>
+</html>
