@@ -36,3 +36,127 @@ const scale = document.querySelector<HTMLCanvasElement>("#scale")!.getContext("2
 scale.scale(2, 2);
 drawFish(scale, 7, 43, 47, 48);
 drawClownfish(scale, 113, 47, 48);
+
+type FishDesign = {
+  name: string;
+  comparison: number;
+  body: string;
+  fin: string;
+  belly: string;
+  profile: string;
+  fins: string;
+  underside: string;
+  marks: readonly [string, string][];
+  details?: readonly [string, string][];
+  eye: readonly [number, number];
+};
+
+const newDesigns: FishDesign[] = [
+  {
+    name: "해마", comparison: 7,
+    body: "#d9ae78", fin: "#b58b65", belly: "#f2d7a0",
+    profile: "M-9 -46 Q7 -51 16 -36 L29 -28 Q36 -23 32 -17 L15 -19 Q6 -11 5 -1 Q17 10 10 26 Q2 41 -15 43 Q-30 44 -32 31 Q-33 19 -22 16 Q-12 13 -8 23 Q-19 18 -21 27 Q-22 34 -13 34 Q1 29 -3 18 Q-16 6 -19 -10 Q-25 -27 -9 -46Z",
+    fins: "M-17 -7 Q-36 -3 -29 13 Q-22 15 -14 8Z M-12 -38 L-8 -51 L0 -44 L7 -49 L12 -41Z",
+    underside: "M15 -27 Q-1 -14 5 1 Q17 11 10 25 Q4 38 -10 41 Q-3 35 -1 26 Q2 14 -7 6 Q-13 -7 -5 -19Z",
+    marks: [["#ab8766", "M-18 -23 Q-11 -31 -5 -27 L-6 -23 Q-14 -20 -18 -23Z M-19 -12 Q-11 -16 -7 -13 L-8 -9 Q-15 -9 -19 -12Z M-15 0 Q-8 -4 -5 0 L-6 4 Q-12 4 -15 0Z M-9 11 Q-2 7 2 11 L1 15 Q-4 15 -9 11Z"]],
+    eye: [9, -32],
+  },
+  {
+    name: "나비고기", comparison: 14,
+    body: "#e5bd6b", fin: "#baa05b", belly: "#f3dfa1",
+    profile: "M-32 0 Q-24 -20 -6 -34 Q6 -40 22 -28 Q36 -17 40 -5 L54 0 Q58 4 53 7 L40 9 Q27 32 7 33 Q-15 31 -32 7Z",
+    fins: "M-30 -1 Q-47 -14 -57 -16 Q-62 -4 -56 3 Q-60 13 -56 22 Q-42 19 -30 7Z M-22 -16 L-19 -26 L-14 -23 L-9 -36 L-3 -31 L6 -41 L13 -32 L23 -29Z M-19 20 Q-12 40 9 35 L18 28Z",
+    underside: "M-31 8 Q-9 12 5 10 Q33 12 52 5 Q39 27 17 32 Q-10 37 -31 8Z",
+    marks: [["#f6e7b4", "M-23 -19 Q-4 -8 -3 5 L-10 27 L-19 22 Q-12 7 -22 -8Z M0 -34 Q19 -21 16 -6 Q13 8 7 28 L-1 32 Q9 9 8 -6 Q7 -20 -4 -29Z"], ["#786d57", "M29 -33 Q39 -16 37 -3 L35 16 L25 25 Q30 7 27 -5 Q24 -17 20 -27Z M-22 -18 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0"], ["#d0a45d", "M23 3 Q8 3 1 13 Q15 18 26 8Z"]],
+    eye: [33, -9],
+  },
+  {
+    name: "연어", comparison: 6,
+    body: "#9baeb4", fin: "#75898d", belly: "#e2ddd0",
+    profile: "M-43 0 Q-27 -8 -9 -18 C15 -27 38 -17 53 -8 Q62 -5 61 -1 L55 2 L63 5 Q56 12 46 13 C18 23 -12 16 -43 6Z",
+    fins: "M-41 0 Q-54 -10 -63 -17 L-59 -3 L-55 3 L-64 20 Q-51 19 -41 7Z M-12 -15 Q-6 -29 3 -29 L16 -20Z M-34 -6 L-30 -13 Q-25 -14 -23 -10Z M6 15 Q-3 27 -12 25 L-7 16Z",
+    underside: "M-44 6 Q-20 9 0 8 Q32 12 60 3 Q53 15 29 18 Q0 19 -24 12Z",
+    marks: [["#c58e91", "M-36 2 Q-9 -5 13 -4 Q35 -5 52 1 Q36 9 10 8 Q-18 7 -36 2Z"], ["#637e86", "M-31 -3 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 M-17 -10 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 M-5 -15 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 M8 -8 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 M19 -16 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 M31 -9 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0"], ["#84999c", "M28 4 Q15 2 7 13 Q21 15 31 8Z"]],
+    eye: [48, -7],
+  },
+  {
+    name: "아귀", comparison: 5,
+    body: "#9e8977", fin: "#76665c", belly: "#d3baa0",
+    profile: "M-37 3 Q-26 -8 -13 -18 Q11 -31 33 -20 Q54 -16 59 -5 L47 1 Q55 3 61 9 Q51 20 34 23 Q-1 26 -24 15 L-37 9Z",
+    fins: "M-35 3 Q-49 -9 -59 -5 Q-65 0 -59 7 Q-63 16 -55 17 Q-44 15 -34 9Z M-21 -12 L-18 -25 L-11 -20 L-3 -30 L5 -24Z M-8 15 Q-24 22 -17 30 Q-6 34 9 23Z M22 -21 Q17 -39 32 -43 Q52 -43 52 -31 L48 -31 Q46 -40 34 -39 Q24 -37 28 -21Z",
+    underside: "M-37 9 Q-13 7 3 13 Q26 11 46 6 L60 9 Q45 26 19 25 Q-13 24 -37 9Z",
+    marks: [["#73665c", "M-25 3 Q-21 -4 -15 0 Q-11 5 -18 8 Q-25 8 -25 3Z M-10 -13 Q-4 -20 4 -15 Q8 -9 1 -8 Q-7 -7 -10 -13Z M10 2 Q16 -4 23 1 Q27 7 19 10 Q13 11 10 2Z M33 2 Q42 0 59 5 L53 9 Q39 7 33 4Z"]],
+    details: [["#f1d4a1", "M46 -33 Q50 -38 55 -33 Q59 -28 53 -25 Q47 -24 46 -33Z"]],
+    eye: [36, -11],
+  },
+  {
+    name: "철갑상어", comparison: 24,
+    body: "#82968e", fin: "#667e77", belly: "#cbd4bd",
+    profile: "M-43 3 Q-20 -6 -5 -14 Q15 -22 37 -13 Q47 -8 53 -4 L67 2 Q71 5 64 7 L45 8 Q29 18 7 14 Q-18 12 -43 8Z",
+    fins: "M-42 3 Q-52 -11 -62 -29 Q-66 -21 -62 -10 L-54 5 Q-64 15 -60 22 Q-49 15 -42 8Z M-26 -4 L-19 -21 Q-16 -26 -10 -20 L-5 -14Z M16 10 Q2 17 -5 25 Q8 26 22 15Z M-25 11 L-31 20 Q-21 20 -17 12Z",
+    underside: "M-44 8 Q-18 7 0 8 Q26 11 43 3 Q58 5 69 3 Q60 12 42 10 Q25 18 6 15 Q-14 15 -44 8Z",
+    marks: [["#aebba3", "M-32 2 L-27 -4 L-22 1 L-27 4Z M-19 -2 L-13 -8 L-7 -3 L-13 1Z M-4 -6 L3 -12 L9 -7 L3 -3Z M12 -8 L19 -13 L25 -8 L19 -4Z M28 -6 L34 -10 L39 -5 L34 0Z"], ["#627870", "M-27 7 L-21 4 L-16 8 L-21 11Z M-11 7 L-4 4 L2 8 L-4 12Z M7 7 L14 4 L20 8 L14 12Z M25 6 L31 3 L36 6 L31 10Z M26 9 Q11 13 4 22 Q16 22 28 13Z"], ["#8c9b84", "M49 7 Q52 13 51 17 L49 17 Q49 12 47 9Z M56 7 Q59 12 58 15 L56 15 Q55 11 54 8Z"]],
+    eye: [44, -5],
+  },
+];
+
+function drawNewFish(ctx: CanvasRenderingContext2D, fish: FishDesign, x: number, y: number, len: number) {
+  const profile = new Path2D(fish.profile);
+  const fill = (color: string, path: string) => {
+    ctx.fillStyle = color;
+    ctx.fill(new Path2D(path));
+  };
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(len / 126, len / 126);
+  fill(fish.fin, fish.fins);
+  ctx.fillStyle = fish.body;
+  ctx.fill(profile);
+  ctx.save();
+  ctx.clip(profile);
+  fill(fish.belly, fish.underside);
+  for (const [color, path] of fish.marks) fill(color, path);
+  ctx.restore();
+  for (const [color, path] of fish.details ?? []) fill(color, path);
+  const [ex, ey] = fish.eye;
+  for (const [dx, dy, r, color] of [[0, 0, 5.2, "#fff1d3"], [0.5, 0, 3.3, "#423842"], [1.3, -1.2, 1.1, "#fffaf0"]] as const) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(ex + dx, ey + dy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+const grid = document.querySelector(".fish-preview-grid")!;
+for (const fish of newDesigns) {
+  const card = document.createElement("section");
+  card.className = "concept";
+  const title = document.createElement("h2");
+  title.textContent = "새 어종 · " + fish.name;
+  const pair = document.createElement("div");
+  pair.className = "fish-preview-pair";
+  card.append(title, pair);
+  grid.append(card);
+
+  for (const enlarged of [true, false]) {
+    const figure = document.createElement("figure");
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 188;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", fish.name + (enlarged ? " 확대 그림" : " 기존 어종과 비교"));
+    const caption = document.createElement("figcaption");
+    caption.textContent = enlarged ? "확대 그림" : "기존 어종과 비교";
+    figure.append(canvas, caption);
+    pair.append(figure);
+    const ctx = canvas.getContext("2d")!;
+    ctx.scale(2, 2);
+    if (enlarged) {
+      drawNewFish(ctx, fish, 80, 47, 126);
+    } else {
+      drawFish(ctx, fish.comparison, 43, 47, 48);
+      drawNewFish(ctx, fish, 113, 47, 48);
+    }
+  }
+}
