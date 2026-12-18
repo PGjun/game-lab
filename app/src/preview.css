@@ -231,6 +231,8 @@ html:has(.outfit-page), .outfit-page { height: auto; overflow: auto; user-select
 html:has(.variant-catch-preview), .variant-catch-preview { height: auto; overflow: auto; user-select: auto; }
 .variant-catch-preview .vc-stage { max-width: 420px; margin: 14px 0; }
 .variant-catch-preview .vc-fish { position: static; }
+/* 시안 공용 canvas 모양(초록 바탕·둥근 모서리·꽉 찬 폭)이 게임 칸·알림 그림에 먹지 않게 */
+.variant-catch-preview .g-fish canvas:not(.vc-stage) { width: auto; border-radius: 0; background: none; }
 .variant-catch-preview .vc-bag { position: static; max-width: 420px; height: auto; transform: none; }
 .variant-catch-preview .vc-bag .panel-content { max-height: 260px; }
 
