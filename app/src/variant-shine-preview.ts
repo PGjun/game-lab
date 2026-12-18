@@ -3,7 +3,7 @@ import { drawFish } from "../../games/fish/src/fishart";
 import { COLOR_PALETTES } from "../../games/fish/src/fishes";
 import { t } from "../../games/fish/src/texts";
 
-type Fx = "stars" | "glow" | "sheen" | "halo" | "rainbow" | "dust" | "prism" | "rays" | "glints";
+type Fx = "stars" | "glow" | "sheen" | "halo" | "rainbow" | "dust" | "prism" | "rays" | "glints" | "softHalo" | "softSheen";
 type Look = { name: string; fx: Fx[] };
 const LOOKS: Look[] = [
   { name: "보통", fx: [] },
@@ -21,11 +21,15 @@ const LOOKS: Look[] = [
   { name: "D+I", fx: ["halo", "glints"] },
   { name: "E+F", fx: ["rainbow", "dust"] },
   { name: "G+A", fx: ["prism", "stars"] },
+  { name: "J 은은한 후광", fx: ["softHalo"] },
+  { name: "K 은은한 윤기", fx: ["softSheen"] },
+  { name: "J+K", fx: ["softHalo", "softSheen"] },
 ];
 /** 직접 조합 칸에 고를 수 있는 효과 (글자는 위 후보 이름과 같다) */
 const PARTS: [string, Fx][] = [
   ["A 반짝 별", "stars"], ["B 빛 테두리", "glow"], ["C 빛 훑기", "sheen"], ["D 후광", "halo"], ["E 무지개 테두리", "rainbow"],
   ["F 금가루", "dust"], ["G 오색 물결", "prism"], ["H 빛줄기", "rays"], ["I 몸 위 반짝", "glints"],
+  ["J 은은한 후광", "softHalo"], ["K 은은한 윤기", "softSheen"],
 ];
 /** 고등어 · 고래상어 · 무지개 물고기 · 문어 */
 const FISH = [13, 31, 32, 35];
@@ -106,6 +110,17 @@ function shinyFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y: numb
     ctx.ellipse(x, y, len * 0.62, len * 0.45, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+  if (has("softHalo")) {
+    // D 보다 작고 옅게, 아주 느리게 숨 쉰다
+    const pulse = 0.85 + 0.15 * Math.sin(time * 1.1);
+    const g = ctx.createRadialGradient(x, y, len * 0.1, x, y, len * 0.52);
+    g.addColorStop(0, `rgba(255,250,225,${0.42 * pulse})`);
+    g.addColorStop(1, "rgba(255,250,225,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(x, y, len * 0.52, len * 0.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   if (has("rainbow")) {
     // 물고기 모양을 무지개로 칠해 사방으로 조금씩 밀어 그린다 (테두리)
     sil.width = off.width;
@@ -134,6 +149,19 @@ function shinyFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y: numb
     g.addColorStop(1, "rgba(255,255,255,0)");
     octx.fillStyle = g;
     octx.fillRect(0, 0, w, h);
+  }
+  if (has("softSheen")) {
+    // C 보다 옅고 넓게, 4초에 한 번 천천히 지나가고 쉰다
+    const p = ((time % 4) / 2.6) * 1.6 - 0.3;
+    if (p < 1.3) {
+      const cx = p * w;
+      const g = octx.createLinearGradient(cx - len * 0.35, 0, cx + len * 0.35, h * 0.2);
+      g.addColorStop(0, "rgba(255,255,255,0)");
+      g.addColorStop(0.5, "rgba(255,255,245,0.32)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      octx.fillStyle = g;
+      octx.fillRect(0, 0, w, h);
+    }
   }
   if (has("prism")) {
     octx.fillStyle = rainbow(octx, 0, w, time * 120, 0.35);
