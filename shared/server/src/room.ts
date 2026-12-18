@@ -4,7 +4,7 @@ import { freshSave, loadedSave } from "@party/fish/economy";
 import { loadDecos } from "@party/fish/decos";
 import type { Vec, WorldIn } from "@party/fish/types";
 import { createVillage, type Cast, type Out, type Village, type VillageData } from "@party/fish/village";
-import { ROOM_SIZE, type ClientMsg, type ServerMsg } from "@party/net/protocol";
+import { ROOM_SEATS, ROOM_SIZE, type ClientMsg, type ServerMsg } from "@party/net/protocol";
 import type { Env } from "./index";
 import { MAX_MSG, newBucket, spend, type Bucket } from "./limit";
 import { claimed, makeSpot, readSpot, SPOT_GAP, SPOT_REFRESH, spotKey, type Spot } from "./spot";
@@ -26,7 +26,7 @@ type Back = { spot?: unknown; at?: unknown; boat?: unknown };
  */
 type Away = { s: number; a: number; x: number; y: number; b: Boat };
 /** 적어 두는 사람 수 상한 (넘치면 먼저 나간 사람부터 버린다) */
-const AWAY_MAX = 16;
+const AWAY_MAX = 20;
 
 /**
  * 방 번호 하나 = Room 하나. 들어온 소켓끼리 메시지를 중계하고, 마을 심판(@party/fish/village)을 둔다.
@@ -87,7 +87,9 @@ export class Room extends DurableObject<Env> {
     if (mode === "create" && (members.length > 0 || owned)) return new Response(null, { status: 409 });
 
     const [client, server] = Object.values(new WebSocketPair());
-    if (mode === "join" && (!owned || members.length >= ROOM_SIZE)) {
+    // 정원은 나 말고 센다: 새로고침하면 예전 연결이 닫히기 전에 새 연결이 오는데, 예전 것은 열 때 "elsewhere"로 내보낸다
+    const others = members.filter((m) => tagOf(m).pid !== pid).length;
+    if (mode === "join" && (!owned || others >= ROOM_SIZE || members.length >= ROOM_SEATS)) {
       // 방에 넣지 않고(acceptWebSocket X) 이유만 알리고 닫는다
       server.accept();
       send(server, { t: "error", reason: owned ? "full" : "no-room" });
@@ -326,7 +328,7 @@ export class Room extends DurableObject<Env> {
 
   /**
    * 탄 배를 소켓에 붙여 둔다 (배가 바뀐 사람만): 서버가 잠들었다 깨도 배와 탄 자리가 그대로 돌아온다.
-   * 한 사람 일로 같은 배 사람 모두가 바뀌니 마을 사람 모두 본다 (8명까지, 저장소 쓰기 아님)
+   * 한 사람 일로 같은 배 사람 모두가 바뀌니 마을 사람 모두 본다 (20명까지, 저장소 쓰기 아님)
    */
   private keepRides(v: Village) {
     for (const m of this.members()) {

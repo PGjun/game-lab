@@ -15,7 +15,8 @@ export const H = 3600;
 /** 내 위치를 보내는 최대 횟수 (초당, 움직일 때만) */
 export const SEND_HZ = 10;
 /** 한 마을에 최대 (방 자리 수와 같다) */
-export const MAX_PLAYERS = 8;
+/** 자리 번호 수 (`ROOM_SEATS`와 같게: 정원 20 + 새로고침 겹침 4). 정원은 index.ts */
+export const MAX_PLAYERS = 24;
 
 /** 하루 한 바퀴 (초, 실제 12분). 끝나지 않고 계속 돈다 */
 export const DAY_LEN = 720;
@@ -86,11 +87,12 @@ export type Bug = {
   life: number;
 };
 
-/** 아주 큰 물고기 (4m 넘게, 고래상어·악마가오리): 그림자가 보통 끝 크기(62)의 1.6배부터 10m 2.4배까지 */
+/** 아주 큰 물고기 (4m 넘게, 고래상어·악마가오리): 그림자가 보통 끝 크기(62)보다 살짝만 크다 (확 키우면 멀리서 골라 노리기 쉬워진다) */
 const BIG_FISH = 400;
+const BIG_SHADOW = 62 * 1.15;
 /** 크기(cm) → 물고기 그림자 길이 (그림과 찌 무는 자리가 같이 쓴다) */
 export const shadowLen = (size: number) =>
-  size < BIG_FISH ? Math.min(62, 14 + Math.sqrt(size) * 3.4) : 62 * (1.6 + (0.8 * (size - BIG_FISH)) / 600);
+  size < BIG_FISH ? Math.min(62, 14 + Math.sqrt(size) * 3.4) : BIG_SHADOW;
 
 /** 가방에 든 것: 물고기 · 곤충 (bug) · 주운 것 (find: 사과·조개) */
 /** 잡은 것. v: 물고기 변종 번호 (없으면 보통, fishes.ts 의 VARIANT_KIND), shine: 빛나는 물고기 (색과 따로) */

@@ -1,4 +1,4 @@
-import type { Room } from "@party/net";
+import { ROOM_SEATS, type Room } from "@party/net";
 import type { TextKey } from "./texts";
 
 /**
@@ -21,7 +21,7 @@ const MAX = 8;
 const ASK_WAIT = 20_000;
 
 const isParty = (m: unknown): m is number[] =>
-  Array.isArray(m) && m.length <= MAX && m.every((n) => Number.isInteger(n) && n >= 0 && n < MAX) && new Set(m).size === m.length;
+  Array.isArray(m) && m.length <= MAX && m.every((n) => Number.isInteger(n) && n >= 0 && n < ROOM_SEATS) && new Set(m).size === m.length;
 
 export type PartyHooks = {
   /** 받은 요청을 묻는다. 이미 묻는 중이라 못 물으면 false */

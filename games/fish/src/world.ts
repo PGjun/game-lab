@@ -139,7 +139,7 @@ export const LANTERNS: Vec[] = [
 ];
 
 /** 처음 서는 자리 (자리 번호마다): 광장 아래쪽 두 줄 */
-export const SPAWN: Vec[] = Array.from({ length: MAX_PLAYERS }, (_, i) => ({ x: 940 + (i % 4) * 40, y: 1345 + Math.floor(i / 4) * 34 }));
+export const SPAWN: Vec[] = Array.from({ length: MAX_PLAYERS }, (_, i) => ({ x: 940 + (i % 5) * 40, y: 1345 + Math.floor(i / 5) * 34 }));
 
 // ---------- 강 (꺾인 선 + 폭) ----------
 const SEGS = RIVER_PTS.slice(1).map((b, i) => {
