@@ -118,12 +118,15 @@ const ZONE_PRICE: Record<Zone, number> = { river: 1.6, pond: 1.2, sea: 1.6, deep
 export const priceOf = (sp: number, size: number) =>
   Math.round(RARITY[SPECIES[sp].rarity].price * FISH_PRICE * ZONE_PRICE[SPECIES[sp].zone] * (0.8 + 0.5 * sizeRatio(sp, size)));
 
-/** 색변종 하나가 나올 확률 (색 묶음은 이 안에서 고르게) */
-const COLOR_RATE = 1 / 40;
+/** 색 묶음 하나가 나올 확률 */
+const PALETTE_RATE = 1 / 320;
 /** 색변종 색 묶음 수 (그림은 fishart.ts 의 PALETTES, 같은 순서·같은 수) */
 export const COLOR_PALETTES = 8;
-/** 변종 값 배율 */
-const VARIANT_PRICE = 1.5;
+/** 드문 색 묶음 (흑요·백금, 변종 번호): 이만큼 덜 나오고 보너스는 이만큼 더 */
+const RARE_PALETTES: readonly number[] = [7, 8];
+const RARE_PALETTE = 1.5;
+/** 변종 보너스: 원래 값에 더한다 (등급 순: 흔함 · 보통 · 귀함 · 아주 귀함 · 전설) */
+const VARIANT_BONUS = [300, 400, 500, 700, 1000] as const;
 
 /**
  * 변종 번호 (0: 보통, 1~COLOR_PALETTES: 색변종 색 묶음). 저장이 번호를 쓰니 새 변종(빛나는 것 등)은 맨 뒤에 붙인다.
@@ -131,11 +134,13 @@ const VARIANT_PRICE = 1.5;
  */
 export type VariantKind = "none" | "color";
 export const VARIANT_KIND: readonly VariantKind[] = ["none", ...Array<VariantKind>(COLOR_PALETTES).fill("color")];
-const VARIANT_RATE: readonly number[] = [0, ...Array<number>(COLOR_PALETTES).fill(COLOR_RATE / COLOR_PALETTES)];
+const rare = (v: number) => (RARE_PALETTES.includes(v) ? RARE_PALETTE : 1);
+const VARIANT_RATE: readonly number[] = VARIANT_KIND.map((k, v) => (k === "color" ? PALETTE_RATE / rare(v) : 0));
 export const VARIANT_COUNT = VARIANT_KIND.length;
-export const variantPrice = (v = 0) => (v ? VARIANT_PRICE : 1);
-/** 물고기 하나 값의 기대 배율 (밸런스 표용) */
-export const VARIANT_GAIN = VARIANT_RATE.reduce((a, r, v) => a + r * (variantPrice(v) - 1), 1);
+/** 이 물고기·변종이 원래 값에 더 받는 돈 (보통이면 0) */
+export const variantBonus = (sp: number, v = 0) => (v ? Math.round(VARIANT_BONUS[SPECIES[sp].rarity] * rare(v)) : 0);
+/** 이 물고기 한 마리가 변종으로 더 받는 돈의 기대값 (밸런스 표용) */
+export const variantGain = (sp: number) => VARIANT_RATE.reduce((a, r, v) => a + r * variantBonus(sp, v), 0);
 
 /** 물고기 이름표(key)마다 정해진 변종: 씨앗과 key 만으로 셈해 rnd 순서를 건드리지 않는다 */
 export function fishVariant(seed: number, key: string): number {

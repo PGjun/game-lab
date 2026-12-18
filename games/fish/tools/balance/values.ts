@@ -2,7 +2,7 @@
  * 하나 잡을·주울 때 기대값 (냥): 게임의 고르기·크기 함수를 그대로 돌려서 고르게 나눈 평균.
  * 무작위 대신 0~1 을 촘촘히 훑으니 늘 같은 값이 나온다.
  */
-import { priceOf, rollSize, rollSpecies, VARIANT_GAIN, type DayPart, type Zone } from "../../src/fishes";
+import { priceOf, rollSize, rollSpecies, variantGain, type DayPart, type Zone } from "../../src/fishes";
 import { bugPrice, rollBug, rollBugSize, type Habitat } from "../../src/bugs";
 import { findPrice, rollFind, rollFindSize, type FindHome } from "../../src/finds";
 
@@ -38,7 +38,7 @@ const mean = (m: Map<number, number>, value: (sp: number) => number) => [...m].r
 export function fishValue(zone: Zone, part: DayPart): number | null {
   const m = shares((u) => rollSpecies(zone, part, () => u));
   if (!m.size) return null;
-  return mean(m, (sp) => grid((r) => priceOf(sp, rollSize(sp, () => r)))) * VARIANT_GAIN;
+  return mean(m, (sp) => grid((r) => priceOf(sp, rollSize(sp, () => r))) + variantGain(sp));
 }
 
 /** 이 곳·때 곤충 한 마리 (안 나오면 null) */
