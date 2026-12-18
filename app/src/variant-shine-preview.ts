@@ -3,14 +3,24 @@ import { drawFish } from "../../games/fish/src/fishart";
 import { COLOR_PALETTES } from "../../games/fish/src/fishes";
 import { t } from "../../games/fish/src/texts";
 
-type Look = { name: string; stars: boolean; glow: boolean; sheen: boolean };
+type Fx = "stars" | "glow" | "sheen" | "halo" | "rainbow" | "dust" | "prism" | "rays" | "glints";
+type Look = { name: string; fx: Fx[] };
 const LOOKS: Look[] = [
-  { name: "보통", stars: false, glow: false, sheen: false },
-  { name: "A 반짝 별", stars: true, glow: false, sheen: false },
-  { name: "B 빛 테두리", stars: false, glow: true, sheen: false },
-  { name: "C 빛 훑기", stars: false, glow: false, sheen: true },
-  { name: "A+C", stars: true, glow: false, sheen: true },
-  { name: "A+B+C", stars: true, glow: true, sheen: true },
+  { name: "보통", fx: [] },
+  { name: "A 반짝 별", fx: ["stars"] },
+  { name: "B 빛 테두리", fx: ["glow"] },
+  { name: "C 빛 훑기", fx: ["sheen"] },
+  { name: "A+C", fx: ["stars", "sheen"] },
+  { name: "A+B+C", fx: ["stars", "glow", "sheen"] },
+  { name: "D 후광", fx: ["halo"] },
+  { name: "E 무지개 테두리", fx: ["rainbow"] },
+  { name: "F 금가루", fx: ["dust"] },
+  { name: "G 오색 물결", fx: ["prism"] },
+  { name: "H 빛줄기", fx: ["rays"] },
+  { name: "I 몸 위 반짝", fx: ["glints"] },
+  { name: "D+I", fx: ["halo", "glints"] },
+  { name: "E+F", fx: ["rainbow", "dust"] },
+  { name: "G+A", fx: ["prism", "stars"] },
 ];
 /** 고등어 · 고래상어 · 무지개 물고기 · 문어 */
 const FISH = [13, 31, 32, 35];
@@ -21,6 +31,8 @@ for (let v = 1; v <= COLOR_PALETTES; v++) colorBox.add(new Option(t()[`v${v}` as
 
 const off = document.createElement("canvas");
 const octx = off.getContext("2d")!;
+const sil = document.createElement("canvas");
+const sctx = sil.getContext("2d")!;
 
 /** 네 갈래 반짝이 */
 function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
@@ -33,7 +45,14 @@ function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ctx.fill();
 }
 
-function shinyFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y: number, len: number, v: number, look: Look, time: number) {
+const rainbow = (ctx: CanvasRenderingContext2D, x0: number, x1: number, shift: number, a: number) => {
+  const g = ctx.createLinearGradient(x0, 0, x1, 0);
+  for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsla(${(i * 60 + shift) % 360} 90% 65% / ${a})`);
+  return g;
+};
+
+function shinyFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y: number, len: number, v: number, fx: Fx[], time: number) {
+  const has = (f: Fx) => fx.includes(f);
   const k = 2;
   const w = Math.ceil(len * 1.4);
   const h = Math.ceil(len * 1.0);
@@ -41,41 +60,112 @@ function shinyFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y: numb
   off.height = h * k;
   octx.setTransform(k, 0, 0, k, 0, 0);
   drawFish(octx, sp, w / 2, h / 2, len, v);
-  if (look.sheen) {
-    // 몸 위를 비스듬한 빛 띠가 지나간다 (그림이 있는 곳에만)
+
+  // ---- 물고기 뒤 ----
+  if (has("rays")) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(time * 0.35);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, len * 0.75);
+    g.addColorStop(0, "rgba(255,236,150,0.55)");
+    g.addColorStop(1, "rgba(255,236,150,0)");
+    ctx.fillStyle = g;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, len * 0.75, a - 0.13, a + 0.13);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  if (has("halo")) {
+    const pulse = 0.75 + 0.25 * Math.sin(time * 2.2);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, len * 0.62);
+    g.addColorStop(0, `rgba(255,244,190,${0.7 * pulse})`);
+    g.addColorStop(1, "rgba(255,244,190,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(x, y, len * 0.62, len * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (has("rainbow")) {
+    // 물고기 모양을 무지개로 칠해 사방으로 조금씩 밀어 그린다 (테두리)
+    sil.width = off.width;
+    sil.height = off.height;
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.drawImage(off, 0, 0);
+    sctx.globalCompositeOperation = "source-in";
+    sctx.fillStyle = rainbow(sctx, 0, sil.width, time * 90, 1);
+    sctx.fillRect(0, 0, sil.width, sil.height);
+    sctx.globalCompositeOperation = "source-over";
+    const d = Math.max(1, len * 0.025);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.drawImage(sil, x - w / 2 + Math.cos(a) * d, y - h / 2 + Math.sin(a) * d, w, h);
+    }
+  }
+
+  // ---- 물고기 몸 위 (그림이 있는 곳에만) ----
+  octx.globalCompositeOperation = "source-atop";
+  if (has("sheen")) {
     const p = ((time * 0.45) % 1.6) - 0.3;
     const cx = p * w;
     const g = octx.createLinearGradient(cx - len * 0.25, 0, cx + len * 0.25, h * 0.3);
     g.addColorStop(0, "rgba(255,255,255,0)");
     g.addColorStop(0.5, "rgba(255,255,240,0.75)");
     g.addColorStop(1, "rgba(255,255,255,0)");
-    octx.globalCompositeOperation = "source-atop";
     octx.fillStyle = g;
     octx.fillRect(0, 0, w, h);
-    octx.globalCompositeOperation = "source-over";
   }
+  if (has("prism")) {
+    octx.fillStyle = rainbow(octx, 0, w, time * 120, 0.35);
+    octx.fillRect(0, 0, w, h);
+  }
+  if (has("glints")) {
+    octx.fillStyle = "#fffbe6";
+    const spots = [[-0.2, -0.08], [0.05, -0.12], [0.2, 0.02], [-0.05, 0.06], [0.12, 0.1], [-0.28, 0.02]];
+    spots.forEach(([sx, sy], i) => {
+      const tw = Math.max(0, Math.sin(time * 4 + i * 2.1));
+      if (tw > 0.1) star(octx, w / 2 + sx * len, h / 2 + sy * len, (0.02 + 0.035 * tw) * len);
+    });
+  }
+  octx.globalCompositeOperation = "source-over";
+
   ctx.save();
-  if (look.glow) {
+  if (has("glow")) {
     ctx.shadowColor = "rgba(255, 226, 120, 0.95)";
     ctx.shadowBlur = Math.max(4, len * 0.12);
   }
   ctx.drawImage(off, x - w / 2, y - h / 2, w, h);
   ctx.restore();
-  if (look.stars) {
-    ctx.save();
+
+  // ---- 물고기 앞 ----
+  if (has("stars")) {
     ctx.fillStyle = "#fff6c8";
     const spots = [[-0.42, -0.28], [0.3, -0.34], [0.46, 0.18], [-0.18, 0.3]];
     spots.forEach(([sx, sy], i) => {
       const tw = Math.max(0, Math.sin(time * 3 + i * 1.7));
       if (tw > 0.05) star(ctx, x + sx * len, y + sy * len, (0.05 + 0.06 * tw) * len);
     });
-    ctx.restore();
+  }
+  if (has("dust")) {
+    for (let i = 0; i < 7; i++) {
+      const p = (time * 0.5 + i / 7) % 1;
+      const sx = (((i * 37) % 11) / 10 - 0.5) * len * 0.8;
+      ctx.globalAlpha = Math.sin(p * Math.PI);
+      ctx.fillStyle = i % 2 ? "#ffe27a" : "#fff6c8";
+      ctx.beginPath();
+      ctx.arc(x + sx + Math.sin(time * 2 + i) * len * 0.03, y + len * 0.22 - p * len * 0.6, Math.max(1, len * 0.022), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
 }
 
 function setup(c: HTMLCanvasElement, cellW: number, cellH: number) {
   const dpr = devicePixelRatio || 1;
-  const labelW = 90;
+  const labelW = 110;
   const W = labelW + cellW * FISH.length;
   const H = cellH * LOOKS.length;
   c.width = W * dpr;
@@ -84,14 +174,14 @@ function setup(c: HTMLCanvasElement, cellW: number, cellH: number) {
   c.style.height = `${H}px`;
   const ctx = c.getContext("2d")!;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return { ctx, W, H, labelW };
+  return { ctx, W, H, labelW, cellW, cellH };
 }
 
 const big = setup(document.querySelector<HTMLCanvasElement>(".vs-big")!, 150, 100);
 const small = setup(document.querySelector<HTMLCanvasElement>(".vs-small")!, 80, 44);
 
-function draw(s: typeof big, cellW: number, cellH: number, len: number, time: number) {
-  const { ctx, W, H, labelW } = s;
+function draw(s: typeof big, len: number, time: number) {
+  const { ctx, W, H, labelW, cellW, cellH } = s;
   ctx.clearRect(0, 0, W, H);
   const v = Number(colorBox.value);
   LOOKS.forEach((look, r) => {
@@ -101,14 +191,14 @@ function draw(s: typeof big, cellW: number, cellH: number, len: number, time: nu
     ctx.font = "13px system-ui";
     ctx.textBaseline = "middle";
     ctx.fillText(look.name, 8, r * cellH + cellH / 2);
-    FISH.forEach((sp, i) => shinyFish(ctx, sp, labelW + cellW * i + cellW / 2, r * cellH + cellH / 2, len, v, look, time + i * 0.4));
+    FISH.forEach((sp, i) => shinyFish(ctx, sp, labelW + cellW * i + cellW / 2, r * cellH + cellH / 2, len, v, look.fx, time + i * 0.4));
   });
 }
 
 function frame(now: number) {
   const time = now / 1000;
-  draw(big, 150, 100, 96, time);
-  draw(small, 80, 44, 48, time);
+  draw(big, 96, time);
+  draw(small, 48, time);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
