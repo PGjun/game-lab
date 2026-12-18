@@ -5,7 +5,8 @@ import { discoveryNotice } from "./discovery";
 import { itemColor, itemName, itemRarity } from "./catalog";
 import { itemPrice } from "./economy";
 import { findCanvas } from "./findart";
-import { fishCanvas, variantColor } from "./fishart";
+import { fishCanvas } from "./fishart";
+import { VARIANT_KIND } from "./fishes";
 import { t } from "./texts";
 import type { Catch } from "./types";
 
@@ -19,10 +20,10 @@ export function tag(text: string, color: string, cls = ""): HTMLElement {
 }
 export const rarityTag = (c: Catch) => tag(t()[`r${itemRarity(c)}` as "r0"], itemColor(c));
 /** 변종 표 (보통 물고기면 없음) */
-/** 변종 표: 색 묶음 이름, 그 묶음 색 (보통 물고기면 없음) */
+/** 변종 표: 색 묶음 이름 (보통 물고기면 없음) */
+const VARIANT_TAG = "#d96bb5";
 export function variantTags(c: Catch): HTMLElement[] {
-  const color = c.v ? variantColor(c.v) : null;
-  return color ? [tag(t()[`v${c.v}` as "v1"], color)] : [];
+  return c.v && VARIANT_KIND[c.v] === "color" ? [tag(t()[`v${c.v}` as "v1"], VARIANT_TAG)] : [];
 }
 export function priceTag(c: Catch): HTMLElement {
   const el = tag(String(itemPrice(c)), "", "price");

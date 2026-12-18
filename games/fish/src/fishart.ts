@@ -377,20 +377,18 @@ const art = new Map<number, ReturnType<typeof prepare>>();
  * 색변종 색 묶음 (fishes.ts 의 COLOR_PALETTES 와 같은 수·순서, 새 것은 뒤에만).
  * 무늬의 밝고 어두움은 원래 그림을 따르고 색만 바꾼다: 몸·배·무늬는 hue, 지느러미·수염은 fin.
  * s: 진하기 (0~1), lift: 밝기를 이만큼 밝게(+)·어둡게(-). 지느러미는 finS·finLift (없으면 s 와 0.55 중 큰 것·lift).
- * tag: 가방 표 색 (흰 글씨가 읽히게 진하게). 이름은 texts.ts 의 v1~v8
+ * 이름은 texts.ts 의 v1~v8
  */
-const PALETTES: readonly { hue: number; fin: number; s: number; lift: number; finS?: number; finLift?: number; tag: string }[] = [
-  { hue: 14, fin: 44, s: 0.72, lift: 0, tag: "#de6e3c" }, // 노을
-  { hue: 192, fin: 214, s: 0.6, lift: 0.08, tag: "#3f9dc2" }, // 얼음
-  { hue: 272, fin: 318, s: 0.5, lift: 0, tag: "#9064c6" }, // 보라
-  { hue: 128, fin: 58, s: 0.48, lift: 0, tag: "#4c9550" }, // 숲
-  { hue: 340, fin: 8, s: 0.62, lift: 0.1, tag: "#dd6f95" }, // 벚꽃
-  { hue: 214, fin: 172, s: 0.62, lift: -0.06, tag: "#2f6aa8" }, // 깊은 바다
-  { hue: 236, fin: 44, s: 0.14, lift: -0.22, finS: 0.8, finLift: 0.15, tag: "#3a3e5c" }, // 흑요 (어두운 몸, 금빛 지느러미)
-  { hue: 48, fin: 200, s: 0.2, lift: 0.2, tag: "#8a94a6" }, // 백금 (밝은 몸)
+const PALETTES: readonly { hue: number; fin: number; s: number; lift: number; finS?: number; finLift?: number }[] = [
+  { hue: 14, fin: 44, s: 0.72, lift: 0 }, // 노을
+  { hue: 192, fin: 214, s: 0.6, lift: 0.08 }, // 얼음
+  { hue: 272, fin: 318, s: 0.5, lift: 0 }, // 보라
+  { hue: 128, fin: 58, s: 0.48, lift: 0 }, // 숲
+  { hue: 340, fin: 8, s: 0.62, lift: 0.1 }, // 벚꽃
+  { hue: 214, fin: 172, s: 0.62, lift: -0.06 }, // 깊은 바다
+  { hue: 236, fin: 44, s: 0.14, lift: -0.22, finS: 0.8, finLift: 0.15 }, // 흑요 (어두운 몸, 금빛 지느러미)
+  { hue: 48, fin: 200, s: 0.2, lift: 0.2 }, // 백금 (밝은 몸)
 ];
-/** 변종 표 색 (색변종이 아니면 null) */
-export const variantColor = (v: number): string | null => (VARIANT_KIND[v] === "color" ? PALETTES[v - 1].tag : null);
 
 export const PALETTE_COUNT = PALETTES.length;
 
