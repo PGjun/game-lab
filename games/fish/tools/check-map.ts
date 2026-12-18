@@ -15,7 +15,7 @@ import { BUGS } from "../src/bugs";
 import { importSave, parseGoods, bagUsed, buy, DROP_BACK, freshSave, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE } from "../src/economy";
 import { HATS, OUTFITS } from "../src/shop";
 import { canPlace, FURN_DECO } from "../src/decos";
-import { boatFits, canBoard, freeBerth, hullBox, launchSpot, RETIRED_BOAT, RETIRED_BOAT_TO } from "../src/boats";
+import { BOAT_WAIT, boatFits, boatsTouch, canBoard, freeBerth, hullBox, launchSpot, LIFEBOAT, lifeboatSpot, RETIRED_BOAT, RETIRED_BOAT_TO } from "../src/boats";
 import { createVillage } from "../src/village";
 import { hullDesigns } from "../src/shiphull";
 import { DOOR_X, WHALE_HULL } from "../src/shipgeom";
@@ -23,7 +23,7 @@ import { cabinDesigns } from "../src/shipcabin";
 import { furnLift, furnPlace, tankPut, tankTake } from "../src/cabin";
 import { dressShip, loadShips, lookCost, lookPrice, SPEED_STEPS, upgradeSpeed } from "../src/ships";
 import type { Vec } from "../src/types";
-import { onPier, SPAWN, TREES, walk, walkable } from "../src/world";
+import { nearWalkable, onPier, SPAWN, TREES, walk, walkable } from "../src/world";
 import { cleanNick, NICK_MAX, NICK_WORDS, nickKey, nickProblem } from "../src/nick";
 import { isBanned } from "../src/nickban";
 import { findWords } from "../src/saysearch";
@@ -178,12 +178,13 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
         v.join(1, freshSave(), false, 0, p);
         v.take(0, { k: "launch" }, 1000);
         const no = (o: ReturnType<typeof v.take>) => o.some((x) => x.m.k === "no");
-        if (no(v.take(1, { k: "board", id: 1 }, 2000)) || no(v.take(0, { k: "board", id: 1 }, 3000))) refused.push(`${kind}@${p.x},${p.y}`);
+        const id = v.rideOf(0)?.id ?? -1;
+        if (no(v.take(1, { k: "board", id }, 2000)) || no(v.take(0, { k: "board", id }, 3000))) refused.push(`${kind}@${p.x},${p.y}`);
       }
     }
     check(`배 타기: ${side} 물가 끝에서 띄운 배에 주인·친구가 탄다 (서버)`, !refused.length, refused.join(" "));
   }
-  // 잠깐 나갔다 돌아옴 (방이 나갈 때 저장에 적은 자리·배, 서버): 남의 배는 아직 떠 있으면 다시 타고, 내 배는 없어졌으면 그 자리에 다시 띄운다
+  // 잠깐 나갔다 돌아옴 (자리 쪽지·방이 적어 둔 자리·배, 서버): 배는 주인이 나가도 1분 기다리고, 그 안에 돌아오면 다시 탄다
   {
     const p = edge(3600, 1250, -1, 0)!;
     const v = createVillage({ seed: 1, born: 0 }, new Map());
@@ -193,20 +194,134 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
     v.join(0, owner, false, 0, p);
     v.join(1, freshSave(), false, 0, p);
     v.take(0, { k: "launch" }, 1000);
-    v.take(1, { k: "board", id: 1 }, 2000);
-    v.take(0, { k: "board", id: 1 }, 3000);
+    const id = v.rideOf(0)!.id;
+    v.take(1, { k: "board", id }, 2000);
+    v.take(0, { k: "board", id }, 3000);
     const guestRide = v.rideOf(1)!;
-    v.leave(1);
+    v.leave(1, 3500);
     v.join(5, freshSave(), false, 4000, v.posOf(0), guestRide, null, 1);
-    check("돌아옴: 아직 떠 있는 배에 다른 자리 번호로 다시 탄다", v.rideOf(5)?.id === guestRide.id && !!v.rideOf(5)?.riders.includes(5));
+    check("돌아옴: 아직 떠 있는 배에 다른 자리 번호로 다시 탄다", v.rideOf(5)?.id === id && !!v.rideOf(5)?.riders.includes(5));
     const ownRide = v.rideOf(0)!, ownAt = v.posOf(0)!, gRide = v.rideOf(5)!, gAt = v.posOf(5)!;
-    v.leave(5);
-    v.leave(0);
+    v.leave(5, 4500);
+    v.leave(0, 4600);
+    const wait = v.rideOf(5) ?? null;
     v.join(3, freshSave(), false, 5000, gAt, gRide, null, 5);
-    check("돌아옴: 없어진 남의 배는 다시 띄우지 않는다", !v.rideOf(3) && walkable(v.posOf(3)!));
+    check("돌아옴: 주인이 나가 기다리는 배에 손님이 다시 탄다", !wait && v.rideOf(3)?.id === id && v.rideOf(3)?.owner === -1 && v.rideOf(3)?.was === 0);
     v.join(2, owner, false, 6000, ownAt, ownRide, null, 0);
     const back = v.rideOf(2);
-    check("돌아옴: 없어진 내 배는 그 자리에 다시 띄우고 탄다", !!back && back.owner === 2 && back.riders.includes(2) && back.x === ownRide.x && back.y === ownRide.y);
+    check("돌아옴: 1분 안에 주인이 돌아오면 다시 내 배 (손님도 그대로)", !!back && back.id === id && back.owner === 2 && back.away === undefined && back.riders.includes(2) && back.riders.includes(3));
+    // 배포: 배가 없어진 마을에 손님이 먼저 들어오면 주인을 기다리는 배로, 주인이 오면 다시 주인 배
+    const d = createVillage({ seed: 1, born: 0 }, new Map());
+    d.join(6, freshSave(), false, 0, gAt, gRide, null, 5);
+    const first = d.rideOf(6);
+    d.join(7, owner, false, 100, ownAt, ownRide, null, 0);
+    const own = d.rideOf(7);
+    check("배포: 손님이 먼저 오면 배는 주인을 기다리고, 주인이 오면 주인 배", first?.owner === -1 && first.was === 0 && own?.id === id && own.owner === 7 && own.riders.includes(6) && own.riders.includes(7));
+    const e = createVillage({ seed: 1, born: 0 }, new Map());
+    e.join(2, owner, false, 6000, ownAt, ownRide, null, 0);
+    const re = e.rideOf(2);
+    check("배포: 없어진 내 배는 그 자리에 다시 띄우고 탄다", !!re && re.owner === 2 && re.riders.includes(2) && re.x === ownRide.x && re.y === ownRide.y);
+  }
+  // 주인이 내려도 배는 남는다. 회수·옮기기는 주인만, 그때 탄 손님은 곁의 땅에 내린다. 손님은 언제든 구명보트로 (서버)
+  {
+    const p = edge(3600, 1250, -1, 0)!;
+    const v = createVillage({ seed: 1, born: 0 }, new Map());
+    const owner = freshSave();
+    owner.boats.push(1);
+    owner.boat = 1;
+    v.join(0, owner, false, 0, p);
+    v.join(1, freshSave(), false, 0, p);
+    const no = (o: ReturnType<typeof v.take>) => o.some((x) => x.m.k === "no");
+    v.take(0, { k: "launch" }, 1000);
+    const id = v.rideOf(0)!.id;
+    v.take(1, { k: "board", id }, 2000);
+    v.take(0, { k: "board", id }, 3000);
+    const off = v.take(0, { k: "off" }, 4000);
+    check("배: 주인이 내려도 배는 남고 손님은 그대로", !no(off) && v.rideOf(0)?.id === id && !!v.rideOf(1)?.riders.includes(1) && v.rideOf(1)?.helm === -1);
+    check("배: 손님은 회수·띄우기·키를 못 한다", no(v.take(1, { k: "recall" }, 5000)) && no(v.take(1, { k: "launch" }, 5100)) && no(v.take(1, { k: "helm" }, 5200)) && v.rideOf(1)?.id === id);
+    v.take(1, { k: "lifeboat" }, 5300);
+    const raft = v.rideOf(1);
+    check("구명보트: 손님이 타면 혼자 타고 늘 키를 잡는다", raft?.kind === LIFEBOAT && raft.owner === 1 && raft.helm === 1 && raft.riders.length === 1 && v.rideOf(0)?.id === id);
+    check("구명보트: 몰기·내리기·배 타기 말고는 안 받는다", !v.take(1, { k: "helm" }, 5400).length && !v.take(1, { k: "cabin-in" }, 5500).length && v.rideOf(1)?.helm === 1);
+    const again = v.take(1, { k: "board", id }, 5600);
+    const rafts = again.find((x) => x.m.k === "boats")?.m as { boats: { kind: number }[] } | undefined;
+    check("구명보트: 남의 배에 다시 타면 구명보트는 없어진다", !no(again) && v.rideOf(1)?.id === id && !!rafts && rafts.boats.every((b) => b.kind !== LIFEBOAT));
+    const moved = v.take(0, { k: "launch" }, 6000);
+    const ride = v.rideOf(0);
+    check("배: 주인이 다시 띄우면 있던 배가 옮겨 오고 손님은 곁의 땅에 내린다", !no(moved) && !!ride && ride.id !== id && ride.kind === 1 && !ride.riders.length &&
+      !v.rideOf(1) && walkable(v.posOf(1)!) && moved.some((x) => x.to === 1 && x.m.k === "pos"));
+    v.take(1, { k: "board", id: ride!.id }, 7000);
+    check("배: 회수하면 탄 손님은 내리고 배는 없어진다", !no(v.take(0, { k: "recall" }, 8000)) && !v.rideOf(0) && !v.rideOf(1) && walkable(v.posOf(1)!));
+    // 물가 곁 구명보트에서 내리면 구명보트는 없어진다
+    const at = launchSpot(0, p, [])!;
+    v.join(4, freshSave(), false, 9000, null, { id: 9, kind: LIFEBOAT, owner: 4, x: at.x, y: at.y, f: 1, helm: 4, riders: [4] });
+    const land = v.take(4, { k: "off" }, 9100);
+    const left = land.find((x) => x.m.k === "boats")?.m as { boats: { kind: number }[] } | undefined;
+    check("구명보트: 땅에 내리면 없어진다", !no(land) && !v.rideOf(4) && walkable(v.posOf(4)!) && !!left && left.boats.every((b) => b.kind !== LIFEBOAT));
+  }
+  // 먼 바다에서 주인이 나가면 배는 1분 기다리고 (선실 손님은 갑판으로), 지나면 남은 손님은 그 자리 구명보트로 (서버)
+  {
+    let sea: Vec | null = null;
+    for (let x = -1200; x < 3400 && !sea; x += 40) for (let y = -1200; y < 3400 && !sea; y += 40) {
+      const q = { x, y };
+      if (boatFits(3, q) && !nearWalkable(q, 600)) sea = q;
+    }
+    const start = () => {
+      const v = createVillage({ seed: 1, born: 0 }, new Map());
+      const boat = { id: 1, kind: 3, owner: 0, x: sea!.x, y: sea!.y, f: 1 as const, helm: -1, riders: [0, 1] };
+      v.join(0, freshSave(), false, 0, null, boat);
+      v.join(1, freshSave(), false, 0, null, boat);
+      v.join(2, freshSave(), false, 0, { ...SPAWN[2] });
+      v.take(1, { k: "cabin-in" }, 1000);
+      return v;
+    };
+    const v = start();
+    const ownRide = v.rideOf(0)!;
+    const out = v.leave(0, 2000);
+    const seen = out.find((x) => x.to === 2 && x.m.k === "me");
+    const w = v.rideOf(1);
+    check("배: 먼 바다에서 주인이 나가면 배는 멈춰 기다리고 손님은 선실에서 나온다", !!sea && w?.id === 1 && w.owner === -1 && w.away === 2000 && w.riders.includes(1) &&
+      !!seen && !(seen.m as { p: { cabin?: true } }).p.cabin);
+    check("배: 주인을 기다리는 배는 선실·키를 못 쓴다", v.take(1, { k: "cabin-in" }, 3000).some((x) => x.m.k === "no") && v.take(1, { k: "helm" }, 3100).some((x) => x.m.k === "no"));
+    v.take(2, { k: "helm" }, 2000 + BOAT_WAIT - 1);
+    check("배: 1분이 되기 전에는 그대로", v.rideOf(1)?.id === 1);
+    const late = v.take(2, { k: "helm" }, 2000 + BOAT_WAIT);
+    const raft = v.rideOf(1);
+    check("배: 1분이 지나면 배는 없어지고 손님은 그 자리 구명보트로", raft?.kind === LIFEBOAT && raft.helm === 1 && Math.hypot(raft.x - sea!.x, raft.y - sea!.y) < 400 &&
+      late.some((x) => x.m.k === "boats" && (x.m as { boats: { id: number }[] }).boats.every((b) => b.id !== 1)));
+    const t = 2000 + BOAT_WAIT + 1000;
+    const sail = v.take(1, { k: "sail", x: raft!.x + 4, y: raft!.y, f: 1 }, t);
+    check("구명보트: 몬다", sail.some((x) => x.m.k === "sail"));
+    // 곁의 남의 배와 부딪히고 (뚫고 못 간다), 옮겨 탄다
+    const r = v.rideOf(1)!;
+    const gap = hullBox(LIFEBOAT, r).x1 + 20;
+    v.join(3, freshSave(), false, t, null, { id: 2, kind: 3, owner: 3, x: Math.round(gap + r.x - hullBox(3, r).x0), y: r.y, f: 1, helm: -1, riders: [3] });
+    const bump = v.take(1, { k: "sail", x: r.x + 30, y: r.y, f: 1 }, t + 2000);
+    check("구명보트: 다른 배를 뚫고 못 간다", !!v.rideOf(3) && !bump.some((x) => x.m.k === "sail") && v.rideOf(1)?.x === r.x);
+    const ship = v.rideOf(3)!;
+    const spawn = lifeboatSpot(ship, [ship]);
+    check("구명보트: 다른 배와 겹치는 곳에는 안 나온다", !!spawn && !boatsTouch({ kind: LIFEBOAT }, spawn, ship));
+    const hop = v.take(1, { k: "board", id: 2 }, t + 2100);
+    const after = hop.find((x) => x.m.k === "boats")?.m as { boats: { kind: number }[] } | undefined;
+    check("구명보트: 남의 배에 옮겨 타면 구명보트는 없어진다", v.rideOf(1)?.id === 2 && !!after && after.boats.every((b) => b.kind !== LIFEBOAT));
+    // 1분 안에 주인이 돌아오면 (자리 번호가 바뀌어도) 다시 주인 배, 그사이 들어온 다른 사람은 주인이 못 된다
+    const u = start();
+    u.leave(0, 2000);
+    u.join(0, freshSave(), false, 3000, { ...SPAWN[0] });
+    check("배: 기다리는 배는 같은 자리 번호로 새로 들어온 사람의 배가 아니다", u.rideOf(1)?.owner === -1 && !u.rideOf(0));
+    u.join(4, freshSave(), false, 30000, sea, ownRide, null, 0);
+    u.take(2, { k: "helm" }, 2000 + BOAT_WAIT + 10);
+    check("배: 1분 안에 돌아온 주인은 다시 자기 배에, 배는 안 없어진다", u.rideOf(4)?.id === 1 && u.rideOf(4)?.owner === 4 && u.rideOf(1)?.id === 1);
+    // 주인을 기다리던 배에서 마지막 손님이 구명보트로 가면 배는 바로 없어지고, 주인이 1분 안에 오면 그 자리에 다시 띄운다
+    const e = start();
+    const mine = e.rideOf(0)!;
+    e.leave(0, 2000);
+    const raftOut = e.take(1, { k: "lifeboat" }, 3000);
+    const left = raftOut.find((x) => x.m.k === "boats")?.m as { boats: { id: number; kind: number }[] } | undefined;
+    check("배: 기다리던 배가 비면 바로 없어진다", e.rideOf(1)?.kind === LIFEBOAT && !!left && left.boats.every((b) => b.id !== 1));
+    e.join(4, freshSave(), false, 4000, sea, mine, null, 0);
+    const again = e.rideOf(4);
+    check("배: 비어 없어진 배도 1분 안에 주인이 오면 그 자리에 다시 띄우고 탄다", again?.id === 1 && again.owner === 4 && again.riders.includes(4) && again.x === mine.x && again.y === mine.y);
   }
   let onDeck = 0;
   for (let x = -700; x <= 3300; x += 24) for (let y = -1300; y <= 2600; y += 24) {

@@ -17,7 +17,7 @@ import { drawBoatShop } from "./boatshop";
 import { drawBriefcase, drawCollector } from "./collectorart";
 import { drawStash } from "./stashart";
 import type { ShownBoat } from "./boatctl";
-import { BOATMAN, kindOf } from "./boats";
+import { BOAT_BLINK, BOATMAN, kindOf, waitLeft } from "./boats";
 import { costumeWindows, drawCostumeShop, drawHall, drawPetShop, drawSupply, hallWindows, petWindows, supplyWindows } from "./buildings";
 import { drawBench, drawCampfire, drawLantern, lanternLight } from "./plaza";
 import { headOf } from "./kid";
@@ -299,12 +299,20 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   for (const b of sc.boats) {
     // 큰 배는 가운데가 화면 밖이어도 몸통이 보인다: 배 반 너비만큼 넉넉히 본다
     if (!seen(cam, b, Math.max(120, kindOf(b).hw + 60))) continue;
+    // 주인이 나간 배: 사라지기 전에 깜빡이고, 시간이 다 됐는데 아무도 안 탔으면 그리지 않는다 (서버는 다음 메시지 때 치운다)
+    const left = waitLeft(b, sc.now);
+    if (left <= 0 && !b.riders.length) continue;
+    const alpha = left < BOAT_BLINK && Math.floor(left / 250) % 2 ? 0.35 : 1;
     const riders: { y: number; draw: () => void }[] = [];
     for (const s of b.riders) aboard.set(s, riders);
     items.push({ y: b.y + 7, draw: () => {
+      ctx.globalAlpha = alpha;
       drawBoatBack(ctx, b, t);
+      ctx.globalAlpha = 1;
       riders.sort((a, c) => a.y - c.y).forEach((it) => it.draw());
+      ctx.globalAlpha = alpha;
       drawBoatFront(ctx, b, t);
+      ctx.globalAlpha = 1;
     } });
   }
   if (seen(cam, BOATSHOP, 160)) items.push({ y: BOATSHOP.y + BOATSHOP.h, draw: () => drawBoatShop(ctx, t) });

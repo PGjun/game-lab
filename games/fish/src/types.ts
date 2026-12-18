@@ -160,6 +160,7 @@ export type WorldIn =
   | { k: "board"; id: number }
   | { k: "off" }
   | { k: "helm" }
+  | { k: "lifeboat" }
   /** 키 잡은 사람이 배를 몬다 (움직일 때만, 초당 SEND_HZ 번까지) */
   | { k: "sail"; x: number; y: number; f: number }
   /** 꾸미기: 가진 장식품을 칸에 놓기 · 놓인 것 치우기 (치운 사람 가방으로) */

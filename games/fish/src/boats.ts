@@ -5,9 +5,11 @@ import { H, type Vec } from "./types";
 import { atSea, BOATSHOP, hitsDeck, nearWalkable, SAILBOAT, SEA_Y } from "./world";
 
 /**
- * 배 규칙 (서버 village.ts 와 기기가 같이 쓴다).
- * 배 가게(뱃사공)에서 빌리면(한 번 값) 그 앞바다 빈 자리에 배가 나온다. 사 둔 배는 배 가게에서 적용해 두면 어느 물가에서든 띄울 수 있고, 안 탄 배는 회수한다 (띄운 사람이 다가가 탄다). 한 사람이 한 척만 띄운다. 탄 사람 누구나 키를 잡는다 (한 번에 한 명). 키를 놓으면 배가 선다.
- * 배가 서 있으면 낚시하고, 곁에서 타고, 곁에 땅이 있으면 내린다 (서 있는지는 기기 화면이 정한다). 다 내리면 배는 없어진다.
+ * 배 규칙 (서버 villageboat.ts 와 기기가 같이 쓴다).
+ * 배 가게(뱃사공)에서 빌리면(한 번 값) 그 앞바다 빈 자리에 배가 나온다. 사 둔 배는 배 가게에서 적용해 두면 어느 물가에서든 띄울 수 있다 (띄운 사람이 다가가 탄다). 한 사람이 한 척만 띄운다: 띄워 둔 배가 있으면 다른 물가에서 띄울 때 그 배가 옮겨 온다. 키는 주인만 잡는다. 키를 놓으면 배가 선다.
+ * 배가 서 있으면 낚시하고, 곁에서 타고, 곁에 땅이 있으면 내린다 (서 있는지는 기기 화면이 정한다). 주인이 내려도 배는 남고, 주인이 회수·옮기기하면 없어진다 (탄 손님은 곁에 땅이 있으면 땅, 없으면 구명보트로).
+ * 주인이 나가면 배는 그 자리에 BOAT_WAIT 동안 멈춰 기다린다 (주인 없음: owner -1, was 에 주인 자리, away 에 나간 때). 그 안에 주인이 돌아오면 그대로, 지나면 없어지고 남은 손님은 구명보트로.
+ * 손님은 언제든 구명보트(LIFEBOAT)를 탈 수 있다: 혼자 몰고(늘 키를 잡은 채), 땅에 내리거나 남의 배에 타는 것만 된다.
  * 서버는 배를 저장소에 쓰지 않는다: 방이 탄 사람 연결에 붙여 두었다가 잠들었다 깨면 되살린다.
  */
 
@@ -21,7 +23,7 @@ export const RENT_PRICE = 500;
  */
 export type BoatKind = {
   seats: number; speed: number; price: number; hw: number; hh: number; cy?: number;
-  style: "tug" | "speed" | "yacht"; art: number; colors: { wall: string; stripe: string; bottom: string; cabin: string };
+  style: "tug" | "speed" | "yacht" | "life"; art: number; colors: { wall: string; stripe: string; bottom: string; cabin: string };
   deck: { x0: number; x1: number; y0: number; y1: number }; helm: Vec; spots: Vec[];
 };
 /** 없앤 배(고래호): 저장이 번호를 쓰니 자리만 남기고 팔지 않는다. 가지고 있던 사람은 불러올 때 중형 선박이 된다 (economy.ts) */
@@ -69,10 +71,27 @@ export const BOAT_KINDS: BoatKind[] = [
 ];
 
 /**
+ * 구명보트: 손님이 남의 배에서 혼자 타고 돌아가는 1인용. 팔지 않고 저장하지 않아서 종류 표 밖의 번호를 쓴다.
+ * 탄 사람은 늘 키를 잡은 채로 한 자리에 선다 (그림 lifeboatart.ts 의 사람 자리). 다른 배와 부딪힌다 (나올 때도 안 겹치는 곳에)
+ */
+export const LIFEBOAT = 100;
+const LIFEBOAT_KIND: BoatKind = {
+  seats: 1, speed: 110, price: 0, hw: 42, hh: 16, cy: -4, style: "life", art: 1,
+  colors: { wall: "#ed9560", stripe: "#fff0d2", bottom: "#c7774d", cabin: "#ed9560" },
+  deck: { x0: 4.5, x1: 4.5, y0: -22.3, y1: -22.3 },
+  helm: { x: 4.5, y: -22.3 },
+  spots: [{ x: 4.5, y: -22.3 }],
+};
+/** 주인이 나간 배가 기다리는 시간 (ms) · 사라지기 전 깜빡이는 시간 (ms) */
+export const BOAT_WAIT = 60_000;
+export const BOAT_BLINK = 10_000;
+
+/**
  * 마을에 있는 배 하나. f: 보는 쪽 (1 오른쪽 · -1 왼쪽), helm: 키 잡은 자리 (-1 없음), riders: 탄 자리들 (자리 순서)
  * ship: 꾸밀 수 있는 배의 모양과 속도 단계 (띄울 때 주인 저장에서 가져온다: 다른 사람에게도 모양이 보인다)
+ * 주인이 나가 기다리는 배: owner -1, was: 나간 주인의 자리, away: 나간 때 (서버 시계 ms)
  */
-export type Boat = { id: number; kind: number; owner: number; x: number; y: number; f: 1 | -1; helm: number; riders: number[]; ship?: { look: Look; lv: number } };
+export type Boat = { id: number; kind: number; owner: number; x: number; y: number; f: 1 | -1; helm: number; riders: number[]; ship?: { look: Look; lv: number }; was?: number; away?: number };
 
 /** 뱃사공 (배 가게 판대 뒤) */
 export const BOATMAN: Vec = { x: BOATSHOP.x + BOATSHOP.w / 2, y: BOATSHOP.y + 10 };
@@ -83,7 +102,12 @@ export const BOARD_R = 64;
 export const LAND_R = 80;
 export const HELM_R = 20;
 
-export const kindOf = (b: Pick<Boat, "kind">): BoatKind => BOAT_KINDS[b.kind] ?? BOAT_KINDS[0];
+/** 번호의 배 종류 (구명보트 포함, 없는 번호면 null) */
+export const kindAt = (kind: number): BoatKind | null => (kind === LIFEBOAT ? LIFEBOAT_KIND : (BOAT_KINDS[kind] ?? null));
+export const kindOf = (b: Pick<Boat, "kind">): BoatKind => kindAt(b.kind) ?? BOAT_KINDS[0];
+export const isLifeboat = (b: Pick<Boat, "kind">): boolean => b.kind === LIFEBOAT;
+/** 주인이 나가 사라지기까지 남은 시간 (ms, 기다리는 배가 아니면 Infinity) */
+export const waitLeft = (b: Pick<Boat, "away">, now: number): number => (b.away === undefined ? Infinity : b.away + BOAT_WAIT - now);
 /** 이 배의 그림 색 (꾸밀 수 있는 배는 고른 선체색·선실색) */
 export const colorsOf = (b: Pick<Boat, "kind" | "ship">): BoatKind["colors"] => {
   const c = kindOf(b).colors;
@@ -98,7 +122,7 @@ export const shipIndex = (kind: number): number => (kind >= SHIP_FIRST && kind <
 
 /** 배가 물에 닿는 네모 (배 자리 p 기준) */
 export function hullBox(kind: number, p: Vec): { x0: number; x1: number; y0: number; y1: number } {
-  const k = BOAT_KINDS[kind] ?? BOAT_KINDS[0];
+  const k = kindAt(kind) ?? BOAT_KINDS[0];
   const y = p.y + (k.cy ?? 0);
   return { x0: p.x - k.hw, x1: p.x + k.hw, y0: y - k.hh, y1: y + k.hh };
 }
@@ -138,6 +162,25 @@ export function boatOverlap(a: Pick<Boat, "kind">, p: Vec, b: Boat): number {
   const A = hullBox(a.kind, p);
   const B = hullBox(b.kind, b);
   return Math.max(0, Math.min(Math.min(A.x1, B.x1) - Math.max(A.x0, B.x0), Math.min(A.y1, B.y1) - Math.max(A.y0, B.y0)));
+}
+
+/** 구명보트 자리를 찾는 거리 (p 에서 둘레로) */
+const RAFT_FAR = 320;
+const RAFT_STEP = 16;
+/**
+ * 구명보트가 나올 자리: p (갑판에 선 자리) 에서 가장 가까운, 바다이고 다른 배와 안 겹치는 곳 (겹치면 못 움직이니). 없으면 null
+ */
+export function lifeboatSpot(p: Vec, boats: Iterable<Boat>): Vec | null {
+  const list = [...boats];
+  for (let r = 0; r <= RAFT_FAR; r += RAFT_STEP) {
+    const n = r ? Math.ceil((2 * Math.PI * r) / RAFT_STEP) : 1;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI;
+      const q = { x: Math.round(p.x + Math.cos(a) * r), y: Math.round(p.y + Math.sin(a) * r) };
+      if (boatFits(LIFEBOAT, q) && list.every((b) => !boatsTouch({ kind: LIFEBOAT }, q, b))) return q;
+    }
+  }
+  return null;
 }
 
 /** 갑판 자리 (배 기준) → 마을 자리. 배가 왼쪽을 보면 앞뒤가 뒤집힌다 */
@@ -261,9 +304,9 @@ export const canRecall = (b: Pick<Boat, "kind" | "x" | "y">, p: Vec, slack = 0):
 /** 배에서 내릴 땅: 갑판에 선 자리 p 곁에 걸을 수 있는 곳 (없으면 null) */
 export const landingSpot = (p: Vec, slack = 0): Vec | null => nearWalkable({ x: Math.round(p.x), y: Math.round(p.y) }, LAND_R + slack);
 
-/** 탈 수 있나: 자리 남음 · 배 가장자리 곁 (배가 서 있는지는 기기가 본다). slack: 서버가 봐주는 거리 */
+/** 탈 수 있나: 자리 남음 · 배 가장자리 곁 (배가 서 있는지는 기기가 본다). 구명보트·주인이 나가 기다리는 배는 못 탄다. slack: 서버가 봐주는 거리 */
 export const canBoard = (b: Boat, p: Vec, slack = 0): boolean =>
-  b.riders.length < kindOf(b).seats && hullDist(b.kind, b, p) < BOARD_R + slack;
+  !isLifeboat(b) && b.away === undefined && b.riders.length < kindOf(b).seats && hullDist(b.kind, b, p) < BOARD_R + slack;
 
 /** 배가 없어졌는데 물 위에서 다시 들어왔을 때 설 곳 (배 가게 앞) */
 export const BOAT_LANDING: Vec = { ...BOATSHOP.front };

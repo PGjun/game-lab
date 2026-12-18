@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { BOAT_WAIT } from "@party/fish/boats";
 import { freshSave, loadedSave } from "@party/fish/economy";
 import { loadDecos } from "@party/fish/decos";
 import type { Vec, WorldIn } from "@party/fish/types";
@@ -19,6 +20,13 @@ export const KEY_RE = /^[0-9a-f]{32,64}$/;
 const FLUSH_MS = 3000;
 /** 다시 들어올 때 기기가 보여 주는 자리 쪽지와 지금 자리 (WorldIn join) */
 type Back = { spot?: unknown; at?: unknown; boat?: unknown };
+/**
+ * 배에 탄 채(띄워 둔 채) 나간 사람: 그때 자리 번호·나간 때·자리·배. 방 저장소 "aways" 한 키에 사람 id 마다 (나갈 때 한 번 쓴다).
+ * 앱을 껐다 켜서 자리 쪽지가 없어도 BOAT_WAIT 안에 돌아오면 그 배로 (배는 그동안 주인 없이 기다린다)
+ */
+type Away = { s: number; a: number; x: number; y: number; b: Boat };
+/** 적어 두는 사람 수 상한 (넘치면 먼저 나간 사람부터 버린다) */
+const AWAY_MAX = 16;
 
 /**
  * 방 번호 하나 = Room 하나. 들어온 소켓끼리 메시지를 중계하고, 마을 심판(@party/fish/village)을 둔다.
@@ -39,9 +47,11 @@ export class Room extends DurableObject<Env> {
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   /** 자리 쪽지 도장 열쇠 (방 저장소) · 연결마다 마지막으로 준 쪽지 */
   private spotKeyLoad: Promise<CryptoKey> | null = null;
-  private spotSent = new WeakMap<WebSocket, { at: number; key: string }>();
+  private spotSent = new WeakMap<WebSocket, { at: number; key: string; ride: string }>();
   /** 닉네임을 이름 목록에 묻는 중인 자리 (두 번 눌러도 이름을 하나만 잡게) */
   private naming = new Set<number>();
+  /** 배에 탄 채 나간 사람들 (방 저장소에서 한 번 읽어 둔다) */
+  private awaysLoad: Promise<Map<string, Away>> | null = null;
 
   private members() {
     return this.ctx.getWebSockets().filter((m) => !this.gone.has(m));
@@ -150,8 +160,9 @@ export class Room extends DurableObject<Env> {
   private async leave(ws: WebSocket) {
     if (this.gone.has(ws)) return;
     this.gone.add(ws);
-    const seat = tagOf(ws).seat;
-    await this.leaveVillage(seat);
+    const tag = tagOf(ws);
+    const seat = tag.seat;
+    await this.leaveVillage(tag);
     const rest = this.members();
     const host = this.host(rest);
     for (const m of rest) send(m, { t: "peer-leave", seat, host });
@@ -181,7 +192,7 @@ export class Room extends DurableObject<Env> {
     const v = await this.ensureVillage();
     // 기다리는 사이 내보내졌으면(다른 곳에서 열림) 받지 않는다
     if (this.gone.has(ws)) return;
-    if (m.k === "leave") return this.leaveVillage(tag.seat);
+    if (m.k === "leave") return this.leaveVillage(tag);
     if (!v.has(tag.seat)) {
       await this.joinVillage(ws, tag, v, m.k === "join" ? m : null);
       if (!v.has(tag.seat)) return;
@@ -234,7 +245,8 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * 자리 쪽지 주기: 움직였거나 탄 배가 바뀐 사람에게 SPOT_GAP 마다 한 번까지 (배는 키 잡은 사람이 몰아도 탄 사람 모두 바뀐다).
+   * 자리 쪽지 주기: 움직인 사람에게 SPOT_GAP 마다 한 번까지 (배는 키 잡은 사람이 몰아도 탄 사람 모두 바뀐다).
+   * 탄 배·띄운 배 자체가 바뀌면(타기·내리기·띄우기·주인) 바로: 쪽지가 예전 배로 남으면 돌아올 때 배에 못 탄다.
    * 기기에만 두니 저장소 쓰기가 없다
    */
   private async sendSpots(v: Village) {
@@ -246,9 +258,10 @@ export class Room extends DurableObject<Env> {
       if (!p) continue;
       const ride = v.rideOf(seat);
       const key = JSON.stringify([p.x, p.y, ride]);
+      const which = JSON.stringify(ride && [ride.id, ride.owner, ride.helm, ride.riders]);
       const last = this.spotSent.get(m);
-      if (last && now - last.at < (last.key === key ? SPOT_REFRESH : SPOT_GAP)) continue;
-      this.spotSent.set(m, { at: now, key });
+      if (last && last.ride === which && now - last.at < (last.key === key ? SPOT_REFRESH : SPOT_GAP)) continue;
+      this.spotSent.set(m, { at: now, key, ride: which });
       const spot: Spot = { r: room, a: now, s: seat, x: p.x, y: p.y, b: ride };
       try {
         m.send(JSON.stringify({ t: "world", data: { k: "spot", t: await makeSpot(await this.spotKey(), spot) } } satisfies ServerMsg));
@@ -274,16 +287,21 @@ export class Room extends DurableObject<Env> {
           this.leases.delete(tag.seat);
           return ws.close(4001, "auth");
         }
+        // 배에 탄 채 나간 기록 (여는 사이 같은 사람의 예전 연결이 나가며 적었을 수 있어 연 뒤에 본다). 새로 들어올 때 한 번 꺼낸다
+        const away = tag.x === undefined ? await this.takeAway(tag.pid) : null;
         if (this.gone.has(ws) || this.leases.get(tag.seat)?.lease !== lease) return;
         const save = r.save ? loadedSave(JSON.parse(r.save)) : freshSave();
         const now = Date.now();
-        if (spot) {
-          // 찌는 기기가 잊었으니 다시 던진다. 배는 그때 자리 번호로 기억한다
+        if (away) {
+          // 1분 안에 돌아옴: 나갈 때 방이 적어 둔 자리·배가 가장 정확하다 (기기의 쪽지는 그보다 앞선 것일 수 있다)
+          this.dispatch(v.join(tag.seat, save, r.fresh, now, { x: away.x, y: away.y }, away.b, null, away.s), tag.seat);
+        } else if (spot) {
+          // 배포처럼 방이 못 적고 끊겼으면 쪽지로. 찌는 기기가 잊었으니 다시 던진다. 배는 그때 자리 번호로 기억한다
           const c = claimed(spot, back?.at, back?.boat);
           this.dispatch(v.join(tag.seat, save, r.fresh, now, c.at, c.ride, null, spot.s), tag.seat);
         } else {
           const at: Vec | null = tag.x !== undefined && tag.y !== undefined ? { x: tag.x, y: tag.y } : null;
-          this.dispatch(v.join(tag.seat, save, r.fresh, now, at, tag.ride, tag.cast), tag.seat);
+          this.dispatch(v.join(tag.seat, save, r.fresh, now, at, this.ownerless(tag.ride, tag.seat, now), tag.cast), tag.seat);
         }
         this.keepRides(v);
       })().finally(() => this.joining.delete(tag.seat));
@@ -319,17 +337,72 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  private async leaveVillage(seat: number) {
+  private async leaveVillage(tag: Tag) {
+    const seat = tag.seat;
     const v = this.village;
     if (!v?.has(seat)) {
-      // 여는 중에 나갔으면 권리만 버린다 (마을엔 아직 없음)
+      // 여는 중에 나갔으면 권리만 버린다 (마을엔 아직 없음). 서버가 잠든 사이 나갔으면 마을은 몰라도 소켓에 붙여 둔 배를 적어 둔다
       this.leases.delete(seat);
+      if (!v && tag.ride) await this.noteAway(tag.pid, seat, tag.ride, tag.x !== undefined && tag.y !== undefined ? { x: tag.x, y: tag.y } : null);
       return;
     }
     await this.storeSave(seat);
     this.leases.delete(seat);
-    this.dispatch(v.leave(seat), seat);
+    const ride = v.rideOf(seat);
+    const at = v.posOf(seat);
+    this.dispatch(v.leave(seat, Date.now()), seat);
     this.keepRides(v);
+    await this.noteAway(tag.pid, seat, ride, at);
+  }
+
+  /**
+   * 서버가 잠들었다 깨서 되살리는 배의 주인이 그사이 나갔으면 (그 자리에 같은 배를 붙인 연결이 없으면) 주인이 나간 배로:
+   * 손님만 다시 타고, 1분 안에 주인이 돌아오지 않으면 구명보트로
+   */
+  private ownerless(ride: Boat | null | undefined, seat: number, now: number): Boat | null | undefined {
+    if (!ride || ride.owner < 0 || ride.owner === seat) return ride;
+    const here = this.members().some((m) => {
+      const t = tagOf(m);
+      return t.seat === ride.owner && t.ride?.id === ride.id;
+    });
+    return here ? ride : { ...ride, owner: -1, was: ride.owner, away: ride.away ?? now };
+  }
+
+  private awayList(): Promise<Map<string, Away>> {
+    this.awaysLoad ??= this.ctx.storage.get<[string, Away][]>("aways").then((v) => new Map(v ?? [])).catch((e) => {
+      this.awaysLoad = null;
+      throw e;
+    });
+    return this.awaysLoad;
+  }
+
+  /** 나간 사람의 배·자리를 적어 둔다 (배가 없으면 예전 기록만 지운다). 바뀌었을 때만 쓴다 */
+  private async noteAway(pid: string, seat: number, ride: Boat | null, at: Vec | null) {
+    if (!pid) return;
+    const list = await this.awayList();
+    const now = Date.now();
+    let changed = false;
+    for (const [k, w] of list) {
+      if (now - w.a > BOAT_WAIT) changed = list.delete(k) || changed;
+    }
+    if (ride && at) {
+      list.delete(pid);
+      list.set(pid, { s: seat, a: now, x: at.x, y: at.y, b: ride });
+      while (list.size > AWAY_MAX) list.delete(list.keys().next().value!);
+      changed = true;
+    } else changed = list.delete(pid) || changed;
+    if (changed) await this.ctx.storage.put("aways", [...list]);
+  }
+
+  /** 돌아온 사람의 기록을 꺼낸다 (있으면 지운다, BOAT_WAIT 안인 것만 돌려준다) */
+  private async takeAway(pid: string): Promise<Away | null> {
+    if (!pid) return null;
+    const list = await this.awayList();
+    const w = list.get(pid);
+    if (!w) return null;
+    list.delete(pid);
+    await this.ctx.storage.put("aways", [...list]);
+    return Date.now() - w.a <= BOAT_WAIT ? w : null;
   }
 
   /** 마을에 있는 사람에게만 보낸다 (others: from 빼고) */

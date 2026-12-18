@@ -1,4 +1,4 @@
-import { Anchor, Backpack, House, BookOpen, ChevronDown, Coins, Grid2x2Plus, LogOut, MessageCircle, Sailboat, ShipWheel, Smile, Sun, Worm, X } from "lucide";
+import { Anchor, Backpack, House, BookOpen, ChevronDown, Coins, Grid2x2Plus, LifeBuoy, LogOut, MessageCircle, Sailboat, ShipWheel, Smile, Sun, Worm, X } from "lucide";
 import { mountIcons } from "@party/ui";
 import "./style.css";
 
@@ -61,6 +61,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <button class="btn small boat-helm"><i data-icon="ship-wheel"></i><span class="boat-helm-label"></span></button>
       <button class="btn small boat-cabin" hidden><i data-icon="house"></i><span data-t="cabin"></span></button>
       <button class="btn small mint boat-off"><i data-icon="log-out"></i><span data-t="getOff"></span></button>
+      <button class="btn small boat-life" hidden><i data-icon="life-buoy"></i><span data-t="lifeboat"></span></button>
       <button class="btn small boat-launch" hidden><i data-icon="sailboat"></i><span data-t="launchBoat"></span></button>
       <button class="btn small ghost boat-recall" hidden><i data-icon="anchor"></i><span data-t="recallBoat"></span></button>
     </div>
@@ -158,7 +159,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     ${sheet("dex-panel", `<span data-t="dex"></span> <small class="dex-count"></small>`, `
       <div class="sheet-fixed seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button><button data-tab="find" data-t="finds"></button></div>
       <div class="panel-content"><div class="dex-grid"></div></div>`)}`;
-  mountIcons(root, { Anchor, Backpack, House, ChevronDown, Coins, LogOut, MessageCircle, Placement: Grid2x2Plus, Sailboat, ShipWheel, Smile, Sun, Worm, X });
+  mountIcons(root, { Anchor, Backpack, House, ChevronDown, Coins, LifeBuoy, LogOut, MessageCircle, Placement: Grid2x2Plus, Sailboat, ShipWheel, Smile, Sun, Worm, X });
   const dexBtn = document.createElement("button");
   dexBtn.className = "menu-item";
   dexBtn.innerHTML = `<i data-icon="book-open"></i><span data-t="dex"></span>`;
@@ -206,6 +207,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     boatOff: q<HTMLButtonElement>(".boat-off"),
     boatLaunch: q<HTMLButtonElement>(".boat-launch"),
     boatRecall: q<HTMLButtonElement>(".boat-recall"),
+    boatLife: q<HTMLButtonElement>(".boat-life"),
     bagPanel: q(".bag-panel"),
     bagTitleCount: q(".bag-title-count"),
     bagGrid: q(".bag-grid"),

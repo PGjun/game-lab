@@ -1,4 +1,5 @@
-import { colorsOf, kindOf, shipIndex } from "./boats";
+import { colorsOf, isLifeboat, kindOf, shipIndex } from "./boats";
+import { drawLifeboatBack, drawLifeboatFront } from "./lifeboatart";
 import { drawShip } from "./shipart";
 import { freshShip } from "./ships";
 import type { ShownBoat } from "./boatctl";
@@ -8,7 +9,7 @@ const TAU = Math.PI * 2;
 /**
  * 배 (위에서 비스듬히 본 모양, 뱃머리가 f 쪽). 탄 사람이 배 안에 서 있게 두 번 나눠 그린다:
  * back = 물 그림자 · 물결 · 갑판 · 뒤 기관실 · 키 (사람보다 먼저), front = 앞 옆판 (사람 다리를 가린다).
- * 모양은 종류의 style (통통배 · 쾌속선 · 요트), 색은 종류의 colors. 그림은 배율(art) 1 기준 좌표로 그리고 키운다 (갑판·키 자리는 boats.ts 에 키운 뒤 좌표로)
+ * 모양은 종류의 style (통통배 · 쾌속선 · 요트, 구명보트는 lifeboatart.ts), 색은 종류의 colors. 그림은 배율(art) 1 기준 좌표로 그리고 키운다 (갑판·키 자리는 boats.ts 에 키운 뒤 좌표로)
  */
 const bobOf = (b: ShownBoat, t: number) => Math.sin(t * 1.3 + b.id) * 1;
 
@@ -320,6 +321,7 @@ function yachtFront(ctx: CanvasRenderingContext2D, b: ShownBoat) {
 }
 
 export function drawBoatBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: number, showYachtHelm = true): void {
+  if (isLifeboat(b)) return drawLifeboatBack(ctx, b, bobOf(b, t), b.moving, t);
   const ship = shipIndex(b.kind);
   if (ship >= 0) {
     // 중형·대형: 한 번에 그린다 (사람은 그 위에 선다)
@@ -418,6 +420,7 @@ export function drawBoatBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: num
 }
 
 export function drawBoatFront(ctx: CanvasRenderingContext2D, b: ShownBoat, t: number): void {
+  if (isLifeboat(b)) return drawLifeboatFront(ctx, b, bobOf(b, t));
   if (shipIndex(b.kind) >= 0) return;
   frame(ctx, b, t);
   const style = kindOf(b).style;

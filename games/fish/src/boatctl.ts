@@ -45,8 +45,10 @@ export function createBoats(me: number) {
         goal.set(b.id, { x: b.x, y: b.y });
       }
       for (const id of goal.keys()) if (!next.has(id)) goal.delete(id);
+      const was = mine()?.id;
       shown = next;
-      if (!mine()) myOn = null;
+      // 내린 배·옮겨 탄 배(구명보트 등)면 갑판 자리를 새로 잡는다
+      if (mine()?.id !== was) myOn = null;
     },
     /** 다른 사람이 몬 배 자리 */
     sail(id: number, x: number, y: number, f: 1 | -1) {
