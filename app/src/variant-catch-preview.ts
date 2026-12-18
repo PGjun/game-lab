@@ -3,7 +3,7 @@ import { Fx, PETALS } from "@party/art";
 import "@party/ui";
 import "../../games/fish/src/style.css";
 import { slotEl } from "../../games/fish/src/bag";
-import { itemCanvas, priceTag, rarityTag, variantLook, variantTags } from "../../games/fish/src/cards";
+import { itemCanvas, priceTag, rarityTag, variantTags } from "../../games/fish/src/cards";
 import { itemColor, itemName } from "../../games/fish/src/catalog";
 import { COLOR_PALETTES, SPECIES } from "../../games/fish/src/fishes";
 import { drawKid } from "../../games/fish/src/kid";
@@ -29,7 +29,7 @@ const pick = (): Catch => {
   return v ? { sp, size, v } : { sp, size };
 };
 
-// ---------- 잡을 때 (play.ts 의 holdUp 과 같은 순서: 꽃잎 → 변종 글자 → 손에 든다) ----------
+// ---------- 잡을 때 (play.ts 의 holdUp 과 같은 순서: 꽃잎 → 손에 든다) ----------
 const canvas = document.querySelector<HTMLCanvasElement>(".vc-stage")!;
 const ctx = canvas.getContext("2d")!;
 const fx = new Fx();
@@ -40,8 +40,6 @@ let held: Held | null = null;
 function catchIt() {
   const c = pick();
   fx.burst(at.x, at.y - 30, [...PETALS, itemColor(c)], 14);
-  const look = variantLook(c.v);
-  if (look) fx.float(at.x, at.y - 62, look.text, look.color);
   held = holdItem(c, CATCH_TIME);
   bag.unshift(c);
   if (bag.length > 12) bag.pop();
