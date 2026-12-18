@@ -3,7 +3,7 @@ import { drawFish } from "../../games/fish/src/fishart";
 import { COLOR_PALETTES } from "../../games/fish/src/fishes";
 import { t } from "../../games/fish/src/texts";
 
-type Fx = "stars" | "glow" | "sheen" | "halo" | "rainbow" | "dust" | "prism" | "rays" | "glints" | "softHalo" | "softSheen";
+type Fx = "stars" | "glow" | "sheen" | "halo" | "rainbow" | "dust" | "prism" | "rays" | "glints" | "softHalo" | "softSheen" | "softPrism";
 type Look = { name: string; fx: Fx[] };
 const LOOKS: Look[] = [
   { name: "보통", fx: [] },
@@ -24,12 +24,13 @@ const LOOKS: Look[] = [
   { name: "J 은은한 후광", fx: ["softHalo"] },
   { name: "K 은은한 윤기", fx: ["softSheen"] },
   { name: "J+K", fx: ["softHalo", "softSheen"] },
+  { name: "L 은은한 오색 물결", fx: ["softPrism"] },
 ];
 /** 직접 조합 칸에 고를 수 있는 효과 (글자는 위 후보 이름과 같다) */
 const PARTS: [string, Fx][] = [
   ["A 반짝 별", "stars"], ["B 빛 테두리", "glow"], ["C 빛 훑기", "sheen"], ["D 후광", "halo"], ["E 무지개 테두리", "rainbow"],
   ["F 금가루", "dust"], ["G 오색 물결", "prism"], ["H 빛줄기", "rays"], ["I 몸 위 반짝", "glints"],
-  ["J 은은한 후광", "softHalo"], ["K 은은한 윤기", "softSheen"],
+  ["J 은은한 후광", "softHalo"], ["K 은은한 윤기", "softSheen"], ["L 은은한 오색 물결", "softPrism"],
 ];
 /** 고등어 · 고래상어 · 무지개 물고기 · 문어 */
 const FISH = [13, 31, 32, 35];
@@ -66,9 +67,9 @@ function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ctx.fill();
 }
 
-const rainbow = (ctx: CanvasRenderingContext2D, x0: number, x1: number, shift: number, a: number) => {
+const rainbow = (ctx: CanvasRenderingContext2D, x0: number, x1: number, shift: number, a: number, s = 90, l = 65) => {
   const g = ctx.createLinearGradient(x0, 0, x1, 0);
-  for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsla(${(i * 60 + shift) % 360} 90% 65% / ${a})`);
+  for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsla(${(i * 60 + shift) % 360} ${s}% ${l}% / ${a})`);
   return g;
 };
 
@@ -165,6 +166,11 @@ function shinyFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y: numb
   }
   if (has("prism")) {
     octx.fillStyle = rainbow(octx, 0, w, time * 120, 0.35);
+    octx.fillRect(0, 0, w, h);
+  }
+  if (has("softPrism")) {
+    // G 보다 옅은 파스텔로, 더 느리게
+    octx.fillStyle = rainbow(octx, 0, w, time * 45, 0.2, 60, 78);
     octx.fillRect(0, 0, w, h);
   }
   if (has("glints")) {
