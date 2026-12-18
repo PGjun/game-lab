@@ -237,5 +237,7 @@ html:has(.variant-catch-preview), .variant-catch-preview { height: auto; overflo
 html:has(.variant-shine-preview), html:has(.variant-preview) { height: auto; overflow: auto; }
 .variant-shine-preview, .variant-preview { height: auto; overflow: auto; user-select: auto; }
 .variant-shine-preview main { max-width: 760px; }
+.variant-shine-preview .vs-mix label { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; }
+.variant-shine-preview .vs-mine-small { margin-top: 6px; }
 .variant-shine-preview canvas { width: auto; max-width: 100%; border-radius: 12px; }
 .variant-shine-preview h2 { font-size: 18px; margin: 18px 0 8px; }

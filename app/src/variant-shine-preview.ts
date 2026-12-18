@@ -22,12 +22,29 @@ const LOOKS: Look[] = [
   { name: "E+F", fx: ["rainbow", "dust"] },
   { name: "G+A", fx: ["prism", "stars"] },
 ];
+/** 직접 조합 칸에 고를 수 있는 효과 (글자는 위 후보 이름과 같다) */
+const PARTS: [string, Fx][] = [
+  ["A 반짝 별", "stars"], ["B 빛 테두리", "glow"], ["C 빛 훑기", "sheen"], ["D 후광", "halo"], ["E 무지개 테두리", "rainbow"],
+  ["F 금가루", "dust"], ["G 오색 물결", "prism"], ["H 빛줄기", "rays"], ["I 몸 위 반짝", "glints"],
+];
 /** 고등어 · 고래상어 · 무지개 물고기 · 문어 */
 const FISH = [13, 31, 32, 35];
 
 const colorBox = document.querySelector<HTMLSelectElement>(".vs-color")!;
 colorBox.add(new Option("보통 색", "0"));
 for (let v = 1; v <= COLOR_PALETTES; v++) colorBox.add(new Option(t()[`v${v}` as "v1"], String(v)));
+
+const mine = new Set<Fx>(["rainbow", "dust"]);
+const mix = document.querySelector<HTMLElement>(".vs-mix")!;
+for (const [name, fx] of PARTS) {
+  const label = document.createElement("label");
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = mine.has(fx);
+  box.onchange = () => (box.checked ? mine.add(fx) : mine.delete(fx));
+  label.append(box, name);
+  mix.append(label);
+}
 
 const off = document.createElement("canvas");
 const octx = off.getContext("2d")!;
@@ -163,11 +180,11 @@ function shinyFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y: numb
   }
 }
 
-function setup(c: HTMLCanvasElement, cellW: number, cellH: number) {
+function setup(c: HTMLCanvasElement, cellW: number, cellH: number, rows = LOOKS.length) {
   const dpr = devicePixelRatio || 1;
   const labelW = 110;
   const W = labelW + cellW * FISH.length;
-  const H = cellH * LOOKS.length;
+  const H = cellH * rows;
   c.width = W * dpr;
   c.height = H * dpr;
   c.style.width = `${W}px`;
@@ -179,12 +196,14 @@ function setup(c: HTMLCanvasElement, cellW: number, cellH: number) {
 
 const big = setup(document.querySelector<HTMLCanvasElement>(".vs-big")!, 150, 100);
 const small = setup(document.querySelector<HTMLCanvasElement>(".vs-small")!, 80, 44);
+const mineBig = setup(document.querySelector<HTMLCanvasElement>(".vs-mine-big")!, 150, 100, 1);
+const mineSmall = setup(document.querySelector<HTMLCanvasElement>(".vs-mine-small")!, 80, 44, 1);
 
-function draw(s: typeof big, len: number, time: number) {
+function draw(s: typeof big, len: number, time: number, looks = LOOKS) {
   const { ctx, W, H, labelW, cellW, cellH } = s;
   ctx.clearRect(0, 0, W, H);
   const v = Number(colorBox.value);
-  LOOKS.forEach((look, r) => {
+  looks.forEach((look, r) => {
     ctx.fillStyle = r % 2 ? "#d6e9ee" : "#cfe3e8";
     ctx.fillRect(0, r * cellH, W, cellH);
     ctx.fillStyle = "#62473e";
@@ -199,6 +218,9 @@ function frame(now: number) {
   const time = now / 1000;
   draw(big, 96, time);
   draw(small, 48, time);
+  const picked: Look = { name: PARTS.filter(([, fx]) => mine.has(fx)).map(([n]) => n[0]).join("+") || "보통", fx: [...mine] };
+  draw(mineBig, 96, time, [picked]);
+  draw(mineSmall, 48, time, [picked]);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
