@@ -76,7 +76,7 @@ export const SPECIES: Species[] = [
   { name: { ko: "병어", ja: "マナガツオ" }, zone: "sea", rarity: 1, min: 20, max: 40, color: "#afc4cc", fin: "#859fac", shape: "round" },
   { name: { ko: "블루탱", ja: "ナンヨウハギ" }, zone: "sea", rarity: 2, min: 15, max: 30, when: [1], color: "#638fce", fin: "#455c83", shape: "round" },
   { name: { ko: "진주 물고기", ja: "しんじゅのさかな" }, zone: "sea", rarity: 4, min: 30, max: 60, when: [2], color: "#bcaecb", fin: "#a6bcbf" },
-  { name: { ko: "악마가오리", ja: "イトマキエイ" }, zone: "open", rarity: 4, min: 150, max: 300, when: [1], color: "#465663", fin: "#394955", shape: "flat", odds: 0.5 },
+  { name: { ko: "악마가오리", ja: "イトマキエイ" }, zone: "open", rarity: 4, min: 400, max: 700, when: [1], color: "#465663", fin: "#394955", shape: "flat", odds: 0.5 },
 ];
 
 export const isNightOnly = (sp: number) => SPECIES[sp].when?.length === 1 && SPECIES[sp].when[0] === 3;
