@@ -365,6 +365,8 @@ function prepare(fish: FishStudy) {
     ...fish,
     profile: new Path2D(fish.profile),
     fins: new Path2D(fish.fins),
+    /** 몸 + 지느러미 (빛남을 이 안에만 그린다) */
+    whole: new Path2D(`${fish.profile} ${fish.fins}`),
     underside: new Path2D(fish.underside),
     marks: layers(fish.marks),
     details: layers(fish.details),
@@ -434,7 +436,53 @@ function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
 }
 
 /** 포획·가방·도감·상점에 쓰는 어종별 그림. 시안의 기준 길이는 126. */
-export function drawFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y: number, len: number, v = 0): void {
+/** 네 갈래 반짝이 (그림 단위) */
+function glint(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.fill();
+}
+
+const GLINTS = [[-25, -10], [6, -15], [25, 3], [-6, 8], [15, 13], [-35, 3]] as const;
+
+/**
+ * 빛나는 물고기 (몸·지느러미 안에만, 그림 단위 126): 파스텔 오색 물결이 천천히 흐르고, 4초에 한 번 옅은 빛 띠가 지나가고, 몸 위에 작은 별이 반짝인다.
+ * t: 초 (멈춘 그림은 정해진 때)
+ */
+function drawShine(ctx: CanvasRenderingContext2D, clip: Path2D, t: number) {
+  ctx.save();
+  ctx.clip(clip);
+  const prism = ctx.createLinearGradient(-70, 0, 70, 0);
+  for (let i = 0; i <= 6; i++) prism.addColorStop(i / 6, `hsla(${(i * 60 + t * 45) % 360} 60% 78% / 0.2)`);
+  ctx.fillStyle = prism;
+  ctx.fillRect(-90, -70, 180, 140);
+  const p = ((t % 4) / 2.6) * 1.6 - 0.3;
+  if (p < 1.3) {
+    const cx = (p - 0.5) * 176;
+    const sheen = ctx.createLinearGradient(cx - 44, -40, cx + 44, -15);
+    sheen.addColorStop(0, "rgba(255,255,255,0)");
+    sheen.addColorStop(0.5, "rgba(255,255,245,0.32)");
+    sheen.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = sheen;
+    ctx.fillRect(-90, -70, 180, 140);
+  }
+  ctx.fillStyle = "#fffbe6";
+  GLINTS.forEach(([gx, gy], i) => {
+    const tw = Math.sin(t * 4 + i * 2.1);
+    if (tw > 0.1) glint(ctx, gx, gy, 2.5 + 4.4 * tw);
+  });
+  ctx.restore();
+}
+
+/** 바다·가방 등 멈춘 그림에서 빛남을 그릴 때 (별 둘이 보이는 때) */
+const STILL_SHINE = 0.35;
+
+/** 물고기 하나. v: 변종 번호, shine: 빛나는 것, t: 빛남 움직임 초 (없으면 지금) */
+export function drawFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y: number, len: number, v = 0, shine = false, t?: number): void {
   const id = sp * VARIANT_COUNT + v;
   let fish = art.get(id);
   if (!fish) {
@@ -463,11 +511,12 @@ export function drawFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y
   circle(ctx, ex, ey, 5.2, "#fff1d3");
   circle(ctx, ex + 0.5, ey, 3.3, "#423842");
   circle(ctx, ex + 1.3, ey - 1.2, 1.1, "#fffaf0");
+  if (shine) drawShine(ctx, fish.whole, t ?? performance.now() / 1000 + sp * 0.37);
   ctx.restore();
 }
 
 /** 작은 캔버스에 물고기 하나 (카드·도감용, dark: 아직 못 잡은 그림자) */
-export function fishCanvas(sp: number, w: number, h: number, dark = false, v = 0): HTMLCanvasElement {
+export function fishCanvas(sp: number, w: number, h: number, dark = false, v = 0, shine = false): HTMLCanvasElement {
   const c = document.createElement("canvas");
   const dpr = devicePixelRatio || 1;
   c.width = w * dpr;
@@ -476,7 +525,7 @@ export function fishCanvas(sp: number, w: number, h: number, dark = false, v = 0
   c.style.height = `${h}px`;
   const ctx = c.getContext("2d")!;
   ctx.scale(dpr, dpr);
-  drawFish(ctx, sp, w / 2, h / 2, Math.min(w * 0.82, h * 1.38), v);
+  drawFish(ctx, sp, w / 2, h / 2, Math.min(w * 0.82, h * 1.38), v, shine, STILL_SHINE);
   if (dark) silhouette(ctx, w, h);
   return c;
 }

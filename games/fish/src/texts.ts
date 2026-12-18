@@ -225,6 +225,7 @@ const ko = {
   v6: "깊은 바다",
   v7: "흑요",
   v8: "백금",
+  shine: "빛나는",
   // 도움말
   controls: "조작",
   key_move: "이동: 화면 끌기 · 방향키 · WASD",
@@ -473,6 +474,7 @@ const ja: Texts = {
   v6: "しんかい",
   v7: "こくよう",
   v8: "プラチナ",
+  shine: "かがやく",
   controls: "操作",
   key_move: "移動: 画面をひく · 矢印キー · WASD",
   key_act: "右下の大きいボタン · Space: なげる · あわせ · 円をとめる · つかまえる",

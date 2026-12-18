@@ -841,7 +841,7 @@ export function startFish(gc: GameContext): () => void {
       collector.paid(m.amount);
     } else if (m.k === "caught") {
       life.caught(m.key);
-      caughtBy(m.who, m.v ? { sp: m.sp, size: m.size, v: m.v } : { sp: m.sp, size: m.size }, m.rec);
+      caughtBy(m.who, { sp: m.sp, size: m.size, v: m.v, shine: m.shine }, m.rec);
     } else if (m.k === "bugged") {
       life.caught(m.key);
       if (m.who !== me) {
@@ -864,7 +864,7 @@ export function startFish(gc: GameContext): () => void {
       }
       if (m.at) pets.undropped({ who: m.who, ...m.at });
       else life.caught(m.key);
-      caughtBy(m.who, { sp: m.sp, size: m.size, v: m.v, bug: m.bug, find: m.find }, m.rec, true);
+      caughtBy(m.who, { sp: m.sp, size: m.size, v: m.v, shine: m.shine, bug: m.bug, find: m.find }, m.rec, true);
     } else if (m.k === "no") {
       if (m.key === "nick") return nickPop.refused(m.why);
       if (m.key === "sell") pendingSale = false;
@@ -944,6 +944,7 @@ export function startFish(gc: GameContext): () => void {
       const species = c.find ? FINDS : c.bug ? BUGS : SPECIES;
       if (!Number.isInteger(c.sp) || !species[c.sp] || !Number.isFinite(c.size) || c.size <= 0 || c.size > species[c.sp].max) return;
       if (c.v !== undefined && (c.bug || c.find || !Number.isInteger(c.v) || c.v < 1 || c.v >= VARIANT_COUNT)) return;
+      if (c.shine !== undefined && (c.bug || c.find || c.shine !== true)) return;
       crowd.hold(from, holdItem(c, BRAG_TIME), p);
       const color = PLAYER_COLORS[colorOf(from) % PLAYER_COLORS.length][0];
       bragNotice(v.brags, c, color, () => gc.send({ k: "cheer" } satisfies NetMsg, from));

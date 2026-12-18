@@ -127,6 +127,10 @@ const RARE_PALETTES: readonly number[] = [7, 8];
 const RARE_PALETTE = 1.5;
 /** 변종 보너스: 원래 값에 더한다 (등급 순: 흔함 · 보통 · 귀함 · 아주 귀함 · 전설) */
 const VARIANT_BONUS = [300, 400, 500, 700, 1000] as const;
+/** 빛나는 것: 색 굴림과 따로 굴린다. 색변종이면 더 잘 빛난다. 보너스는 색 보너스에 더한다 */
+const SHINE_RATE = 1 / 800;
+const SHINE_RATE_COLOR = 1 / 50;
+const SHINE_BONUS = [2000, 2500, 3000, 4000, 6000] as const;
 
 /**
  * 변종 번호 (0: 보통, 1~COLOR_PALETTES: 색변종 색 묶음). 저장이 번호를 쓰니 새 변종(빛나는 것 등)은 맨 뒤에 붙인다.
@@ -139,18 +143,32 @@ const VARIANT_RATE: readonly number[] = VARIANT_KIND.map((k, v) => (k === "color
 export const VARIANT_COUNT = VARIANT_KIND.length;
 /** 이 물고기·변종이 원래 값에 더 받는 돈 (보통이면 0) */
 export const variantBonus = (sp: number, v = 0) => (v ? Math.round(VARIANT_BONUS[SPECIES[sp].rarity] * rare(v)) : 0);
-/** 이 물고기 한 마리가 변종으로 더 받는 돈의 기대값 (밸런스 표용) */
-export const variantGain = (sp: number) => VARIANT_RATE.reduce((a, r, v) => a + r * variantBonus(sp, v), 0);
+export const shineBonus = (sp: number, shine?: boolean) => (shine ? SHINE_BONUS[SPECIES[sp].rarity] : 0);
+const shineRate = (v: number) => (v ? SHINE_RATE_COLOR : SHINE_RATE);
+/** 이 물고기 한 마리가 변종·빛남으로 더 받는 돈의 기대값 (밸런스 표용) */
+export function variantGain(sp: number): number {
+  const plain = 1 - VARIANT_RATE.reduce((a, r) => a + r, 0);
+  const shine = SHINE_BONUS[SPECIES[sp].rarity];
+  return VARIANT_RATE.reduce((a, r, v) => a + r * (variantBonus(sp, v) + shineRate(v) * shine), plain * SHINE_RATE * shine);
+}
 
-/** 물고기 이름표(key)마다 정해진 변종: 씨앗과 key 만으로 셈해 rnd 순서를 건드리지 않는다 */
-export function fishVariant(seed: number, key: string): number {
-  let h = (seed ^ 0x9e3779b9) | 0;
+/** 씨앗·이름표·소금으로 정해진 0~1 (rnd 순서를 건드리지 않는다) */
+function keyRoll(seed: number, key: string, salt: number): number {
+  let h = (seed ^ salt) | 0;
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
   h ^= h >>> 15;
   h = Math.imul(h, 0x2c1b3c6d);
   h ^= h >>> 12;
-  const r = (h >>> 0) / 2 ** 32;
+  return (h >>> 0) / 2 ** 32;
+}
+
+/** 물고기 이름표(key)마다 정해진 변종 */
+export function fishVariant(seed: number, key: string): number {
+  const r = keyRoll(seed, key, 0x9e3779b9);
   let edge = 0;
   for (let v = VARIANT_COUNT - 1; v > 0; v--) if (r < (edge += VARIANT_RATE[v])) return v;
   return 0;
 }
+
+/** 물고기 이름표(key)마다 정해진 빛남 (v: 그 물고기 변종, 색변종이면 더 잘 빛난다) */
+export const fishShine = (seed: number, key: string, v: number) => keyRoll(seed, key, 0x5bd1e995) < shineRate(v);

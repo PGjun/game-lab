@@ -10,7 +10,7 @@ import { CHRISTMAS, claimLoot, lootReady } from "../src/personalLoot";
 import { DAY_LEN, WALK_SPEED } from "../src/types";
 import { DEX_MOVES, freshDex, noteDex } from "../src/dex";
 import { findsAt } from "../src/finds";
-import { COLOR_PALETTES, fishVariant, SPECIES } from "../src/fishes";
+import { COLOR_PALETTES, fishShine, fishVariant, SPECIES } from "../src/fishes";
 import { PALETTE_COUNT } from "../src/fishart";
 import { BUGS } from "../src/bugs";
 import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, freshSave, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE } from "../src/economy";
@@ -141,6 +141,20 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
   let rare = 0;
   for (let i = 0; i < 200000; i++) if (fishVariant(7, `f:2:${i % 50}:${i}`) === 8) rare++;
   check("변종: 백금은 다른 색의 2/3쯤 (1/480)", rare > 330 && rare < 500, `${rare} / 200000`);
+  const lit = loadedSave({ ...freshSave(), bag: [{ sp: 3, size: 20, shine: true }, { sp: 3, size: 20, shine: "yes" }, { sp: 1, size: 5, bug: true, shine: true }] });
+  check("빛남: 불러와도 남고 이상한 값·곤충 빛남은 버린다", lit.bag[0].shine === true && lit.bag[1].shine === undefined && lit.bag[2].shine === undefined);
+  check("빛남: 값이 더 비싸다", itemPrice(lit.bag[0]) > itemPrice(lit.bag[1]));
+  const litTank = loadShips([{ furn: [{ kind: 1, cx: 5, cy: 3, fish: [{ sp: 3, size: 20, v: 2, shine: true }] }] }]);
+  check("빛남: 어항에서도 남는다", litTank[0]?.furn[0]?.fish[0]?.shine === true);
+  let shine = 0;
+  for (let i = 0; i < 400000; i++) if (fishShine(7, `f:3:${i % 50}:${i}`, 0)) shine++;
+  check("빛남: 보통은 1/800 쯤", shine > 420 && shine < 590, `${shine} / 400000`);
+  let shineColor = 0;
+  for (let i = 0; i < 20000; i++) if (fishShine(7, `f:4:${i % 50}:${i}`, 2)) shineColor++;
+  check("빛남: 색변종이면 1/50 쯤", shineColor > 330 && shineColor < 480, `${shineColor} / 20000`);
+  let both = 0;
+  for (let i = 0; i < 40000; i++) { const key = `f:5:${i % 50}:${i}`; if (fishShine(7, key, 0) && fishVariant(7, key)) both++; }
+  check("빛남: 색 굴림과 따로 (보통 빛남은 색과 상관없다)", both < 5, `${both}`);
 }
 
 // 없앤 고래호: 불러올 때 중형 선박이 되고 (이미 있으면 하나만), 더 팔지 않는다

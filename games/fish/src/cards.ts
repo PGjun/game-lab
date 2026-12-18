@@ -20,9 +20,12 @@ export function tag(text: string, color: string, cls = ""): HTMLElement {
 }
 export const rarityTag = (c: Catch) => tag(t()[`r${itemRarity(c)}` as "r0"], itemColor(c));
 /** 변종 표 (보통 물고기면 없음) */
-/** 변종 표: 색 묶음 이름, 바탕은 그라데이션 (style.css 의 .tag.variant, 보통 물고기면 없음) */
+/** 변종 표: 빛나는 것(금빛 .tag.shine)과 색 묶음 이름(그라데이션 .tag.variant), 보통 물고기면 없음 */
 export function variantTags(c: Catch): HTMLElement[] {
-  return c.v && VARIANT_KIND[c.v] === "color" ? [tag(t()[`v${c.v}` as "v1"], "", "variant")] : [];
+  const out: HTMLElement[] = [];
+  if (c.shine) out.push(tag(t().shine, "", "shine"));
+  if (c.v && VARIANT_KIND[c.v] === "color") out.push(tag(t()[`v${c.v}` as "v1"], "", "variant"));
+  return out;
 }
 export function priceTag(c: Catch): HTMLElement {
   const el = tag(String(itemPrice(c)), "", "price");
@@ -31,8 +34,8 @@ export function priceTag(c: Catch): HTMLElement {
 }
 
 /** 물고기·곤충·주운 것 그림 (dark: 아직 못 잡음) */
-export const itemCanvas = (c: Pick<Catch, "sp" | "bug" | "find" | "v">, w: number, h: number, dark = false) =>
-  c.find ? findCanvas(c.sp, w, h, dark) : c.bug ? bugCanvas(c.sp, w, h, dark) : fishCanvas(c.sp, w, h, dark, c.v);
+export const itemCanvas = (c: Pick<Catch, "sp" | "bug" | "find" | "v" | "shine">, w: number, h: number, dark = false) =>
+  c.find ? findCanvas(c.sp, w, h, dark) : c.bug ? bugCanvas(c.sp, w, h, dark) : fishCanvas(c.sp, w, h, dark, c.v, c.shine);
 
 function itemNotice(box: HTMLElement, c: Catch, titleText: string, showSize: boolean): HTMLDivElement {
   return discoveryNotice(box, itemCanvas(c, 36, 34), titleText, itemName(c), showSize ? c.size : undefined);
