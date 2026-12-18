@@ -250,3 +250,8 @@ html:has(.variant-shine-preview), html:has(.variant-preview) { height: auto; ove
 html:has(.whale-shadow-preview), .whale-shadow-preview { height: auto; overflow: auto; user-select: auto; }
 .whale-shadow-preview main { max-width: 760px; }
 .whale-shadow-preview canvas { max-width: 100%; border-radius: 12px; }
+
+/* 변종 알림 (잡기 시안): 게임 HUD 알림 자리처럼 그림 왼쪽 위 */
+.variant-catch-preview .vc-stage-box { position: relative; max-width: 420px; }
+.variant-catch-preview .vc-stage-box .vc-stage { margin: 14px 0; }
+.variant-catch-preview .vc-notices { position: absolute; top: 22px; left: 8px; right: 8px; height: auto; }

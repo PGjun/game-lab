@@ -3,7 +3,7 @@ import { Fx, PETALS } from "@party/art";
 import "@party/ui";
 import "../../games/fish/src/style.css";
 import { slotEl } from "../../games/fish/src/bag";
-import { itemCanvas, priceTag, rarityTag, variantTags } from "../../games/fish/src/cards";
+import { catchNotice, itemCanvas, priceTag, rarityTag, variantNotice, variantTags } from "../../games/fish/src/cards";
 import { itemColor, itemName } from "../../games/fish/src/catalog";
 import { COLOR_PALETTES, SPECIES } from "../../games/fish/src/fishes";
 import { t } from "../../games/fish/src/texts";
@@ -40,8 +40,13 @@ fx.font = getComputedStyle(document.documentElement).getPropertyValue("--font") 
 const at = { x: 180, y: 205 };
 let held: Held | null = null;
 
+// 알림: 게임 play.ts 와 같다 (변종이면 매번 변종 알림, 보통 물고기는 비교용으로 "처음 잡았어요!")
+const notices = document.querySelector<HTMLElement>(".discovery-notices")!;
+
 function catchIt() {
   const c = pick();
+  if (c.v || c.shine) variantNotice(notices, c);
+  else catchNotice(notices, c, "isNew");
   fx.burst(at.x, at.y - 30, [...PETALS, itemColor(c)], 14);
   held = holdItem(c, CATCH_TIME);
   bag.unshift(c);
