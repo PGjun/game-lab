@@ -9,7 +9,7 @@
 ## 낚시 마을 (`games/fish/src`)
 
 - 실행 연결·매 프레임 흐름: `play.ts` (입력 → 이동 → 그리기)
-- 첫 입장 로딩창 (내 저장이 처음 올 때까지): 틀 `view.ts`(`.loading`), 걷기 `play.ts`(`hideLoading`), 시안 `app/loading-preview.html`
+- 첫 입장 로딩창 (내 저장이 처음 올 때까지): 틀 `view.ts`(`.loading`), 걷기 `play.ts`(`hideLoading`)
 - 섬 모양·해안선·바다 띠·잔교·방파제·등대·난파선·야자 자리: `island.ts`
 - 길·연못·강·나무 배치, 걷기 판정·충돌(`walkable`, `walk`), 낚시 던질 자리, 줍는 자리: `world.ts`
 - 벽 따라 미끄러지기: `slide.ts` (사람·펫·배 공용), 사람 걷기 `walkOn` (섬·선실 같이 씀, 걸을 수 있는 곳만 공간마다 넘긴다)
@@ -20,7 +20,7 @@
 - 물고기·곤충 (씨앗+시계로 정해짐): `ambient.ts`, 종류 표 `fishes.ts`·`bugs.ts`, 물고기 붙박이 자리·헤엄 길(자리마다 구역을 나눠 맡아 한곳에 안 몰린다) `world.ts`의 `fishStart`·`fishStep`
 - 조용한 입질: `quietbite.ts` / 찌·입질·챔질: `fisher.ts`, `fishing.ts`, `life.ts` / 던지기(톡: 가장 멀리, 꾹: 왔다 갔다 게이지만큼): 거리 셈 `fishing.ts`의 `castPower`·`castThrow`, 누름·뗌 `play.ts`(`letGo`), 게이지·떨어질 곳 그림 `sprites.ts`(`drawCastGauge`·`drawCastMark`) / 낚시 중 화면 안 꺼지게: `wakelock.ts`
 - 줍는 것(사과·조개·낙지·코코넛·소라게 등): `finds.ts`, 그림 `findart.ts` (종류 번호 순서). 놓이는 곳은 과수원·모래사장·밤 물가(`world.ts`의 `findSpot`)와 야자수 밑·북서쪽 갯바위 바위 위(`finds.ts`의 `palmSpot`·`rockSpot`). 소라게·게처럼 `walk`가 있는 것은 처음 자리 둘레를 서성인다(`walkPath`, 기기·서버 같은 셈)
-- 배: 규칙 `boats.ts`, 서버 심판 `villageboat.ts` (`village.ts`가 부른다. 운전은 주인만. 주인이 내려도 배는 남는다. 주인이 회수·다른 물가에서 띄우기·바꾸기 하면 탄 손님은 곁의 땅, 없으면 구명보트로: `dropBoat`. 주인이 나가면 배는 주인 없이(`owner` -1, 예전 자리 `was`, 나간 때 `away`) `BOAT_WAIT`(1분) 멈춰 기다리고 끝 `BOAT_BLINK` 동안 깜빡인다(`render.ts`). 서버는 타이머 없이 다음 메시지 때 `expire`로 치우고 남은 손님은 그 자리 구명보트로. 마지막 손님이 스스로 떠나(구명보트·내리기) 비면 바로 없앤다(`dropEmpty`, 1분 안에 주인이 오면 `backBoat`가 그 자리에 다시 띄운다). 기기는 시간이 다 되면 `lifeboat`를 한 번 보내 깨운다(`play.ts`)), 조종 `boatctl.ts`, 그림 `boat.ts` / 구명보트(손님은 언제든 `구명보트` 버튼, `boats.ts`의 `LIFEBOAT`, 종류 표 `BOAT_KINDS` 밖 번호라 가게·저장과 상관없다): 늘 키를 잡은 채 몰기·땅에 내리기·남의 배 타기만(`villageboat.ts`의 `RAFT_OK`, 내리거나 옮겨 타면 없어진다), 다른 배와 부딪힌다(나올 때 안 겹치는 바다가 없으면 땅으로 `lifeboatSpot`), 그림 `lifeboatart.ts`(시안 `app/src/lifeboat-preview.ts` 3번) / 중형·대형 선박 꾸미기 규칙(옵션·값·소장·속도 단계, 서버도 씀): `ships.ts` / 중형·대형 선박 그림(GPT 시안에서 옮김): 그리기 `shipart.ts`, 선체 `shiphull.ts`·선실 `shipcabin.ts`·돛 `shipsail.ts`·공용 도구 `shiputil.ts`, 크기·키 자리 `shipgeom.ts`(서버도 씀) / 배 적용·해제: 배 가게 창 `boatshopui.ts`, 꾸미기 창 `shipdressui.ts`(목록 칸 그림은 배 일부를 잘라 그린다 `shipthumb.ts`)(배 가게에서만 연다) / 선실(내 중형·대형 배에 타면 `선실` 버튼): 규칙 `cabin.ts`(서버도 씀), 걷는 방(섬 장식품 규칙 `decos.ts`를 그대로 씀, 마을 지도와 따로. 같은 선실 사람끼리는 `cabin-at`으로 걸음을 서로 보고, 서버는 저장 없이 전해 주기만) `cabinroom.ts`, 벽지·바닥·틀 `cabinfinish.ts`, 어항 그림(GPT 시안) `aquariumart.ts`, 어항 창 `tankui.ts`, 가구(어항·창고)는 장식품 뒤 종류(`decos.ts`의 `FURN_DECO`)라서 가방·창고·팔기는 장식품과 같고, 배 가게 아저씨가 팔며(`boatshopui.ts`) 섬에는 못 놓는다. 가방 칸에서 골라 놓는다 (`bag.ts`, 그림 `furnart.ts`), 물가 띄우기 자리 `boats.ts`(`launchSpot`), 띄우기·회수 버튼 `play.ts`(`showBoatBar`)
+- 배: 규칙 `boats.ts`, 서버 심판 `villageboat.ts` (`village.ts`가 부른다. 운전은 주인만. 주인이 내려도 배는 남는다. 주인이 회수·다른 물가에서 띄우기·바꾸기 하면 탄 손님은 곁의 땅, 없으면 구명보트로: `dropBoat`. 주인이 나가면 배는 주인 없이(`owner` -1, 예전 자리 `was`, 나간 때 `away`) `BOAT_WAIT`(1분) 멈춰 기다리고 끝 `BOAT_BLINK` 동안 깜빡인다(`render.ts`). 서버는 타이머 없이 다음 메시지 때 `expire`로 치우고 남은 손님은 그 자리 구명보트로. 마지막 손님이 스스로 떠나(구명보트·내리기) 비면 바로 없앤다(`dropEmpty`, 1분 안에 주인이 오면 `backBoat`가 그 자리에 다시 띄운다). 기기는 시간이 다 되면 `lifeboat`를 한 번 보내 깨운다(`play.ts`)), 조종 `boatctl.ts`, 그림 `boat.ts` / 구명보트(손님은 언제든 `구명보트` 버튼, `boats.ts`의 `LIFEBOAT`, 종류 표 `BOAT_KINDS` 밖 번호라 가게·저장과 상관없다): 늘 키를 잡은 채 몰기·땅에 내리기·남의 배 타기만(`villageboat.ts`의 `RAFT_OK`, 내리거나 옮겨 타면 없어진다), 다른 배와 부딪힌다(나올 때 안 겹치는 바다가 없으면 땅으로 `lifeboatSpot`), 그림 `lifeboatart.ts`(시안 브랜치 3번) / 중형·대형 선박 꾸미기 규칙(옵션·값·소장·속도 단계, 서버도 씀): `ships.ts` / 중형·대형 선박 그림(GPT 시안에서 옮김): 그리기 `shipart.ts`, 선체 `shiphull.ts`·선실 `shipcabin.ts`·돛 `shipsail.ts`·공용 도구 `shiputil.ts`, 크기·키 자리 `shipgeom.ts`(서버도 씀) / 배 적용·해제: 배 가게 창 `boatshopui.ts`, 꾸미기 창 `shipdressui.ts`(목록 칸 그림은 배 일부를 잘라 그린다 `shipthumb.ts`)(배 가게에서만 연다) / 선실(내 중형·대형 배에 타면 `선실` 버튼): 규칙 `cabin.ts`(서버도 씀), 걷는 방(섬 장식품 규칙 `decos.ts`를 그대로 씀, 마을 지도와 따로. 같은 선실 사람끼리는 `cabin-at`으로 걸음을 서로 보고, 서버는 저장 없이 전해 주기만) `cabinroom.ts`, 벽지·바닥·틀 `cabinfinish.ts`, 어항 그림(GPT 시안) `aquariumart.ts`, 어항 창 `tankui.ts`, 가구(어항·창고)는 장식품 뒤 종류(`decos.ts`의 `FURN_DECO`)라서 가방·창고·팔기는 장식품과 같고, 배 가게 아저씨가 팔며(`boatshopui.ts`) 섬에는 못 놓는다. 가방 칸에서 골라 놓는다 (`bag.ts`, 그림 `furnart.ts`), 물가 띄우기 자리 `boats.ts`(`launchSpot`), 띄우기·회수 버튼 `play.ts`(`showBoatBar`)
 - 개인 창고: 규칙 `economy.ts`(`stashPut`·`stashTake`), 자리 `world.ts`(`STASH`), 그림 `stashart.ts`, 창 `stashui.ts`
 - 가방 물건 (물고기·곤충·주운 것 + 장식품·씨앗·작물) 팔기·버리기·창고: 규칙 `economy.ts`(`sellItems`·`dropItem`, 칸 번호 순서 `slotOf`), 팔기 칸 `sellui.ts` (냥이 상점·잡화점 같이)
 - 버린 것 다시 줍기 (뭍에서 버린 사람만 `DROP_BACK`초): 되돌리기 `economy.ts`(`undropItem`), 심판 `village.ts`(`undrop`, 방 메모리만, 주우면 평소 줍기와 같은 `found`로 손에 든다), 바닥 그림·줍는 자리 `dropback.ts` (물고기는 모두에게 보이는 바닥 물고기 `petctl.ts`)
@@ -29,7 +29,7 @@
 - 수집가 의뢰: 표·하루 횟수 `quests.ts`, 심판 `village.ts`(`questMsg`), 창 `collectorui.ts`
 - 서버 심판 (방 서버가 가져다 씀): `village.ts`, 배 `villageboat.ts`, 걸음 빠르기 셈 `villagemove.ts`, 돈·가방 셈 `economy.ts`
 - 캐릭터 그림: `kid.ts`, `kidface.ts`, `kidhair.ts` / 사람 한 명 그리기 (몸 + 든 것 + 찌 + 내 표시, 섬·선실 같이 씀): `chardraw.ts` / 보이는 사람 따라가기 (섬 또는 선실, 보는 곳이 바뀌면 `clear`): `crowd.ts`
-- 옷가게 그림은 `kid.ts`(옷 0~7), `hats.ts`(장식 0~14), `costumeart.ts`(옷 8~18과 장식 15~20). 이름은 `shop.ts`, 가격은 `economy.ts`에서 같은 번호로 맞춘다. 장식 10~14는 선물 전용이라 가격이 없다. `app/src/outfit-preview.ts`는 판매품 그림을 공유한다.
+- 옷가게 그림은 `kid.ts`(옷 0~7), `hats.ts`(장식 0~14), `costumeart.ts`(옷 8~18과 장식 15~20). 이름은 `shop.ts`, 가격은 `economy.ts`에서 같은 번호로 맞춘다. 장식 10~14는 선물 전용이라 가격이 없다.
 - 닉네임 (처음 들어오면 자동 이름 `용감한수달4551`로 바로, 설정 창 내 이름 옆 연필로 바꾼다, 남과 겹치면 안 됨): 규칙·자동 이름 낱말 `nick.ts`(`randomNick`·`NICK_WORDS`)·금칙어 `nickban.ts`(기본만, 늘릴 땐 목록에 한 줄)(둘 다 서버도 씀), 저장 `Save.nick`, 심판 `village.ts`(`nickWant`·`nickSet`). 겹침은 방 서버가 이름마다 하나인 `shared/server/src/nick.ts`(`Nick`, 잡은 사람 것, 바꾸면 저장을 쓴 뒤 예전 이름을 `release`)에 묻는다(`room.ts`의 `nick`). 자동 이름 보내기·바꾸기 창 `nickui.ts`(`createNick`, 저장에 이름이 없으면 `saved`가 자동 이름을 보낸다, 겹치면 다른 이름으로 몇 번 더), 곁에 온 사람 머리 위 이름 `nametags.ts`(그리기 `sprites.ts`의 `drawNames`, 펫 이름과 같은 `drawNameTag`), 내 이름은 머리 위 대신 앱 설정 창 맨 위(`TownLink.nick` → `app/src/town.ts`)
 - 머리 위 말풍선·감정 그리기 (섬·선실 같이 씀): `sprites.ts`의 `drawTalk` / 보내기·받기 `play.ts` (`emote`·`say`, 서버 안 거치고 방 사람에게 바로)
 - 말풍선 창 (번개 탭: 최근에 한 말·바로 쓰는 말이 말풍선 모양, 누르면 바로 / 한마디·누구·것·때·곳·하기·느낌 탭과 찾기: 단어를 최대 5개 이어 "나 오늘 밥 먹어"): 바로 쓰는 말·단어 표·받은 말 확인 `saywords.ts`(`PHRASES`·`WORDS`·`cleanSay`, 번호로 주고받아 받는 사람 언어로 보인다, 새 단어는 맨 뒤에), 찾기(한글 자모·초성, 가타카나=히라가나, 비슷한 말) `saysearch.ts`, 창·자리(말풍선 버튼 왼쪽, 폰 자판에 가리면 위로 올린다 `lift`)·최근(기기 `fish.say`) `sayui.ts`
@@ -51,18 +51,9 @@
 - `Save.lootTimes[id]`는 다음 수령 가능 시각(ms)이다. 크리스마스 출석은 서버 시각 기준 한국·일본 자정에 갱신한다. 상자는 계속 표시하며 같은 날 다시 누르면 머리 위에 안내한다. 게임 시계 콘텐츠는 수령한 방의 자정을 기준으로 계산한다. `loadedSave`는 등록된 ID만 읽는다. 일시 중단할 때는 항목을 남기고 `enabled`를 끈다.
 - 크리스마스 예시 `CHRISTMAS`를 끄면 원래 큰 나무가 표시되고 상자와 트리 장식이 사라진다. 눈밭은 별도다. 소장한 머리 장식은 유지한다. 그림은 `christmasArt.ts`, 배치와 입력·알림은 `render.ts`·`play.ts`, 옷가게는 `costumeui.ts`다. 장식 번호는 `shop.ts`와 `hats.ts`에서 유지하고 이벤트 장식은 판매 가격을 등록하지 않는다. 검사는 `games/fish/tools/check-map.ts`에 있다.
 
-## 시안 페이지 (`app/src`)
+## 시안 페이지
 
-- 줍는 것 전체 그림과 해변·야자·갯바위 줍기 체험은 `find-preview.ts` (그림은 게임 `findart.ts`를 그대로 쓴다). 시안에서만 쓰는 번호는 본게임 저장에 넣지 않는다.
-
-- 크리스마스 선물상자·개인 수령·옷가게 체험은 `gift-preview.ts`다. 그림은 실제 게임과 공유하고 시안의 수령 기록은 저장하지 않는다.
-
-- 깊은 숲 크리스마스트리와 강 동쪽 눈 시안: `winter-preview.ts`
-
-- 닉네임 시안 (첫 입장 창·곁에 가면 남의 머리 위 이름·내 이름은 설정 창 맨 위, 돌아다니는 사람 이름과 겹치면 거절): `nickname-preview.ts`. 창·이름표·규칙은 게임 `nickui.ts`·`nametags.ts`·`nick.ts`를 그대로, 마을·사람은 게임 `render.ts`·첫 화면 `title-cast.ts`, 설정 창은 공용 `mountSettings`. 저장하지 않는다.
-
-- 말풍선 시안 (게임 말풍선 창 그대로, 마을 사람들도 조합한 말을 하고, 만든 문장이 다른 언어로 어떻게 보이는지 아래 줄에): `say-preview.ts`. 창·단어·찾기는 게임 `sayui.ts`·`saywords.ts`·`saysearch.ts`.
-- 섬 전체 보기: `island-view.ts` / 섬 시안: `island-preview.ts` / 배 꾸미기·어항 창 UI 시안: `boat-ui-preview.ts`·`boat-tank-ui.ts`
+- 시안 목록(`app/tests.html`)과 시안 전용 코드는 `codex/design-preview` 브랜치에 있다. 확정된 인게임 구현은 이 문서의 해당 기능 절에서 찾는다.
 
 ## 공용 UI (새로 만들지 말고 이걸 쓴다)
 
