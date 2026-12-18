@@ -9,7 +9,7 @@
 ## 낚시 마을 (`games/fish/src`)
 
 - 실행 연결·매 프레임 흐름: `play.ts` (입력 → 이동 → 그리기)
-- 첫 입장 로딩창 (내 저장이 처음 올 때까지): 틀 `view.ts`(`.loading`), 걷기 `play.ts`(`hideLoading`)
+- 첫 입장 로딩창 (내 저장이 처음 올 때까지): 틀 `view.ts`(`.loading`), 걷기 `play.ts`(`hideLoading`), 시안 `app/loading-preview.html`
 - 섬 모양·해안선·바다 띠·잔교·방파제·등대·난파선·야자 자리: `island.ts`
 - 길·연못·강·나무 배치, 걷기 판정·충돌(`walkable`, `walk`), 낚시 던질 자리, 줍는 자리: `world.ts`
 - 벽 따라 미끄러지기: `slide.ts` (사람·펫·배 공용), 사람 걷기 `walkOn` (섬·선실 같이 씀, 걸을 수 있는 곳만 공간마다 넘긴다)
@@ -30,7 +30,7 @@
 - 수집가 의뢰: 표·하루 횟수 `quests.ts`, 심판 `village.ts`(`questMsg`), 창 `collectorui.ts`
 - 서버 심판 (방 서버가 가져다 씀): `village.ts`, 배 `villageboat.ts`, 걸음 빠르기 셈 `villagemove.ts`, 돈·가방 셈 `economy.ts`
 - 캐릭터 그림: `kid.ts`, `kidface.ts`, `kidhair.ts` / 사람 한 명 그리기 (몸 + 든 것 + 찌 + 내 표시, 섬·선실 같이 씀): `chardraw.ts` / 보이는 사람 따라가기 (섬 또는 선실, 보는 곳이 바뀌면 `clear`): `crowd.ts`
-- 옷가게 그림은 `kid.ts`(옷 0~7), `hats.ts`(장식 0~14), `costumeart.ts`(옷 8~18과 장식 15~20). 이름은 `shop.ts`, 가격은 `economy.ts`에서 같은 번호로 맞춘다. 장식 10~14는 선물 전용이라 가격이 없다.
+- 옷가게 그림은 `kid.ts`(옷 0~7), `hats.ts`(장식 0~14), `costumeart.ts`(옷 8~18과 장식 15~20). 이름은 `shop.ts`, 가격은 `economy.ts`에서 같은 번호로 맞춘다. 장식 10~14는 선물 전용이라 가격이 없다. `app/src/outfit-preview.ts`는 판매품 그림을 공유한다.
 - 닉네임 (처음 들어오면 자동 이름 `용감한수달4551`로 바로, 설정 창 내 이름 옆 연필로 바꾼다, 남과 겹치면 안 됨): 규칙·자동 이름 낱말 `nick.ts`(`randomNick`·`NICK_WORDS`)·금칙어 `nickban.ts`(기본만, 늘릴 땐 목록에 한 줄)(둘 다 서버도 씀), 저장 `Save.nick`, 심판 `village.ts`(`nickWant`·`nickSet`). 겹침은 방 서버가 이름마다 하나인 `shared/server/src/nick.ts`(`Nick`, 잡은 사람 것, 바꾸면 저장을 쓴 뒤 예전 이름을 `release`)에 묻는다(`room.ts`의 `nick`). 자동 이름 보내기·바꾸기 창 `nickui.ts`(`createNick`, 저장에 이름이 없으면 `saved`가 자동 이름을 보낸다, 겹치면 다른 이름으로 몇 번 더), 곁에 온 사람 머리 위 이름 `nametags.ts`(그리기 `sprites.ts`의 `drawNames`, 펫 이름과 같은 `drawNameTag`), 내 이름은 머리 위 대신 앱 설정 창 맨 위(`TownLink.nick` → `app/src/town.ts`)
 - 머리 위 말풍선·감정 그리기 (섬·선실 같이 씀): `sprites.ts`의 `drawTalk` / 보내기·받기 `play.ts` (`emote`·`say`, 서버 안 거치고 방 사람에게 바로)
 - 말풍선 창 (번개 탭: 최근에 한 말·바로 쓰는 말이 말풍선 모양, 누르면 바로 / 한마디·누구·것·때·곳·하기·느낌 탭과 찾기: 단어를 최대 5개 이어 "나 오늘 밥 먹어"): 바로 쓰는 말·단어 표·받은 말 확인 `saywords.ts`(`PHRASES`·`WORDS`·`cleanSay`, 번호로 주고받아 받는 사람 언어로 보인다, 새 단어는 맨 뒤에), 찾기(한글 자모·초성, 가타카나=히라가나, 비슷한 말) `saysearch.ts`, 창·자리(말풍선 버튼 왼쪽, 폰 자판에 가리면 위로 올린다 `lift`)·최근(기기 `fish.say`) `sayui.ts`
@@ -52,12 +52,18 @@
 - `Save.lootTimes[id]`는 다음 수령 가능 시각(ms)이다. 크리스마스 출석은 서버 시각 기준 한국·일본 자정에 갱신한다. 상자는 계속 표시하며 같은 날 다시 누르면 머리 위에 안내한다. 게임 시계 콘텐츠는 수령한 방의 자정을 기준으로 계산한다. `loadedSave`는 등록된 ID만 읽는다. 일시 중단할 때는 항목을 남기고 `enabled`를 끈다.
 - 크리스마스 예시 `CHRISTMAS`를 끄면 원래 큰 나무가 표시되고 상자와 트리 장식이 사라진다. 눈밭은 별도다. 소장한 머리 장식은 유지한다. 그림은 `christmasArt.ts`, 배치와 입력·알림은 `render.ts`·`play.ts`, 옷가게는 `costumeui.ts`다. 장식 번호는 `shop.ts`와 `hats.ts`에서 유지하고 이벤트 장식은 판매 가격을 등록하지 않는다. 검사는 `games/fish/tools/check-map.ts`에 있다.
 
-## 시안 페이지
+## 시안 페이지 (`app/src`)
 
 - 목록 `app/tests.html`, 페이지 `app/*-preview.html`, 코드 `app/src/*-preview.ts`, 모양 `app/src/preview.css`.
 - main에는 확정된 시안만 둔다. 정해지지 않은(작업 중) 시안은 `codex/design-preview` 브랜치의 작업 폴더(`C:\Users\GGjun\.codex\worktrees\design-preview\game-party`)에서 만들고 커밋한다. 그 브랜치의 `tests.html`은 확정 목록 아래 "작업 중" 칸에 둔다.
 - 시안이 확정되면 그 페이지·코드만 main으로 옮기고(`git checkout codex/design-preview -- 파일들`) main 목록에 한 줄 넣는다. 탈락한 시안은 브랜치에서 지운다.
 - 시안 때문에 게임 코드(`games/`·`shared/`)를 바꾸지 않는다(필요하면 시안 파일 안에 그린다). 게임 그림을 그대로 불러 쓰는 시안은 게임 코드가 main에 커밋되고 브랜치에 합쳐진 뒤에 보인다.
+- 줍는 것 전체 그림과 해변·야자·갯바위 줍기 체험은 `find-preview.ts` (그림은 게임 `findart.ts`를 그대로 쓴다). 시안에서만 쓰는 번호는 본게임 저장에 넣지 않는다.
+- 크리스마스 선물상자·개인 수령·옷가게 체험은 `gift-preview.ts`다. 그림은 실제 게임과 공유하고 시안의 수령 기록은 저장하지 않는다.
+- 깊은 숲 크리스마스트리와 강 동쪽 눈 시안: `winter-preview.ts`
+- 닉네임 시안 (첫 입장 자동 이름·설정 창 맨 위 내 이름과 연필로 바꾸기·곁에 가면 남의 머리 위 이름, 돌아다니는 사람 이름과 겹치면 거절): `nickname-preview.ts`. 창·이름표·규칙은 게임 `nickui.ts`·`nametags.ts`·`nick.ts`를 그대로, 마을·사람은 게임 `render.ts`·첫 화면 `title-cast.ts`, 설정 창은 공용 `mountSettings`. 저장하지 않는다.
+- 말풍선 시안 (게임 말풍선 창 그대로, 마을 사람들도 조합한 말을 하고, 만든 문장이 다른 언어로 어떻게 보이는지 아래 줄에): `say-preview.ts`. 창·단어·찾기는 게임 `sayui.ts`·`saywords.ts`·`saysearch.ts`.
+- 섬 전체 보기: `island-view.ts` / 배 꾸미기·어항 창 UI 시안: `boat-ui-preview.ts`·`boat-tank-ui.ts`
 
 ## 공용 UI (새로 만들지 말고 이걸 쓴다)
 
