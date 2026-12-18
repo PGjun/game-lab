@@ -1,4 +1,4 @@
-// 큰 물고기 그림자 후보: 게임 그림자(sprites.ts 의 drawShadow)를 그대로 그리고, 예전 길이(62에서 멈춤)에 배율을 곱해 비교한다. 게임은 E (types.ts 의 shadowLen)
+// 큰 물고기 그림자 후보: 게임 그림자(sprites.ts 의 drawShadow)를 그대로 그리고, 예전 길이(62에서 멈춤)에 배율을 곱해 비교한다. 게임은 E (types.ts 의 shadowLen), 살짝 큰 후보와 비교
 import { drawKid } from "../../games/fish/src/kid";
 import { drawShadow } from "../../games/fish/src/sprites";
 import { shadowLen, type Shadow } from "../../games/fish/src/types";
@@ -14,16 +14,13 @@ const ROWS: Row[] = [
   { name: "E 크기 따라 (4m 1.6배 → 10m 2.4배)", fish: [SHARK, { label: "4m", sp: 31, size: 400, k: 1.6 }, { label: "10m", sp: 31, size: 1000, k: 2.4 }] },
 ];
 
-/** E: 4m 넘는 물고기만 크기 따라 더 크게 (4m 1.6배, 1m 마다 0.8/6 배씩) */
-const bigK = (size: number) => (size < 400 ? 1 : 1.6 + (0.8 * (size - 400)) / 600);
-const STEP = (label: string, sp: number, size: number): Row => ({
-  name: `E · ${label} ${size / 100}m (${bigK(size).toFixed(2)}배)`,
-  fish: [SHARK, { label: `${size / 100}m`, sp, size, k: bigK(size) }],
+/** 살짝 큰 후보: 4m 넘으면 크기와 상관없이 예전 끝 크기(62)의 몇 배 (멀리서 골라 노리기 어렵게) */
+const SLIGHT = (k: number): Row => ({
+  name: `살짝 ${k}배`,
+  fish: [SHARK, { label: "고래상어", sp: 31, size: 700, k }, { label: "악마가오리", sp: 45, size: 550, k }],
 });
-ROWS.push(
-  ...[400, 550, 700, 850, 1000].map((s) => STEP("고래상어", 31, s)),
-  ...[400, 550, 700].map((s) => STEP("악마가오리", 45, s)),
-);
+ROWS.splice(1, ROWS.length - 1, ROWS[ROWS.length - 1], ...[1.1, 1.15, 1.2, 1.3].map(SLIGHT));
+ROWS[1].name = "지금 게임 E (4m 1.6배 → 10m 2.4배)";
 
 /** 예전 그림자 길이 (모두 62에서 멈춤) */
 const oldLen = (size: number) => Math.min(62, 14 + Math.sqrt(size) * 3.4);
