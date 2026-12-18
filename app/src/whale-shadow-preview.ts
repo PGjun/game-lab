@@ -14,6 +14,17 @@ const ROWS: Row[] = [
   { name: "E 크기 따라 (4m 1.6배 → 10m 2.4배)", fish: [SHARK, { label: "4m", sp: 31, size: 400, k: 1.6 }, { label: "10m", sp: 31, size: 1000, k: 2.4 }] },
 ];
 
+/** E: 4m 넘는 물고기만 크기 따라 더 크게 (4m 1.6배, 1m 마다 0.8/6 배씩) */
+const bigK = (size: number) => (size < 400 ? 1 : 1.6 + (0.8 * (size - 400)) / 600);
+const STEP = (label: string, sp: number, size: number): Row => ({
+  name: `E · ${label} ${size / 100}m (${bigK(size).toFixed(2)}배)`,
+  fish: [SHARK, { label: `${size / 100}m`, sp, size, k: bigK(size) }],
+});
+ROWS.push(
+  ...[400, 550, 700, 850, 1000].map((s) => STEP("고래상어", 31, s)),
+  ...[400, 550, 700].map((s) => STEP("악마가오리", 45, s)),
+);
+
 const canvas = document.querySelector<HTMLCanvasElement>(".ws-stage")!;
 const W = 720;
 const ROW_H = 150;
