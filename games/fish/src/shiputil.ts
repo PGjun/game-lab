@@ -1,4 +1,4 @@
-/** 중형·대형 선박 그림 공용 도구와 색 (GPT 시안 boat-preview.ts 에서 옮김) */
+/** 중형·대형 선박 그림 공용 도구와 색 (GPT 시안 boat-preview.ts 에서 옮김, 시안은 codex/design-preview 브랜치) */
 export type BoatColor = { side: string; bottom: string };
 export const teal = "#4f847b";
 export const darkTeal = "#386761";

@@ -8,7 +8,7 @@ const grey = "#62656b";
 const S = 0.9;
 
 /**
- * 구명보트 (튜브형 모터 구명정, 시안 app/lifeboat-preview.ts 3번). 배 자리가 가운데, 뱃머리가 +x (모터가 뒤).
+ * 구명보트 (튜브형 모터 구명정, 시안 브랜치 codex/design-preview 의 lifeboat-preview.ts 3번). 배 자리가 가운데, 뱃머리가 +x (모터가 뒤).
  * 탄 사람은 핸들 뒤 한 자리 (boats.ts LIFEBOAT 갑판 자리)에 서서 두 번 나눠 그린다:
  * back = 물 그림자 · 모터 · 튜브 · 바닥 · 핸들 (사람보다 먼저), front = 앞 튜브 (사람 다리를 가린다)
  */
