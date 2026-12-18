@@ -54,6 +54,7 @@
 ## 시안 페이지
 
 - 시안 목록(`app/tests.html`)과 시안 전용 코드는 `codex/design-preview` 브랜치에 있다. 확정된 인게임 구현은 이 문서의 해당 기능 절에서 찾는다.
+- 시안은 main에서 만들지 않는다: 그 브랜치의 작업 폴더(`C:\Users\GGjun\.codex\worktrees\design-preview\game-party`)에서 작업·커밋한다. 시안 때문에 게임 코드(`games/`·`shared/`)를 바꾸지 않는다(필요하면 시안 파일 안에 그린다). main에는 확정된 구현만.
 
 ## 공용 UI (새로 만들지 말고 이걸 쓴다)
 
