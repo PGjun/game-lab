@@ -86,8 +86,11 @@ export type Bug = {
   life: number;
 };
 
+/** 아주 큰 물고기 (4m 넘게, 고래상어·악마가오리): 그림자가 보통 끝 크기(62)의 1.6배부터 10m 2.4배까지 */
+const BIG_FISH = 400;
 /** 크기(cm) → 물고기 그림자 길이 (그림과 찌 무는 자리가 같이 쓴다) */
-export const shadowLen = (size: number) => Math.min(62, 14 + Math.sqrt(size) * 3.4);
+export const shadowLen = (size: number) =>
+  size < BIG_FISH ? Math.min(62, 14 + Math.sqrt(size) * 3.4) : 62 * (1.6 + (0.8 * (size - BIG_FISH)) / 600);
 
 /** 가방에 든 것: 물고기 · 곤충 (bug) · 주운 것 (find: 사과·조개) */
 /** 잡은 것. v: 물고기 변종 번호 (없으면 보통, fishes.ts 의 VARIANT_KIND), shine: 빛나는 물고기 (색과 따로) */
