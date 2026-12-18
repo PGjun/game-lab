@@ -100,10 +100,7 @@ button { cursor: pointer; }
 .concept-page main { max-width: 940px; }
 .concept-page h1 { margin-bottom: 8px; }
 .concept-page p { margin: 0 0 12px; line-height: 1.5; }
-.concept-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 16px; }
-.concept-controls label { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; }
 .concept-section-title { margin: 20px 0 10px; font-size: 18px; }
-.concept-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .concept {
   min-width: 0;
   text-align: center;
@@ -113,22 +110,6 @@ button { cursor: pointer; }
   overflow: hidden;
 }
 .concept h2 { margin: 15px 12px 4px; font-size: 18px; }
-.concept-art { width: min(100%, 220px); margin: 0 auto; background: transparent; touch-action: none; }
-.concept-scale {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 9px;
-  background: #d7e6ab;
-  color: #4b5333;
-  font-size: 13px;
-}
-.concept-scale canvas { width: 64px; height: 64px; background: transparent; }
-@media (max-width: 580px) {
-  .concept-grid { grid-template-columns: minmax(0, 1fr); }
-  .concept-art { width: min(100%, 180px); }
-}
 
 /* 옷·얼굴 시안: 게임 옷가게 창을 페이지 안에 (게임 테마가 막은 스크롤을 다시 연다) */
 html:has(.outfit-page), .outfit-page { height: auto; overflow: auto; user-select: auto; }
@@ -240,3 +221,7 @@ html:has(.outfit-page), .outfit-page { height: auto; overflow: auto; user-select
 .custom-bag-panel { padding: 10px; border: 1px solid #deceb9; border-radius: 10px; }
 .custom-edit[aria-pressed="true"] { background: #dce9cf; }
 .custom-cabin-status { min-height: 1.5em; font-size: 14px; }
+
+.variant-preview main { max-width: 1100px; }
+.variant-grid { display: grid; gap: 4px 6px; align-items: center; font-size: 13px; }
+.variant-grid canvas { width: 100% !important; max-width: 96px; height: auto !important; border-radius: 8px; background: #cfe3e8; }
