@@ -12,6 +12,8 @@ type FishStudy = {
   eye: readonly [number, number];
   marks: readonly [color: string, path: string][];
   details?: readonly [color: string, path: string][];
+  /** 색변종이어도 원래 색으로 남길 무늬 (marks 번호): 달빛·무지개처럼 그 물고기의 특징인 것 */
+  keep?: readonly number[];
   farEye?: readonly [number, number];
 };
 
@@ -236,6 +238,7 @@ const studies: FishStudy[] = [
     underside: "M-37 7 Q-14 14 0 9 Q20 15 49 4 Q51 14 33 23 Q6 36 -19 20Z",
     eye: [37, -8],
     marks: [["#8c9acb", "M22 3 Q6 -1 -3 12 Q9 13 25 8Z"], ["#f7efd0", "M0 -18 C-7 -15 -7 -7 0 -4 Q4 -3 8 -6 C0 -5 -3 -12 0 -18Z M-17 -8 L-15 -11 -13 -8 -15 -6Z M13 -18 L15 -21 17 -18 15 -16Z M-8 1 a1.4 1.4 0 1 0 2.8 0 a1.4 1.4 0 1 0 -2.8 0"]],
+    keep: [1], // 달과 별
     details: [["#b5bde6", "M-61 -19 Q-58 -12 -49 -1 Q-57 -5 -62 -15Z M-61 23 Q-55 21 -46 13 Q-50 22 -61 23Z"]],
   },
   {
@@ -320,6 +323,7 @@ const studies: FishStudy[] = [
     underside: "M-39 6 Q-15 12 7 7 Q25 13 49 2 L58 0 Q52 16 29 23 Q1 31 -22 16Z",
     eye: [42, -9],
     marks: [["#e5a2bc", "M-24 -6 Q-12 -17 1 -23 Q5 -20 2 -17 Q-14 -12 -20 -4Z"], ["#efd08e", "M-17 0 Q-2 -12 13 -17 Q17 -15 14 -12 Q-4 -5 -13 3Z"], ["#a4d3c0", "M-9 6 Q5 -5 22 -11 Q25 -8 22 -5 Q7 1 -4 9Z"], ["#85bfd0", "M0 12 Q16 2 28 -3 Q32 -1 29 2 Q15 7 4 15Z"], ["#fbefda", "M-13 -13 L-11 -17 -9 -13 -11 -10Z M22 -20 L24 -23 26 -20 24 -17Z M26 11 L28 8 30 11 28 14Z"]],
+    keep: [0, 1, 2, 3, 4], // 무지개 줄과 반짝임
   },
   {
     species: 33, // 붕장어
@@ -372,18 +376,21 @@ const art = new Map<number, ReturnType<typeof prepare>>();
 /**
  * 색변종 색 묶음 (fishes.ts 의 COLOR_PALETTES 와 같은 수·순서, 새 것은 뒤에만).
  * 무늬의 밝고 어두움은 원래 그림을 따르고 색만 바꾼다: 몸·배·무늬는 hue, 지느러미·수염은 fin.
- * s: 진하기 (0~1), lift: 밝기를 이만큼 밝게(+)·어둡게(-). 지느러미는 finS·finLift (없으면 s 와 0.55 중 큰 것·lift)
+ * s: 진하기 (0~1), lift: 밝기를 이만큼 밝게(+)·어둡게(-). 지느러미는 finS·finLift (없으면 s 와 0.55 중 큰 것·lift).
+ * tag: 가방 표 색 (흰 글씨가 읽히게 진하게). 이름은 texts.ts 의 v1~v8
  */
-const PALETTES: readonly { hue: number; fin: number; s: number; lift: number; finS?: number; finLift?: number }[] = [
-  { hue: 14, fin: 44, s: 0.72, lift: 0 }, // 노을
-  { hue: 192, fin: 214, s: 0.6, lift: 0.08 }, // 얼음
-  { hue: 272, fin: 318, s: 0.5, lift: 0 }, // 보라
-  { hue: 128, fin: 58, s: 0.48, lift: 0 }, // 숲
-  { hue: 340, fin: 8, s: 0.62, lift: 0.1 }, // 벚꽃
-  { hue: 214, fin: 172, s: 0.62, lift: -0.06 }, // 깊은 바다
-  { hue: 236, fin: 44, s: 0.14, lift: -0.22, finS: 0.8, finLift: 0.15 }, // 흑요 (어두운 몸, 금빛 지느러미)
-  { hue: 48, fin: 200, s: 0.2, lift: 0.2 }, // 백금 (밝은 몸)
+const PALETTES: readonly { hue: number; fin: number; s: number; lift: number; finS?: number; finLift?: number; tag: string }[] = [
+  { hue: 14, fin: 44, s: 0.72, lift: 0, tag: "#de6e3c" }, // 노을
+  { hue: 192, fin: 214, s: 0.6, lift: 0.08, tag: "#3f9dc2" }, // 얼음
+  { hue: 272, fin: 318, s: 0.5, lift: 0, tag: "#9064c6" }, // 보라
+  { hue: 128, fin: 58, s: 0.48, lift: 0, tag: "#4c9550" }, // 숲
+  { hue: 340, fin: 8, s: 0.62, lift: 0.1, tag: "#dd6f95" }, // 벚꽃
+  { hue: 214, fin: 172, s: 0.62, lift: -0.06, tag: "#2f6aa8" }, // 깊은 바다
+  { hue: 236, fin: 44, s: 0.14, lift: -0.22, finS: 0.8, finLift: 0.15, tag: "#3a3e5c" }, // 흑요 (어두운 몸, 금빛 지느러미)
+  { hue: 48, fin: 200, s: 0.2, lift: 0.2, tag: "#8a94a6" }, // 백금 (밝은 몸)
 ];
+/** 변종 표 색 (색변종이 아니면 null) */
+export const variantColor = (v: number): string | null => (VARIANT_KIND[v] === "color" ? PALETTES[v - 1].tag : null);
 
 export const PALETTE_COUNT = PALETTES.length;
 
@@ -401,10 +408,11 @@ function recolor(fish: FishStudy, p: (typeof PALETTES)[number]): FishStudy {
   };
   const body = (hex: string) => tint(hex, p.hue, p.s);
   const fin = (hex: string) => tint(hex, p.fin, p.finS ?? Math.max(p.s, 0.55), p.finLift ?? p.lift);
-  const layers = (items: FishStudy["marks"] = [], c: (hex: string) => string) => items.map(([color, path]): [string, string] => [c(color), path]);
+  const layers = (items: FishStudy["marks"] = [], c: (hex: string) => string, keep: readonly number[] = []) =>
+    items.map(([color, path], i): [string, string] => [keep.includes(i) ? color : c(color), path]);
   return {
     ...fish, body: body(fish.body), fin: fin(fish.fin), belly: tint(fish.belly, p.hue, p.s * 0.6),
-    marks: layers(fish.marks, body), details: layers(fish.details, fin),
+    marks: layers(fish.marks, body, fish.keep), details: layers(fish.details, fin),
   };
 }
 
