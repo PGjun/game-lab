@@ -1,4 +1,4 @@
-// 색변종을 잡았을 때와 가방에서 어떻게 보이는지 (게임 코드를 그대로 불러 쓴다: 손에 들기 sprites.ts, 칸 bag.ts, 표 cards.ts)
+// 색변종·빛나는 물고기를 잡았을 때와 가방에서 어떻게 보이는지 (게임 코드를 그대로 불러 쓴다: 손에 들기 sprites.ts, 칸 bag.ts, 표 cards.ts)
 import { Fx, PETALS } from "@party/art";
 import "@party/ui";
 import "../../games/fish/src/style.css";
@@ -15,6 +15,7 @@ const CATCH_TIME = 2.8;
 
 const speciesBox = document.querySelector<HTMLSelectElement>(".vc-species")!;
 const variantBox = document.querySelector<HTMLSelectElement>(".vc-variant")!;
+const shineBox = document.querySelector<HTMLInputElement>(".vc-shine")!;
 SPECIES.forEach((s, i) => speciesBox.add(new Option(s.name.ko, String(i))));
 variantBox.add(new Option("보통", "0"));
 for (let v = 1; v <= COLOR_PALETTES; v++) variantBox.add(new Option(t()[`v${v}` as "v1"], String(v)));
@@ -25,7 +26,10 @@ const pick = (): Catch => {
   const sp = Number(speciesBox.value);
   const v = Number(variantBox.value);
   const size = Math.round((SPECIES[sp].min + SPECIES[sp].max) / 2);
-  return v ? { sp, size, v } : { sp, size };
+  const c: Catch = { sp, size };
+  if (v) c.v = v;
+  if (shineBox.checked) c.shine = true;
+  return c;
 };
 
 // ---------- 잡을 때 (play.ts 의 holdUp 과 같은 순서: 꽃잎 → 손에 든다) ----------
@@ -73,7 +77,7 @@ requestAnimationFrame(frame);
 // ---------- 가방 (bag.ts 의 칸·고른 물건 아래 칸과 같은 모양) ----------
 const grid = document.querySelector<HTMLElement>(".bag-grid")!;
 const detail = document.querySelector<HTMLElement>(".bag-detail")!;
-const bag: Catch[] = [{ sp: 0, size: 4 }, { sp: 0, size: 4, v: 8 }, { sp: 7, size: 10, v: 7 }, { sp: 7, size: 10 }, { sp: 2, size: 25, v: 1 }, { sp: 13, size: 60, v: 5 }];
+const bag: Catch[] = [{ sp: 0, size: 4 }, { sp: 0, size: 4, v: 8 }, { sp: 7, size: 10, v: 7 }, { sp: 7, size: 10 }, { sp: 2, size: 25, v: 1 }, { sp: 13, size: 60, v: 5 }, { sp: 13, size: 60, shine: true }, { sp: 31, size: 900, v: 8, shine: true }];
 
 function showDetail(c: Catch) {
   const art = document.createElement("div");
