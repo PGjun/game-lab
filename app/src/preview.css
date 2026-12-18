@@ -255,5 +255,3 @@ html:has(.whale-shadow-preview), .whale-shadow-preview { height: auto; overflow:
 .variant-catch-preview .vc-stage-box { position: relative; max-width: 420px; }
 .variant-catch-preview .vc-stage-box .vc-stage { margin: 14px 0; }
 .variant-catch-preview .vc-notices { position: absolute; top: 22px; left: 8px; right: 8px; height: auto; }
-.variant-catch-preview .variant-notice .tags { display: flex; gap: 4px; margin-top: 4px; }
-.variant-catch-preview .variant-notice .tag { padding: 1px 7px; font-size: 11px; }
