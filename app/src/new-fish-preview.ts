@@ -1,7 +1,7 @@
 import { drawFish } from "../../games/fish/src/fishart";
 
 function drawClownfish(ctx: CanvasRenderingContext2D, x: number, y: number, len: number) {
-  const profile = new Path2D("M-35 0 Q-23 -20 -2 -25 C22 -29 42 -16 49 -4 Q55 3 48 10 C33 27 6 29 -12 20 Q-26 14 -35 7Z");
+  const profile = new Path2D("M-40 0 Q-25 -12 -10 -19 C7 -26 28 -24 42 -13 Q51 -8 55 -1 Q59 2 54 5 Q49 17 32 21 Q8 28 -13 18 Q-28 11 -40 7Z");
   const fill = (color: string, path: string) => {
     ctx.fillStyle = color;
     ctx.fill(new Path2D(path));
@@ -9,17 +9,21 @@ function drawClownfish(ctx: CanvasRenderingContext2D, x: number, y: number, len:
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(len / 126, len / 126);
-  fill("#bb6650", "M-33 0 Q-49 -15 -61 -13 Q-65 -7 -59 3 Q-65 14 -60 19 Q-46 18 -33 7Z M-24 -15 Q-17 -32 -5 -32 Q10 -34 20 -23Z M-12 18 Q-17 29 -5 30 L9 24Z");
-  ctx.fillStyle = "#e69a59";
+  // 둥근 꼬리와 이어지는 등지느러미의 가장자리.
+  fill("#66514a", "M-38 0 Q-49 -13 -61 -15 Q-68 -10 -68 3 Q-68 17 -61 20 Q-49 20 -38 7Z M-30 -9 Q-26 -25 -15 -27 L-11 -24 Q-5 -33 4 -33 Q17 -33 26 -24 L31 -19Z M-29 12 Q-30 25 -18 28 Q-9 29 1 22Z M22 16 Q16 29 9 30 Q5 29 6 22Z");
+  fill("#d78a4f", "M-38 1 Q-50 -11 -59 -11 Q-64 -7 -64 3 Q-64 14 -59 16 Q-48 16 -38 7Z M-28 -10 Q-25 -22 -15 -23 L-10 -21 Q-3 -29 5 -29 Q16 -29 24 -23 L27 -19Z M-27 13 Q-26 22 -18 24 Q-10 25 -2 21Z M20 17 Q15 25 10 26 L9 21Z");
+  ctx.fillStyle = "#ee9958";
   ctx.fill(profile);
   ctx.save();
   ctx.clip(profile);
-  fill("#f4b67b", "M-35 7 Q-9 12 9 9 Q34 12 52 5 Q42 29 5 28 Q-21 24 -35 7Z");
-  fill("#995e4a", "M-29 -22 Q-17 -6 -25 17 L-13 26 Q-4 1 -15 -29Z M6 -30 Q19 -11 11 28 L25 28 Q33 0 19 -30Z");
-  fill("#f6e6c8", "M-26 -24 Q-14 -6 -22 19 L-16 23 Q-8 1 -19 -29Z M10 -30 Q23 -10 15 29 L22 29 Q30 0 16 -30Z");
-  fill("#c97a50", "M28 3 Q16 2 12 13 Q23 16 32 8Z");
+  fill("#fac18a", "M-40 6 Q-17 10 2 9 Q28 12 55 4 Q46 23 23 25 Q-9 29 -40 6Z");
+  // 꼬리 밑, 가운데, 머리 뒤의 세 흰 띠. 가운데 띠는 머리 쪽으로 볼록하다.
+  fill("#6b5147", "M-41 -14 Q-36 -3 -38 9 L-25 17 Q-20 0 -27 -20Z M-12 -26 Q-10 -12 -2 -5 Q6 1 -2 8 Q-10 15 -11 25 L4 28 Q7 16 17 8 Q25 0 17 -9 Q9 -16 7 -29Z M18 -28 Q26 -14 25 -2 Q24 12 18 27 L34 25 Q42 10 40 -4 Q38 -18 34 -26Z");
+  fill("#fff1d9", "M-39 -14 Q-33 -3 -35 11 L-28 15 Q-24 0 -30 -20Z M-9 -26 Q-7 -13 1 -6 Q10 1 1 9 Q-7 15 -8 25 L1 27 Q4 15 14 7 Q21 0 14 -8 Q6 -16 4 -29Z M21 -28 Q29 -14 28 -2 Q27 12 22 27 L31 25 Q38 10 37 -4 Q35 -18 31 -26Z");
   ctx.restore();
-  for (const [ex, ey, r, color] of [[37, -7, 5.2, "#fff1d3"], [37.5, -7, 3.3, "#423842"], [38.3, -8.2, 1.1, "#fffaf0"]] as const) {
+  fill("#76564a", "M28 3 Q19 2 10 14 Q14 18 22 17 Q31 12 30 5Z");
+  fill("#d48750", "M27 5 Q20 4 13 14 Q17 16 22 14 Q27 11 27 5Z");
+  for (const [ex, ey, r, color] of [[45, -6, 5.2, "#fff1d3"], [45.5, -6, 3.3, "#423842"], [46.3, -7.2, 1.1, "#fffaf0"]] as const) {
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(ex, ey, r, 0, Math.PI * 2);
