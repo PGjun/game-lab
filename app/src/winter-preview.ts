@@ -14,13 +14,13 @@ const labels = getLang() === "ja" ? {
   back: "← テスト一覧", title: "深い森のクリスマスツリー", scene: "森の広場と冬の降雪プレビュー",
   view: "表示範囲", tree: "森の広場", river: "川の両岸", decorate: "クリスマスツリー", snow: "雪",
   night: "夜", dark: "暗さ", glowLabel: "あかり", nightMode: "夜のかけ方", fog: "いま (重ねる)", hole: "あかりで穴をあける",
-  warmMode: "黄色い光", warmTint: "黄色く染める", warmAdd: "黄色を足す (いまと同じ)", warm: "黄色さ",
+  warmMode: "黄色い光", warmTint: "黄色く染める", warmAdd: "黄色を足す (いまと同じ)", warm: "黄色さ", spread: "広がり", soft: "ぼかし",
   hint: "矢印キー・WASDか雪の上をタップして歩けます。足跡は3秒間残ります。",
 } : {
   back: "← 테스트 목록", title: "깊은 숲의 크리스마스트리", scene: "깊은 숲 빈터와 동쪽 지역의 눈 시안",
   view: "보기 범위", tree: "트리 가까이", river: "강 양쪽 보기", decorate: "크리스마스트리", snow: "눈 내리기",
   night: "밤", dark: "어둡기", glowLabel: "불빛", nightMode: "밤 까는 방식", fog: "지금 (덮고 더하기)", hole: "구멍 뚫기",
-  warmMode: "노란빛 방식", warmTint: "노랗게 물들이기", warmAdd: "노랑 더하기 (지금처럼)", warm: "노란빛",
+  warmMode: "노란빛 방식", warmTint: "노랗게 물들이기", warmAdd: "노랑 더하기 (지금처럼)", warm: "노란빛", spread: "퍼짐", soft: "흐림",
   hint: "방향키나 WASD로 걷거나 눈밭을 눌러 보세요. 발자국은 3초 동안 남아요.",
 };
 applyTexts(document, labels);
@@ -42,6 +42,26 @@ const warm = document.querySelector<HTMLInputElement>("#warm")!;
 const showWarm = () => (document.querySelector("#warm-v")!.textContent = warm.value);
 warm.oninput = showWarm;
 showWarm();
+// 구멍 퍼짐(반지름 배율)과 흐림(가운데 또렷한 원을 줄이고 가장자리까지 천천히 옅어지게)
+const spread = document.querySelector<HTMLInputElement>("#spread")!;
+const soft = document.querySelector<HTMLInputElement>("#soft")!;
+const showShape = () => {
+  document.querySelector("#spread-v")!.textContent = `${spread.value}배`;
+  document.querySelector("#soft-v")!.textContent = soft.value;
+};
+spread.oninput = soft.oninput = showShape;
+showShape();
+
+/** 가운데 a 에서 가장자리 0 까지: 흐림이 클수록 또렷한 가운데가 작고 바깥으로 천천히 (부드러운 곡선) */
+function falloff(g: CanvasGradient, rgb: string, a: number) {
+  const core = 0.45 * (1 - Number(soft.value));
+  for (let i = 0; i <= 10; i++) {
+    const x = i / 10;
+    const u = x <= core ? 0 : (x - core) / (1 - core);
+    const s = u * u * (3 - 2 * u);
+    g.addColorStop(x, `rgba(${rgb},${a * (1 - s) * (1 - s * 0.35)})`);
+  }
+}
 /** 구멍 뚫기: 어둠을 따로 한 장에 칠하고 불빛 자리를 지운 뒤 덮는다 */
 const shade = document.createElement("canvas");
 const sctx = shade.getContext("2d")!;
@@ -203,12 +223,11 @@ function drawNight(cam: Cam, t: number) {
   sctx.globalCompositeOperation = "destination-out";
   for (const [p, r, k] of spots) {
     const a = Math.min(1, k * 2.6 * k0);
-    const g = sctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 1.15);
-    g.addColorStop(0, `rgba(0,0,0,${a})`);
-    g.addColorStop(0.55, `rgba(0,0,0,${a * 0.75})`);
-    g.addColorStop(1, "rgba(0,0,0,0)");
+    const R = r * Number(spread.value);
+    const g = sctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
+    falloff(g, "0,0,0", a);
     sctx.fillStyle = g;
-    sctx.fillRect(p.x - r * 1.15, p.y - r * 1.15, r * 2.3, r * 2.3);
+    sctx.fillRect(p.x - R, p.y - R, R * 2, R * 2);
   }
   const w = Number(warm.value);
   if (warmMode.value === "tint" && w > 0) {
@@ -217,11 +236,11 @@ function drawNight(cam: Cam, t: number) {
     ctx.globalCompositeOperation = "multiply";
     for (const [p, r, k] of spots) {
       const a = Math.min(1, k * 2.6 * k0) * w;
-      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 1.15);
-      g.addColorStop(0, `rgba(255,196,110,${a})`);
-      g.addColorStop(1, "rgba(255,196,110,0)");
+      const R = r * Number(spread.value);
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
+      falloff(g, "255,196,110", a);
       ctx.fillStyle = g;
-      ctx.fillRect(p.x - r * 1.15, p.y - r * 1.15, r * 2.3, r * 2.3);
+      ctx.fillRect(p.x - R, p.y - R, R * 2, R * 2);
     }
     ctx.restore();
   }
@@ -234,7 +253,7 @@ function drawNight(cam: Cam, t: number) {
 
 const controls = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyW", "KeyA", "KeyS", "KeyD"];
 window.addEventListener("keydown", event => {
-  if (!controls.includes(event.code) || event.metaKey || event.ctrlKey || event.altKey || event.target === view || event.target === nightMode || event.target === warmMode || event.target === warm || event.target === dark || event.target === glowK) return;
+  if (!controls.includes(event.code) || event.metaKey || event.ctrlKey || event.altKey || event.target === view || event.target === nightMode || event.target === warmMode || event.target === warm || event.target === spread || event.target === soft || event.target === dark || event.target === glowK) return;
   event.preventDefault();
   keys.add(event.code);
   target = undefined;
