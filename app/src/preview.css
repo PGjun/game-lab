@@ -242,3 +242,18 @@ html:has(.variant-shine-preview), html:has(.variant-preview) { height: auto; ove
 .variant-shine-preview .vs-mine-small { margin-top: 6px; }
 .variant-shine-preview canvas { width: auto; max-width: 100%; border-radius: 12px; }
 .variant-shine-preview h2 { font-size: 18px; margin: 18px 0 8px; }
+
+/* 빛나는 표 후보 (변종 잡기·가방 시안) */
+.vc-fish.t-pearl .tag.shine, .vc-fish.t-flow .tag.shine {
+  background: linear-gradient(100deg, #fff4f8, #f3e9ff 30%, #e6f6ff 55%, #fffbe6 80%, #ffeef6);
+  color: #7a5a8c; box-shadow: inset 0 0 0 1px rgba(170, 140, 200, .45);
+}
+.vc-fish.t-flow .tag.shine { background-size: 220% 100%; animation: vc-flow 3.2s linear infinite; }
+@keyframes vc-flow { from { background-position: 0 0; } to { background-position: -220% 0; } }
+.vc-fish.t-ring .tag.shine { background: #fff8e4; color: #a0701c; box-shadow: inset 0 0 0 1.5px #e2b54d; }
+.vc-fish.t-ring .tag.shine::before, .vc-fish.t-night .tag.shine::before { content: "✦"; font-size: .85em; }
+.vc-fish.t-night .tag.shine { background: linear-gradient(135deg, #2f3a6b, #4a3f7a); color: #ffe08a; }
+.vc-fish.t-glass .tag.shine {
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(90deg, #f4a3c0, #c7a6ef, #9fd3f0, #b9e6a6, #f6d98a) border-box;
+  border: 1.5px solid transparent; color: #8a6aa8;
+}
