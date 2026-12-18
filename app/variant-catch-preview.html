@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>아워타운 색변종 잡기·가방</title>
+  <link rel="stylesheet" href="/src/preview.css">
+</head>
+<body class="variant-catch-preview">
+  <main>
+    <a href="/tests.html">← 테스트 목록</a>
+    <h1>색변종 잡기·가방</h1>
+    <div class="controls">
+      <select class="vc-species" aria-label="물고기"></select>
+      <select class="vc-variant" aria-label="색"></select>
+      <button type="button" class="vc-catch">잡기</button>
+    </div>
+    <canvas class="vc-stage" width="360" height="240"></canvas>
+    <div class="g-fish vc-fish">
+    <div class="panel panel-window sheet vc-bag">
+      <header class="panel-header"><h2 class="panel-title">가방</h2></header>
+      <div class="sheet-body">
+        <div class="panel-content"><div class="slots bag-grid"></div></div>
+        <footer class="sheet-fixed bag-detail"></footer>
+      </div>
+    </div>
+    </div>
+  </main>
+  <script type="module" src="/src/variant-catch-preview.ts"></script>
+</body>
+</html>
