@@ -232,3 +232,7 @@ html:has(.variant-catch-preview), .variant-catch-preview { height: auto; overflo
 .variant-catch-preview .vc-fish { position: static; }
 .variant-catch-preview .vc-bag { position: static; max-width: 420px; height: auto; transform: none; }
 .variant-catch-preview .vc-bag .panel-content { max-height: 260px; }
+
+.variant-shine-preview main { max-width: 760px; }
+.variant-shine-preview canvas { width: auto; max-width: 100%; border-radius: 12px; }
+.variant-shine-preview h2 { font-size: 18px; margin: 18px 0 8px; }
