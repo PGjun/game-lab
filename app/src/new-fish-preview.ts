@@ -141,7 +141,7 @@ const newDesigns: FishDesign[] = [
     underside: "M-30 4 Q-16 5 -2 17 Q-6 30 -23 44 Q-5 41 10 31 Q25 19 37 17 Q49 13 54 10 Q44 8 29 12 Q20 14 11 15 Q-10 3 -30 4Z M-21 -44 Q-7 -40 9 -30 L30 -18 Q4 -32 -21 -44Z",
     marks: [["#354652", "M-13 -5 Q7 -14 24 -14 Q35 -18 46 -13 Q51 -9 49 0 Q34 -4 24 -7 Q6 -7 -13 1Z"], ["#617480", "M-12 -27 Q3 -25 13 -16 Q8 -15 -12 -27Z M-13 19 Q-1 23 10 20 Q-3 27 -13 19Z M44 -16 Q54 -25 63 -20 Q53 -22 48 -12Z M49 4 Q60 3 66 11 Q56 6 51 9Z"]],
     details: [["#9ba7ae", "M-24 -16 L-18 -11 L-22 -10Z"]],
-    eye: [40, -5],
+    eye: [40, 1],
     plainEye: true,
   },
 ];
@@ -166,7 +166,7 @@ function drawNewFish(ctx: CanvasRenderingContext2D, fish: FishDesign, x: number,
   for (const [color, path] of fish.details ?? []) fill(color, path);
   const [ex, ey] = fish.eye;
   const eyeLayers = fish.plainEye
-    ? [[0, 0, 2.4, "#292d34"]] as const
+    ? [[0, 0, 3, "#cecfc3"], [0.45, 0, 2.5, "#292d34"]] as const
     : [[0, 0, 5.2, "#fff1d3"], [0.5, 0, 3.3, "#423842"], [1.3, -1.2, 1.1, "#fffaf0"]] as const;
   for (const [dx, dy, r, color] of eyeLayers) {
     ctx.fillStyle = color;
