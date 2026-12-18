@@ -47,7 +47,7 @@ const TINTS: [number, number, number, number][] = [
   [255, 190, 140, 0.1],
   [255, 255, 255, 0],
   [255, 140, 80, 0.2],
-  [30, 40, 100, 0.4],
+  [30, 40, 100, 0.6],
 ];
 const NIGHT = [0, 0, 0.35, 1];
 const forestTree = TREES.find(tr => tr.x === OLD_TREE.x && tr.y === OLD_TREE.y)!;

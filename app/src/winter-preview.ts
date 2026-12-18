@@ -29,12 +29,12 @@ const ctx = canvas.getContext("2d")!;
 const view = document.querySelector<HTMLSelectElement>("#view")!;
 const decorate = document.querySelector<HTMLInputElement>("#decorate")!;
 const snow = document.querySelector<HTMLInputElement>("#snow")!;
-// 밤: 게임 render.ts 의 밤빛(남색 30,40,100 · 지금 진하기 0.4)과 트리·사람 불빛을 같은 셈으로 얹는다. 어둡기·불빛 세기를 바꿔 본다
+// 밤: 게임 render.ts 의 밤빛(남색 30,40,100 · 지금 진하기 0.6)과 트리·사람 불빛을 같은 셈으로 얹는다. 어둡기·불빛 세기를 바꿔 본다
 const night = document.querySelector<HTMLInputElement>("#night")!;
 const dark = document.querySelector<HTMLInputElement>("#dark")!;
 const glowK = document.querySelector<HTMLInputElement>("#glow")!;
 const showValues = () => {
-  document.querySelector("#dark-v")!.textContent = `${dark.value}${dark.value === "0.4" ? " (지금)" : ""}`;
+  document.querySelector("#dark-v")!.textContent = `${dark.value}${dark.value === "0.6" ? " (지금)" : ""}`;
   document.querySelector("#glow-v")!.textContent = `${glowK.value}배`;
 };
 dark.oninput = glowK.oninput = showValues;
