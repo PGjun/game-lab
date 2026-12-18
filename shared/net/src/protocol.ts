@@ -20,6 +20,6 @@ export type ServerMsg =
   /** 마을 심판이 보낸 것 */
   | { t: "world"; data: unknown };
 
-export const ROOM_SIZE = 8;
+export const ROOM_SIZE = 20;
 /** 로컬 개발 때 방 서버(wrangler dev) 포트 */
 export const DEV_PORT = 8787;

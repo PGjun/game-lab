@@ -53,6 +53,7 @@ check(`야자 ${palms.length}그루 모두 땅 위`, wetPalms.length === 0, `물
 // 걸어서 닿나: 첫 자리에서 20px 칸으로 칠해 본다
 const S = 20;
 const seen = new Set<string>();
+check("처음 들어오는 자리 모두 걸을 수 있는 땅", SPAWN.every((p) => walkable(p)));
 const stack = [[Math.round(SPAWN[0].x / S), Math.round(SPAWN[0].y / S)]];
 while (stack.length) {
   const [i, j] = stack.pop()!;

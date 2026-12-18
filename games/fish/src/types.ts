@@ -15,7 +15,7 @@ export const H = 3600;
 /** 내 위치를 보내는 최대 횟수 (초당, 움직일 때만) */
 export const SEND_HZ = 10;
 /** 한 마을에 최대 (방 자리 수와 같다) */
-export const MAX_PLAYERS = 8;
+export const MAX_PLAYERS = 20;
 
 /** 하루 한 바퀴 (초, 실제 12분). 끝나지 않고 계속 돈다 */
 export const DAY_LEN = 720;
