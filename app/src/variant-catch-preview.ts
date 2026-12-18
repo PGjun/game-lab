@@ -49,10 +49,6 @@ function catchIt() {
   renderBag(0);
 }
 document.querySelector<HTMLButtonElement>(".vc-catch")!.onclick = catchIt;
-// 빛나는 표 후보 (preview.css 의 .vc-fish.t-* 가 게임 .tag.shine 을 덮는다)
-const tagBox = document.querySelector<HTMLSelectElement>(".vc-tag")!;
-const wrap = document.querySelector<HTMLElement>(".vc-fish")!;
-tagBox.onchange = () => (wrap.className = `g-fish vc-fish ${tagBox.value}`);
 
 let last = performance.now();
 function frame(now: number) {
