@@ -87,7 +87,9 @@ export class Room extends DurableObject<Env> {
     if (mode === "create" && (members.length > 0 || owned)) return new Response(null, { status: 409 });
 
     const [client, server] = Object.values(new WebSocketPair());
-    if (mode === "join" && (!owned || members.length >= ROOM_SIZE)) {
+    // 정원은 나 말고 센다: 새로고침하면 예전 연결이 닫히기 전에 새 연결이 오는데, 예전 것은 열 때 "elsewhere"로 내보낸다
+    const others = members.filter((m) => tagOf(m).pid !== pid).length;
+    if (mode === "join" && (!owned || others >= ROOM_SIZE)) {
       // 방에 넣지 않고(acceptWebSocket X) 이유만 알리고 닫는다
       server.accept();
       send(server, { t: "error", reason: owned ? "full" : "no-room" });
