@@ -90,8 +90,8 @@ export type Bug = {
 export const shadowLen = (size: number) => Math.min(62, 14 + Math.sqrt(size) * 3.4);
 
 /** 가방에 든 것: 물고기 · 곤충 (bug) · 주운 것 (find: 사과·조개) */
-/** 잡은 것. v: 물고기 변종 번호 (없으면 보통, fishes.ts 의 VARIANT_KIND) */
-export type Catch = { sp: number; size: number; bug?: boolean; find?: boolean; v?: number };
+/** 잡은 것. v: 물고기 변종 번호 (없으면 보통, fishes.ts 의 VARIANT_KIND), shine: 빛나는 물고기 (색과 따로) */
+export type Catch = { sp: number; size: number; bug?: boolean; find?: boolean; v?: number; shine?: true };
 /** 머리 모양 수 (이름은 "머리 1" 처럼 번호, 그림은 kidhair.ts) */
 export const HAIR_COUNT = 12;
 /** 눈 · 볼 · 얼굴형 수 (이름은 shop.ts, 그림은 kidface.ts) */
@@ -184,15 +184,15 @@ export type WorldOut =
   /** 내가 보낸 위치가 말이 안 됨 → 여기로 */
   | { k: "pos"; p: Vec }
   /** rec: 잡은 사람 도감에 처음 · 최고 크기 */
-  | { k: "caught"; who: number; key: string; sp: number; size: number; v?: number; rec: DexRec }
+  | { k: "caught"; who: number; key: string; sp: number; size: number; v?: number; shine?: true; rec: DexRec }
   | { k: "bugged"; who: number; key: string; sp: number; size: number; rec: DexRec }
   /** 주움: 떨어진 것 (key "p:…") 또는 방금 버린 것을 버린 사람이 다시 (key "d:…", at: 버린 자리). 모두 같은 모습으로 손에 든다 */
-  | { k: "found"; who: number; key: string; sp: number; size: number; v?: number; bug?: boolean; find?: boolean; at?: Vec; rec: DexRec }
+  | { k: "found"; who: number; key: string; sp: number; size: number; v?: number; shine?: true; bug?: boolean; find?: boolean; at?: Vec; rec: DexRec }
   | { k: "save"; save: Save }
   | { k: "loot-result"; id: string; reward: number | null }
   | { k: "quest-paid"; amount: number }
   /** 물고기를 버림 (그 사람 발밑에): 펫이 먹었나 */
-  | { k: "dropped"; who: number; sp: number; size: number; v?: number; x: number; y: number; ate: boolean }
+  | { k: "dropped"; who: number; sp: number; size: number; v?: number; shine?: true; x: number; y: number; ate: boolean }
   /** 내 자리 쪽지 (방 서버가 도장 찍음): 끊겼다 다시 들어올 때 보여 주면 그 자리로 */
   | { k: "spot"; t: string }
   /** 내가 버린 것: 잠깐 나만 다시 주울 수 있다 (버린 자리) */

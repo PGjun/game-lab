@@ -232,7 +232,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     ctx.beginPath();
     ctx.ellipse(f.x, f.y + 4, len * 0.45, 3, 0, 0, Math.PI * 2);
     ctx.fill();
-    drawFish(ctx, f.sp, f.x, f.y, len, f.v);
+    drawFish(ctx, f.sp, f.x, f.y, len, f.v, f.shine);
     ctx.globalAlpha = 1;
   }
 
@@ -338,7 +338,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     ctx.save();
     ctx.translate(r.x, r.y);
     ctx.rotate(r.a);
-    drawFish(ctx, r.sp, 0, 0, r.len, r.v);
+    drawFish(ctx, r.sp, 0, 0, r.len, r.v, r.shine);
     ctx.restore();
   }
 

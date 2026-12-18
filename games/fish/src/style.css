@@ -412,6 +412,7 @@
 .g-fish .tag.price { background: var(--cream-dark); color: var(--wood-dark); }
 /* 색변종 표: 분홍 → 보라 → 하늘 (흰 글씨가 읽히게 중간 밝기) */
 .g-fish .tag.variant { background: linear-gradient(90deg, #e0779a, #9a7fd6, #4fa3c9); }
+.g-fish .tag.shine { background: linear-gradient(90deg, #d9a43a, #f0c75a, #d9a43a); color: #5a3d12; }
 .g-fish .tag.price svg { color: var(--gold); }
 
 /* ---------- 창 (가방 · 상점 · 도감) ---------- */

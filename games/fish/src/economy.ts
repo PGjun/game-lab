@@ -8,7 +8,7 @@ import { cleanName, PET_KINDS, type Pet } from "./pets";
 import { cleanNick } from "./nick";
 import { BUGS, bugPrice } from "./bugs";
 import { FINDS, findPrice } from "./finds";
-import { priceOf, SPECIES, VARIANT_COUNT, variantBonus } from "./fishes";
+import { priceOf, shineBonus, SPECIES, VARIANT_COUNT, variantBonus } from "./fishes";
 import { freshQuests, loadQuests, type QuestState } from "./quests";
 import { freshShip, loadShips, SHIP_COLORS, type ShipSave } from "./ships";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, HAIR_COUNT, SHAPE_COUNT, type Catch } from "./types";
@@ -91,7 +91,7 @@ function slotOf(items: Catch[], st: Stock, i: unknown): { item: number } | Stock
   return null;
 }
 
-export const itemPrice = (c: Catch) => (c.find ? findPrice(c.sp, c.size) : c.bug ? bugPrice(c.sp, c.size) : priceOf(c.sp, c.size) + variantBonus(c.sp, c.v));
+export const itemPrice = (c: Catch) => (c.find ? findPrice(c.sp, c.size) : c.bug ? bugPrice(c.sp, c.size) : priceOf(c.sp, c.size) + variantBonus(c.sp, c.v) + shineBonus(c.sp, c.shine));
 
 /** 낚싯대: 다음 단계 값, 단계마다 더 멀리 던짐 */
 const ROD_PRICE = [400, 1500, 5000];
@@ -278,8 +278,11 @@ function parseCatch(v: unknown): Catch | null {
   if (size === null) return null;
   if (c.find) return { sp, size, find: true };
   if (c.bug) return { sp, size, bug: true };
+  const out: Catch = { sp, size };
   const variant = int(c.v, 1, VARIANT_COUNT - 1);
-  return variant === null ? { sp, size } : { sp, size, v: variant };
+  if (variant !== null) out.v = variant;
+  if (c.shine === true) out.shine = true;
+  return out;
 }
 
 /** 예전 기기 저장 옮기기: 말이 되는 값만, 범위 안으로 */

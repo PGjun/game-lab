@@ -38,7 +38,7 @@ export const SHIP_ROOM = [
   { left: 64, right: 480, top: 96, bottom: 256 },
 ];
 /** 어항 속 물고기 (종류 번호 · 크기) */
-export type TankFish = { sp: number; size: number; v?: number };
+export type TankFish = { sp: number; size: number; v?: number; shine?: true };
 /** 놓인 가구: 종류, 왼쪽 위 칸 (장면 칸 번호), 든 물고기 */
 export type Furn = { kind: number; cx: number; cy: number; fish: TankFish[] };
 
@@ -169,7 +169,11 @@ export function loadShips(v: unknown): ShipSave[] {
         const sp = int(c?.sp, 0, 999);
         const size = int(c?.size, 1, 9999);
         const v = int(c?.v, 1, VARIANT_COUNT - 1);
-        if (sp !== null && size !== null) fish.push(v === null ? { sp, size } : { sp, size, v });
+        if (sp === null || size === null) continue;
+        const one: TankFish = { sp, size };
+        if (v !== null) one.v = v;
+        if (c?.shine === true) one.shine = true;
+        fish.push(one);
       }
       s.furn.push({ kind, cx, cy, fish });
     }
