@@ -1,3 +1,4 @@
+import { drawBaked } from "./bake";
 import { BOULDERS, LIGHTHOUSE, WRECK } from "./island";
 import type { Vec } from "./types";
 
@@ -11,31 +12,8 @@ export const LIGHTHOUSE_LAMP: Vec = { x: LIGHTHOUSE.x + LIGHTHOUSE.w / 2, y: LIG
 export function drawLighthouse(ctx: CanvasRenderingContext2D, night: number, t: number): void {
   const cx = LIGHTHOUSE.x + LIGHTHOUSE.w / 2;
   const base = LIGHTHOUSE.y + LIGHTHOUSE.h;
-  ctx.fillStyle = "rgba(30,60,90,0.25)";
-  ctx.beginPath();
-  ctx.ellipse(cx + 8, base, 40, 12, 0, 0, TAU);
-  ctx.fill();
-  const body = (y0: number, y1: number, w0: number, w1: number) => {
-    ctx.beginPath();
-    ctx.moveTo(cx - w0, y0);
-    ctx.lineTo(cx - w1, y1);
-    ctx.lineTo(cx + w1, y1);
-    ctx.lineTo(cx + w0, y0);
-    ctx.closePath();
-    ctx.fill();
-  };
-  ctx.fillStyle = "#fbf6ec";
-  body(base, base - 110, 26, 17);
-  ctx.fillStyle = "#e0584f";
-  body(base - 22, base - 42, 24, 22);
-  body(base - 70, base - 88, 20.5, 19);
-  ctx.fillStyle = "rgba(0,0,0,0.08)";
-  ctx.fillRect(cx + 6, base - 110, 10, 110);
-  ctx.fillStyle = "#8f5f35";
-  ctx.fillRect(cx - 7, base - 20, 14, 20);
-  // 난간 · 등실 · 지붕
-  ctx.fillStyle = "#5a5f6b";
-  ctx.fillRect(cx - 24, base - 114, 48, 6);
+  // 몸통·난간은 굽고, 밤 따라 밝아지는 등실만 매 프레임
+  drawBaked(ctx, "lighthouse", { x: cx - 40, y: base - 120, w: 96, h: 135 }, (c) => lighthouseBody(c, cx, base));
   ctx.fillStyle = night > 0.05 ? `rgba(255,226,140,${0.6 + night * 0.4})` : "#cfe9f5";
   ctx.fillRect(cx - 13, base - 136, 26, 22);
   ctx.strokeStyle = "#5a5f6b";
@@ -61,8 +39,41 @@ export function drawLighthouse(ctx: CanvasRenderingContext2D, night: number, t: 
   }
 }
 
+/** 등대 몸통 · 띠 · 문 · 난간 (안 바뀐다) */
+function lighthouseBody(ctx: CanvasRenderingContext2D, cx: number, base: number): void {
+  ctx.fillStyle = "rgba(30,60,90,0.25)";
+  ctx.beginPath();
+  ctx.ellipse(cx + 8, base, 40, 12, 0, 0, TAU);
+  ctx.fill();
+  const body = (y0: number, y1: number, w0: number, w1: number) => {
+    ctx.beginPath();
+    ctx.moveTo(cx - w0, y0);
+    ctx.lineTo(cx - w1, y1);
+    ctx.lineTo(cx + w1, y1);
+    ctx.lineTo(cx + w0, y0);
+    ctx.closePath();
+    ctx.fill();
+  };
+  ctx.fillStyle = "#fbf6ec";
+  body(base, base - 110, 26, 17);
+  ctx.fillStyle = "#e0584f";
+  body(base - 22, base - 42, 24, 22);
+  body(base - 70, base - 88, 20.5, 19);
+  ctx.fillStyle = "rgba(0,0,0,0.08)";
+  ctx.fillRect(cx + 6, base - 110, 10, 110);
+  ctx.fillStyle = "#8f5f35";
+  ctx.fillRect(cx - 7, base - 20, 14, 20);
+  // 난간 · 등실 · 지붕
+  ctx.fillStyle = "#5a5f6b";
+  ctx.fillRect(cx - 24, base - 114, 48, 6);
+}
+
 /** 난파선: 모래에 기울어 박힌 낡은 배 (부러진 돛대, 찢어진 돛) */
 export function drawWreck(ctx: CanvasRenderingContext2D): void {
+  drawBaked(ctx, "wreck", { x: WRECK.x - 150, y: WRECK.y - 150, w: 300, h: 200 }, wreckBody);
+}
+
+function wreckBody(ctx: CanvasRenderingContext2D): void {
   ctx.save();
   ctx.translate(WRECK.x, WRECK.y);
   ctx.fillStyle = "rgba(70,50,20,0.22)";
@@ -115,6 +126,10 @@ export function drawWreck(ctx: CanvasRenderingContext2D): void {
 
 /** 갯바위 곁 큰 바위 */
 export function drawBoulder(ctx: CanvasRenderingContext2D, b: (typeof BOULDERS)[number]): void {
+  drawBaked(ctx, `boulder${b.x},${b.y}`, { x: b.x - b.r * 1.3, y: b.y - b.r * 1.1, w: b.r * 2.6 + 12, h: b.r * 2.1 }, (c) => boulderBody(c, b));
+}
+
+function boulderBody(ctx: CanvasRenderingContext2D, b: (typeof BOULDERS)[number]): void {
   ctx.fillStyle = "rgba(60,45,30,0.25)";
   ctx.beginPath();
   ctx.ellipse(b.x + 5, b.y + b.r * 0.55, b.r * 1.1, b.r * 0.4, 0, 0, TAU);

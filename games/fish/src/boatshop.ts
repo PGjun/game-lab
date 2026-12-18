@@ -1,3 +1,4 @@
+import { drawBaked } from "./bake";
 import { BOATMAN } from "./boats";
 import { drawKid } from "./kid";
 import { BOATSHOP } from "./world";
@@ -10,6 +11,26 @@ const TAU = Math.PI * 2;
  */
 export function drawBoatShop(ctx: CanvasRenderingContext2D, t: number): void {
   const { x, y, w, h } = BOATSHOP;
+  // 그림자·기둥과 판대·차양·간판은 굽고, 그 사이 뱃사공과 간판 배 몸통(흔들림)만 매 프레임
+  drawBaked(ctx, "boatshop-back", { x: x - w * 0.15 - 10, y: y - 55, w: w * 1.3 + 30, h: h + 75 }, boatShopBack);
+  drawKid(ctx, BOATMAN, 5, t, { look: { x: 0, y: 1 }, hair: 6, eye: 0, blush: 1, shape: 0, outfit: 3, hat: 3, step: 0, stride: 0 });
+  drawBaked(ctx, "boatshop-front", { x: x - 20, y: y - 112, w: w + 40, h: h + 125 }, boatShopFront);
+  // 간판 돛단배 몸통 (흔들)
+  const cx = x + w / 2;
+  const ay = y - 58;
+  const sway = Math.sin(t * 1.5) * 1.5;
+  ctx.fillStyle = "#4f86a8";
+  ctx.beginPath();
+  ctx.moveTo(cx - 16, ay - 28 + sway * 0.3);
+  ctx.quadraticCurveTo(cx, ay - 20, cx + 16, ay - 28 - sway * 0.3);
+  ctx.lineTo(cx + 12, ay - 24);
+  ctx.lineTo(cx - 12, ay - 24);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function boatShopBack(ctx: CanvasRenderingContext2D): void {
+  const { x, y, w, h } = BOATSHOP;
   const cx = x + w / 2;
   ctx.fillStyle = "rgba(70,50,20,0.22)";
   ctx.beginPath();
@@ -20,10 +41,11 @@ export function drawBoatShop(ctx: CanvasRenderingContext2D, t: number): void {
   ctx.fillStyle = "#8f5f35";
   ctx.fillRect(x + 4, y - 50, 8, h + 50);
   ctx.fillRect(x + w - 12, y - 50, 8, h + 50);
+}
 
-  // 뱃사공 (판대 뒤, 어부 모자 · 낚시 조끼)
-  drawKid(ctx, BOATMAN, 5, t, { look: { x: 0, y: 1 }, hair: 6, eye: 0, blush: 1, shape: 0, outfit: 3, hat: 3, step: 0, stride: 0 });
-
+function boatShopFront(ctx: CanvasRenderingContext2D): void {
+  const { x, y, w, h } = BOATSHOP;
+  const cx = x + w / 2;
   // 판대 (나무 + 파란 띠)
   ctx.fillStyle = "#c48b55";
   ctx.beginPath();
@@ -79,15 +101,7 @@ export function drawBoatShop(ctx: CanvasRenderingContext2D, t: number): void {
   ctx.roundRect(cx - 30, ay - 46, 60, 28, 8);
   ctx.fill();
   ctx.stroke();
-  const sway = Math.sin(t * 1.5) * 1.5;
-  ctx.fillStyle = "#4f86a8";
-  ctx.beginPath();
-  ctx.moveTo(cx - 16, ay - 28 + sway * 0.3);
-  ctx.quadraticCurveTo(cx, ay - 20, cx + 16, ay - 28 - sway * 0.3);
-  ctx.lineTo(cx + 12, ay - 24);
-  ctx.lineTo(cx - 12, ay - 24);
-  ctx.closePath();
-  ctx.fill();
+  // 돛 (몸통은 흔들려서 매 프레임 따로)
   ctx.fillStyle = "#ff8a7a";
   ctx.beginPath();
   ctx.moveTo(cx - 1, ay - 29);

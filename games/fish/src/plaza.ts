@@ -1,3 +1,4 @@
+import { drawBaked } from "./bake";
 import type { Vec } from "./types";
 import { BENCH_HALF, CAMPFIRE, type Bench } from "./world";
 
@@ -83,6 +84,11 @@ export function drawCampfire(ctx: CanvasRenderingContext2D, t: number): void {
 
 /** 의자: 통나무 (모닥불 둘레) 또는 등받이 있는 나무 벤치. 앉으면 face 쪽을 본다 */
 export function drawBench(ctx: CanvasRenderingContext2D, b: Bench): void {
+  const R = BENCH_HALF + 26;
+  drawBaked(ctx, `bench${b.x},${b.y}`, { x: b.x - R, y: b.y - R, w: R * 2, h: R * 2 }, (c) => benchBody(c, b));
+}
+
+function benchBody(ctx: CanvasRenderingContext2D, b: Bench): void {
   // 등받이(위쪽)가 보는 쪽 반대로 가게 돌린다
   const a = Math.atan2(-b.face.x, b.face.y);
   ctx.save();
@@ -142,6 +148,15 @@ export function drawBench(ctx: CanvasRenderingContext2D, b: Bench): void {
 
 /** 등불: 나무 기둥 + 등 (밤엔 불빛은 따로 덧그린다) */
 export function drawLantern(ctx: CanvasRenderingContext2D, p: Vec, night: number): void {
+  // 등불은 모두 같은 그림: 제자리(0,0)에서 구워 옮겨 붙인다 (밤낮 두 장)
+  const on = night > 0.2 ? 1 : 0;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  drawBaked(ctx, `lantern${on}`, { x: -12, y: -42, w: 30, h: 50 }, (c) => lanternBody(c, { x: 0, y: 0 }, on));
+  ctx.restore();
+}
+
+function lanternBody(ctx: CanvasRenderingContext2D, p: Vec, night: number): void {
   ctx.fillStyle = "rgba(70,50,20,0.2)";
   ctx.beginPath();
   ctx.ellipse(p.x + 3, p.y + 3, 9, 4, 0, 0, TAU);

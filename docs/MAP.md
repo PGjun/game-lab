@@ -16,7 +16,7 @@
 - 벽 따라 미끄러지기: `slide.ts` (사람·펫·배 공용), 사람 걷기 `walkOn` (섬·선실 같이 씀, 걸을 수 있는 곳만 공간마다 넘긴다)
 - 땅 그림 (미리 굽는 400px 칸 + 매 프레임 물결·거품): `terrain.ts`
 - 깊은 숲 눈밭·눈송이·발자국·크리스마스트리: `winter.ts` (눈밭 경계와 나무 배치는 `world.ts`의 `SNOW_EDGE`, `inWinterForest`)
-- 나무·야자·상점 그림: `props.ts` / 등대·난파선: `landmarks.ts` / 건물: `buildings.ts`
+- 나무·야자·상점 그림: `props.ts` / 등대·난파선: `landmarks.ts` / 건물: `buildings.ts` (안 움직이는 부분은 `bake.ts`의 `drawBaked`로 한 번 구워 붙이고, 간판·깃발·고양이처럼 움직이는 것만 매 프레임. 나무는 종류마다 한 장 구워 흔들림만큼 옮기거나 기울인다)
 - 그리는 순서·낮밤 빛: `render.ts` (불빛 자리마다 `glow`로 모아 `lights.ts`의 `drawNight`가 어둠에 구멍을 뚫는다: 불빛 아래는 원래 색, 노랗게 살짝 물들이고 주황빛 조금. 밤 진하기는 `render.ts`의 `TINTS`, 퍼짐·세기·노란빛은 `lights.ts`, 불빛·반딧불이·트리 반짝임은 `glow.ts`로 미리 구운 그림을 붙이고 어둠 한 장은 작게 그려 늘린다) / 카메라: `camera.ts` (마을 캔버스 해상도 상한 2배 `screenDpr`, 캔버스 배율은 `@party/art`의 `canvasDpr`로 읽는다)
 - 물고기·곤충 (씨앗+시계로 정해짐): `ambient.ts`, 종류 표 `fishes.ts`·`bugs.ts`, 물고기 붙박이 자리·헤엄 길(자리마다 구역을 나눠 맡아 한곳에 안 몰린다) `world.ts`의 `fishStart`·`fishStep`
 - 물고기 변종 (`Catch.v`: 1~8 색변종 색 묶음 / `Catch.shine`: 빛나는 것, 색과 따로 굴려 겹칠 수 있다): 확률·종류·값 `fishes.ts`(`PALETTE_RATE`·드문 색 `RARE_PALETTES`·`VARIANT_KIND`·원래 값에 더하는 등급별 `VARIANT_BONUS`·`fishVariant`, 빛남 `SHINE_RATE`(색변종이면 `SHINE_RATE_COLOR`)·`SHINE_BONUS`·`fishShine`, 씨앗+이름표 해시라 rnd 순서와 상관없다), 서버가 잡을 때 넣는다(`village.ts`의 `awardFish`), 그림 `fishart.ts`(색 묶음 `PALETTES`, 빛남 `drawShine`), 표 `cards.ts`(`variantTags`)

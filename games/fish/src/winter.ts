@@ -152,21 +152,22 @@ export function drawSnowfield(ctx: CanvasRenderingContext2D, x: number, y: numbe
 let pineCap: Path2D | undefined;
 let pineTip: Path2D | undefined;
 
-export function snowPine(ctx: CanvasRenderingContext2D, sway: number) {
+export function snowPine(ctx: CanvasRenderingContext2D) {
   pineCap ??= new Path2D("M-33 11 L-24 2 Q-16 6 -8 4 Q4 2 12 6 Q20 7 25 3 L33 11 Q23 15 16 12 Q8 18 -3 13 Q-15 17 -21 12 Q-27 14 -33 11Z");
   pineTip ??= new Path2D("M0 -59 l10 18 q-5 3 -10 -2 q-6 4 -10 1Z");
   ctx.fillStyle = "#f7fcff";
   for (const [w, y] of [[34, 0], [28, -18], [20, -34]]) {
     ctx.save();
-    ctx.translate(sway * (1 - y / 40), y);
+    ctx.translate(0, y);
     ctx.scale(w / 34, 1);
     ctx.fill(pineCap);
     ctx.restore();
   }
-  ctx.save();
-  ctx.translate(sway * 1.4, 0);
   ctx.fill(pineTip);
-  ctx.restore();
+}
+
+/** 눈밭 소나무 줄기 밑 눈 */
+export function snowPineFoot(ctx: CanvasRenderingContext2D) {
   oval(ctx, 0, 28, 11, 3, "#f7fcff");
 }
 

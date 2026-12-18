@@ -3,6 +3,7 @@
  * 안 켜면 아무것도 재지 않는다 (출시판에는 키도 안 단다). 기준은 한 프레임 16.7ms (1초 60장).
  * - 간격: 프레임 사이 실제 시간 (브라우저가 그림을 화면에 내는 시간까지). 이게 16.7ms를 넘으면 끊겨 보인다
  * - JS: 우리 코드가 쓴 시간. 간격이 긴데 JS가 짧으면 그리기 명령 자체(그림 크기·효과)가 무거운 것
+ * - 낼 수 있는 장: 1000 / JS. 간격은 모니터 주기(60·144·240Hz)에 묶이니, 모니터 한도와 상관없이 우리 코드가 1초에 몇 장까지 되는지 본다 (그래픽 칩이 칠하는 시간은 빠진다)
  * - 구간: lap(이름)으로 나눈 시간. 나머지는 구간 밖 (움직임·판정 등)
  */
 /** 켜고 끄는 키 */
@@ -72,6 +73,8 @@ function reset() {
 }
 
 const ms = (v: number) => v.toFixed(1);
+/** 한 장에 v ms 걸리면 1초에 낼 수 있는 장 수 (모니터 주기와 상관없이, 그래픽 칩이 칠하는 시간은 빠진다) */
+const fps = (v: number) => (v > 0 ? Math.round(1000 / v) : "∞");
 
 function show() {
   if (!frames) return;
@@ -88,8 +91,8 @@ function show() {
   const rest = js - parts.reduce((n, [, v]) => n + v, 0);
   el.style.color = gap > 17.5 ? "#ffb3b3" : "#fff";
   el.textContent =
-    `간격 ${ms(gap)}ms (최대 ${ms(gapMax)}) · ${Math.round(1000 / gap)}장\n` +
-    `JS ${ms(js)}ms (최대 ${ms(jsMax)})\n` +
+    `간격 ${ms(gap)}ms (최대 ${ms(gapMax)}) · 화면 ${Math.round(1000 / gap)}장 (모니터 한도)\n` +
+    `JS ${ms(js)}ms (최대 ${ms(jsMax)}) · 낼 수 있는 ${fps(js)}장 (느릴 때 ${fps(jsMax)}장)\n` +
     [...parts.map(([k, v]) => `${k} ${ms(v)}`), `나머지 ${ms(Math.max(0, rest))}`].join(" · ");
 }
 

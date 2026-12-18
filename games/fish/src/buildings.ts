@@ -1,8 +1,13 @@
+import { drawBaked, type Box } from "./bake";
 import type { Vec } from "./types";
 import { cropArt, drawPlant } from "./gardenart";
 import { COSTUME, HALL, PETSHOP, SUPPLY } from "./world";
 
 const TAU = Math.PI * 2;
+/** 창은 밤(0.3 넘게)에 노랗다: 구운 그림은 낮·밤 두 장 */
+const lit = (night: number) => (night > 0.3 ? 1 : 0);
+/** 건물 칸 둘레로 지붕·그림자·간판이 나가는 만큼 넉넉히 (top: 칸 위로 솟는 만큼) */
+const around = (b: Box, top: number): Box => ({ x: b.x - b.w * 0.2 - 20, y: b.y - top, w: b.w * 1.4 + 40, h: b.h + top + 30 });
 
 function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ctx.beginPath();
@@ -45,6 +50,12 @@ export const supplyWindows = (): Vec[] => [-43, 43].map((dx) => ({
 }));
 
 export function drawSupply(ctx: CanvasRenderingContext2D, night: number): void {
+  const n = lit(night);
+  drawBaked(ctx, `supply${n}`, around(SUPPLY, 45), (c) => supplyBody(c, n));
+}
+
+/** 잡화점 (시간 따라 안 바뀌어 통째로 굽는다) */
+function supplyBody(ctx: CanvasRenderingContext2D, night: number): void {
   const { x, y, w, h } = SUPPLY;
   const mid = x + w / 2;
   const bottom = y + h;
@@ -114,6 +125,13 @@ function paw(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
  * 막히는 칸(PETSHOP)에 맞춰 그린다
  */
 export function drawPetShop(ctx: CanvasRenderingContext2D, t: number, night: number): void {
+  const n = lit(night);
+  drawBaked(ctx, `petshop${n}`, around(PETSHOP, 45), (c) => petShopBody(c, n));
+  petShopSign(ctx, t);
+}
+
+/** 안 움직이는 부분 (구워 둔다) */
+function petShopBody(ctx: CanvasRenderingContext2D, night: number): void {
   const { x, y, w, h } = PETSHOP;
   const bottom = y + h;
   const mid = x + w / 2;
@@ -189,6 +207,12 @@ export function drawPetShop(ctx: CanvasRenderingContext2D, t: number, night: num
     ctx.fillRect(px, ay, 16, ah + 10);
   }
   ctx.restore();
+}
+
+/** 움직이는 부분 (매 프레임) */
+function petShopSign(ctx: CanvasRenderingContext2D, t: number): void {
+  const { x, y, w } = PETSHOP;
+  const mid = x + w / 2;
   // 간판: 발자국 (살짝 흔들)
   ctx.save();
   ctx.translate(mid, y - 6);
@@ -210,6 +234,13 @@ export function drawPetShop(ctx: CanvasRenderingContext2D, t: number, night: num
  * 막히는 칸(HALL)에 맞춰 그린다
  */
 export function drawHall(ctx: CanvasRenderingContext2D, t: number, night: number): void {
+  const n = lit(night);
+  drawBaked(ctx, `hall${n}`, around(HALL, 60), (c) => hallBody(c, n));
+  hallLive(ctx, t);
+}
+
+/** 안 움직이는 부분 (구워 둔다) */
+function hallBody(ctx: CanvasRenderingContext2D, night: number): void {
   const { x, y, w, h } = HALL;
   const bottom = y + h;
   const mid = x + w / 2;
@@ -267,6 +298,13 @@ export function drawHall(ctx: CanvasRenderingContext2D, t: number, night: number
   ctx.ellipse(x + w * 0.32, y - 18, w * 0.2, 8, -0.2, 0, TAU);
   ctx.fill();
   ctx.restore();
+}
+
+/** 움직이는 부분 (매 프레임) */
+function hallLive(ctx: CanvasRenderingContext2D, t: number): void {
+  const { x, y, w } = HALL;
+  const mid = x + w / 2;
+  const ey = y + 34 + 18;
   // 꼭대기 깃발 (펄럭)
   ctx.fillStyle = "#8f5f35";
   ctx.fillRect(mid - 2, y - 82, 4, 38);
@@ -358,6 +396,13 @@ function shirt(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, c
  * 막히는 칸(COSTUME)에 맞춰 그린다
  */
 export function drawCostumeShop(ctx: CanvasRenderingContext2D, t: number, night: number): void {
+  const n = lit(night);
+  drawBaked(ctx, `costume${n}`, around(COSTUME, 45), (c) => costumeBody(c, n));
+  costumeSign(ctx, t);
+}
+
+/** 안 움직이는 부분 (구워 둔다) */
+function costumeBody(ctx: CanvasRenderingContext2D, night: number): void {
   const { x, y, w, h } = COSTUME;
   const bottom = y + h;
   const mid = x + w / 2;
@@ -428,6 +473,12 @@ export function drawCostumeShop(ctx: CanvasRenderingContext2D, t: number, night:
     ctx.fillRect(px, ay, 16, ah + 10);
   }
   ctx.restore();
+}
+
+/** 움직이는 부분 (매 프레임) */
+function costumeSign(ctx: CanvasRenderingContext2D, t: number): void {
+  const { x, y, w } = COSTUME;
+  const mid = x + w / 2;
   // 간판: 옷걸이 티셔츠 (살짝 흔들)
   ctx.save();
   ctx.translate(mid, y + 2);
