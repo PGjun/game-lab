@@ -108,6 +108,8 @@
 .g-fish .discovery-art canvas { display: block; }
 .g-fish .discovery-title { margin-bottom: 3px; color: #82512d; font-size: 12px; }
 .g-fish .discovery-notice strong { font-size: clamp(14px, 3.8vw, 17px); }
+.g-fish .discovery-notice .tags { display: flex; gap: 4px; margin-top: 4px; }
+.g-fish .discovery-notice .tag { padding: 1px 7px; font-size: 11px; }
 .g-fish .discovery-size { color: #82512d; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .g-fish .brag-notice {
   display: grid;

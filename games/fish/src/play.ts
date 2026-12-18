@@ -26,7 +26,7 @@ import { createNameTags } from "./nametags";
 import { createCamera } from "./camera";
 import { createSnowTracks } from "./winter";
 import { BUGS } from "./bugs";
-import { bragNotice, catchNotice } from "./cards";
+import { bragNotice, catchNotice, variantNotice } from "./cards";
 import { itemColor } from "./catalog";
 import { createCostume } from "./costumeui";
 import { createCrowd, PICK_TIME } from "./crowd";
@@ -669,13 +669,14 @@ export function startFish(gc: GameContext): () => void {
     landing.add(who, c, rec, from);
   }
 
-  /** 손에 들 때: 꽃잎, 들어 올림, 내 도감에 처음·최고면 알림 (도감은 서버가 적는다) */
+  /** 손에 들 때: 꽃잎, 들어 올림, 변종이면 매번 변종 알림, 아니면 내 도감에 처음·최고일 때 알림 (도감은 서버가 적는다) */
   function holdUp(who: number, c: Catch, rec: DexRec) {
     const p = posOf(who);
     fx.burst(p.x, p.y - 30, [...PETALS, itemColor(c)], 14);
     if (who === me) {
       sound.play("catch");
-      if (rec) catchNotice(v.discoveries, c, rec === "new" ? "isNew" : "isBest");
+      if (c.v || c.shine) variantNotice(v.discoveries, c);
+      else if (rec) catchNotice(v.discoveries, c, rec === "new" ? "isNew" : "isBest");
       myHeld = holdItem(c, CATCH_TIME);
     } else if (players[who]) {
       if (!players[who].cabin && players[who].tent === undefined) sound.nearby("catch", p);
