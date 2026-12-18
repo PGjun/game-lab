@@ -3,7 +3,7 @@ import { Fx, PETALS } from "@party/art";
 import "@party/ui";
 import "../../games/fish/src/style.css";
 import { slotEl } from "../../games/fish/src/bag";
-import { itemCanvas, priceTag, rarityTag, variantTags } from "../../games/fish/src/cards";
+import { catchNotice, itemCanvas, priceTag, rarityTag, variantTags } from "../../games/fish/src/cards";
 import { discoveryNotice } from "../../games/fish/src/discovery";
 import { itemColor, itemName } from "../../games/fish/src/catalog";
 import { COLOR_PALETTES, SPECIES } from "../../games/fish/src/fishes";
@@ -45,7 +45,8 @@ let held: Held | null = null;
 const notices = document.querySelector<HTMLElement>(".discovery-notices")!;
 const NOTICE = { color: "색변종을 낚았어요!", shine: "빛나는 물고기를 낚았어요!", both: "빛나는 색변종이에요!" };
 function variantNotice(c: Catch) {
-  if (!c.v && !c.shine) return;
+  // 보통 물고기는 비교용으로 게임 "처음 잡았어요!" 알림 그대로
+  if (!c.v && !c.shine) return catchNotice(notices, c, "isNew");
   const title = c.v && c.shine ? NOTICE.both : c.shine ? NOTICE.shine : NOTICE.color;
   const n = discoveryNotice(notices, itemCanvas(c, 36, 34), title, itemName(c), c.size);
   n.classList.add("variant-notice");
