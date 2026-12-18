@@ -20,10 +20,9 @@ export function tag(text: string, color: string, cls = ""): HTMLElement {
 }
 export const rarityTag = (c: Catch) => tag(t()[`r${itemRarity(c)}` as "r0"], itemColor(c));
 /** 변종 표 (보통 물고기면 없음) */
-/** 변종 표: 색 묶음 이름 (보통 물고기면 없음) */
-const VARIANT_TAG = "#d96bb5";
+/** 변종 표: 색 묶음 이름, 바탕은 그라데이션 (style.css 의 .tag.variant, 보통 물고기면 없음) */
 export function variantTags(c: Catch): HTMLElement[] {
-  return c.v && VARIANT_KIND[c.v] === "color" ? [tag(t()[`v${c.v}` as "v1"], VARIANT_TAG)] : [];
+  return c.v && VARIANT_KIND[c.v] === "color" ? [tag(t()[`v${c.v}` as "v1"], "", "variant")] : [];
 }
 export function priceTag(c: Catch): HTMLElement {
   const el = tag(String(itemPrice(c)), "", "price");
