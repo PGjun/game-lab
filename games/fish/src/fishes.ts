@@ -67,6 +67,16 @@ export const SPECIES: Species[] = [
   { name: { ko: "붕장어", ja: "マアナゴ" }, zone: "sea", rarity: 1, min: 35, max: 85, when: [3], color: "#ad8e6b", fin: "#f5d9b2", shape: "eel" },
   { name: { ko: "살오징어", ja: "スルメイカ" }, zone: "open", rarity: 1, min: 15, max: 35, when: [3], color: "#d1a1a6", fin: "#875873", shape: "squid" },
   { name: { ko: "문어", ja: "タコ" }, zone: "open", rarity: 3, min: 35, max: 90, when: [3], color: "#c76f64", fin: "#f1b095", shape: "octopus" },
+  { name: { ko: "흰동가리", ja: "クマノミ" }, zone: "sea", rarity: 0, min: 6, max: 11, color: "#ee9958", fin: "#d78a4f" },
+  { name: { ko: "나비고기", ja: "チョウチョウウオ" }, zone: "sea", rarity: 1, min: 12, max: 20, when: [1], color: "#e5bd6b", fin: "#baa05b", shape: "round" },
+  { name: { ko: "연어", ja: "サケ" }, zone: "river", rarity: 2, min: 50, max: 90, when: [0, 2], color: "#9baeb4", fin: "#75898d", odds: 0.3 },
+  { name: { ko: "아귀", ja: "アンコウ" }, zone: "deep", rarity: 2, min: 40, max: 100, when: [3], color: "#9e8977", fin: "#76665c", shape: "round", odds: 0.4 },
+  { name: { ko: "철갑상어", ja: "チョウザメ" }, zone: "river", rarity: 3, min: 80, max: 200, when: [3, 0], color: "#82968e", fin: "#667e77", odds: 0.25 },
+  { name: { ko: "대구", ja: "タラ" }, zone: "deep", rarity: 1, min: 40, max: 90, color: "#aaa688", fin: "#827f69", odds: 0.4 },
+  { name: { ko: "병어", ja: "マナガツオ" }, zone: "sea", rarity: 1, min: 20, max: 40, color: "#afc4cc", fin: "#859fac", shape: "round" },
+  { name: { ko: "블루탱", ja: "ナンヨウハギ" }, zone: "sea", rarity: 2, min: 15, max: 30, when: [1], color: "#638fce", fin: "#455c83", shape: "round" },
+  { name: { ko: "진주 물고기", ja: "しんじゅのさかな" }, zone: "sea", rarity: 4, min: 30, max: 60, when: [2], color: "#bcaecb", fin: "#a6bcbf" },
+  { name: { ko: "악마가오리", ja: "イトマキエイ" }, zone: "open", rarity: 4, min: 150, max: 300, when: [1], color: "#465663", fin: "#394955", shape: "flat", odds: 0.5 },
 ];
 
 export const isNightOnly = (sp: number) => SPECIES[sp].when?.length === 1 && SPECIES[sp].when[0] === 3;
@@ -112,7 +122,7 @@ const FISH_PRICE = 1.5;
  * 곳마다 값 배율: 곳마다 나오는 등급이 달라 시간당 수입이 벌어지는 걸 맞춘다 (pnpm balance 로 보고 정한다).
  * 내리면 가방·창고에 든 물고기 값도 내려가니 올리기만 하고, 새 물고기는 그 물고기 odds 로 맞춘다.
  */
-const ZONE_PRICE: Record<Zone, number> = { river: 1.6, pond: 1.2, sea: 1.6, deep: 1, open: 1.15 };
+const ZONE_PRICE: Record<Zone, number> = { river: 1.6, pond: 1.2, sea: 1.6, deep: 1.3, open: 1.15 };
 
 /** 상점에 팔 때 값: 등급 값 × 배율 × 크기 (큰 것일수록 비싸다) */
 export const priceOf = (sp: number, size: number) =>
