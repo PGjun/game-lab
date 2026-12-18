@@ -13,12 +13,12 @@ import { RIVER_HW, RIVER_PTS, TREES, type Tree } from "../../games/fish/src/worl
 const labels = getLang() === "ja" ? {
   back: "← テスト一覧", title: "深い森のクリスマスツリー", scene: "森の広場と冬の降雪プレビュー",
   view: "表示範囲", tree: "森の広場", river: "川の両岸", decorate: "クリスマスツリー", snow: "雪",
-  night: "夜", dark: "暗さ", glowLabel: "あかり",
+  night: "夜", dark: "暗さ", glowLabel: "あかり", nightMode: "夜のかけ方", fog: "いま (重ねる)", hole: "あかりで穴をあける",
   hint: "矢印キー・WASDか雪の上をタップして歩けます。足跡は3秒間残ります。",
 } : {
   back: "← 테스트 목록", title: "깊은 숲의 크리스마스트리", scene: "깊은 숲 빈터와 동쪽 지역의 눈 시안",
   view: "보기 범위", tree: "트리 가까이", river: "강 양쪽 보기", decorate: "크리스마스트리", snow: "눈 내리기",
-  night: "밤", dark: "어둡기", glowLabel: "불빛",
+  night: "밤", dark: "어둡기", glowLabel: "불빛", nightMode: "밤 까는 방식", fog: "지금 (덮고 더하기)", hole: "구멍 뚫기",
   hint: "방향키나 WASD로 걷거나 눈밭을 눌러 보세요. 발자국은 3초 동안 남아요.",
 };
 applyTexts(document, labels);
@@ -33,6 +33,10 @@ const snow = document.querySelector<HTMLInputElement>("#snow")!;
 const night = document.querySelector<HTMLInputElement>("#night")!;
 const dark = document.querySelector<HTMLInputElement>("#dark")!;
 const glowK = document.querySelector<HTMLInputElement>("#glow")!;
+const nightMode = document.querySelector<HTMLSelectElement>("#night-mode")!;
+/** 구멍 뚫기: 어둠을 따로 한 장에 칠하고 불빛 자리를 지운 뒤 덮는다 */
+const shade = document.createElement("canvas");
+const sctx = shade.getContext("2d")!;
 const showValues = () => {
   document.querySelector("#dark-v")!.textContent = `${dark.value}${dark.value === "0.6" ? " (지금)" : ""}`;
   document.querySelector("#glow-v")!.textContent = `${glowK.value}배`;
@@ -140,34 +144,74 @@ function render() {
   draw(last);
 }
 
-/** 게임 render.ts 의 밤빛과 같은 순서: 남색을 덮고, 불빛은 더해 밝힌다 */
-function drawNight(cam: Cam, t: number) {
-  ctx.fillStyle = `rgba(30,40,100,${dark.value})`;
-  ctx.fillRect(cam.x0, cam.y0, cam.w, cam.h);
+/** 불빛 자리 (트리·사람): [자리, 반지름, 세기] 게임 render.ts 와 같은 값 */
+function lightSpots(t: number): [Vec, number, number][] {
+  const spots: [Vec, number, number][] = [[player, 90, 0.22]];
+  if (decorate.checked) {
+    const pulse = Math.sin(t * 1.25);
+    spots.push([{ x: old.x, y: footY - 193 }, 100, 0.45 + 0.05 * pulse], [{ x: old.x, y: footY - 101 }, 124, 0.24]);
+    for (const side of [-1, 1]) spots.push([{ x: old.x + side * 48, y: footY - 42 }, 95, 0.17]);
+    spots.push([{ x: old.x, y: footY + 8 }, 195, 0.28]);
+  }
+  return spots;
+}
+
+/** 주황 불빛을 더한다 (k0: 세기 배율) */
+function addGlow(spots: [Vec, number, number][], k0: number) {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  const k0 = Number(glowK.value);
-  const glow = (p: Vec, r: number, k: number) => {
+  for (const [p, r, k] of spots) {
     const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
     g.addColorStop(0, `rgba(255,200,120,${k * k0})`);
     g.addColorStop(1, "rgba(255,200,120,0)");
     ctx.fillStyle = g;
     ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
-  };
-  glow(player, 90, 0.22);
-  if (decorate.checked) {
-    const pulse = Math.sin(t * 1.25);
-    glow({ x: old.x, y: footY - 193 }, 100, 0.45 + 0.05 * pulse);
-    glow({ x: old.x, y: footY - 101 }, 124, 0.24);
-    for (const side of [-1, 1]) glow({ x: old.x + side * 48, y: footY - 42 }, 95, 0.17);
-    glow({ x: old.x, y: footY + 8 }, 195, 0.28);
   }
   ctx.restore();
 }
 
+function drawNight(cam: Cam, t: number) {
+  const spots = lightSpots(t);
+  const k0 = Number(glowK.value);
+  if (nightMode.value === "fog") {
+    // 지금 게임: 남색을 덮고, 불빛은 더해 밝힌다
+    ctx.fillStyle = `rgba(30,40,100,${dark.value})`;
+    ctx.fillRect(cam.x0, cam.y0, cam.w, cam.h);
+    addGlow(spots, k0);
+    return;
+  }
+  // 구멍 뚫기: 어둠 한 장에서 불빛 자리를 부드럽게 지워 원래 색이 보이게, 그 위에 따뜻한 빛은 살짝만
+  if (shade.width !== canvas.width || shade.height !== canvas.height) {
+    shade.width = canvas.width;
+    shade.height = canvas.height;
+  }
+  const m = ctx.getTransform();
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.clearRect(0, 0, shade.width, shade.height);
+  sctx.setTransform(m);
+  sctx.globalCompositeOperation = "source-over";
+  sctx.fillStyle = `rgba(30,40,100,${dark.value})`;
+  sctx.fillRect(cam.x0, cam.y0, cam.w, cam.h);
+  sctx.globalCompositeOperation = "destination-out";
+  for (const [p, r, k] of spots) {
+    const a = Math.min(1, k * 2.6 * k0);
+    const g = sctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 1.15);
+    g.addColorStop(0, `rgba(0,0,0,${a})`);
+    g.addColorStop(0.55, `rgba(0,0,0,${a * 0.75})`);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    sctx.fillStyle = g;
+    sctx.fillRect(p.x - r * 1.15, p.y - r * 1.15, r * 2.3, r * 2.3);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(shade, 0, 0);
+  ctx.restore();
+  addGlow(spots, k0 * 0.35);
+}
+
 const controls = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyW", "KeyA", "KeyS", "KeyD"];
 window.addEventListener("keydown", event => {
-  if (!controls.includes(event.code) || event.metaKey || event.ctrlKey || event.altKey || event.target === view || event.target === dark || event.target === glowK) return;
+  if (!controls.includes(event.code) || event.metaKey || event.ctrlKey || event.altKey || event.target === view || event.target === nightMode || event.target === dark || event.target === glowK) return;
   event.preventDefault();
   keys.add(event.code);
   target = undefined;
