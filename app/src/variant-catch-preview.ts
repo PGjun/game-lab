@@ -6,19 +6,18 @@ import { slotEl } from "../../games/fish/src/bag";
 import { itemCanvas, priceTag, rarityTag, variantTags } from "../../games/fish/src/cards";
 import { itemColor, itemName } from "../../games/fish/src/catalog";
 import { COLOR_PALETTES, SPECIES } from "../../games/fish/src/fishes";
+import { t } from "../../games/fish/src/texts";
 import { drawKid } from "../../games/fish/src/kid";
 import { heldPose, holdItem, type Held } from "../../games/fish/src/sprites";
 import type { Catch } from "../../games/fish/src/types";
 
-/** 색 묶음 이름 (fishart.ts 의 PALETTES 순서) */
-const NAMES = ["노을", "얼음", "보라", "숲", "벚꽃", "깊은 바다", "흑요", "백금"];
 const CATCH_TIME = 2.8;
 
 const speciesBox = document.querySelector<HTMLSelectElement>(".vc-species")!;
 const variantBox = document.querySelector<HTMLSelectElement>(".vc-variant")!;
 SPECIES.forEach((s, i) => speciesBox.add(new Option(s.name.ko, String(i))));
 variantBox.add(new Option("보통", "0"));
-for (let v = 1; v <= COLOR_PALETTES; v++) variantBox.add(new Option(NAMES[v - 1] ?? String(v), String(v)));
+for (let v = 1; v <= COLOR_PALETTES; v++) variantBox.add(new Option(t()[`v${v}` as "v1"], String(v)));
 speciesBox.value = "13";
 variantBox.value = "8";
 
