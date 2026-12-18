@@ -221,3 +221,25 @@ html:has(.outfit-page), .outfit-page { height: auto; overflow: auto; user-select
 .custom-bag-panel { padding: 10px; border: 1px solid #deceb9; border-radius: 10px; }
 .custom-edit[aria-pressed="true"] { background: #dce9cf; }
 .custom-cabin-status { min-height: 1.5em; font-size: 14px; }
+
+.variant-preview main { max-width: 1100px; }
+.variant-grid { display: grid; gap: 4px 6px; align-items: center; font-size: 13px; }
+.variant-grid canvas { width: 100% !important; max-width: 96px; height: auto !important; border-radius: 8px; background: #cfe3e8; }
+
+/* 색변종 잡기·가방: 게임 창을 페이지 안에 (게임 테마가 막은 스크롤을 다시 연다) */
+.variant-catch-preview .vc-shine-box { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; }
+html:has(.variant-catch-preview), .variant-catch-preview { height: auto; overflow: auto; user-select: auto; }
+.variant-catch-preview .vc-stage { max-width: 420px; margin: 14px 0; }
+.variant-catch-preview .vc-fish { position: static; }
+.variant-catch-preview .vc-bag { position: static; max-width: 420px; height: auto; transform: none; }
+.variant-catch-preview .vc-bag .panel-content { max-height: 260px; }
+
+/* 게임 문구(texts)를 불러오면 공용 테마가 스크롤을 막는다: 다시 연다 */
+html:has(.variant-shine-preview), html:has(.variant-preview) { height: auto; overflow: auto; }
+.variant-shine-preview, .variant-preview { height: auto; overflow: auto; user-select: auto; }
+.variant-shine-preview main { max-width: 760px; }
+.variant-shine-preview .vs-mix label { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; }
+.variant-shine-preview .vs-mine-small { margin-top: 6px; }
+.variant-shine-preview canvas { width: auto; max-width: 100%; border-radius: 12px; }
+.variant-shine-preview h2 { font-size: 18px; margin: 18px 0 8px; }
+
