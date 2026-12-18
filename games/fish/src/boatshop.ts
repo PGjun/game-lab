@@ -8,7 +8,7 @@ const TAU = Math.PI * 2;
  * 배 가게 (동쪽 모래사장): 뱃사공이 판대 뒤에 서 있고, 판대엔 구명 튜브 · 밧줄, 파랑 줄무늬 차양, 돛단배 간판.
  * 냥이 상점(props.ts drawShop)과 같은 틀
  */
-export function drawBoatShop(ctx: CanvasRenderingContext2D, t: number): void {
+export function drawBoatShop(ctx: CanvasRenderingContext2D, t: number, drawOwner?: () => void): void {
   const { x, y, w, h } = BOATSHOP;
   const cx = x + w / 2;
   ctx.fillStyle = "rgba(70,50,20,0.22)";
@@ -22,7 +22,8 @@ export function drawBoatShop(ctx: CanvasRenderingContext2D, t: number): void {
   ctx.fillRect(x + w - 12, y - 50, 8, h + 50);
 
   // 뱃사공 (판대 뒤, 어부 모자 · 낚시 조끼)
-  drawKid(ctx, BOATMAN, 5, t, { look: { x: 0, y: 1 }, hair: 6, eye: 0, blush: 1, shape: 0, outfit: 3, hat: 3, step: 0, stride: 0 });
+  if (drawOwner) drawOwner();
+  else drawKid(ctx, BOATMAN, 5, t, { look: { x: 0, y: 1 }, hair: 6, eye: 0, blush: 1, shape: 0, outfit: 3, hat: 3, step: 0, stride: 0 });
 
   // 판대 (나무 + 파란 띠)
   ctx.fillStyle = "#c48b55";

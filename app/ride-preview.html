@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>아워타운 탈것 시안</title>
+  <link rel="stylesheet" href="/src/preview.css">
+  <style>
+    html:root, html body { height: auto; overflow: visible; }
+    h2 small { font-size: 14px; vertical-align: middle; }
+    h2 small::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--grade); }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="/tests.html">← 테스트 목록</a>
+    <h1>탈것 시안 5종</h1>
+    <section>
+      <h2>자전거</h2>
+      <canvas width="640" height="224" role="img" aria-label="민트색 자전거에 앉아 달리는 꼬마"></canvas>
+    </section>
+    <section>
+      <h2>킥보드</h2>
+      <canvas width="640" height="224" role="img" aria-label="노란 킥보드 발판에 두 발을 올린 꼬마"></canvas>
+    </section>
+    <section>
+      <h2>카피바라</h2>
+      <canvas width="640" height="224" role="img" aria-label="갈색 카피바라 등에 무릎을 살짝 굽혀 앉은 꼬마"></canvas>
+    </section>
+    <section>
+      <h2>달토끼 <small style="--grade: #b06ad9">아주 귀함</small></h2>
+      <canvas width="640" height="224" role="img" aria-label="이마에 초승달이 있는 하얀 달토끼를 타고 뛰는 꼬마"></canvas>
+    </section>
+    <section>
+      <h2>별고래 <small style="--grade: #f2b53a">전설</small></h2>
+      <canvas width="640" height="224" role="img" aria-label="별빛을 남기며 하늘을 헤엄치는 별고래에 탄 꼬마"></canvas>
+    </section>
+    <div class="controls"><button type="button">멈추기</button></div>
+  </main>
+  <script type="module" src="/src/ride-preview.ts"></script>
+</body>
+</html>

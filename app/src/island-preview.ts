@@ -4,6 +4,7 @@ import {
   TREES as ALL_TREES, WEST_PIER,
 } from "../../games/fish/src/world";
 import { NEW_PATHS as GAME_PATHS } from "../../games/fish/src/island";
+import { BANK, type Channel, drawBoat, drawBridge, drawChannels, islandName, NS_W, splitLayout, WE_W } from "./island-split";
 
 /**
  * 섬 지도 시안 (새로 그린 그림, 게임 그림 아님):
@@ -11,11 +12,13 @@ import { NEW_PATHS as GAME_PATHS } from "../../games/fish/src/island";
  * 강 하나가 북쪽 바다에서 숲을 지나 남쪽 바다로.
  * 구역마다 "여기서만 잡히는 것"은 지형이 정한다 (물고기·곤충·줍기 사는 곳).
  * 집·텃밭은 정해진 마을 없이 위·왼쪽·오른쪽 세 집터에 유저가 원하는 대로.
+ * "세 섬": 강을 넓힌 물길로 섬을 셋으로 나눠 본 것 (island-split.ts).
  */
 const canvas = document.querySelector<HTMLCanvasElement>("#map")!;
 const ctx = canvas.getContext("2d")!;
 const stats = document.querySelector<HTMLElement>("#stats")!;
 const zoneList = document.querySelector<HTMLOListElement>("#zones")!;
+const modeBtns = [...document.querySelectorAll<HTMLButtonElement>("[data-mode]")];
 
 type Vec = { x: number; y: number };
 type Ell = { x: number; y: number; rx: number; ry: number };
@@ -142,11 +145,13 @@ const WRECK = { x: -380, y: 2010 };
 const LH = shore({ x: 4200, y: 1450 }, 60);
 const BW_LEN = 420;
 
+/** 북쪽: 꽃밭 길 → 북 집터 (세 섬에서는 다리로 바뀐다) */
+const NORTH_PATH: Vec[] = [{ x: 690, y: 640 }, { x: 760, y: 220 }, { x: 560, y: -80 }, { x: 640, y: -200 }];
 /** 새 길: 지금 길 끝에서 이어서 */
 const NEW_PATHS: Vec[][] = [
   [{ x: 690, y: 640 }, { x: LAKE_BRIDGE.x1 + 20, y: ISLET.y + 60 }, { x: LAKE_BRIDGE.x1, y: ISLET.y }],
   // 북쪽: 꽃밭 길 → 북 집터 → 북쪽 잔교
-  [{ x: 690, y: 640 }, { x: 760, y: 220 }, { x: 560, y: -80 }, { x: 640, y: -200 }],
+  NORTH_PATH,
   [{ x: 640, y: -200 }, { x: 560, y: -420 }, { x: N_PIER.x + 35, y: N_PIER.y }],
   // 동쪽: 큰길 → 동 집터 → 등대
   [{ x: 2200, y: 1160 }, { x: 2530, y: 1150 }, { x: 2660, y: 1140 }],
@@ -168,6 +173,29 @@ const ZONES: Zone[] = [
   { x: LH.x + BW_LEN / 2, y: LH.y - 300, rx: 0, ry: 0, name: "등대 곶", what: "등대 · 방파제", tag: "deco" },
 ];
 const FOREST_ZONE = ZONES.find((z) => z.name === "깊은 숲")!;
+
+/** 한 섬 · 세 섬 배치 (세 섬은 물길에 밀린 것만 옮긴다) */
+type Layout = {
+  lots: typeof LOTS; forest: Ell; oldTree: typeof OLD_TREE; paths: Vec[][]; zones: Zone[]; channels: Channel[];
+  orchardDx: number; orchard?: { x: number; y: number; w: number; h: number };
+};
+const ONE: Layout = { lots: LOTS, forest: FOREST_ZONE, oldTree: OLD_TREE, paths: NEW_PATHS, zones: ZONES, channels: [], orchardDx: 0 };
+const SPLIT = splitLayout(shore);
+const THREE: Layout = {
+  lots: LOTS.map((l) => (l.name === "북" ? { ...l, ...SPLIT.northLot } : l)),
+  forest: { ...FOREST_ZONE, ...SPLIT.forest },
+  oldTree: SPLIT.oldTree,
+  paths: [...NEW_PATHS.filter((r) => r !== NORTH_PATH), ...SPLIT.paths],
+  zones: [
+    ...ZONES.map((z) => (z.name === "깊은 숲" ? { ...z, x: SPLIT.forest.x, y: SPLIT.forest.y } : z.name === "집터 (북)" ? { ...z, y: SPLIT.northLot.y } : z)),
+    ...SPLIT.zones.map((z) => ({ ...z, rx: 0, ry: 0, tag: "new" as const })),
+  ],
+  channels: SPLIT.channels,
+  orchardDx: SPLIT.orchardDx,
+  orchard: SPLIT.orchard,
+};
+let split = location.hash === "#split";
+const layout = () => (split ? THREE : ONE);
 
 const circle = (x: number, y: number, r: number, c: string) => {
   ctx.fillStyle = c;
@@ -363,7 +391,21 @@ function bottle(x: number, y: number) {
 }
 
 
+/** 꺾인 선 pts 에서 m 안인가 */
+const segNear = (p: Vec, pts: Vec[], m: number) =>
+  pts.some((a, i) => {
+    if (!i) return false;
+    const b = pts[i - 1];
+    const dx = a.x - b.x;
+    const dy = a.y - b.y;
+    const t = Math.max(0, Math.min(1, ((p.x - b.x) * dx + (p.y - b.y) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(p.x - b.x - dx * t, p.y - b.y - dy * t) < m;
+  });
+/** 물길 (모래 둑까지) 위인가: 꺾인 선이라 굽은 곳은 조금 넉넉히 */
+const inChannel = (p: Vec, chans: Channel[]) => chans.some((c) => segNear(p, c.pts, c.w / 2 + BANK + 50));
+
 function render() {
+  const L = layout();
   const dpr = devicePixelRatio || 1;
   const cw = canvas.clientWidth;
   const scale = cw / VIEW.w;
@@ -411,12 +453,12 @@ function render() {
   ctx.fillRect(VIEW.x, VIEW.y, VIEW.w, SEA_Y - VIEW.y);
   ctx.fillStyle = "rgba(255,255,255,0.08)";
   for (let y = VIEW.y; y < SEA_Y; y += 120) for (let x = VIEW.x + ((y / 120) % 2 ? 60 : 0); x < VIEW.x + VIEW.w; x += 120) ctx.fillRect(x, y, 60, 60);
-  ell(FOREST_ZONE, "rgba(40,110,60,0.22)");
+  ell(L.forest, "rgba(40,110,60,0.22)");
   // 집터: 점선 테두리
   ctx.setLineDash([30, 20]);
   ctx.strokeStyle = "rgba(255,255,255,0.9)";
   ctx.lineWidth = 10;
-  for (const l of LOTS) {
+  for (const l of L.lots) {
     ell(l, "rgba(255,255,255,0.18)");
     ctx.beginPath();
     ctx.ellipse(l.x, l.y, l.rx, l.ry, 0, 0, TAU);
@@ -432,8 +474,10 @@ function render() {
     ell({ ...p, rx: p.rx + 14, ry: p.ry + 14 }, "#cfc6b4");
     ell(p, "#79c6ee");
   }
-  smooth(RIVER, RIVER_HW * 2 + 14, "#cfc6b4");
-  smooth(RIVER, RIVER_HW * 2, "#79c6ee");
+  if (!split) {
+    smooth(RIVER, RIVER_HW * 2 + 14, "#cfc6b4");
+    smooth(RIVER, RIVER_HW * 2, "#79c6ee");
+  }
   // 호수 섬 · 일자 다리
   circle(ISLET.x, ISLET.y, ISLET.r + 10, "#f3dfae");
   circle(ISLET.x, ISLET.y, ISLET.r, "#a9db7f");
@@ -442,18 +486,24 @@ function render() {
   ctx.fillStyle = "#8f5f35";
   for (let x = LAKE_BRIDGE.x0; x < LAKE_BRIDGE.x1; x += 22) ctx.fillRect(x, LAKE_BRIDGE.y - 24, 4, 48);
   // 길 · 광장 · 빈터
-  for (const r of [...PATHS, ...NEW_PATHS]) line(r, 50, "#e3c98f");
-  for (const r of [...PATHS, ...NEW_PATHS]) line(r, 38, "#efdcae");
+  for (const r of [...PATHS, ...L.paths]) line(r, 50, "#e3c98f");
+  for (const r of [...PATHS, ...L.paths]) line(r, 38, "#efdcae");
   circle(PLAZA.x, PLAZA.y, PLAZA.r + 8, "#e3c98f");
   circle(PLAZA.x, PLAZA.y, PLAZA.r, "#efdcae");
   circle(PLAZA.x, PLAZA.y, 24, "#ff9a5a");
-  circle(OLD_TREE.x, OLD_TREE.y, OLD_TREE.r, "#b9e08f");
-  for (const b of BRIDGES) {
-    ctx.fillStyle = "#c48b55";
-    ctx.fillRect(b.x - RIVER_HW - 20, b.y - 28, (RIVER_HW + 20) * 2, 56);
-    ctx.fillStyle = "#8f5f35";
-    ctx.fillRect(b.x - RIVER_HW - 24, b.y - 32, (RIVER_HW + 24) * 2, 8);
-    ctx.fillRect(b.x - RIVER_HW - 24, b.y + 24, (RIVER_HW + 24) * 2, 8);
+  circle(L.oldTree.x, L.oldTree.y, L.oldTree.r, "#b9e08f");
+  // 세 섬: 물길이 길을 끊고, 그 위로 아치 다리
+  if (split) {
+    drawChannels(ctx, L.channels, (inset) => coastPath(inset));
+    for (const b of SPLIT.bridges) drawBridge(ctx, b);
+  } else {
+    for (const b of BRIDGES) {
+      ctx.fillStyle = "#c48b55";
+      ctx.fillRect(b.x - RIVER_HW - 20, b.y - 28, (RIVER_HW + 20) * 2, 56);
+      ctx.fillStyle = "#8f5f35";
+      ctx.fillRect(b.x - RIVER_HW - 24, b.y - 32, (RIVER_HW + 24) * 2, 8);
+      ctx.fillRect(b.x - RIVER_HW - 24, b.y + 24, (RIVER_HW + 24) * 2, 8);
+    }
   }
   // 북쪽 잔교 (해변에서 바다로)
   ctx.fillStyle = "#c48b55";
@@ -470,9 +520,15 @@ function render() {
   // 그림 (앞뒤 y 순)
   const items: { y: number; draw: () => void }[] = [];
   for (const [r, c] of [[SHOP, "#ff8f8f"], [HALL, "#c3a6ff"], [PETSHOP, "#ff9db5"], [COSTUME, "#b48ce0"], [BOATSHOP, "#6fb7e0"]] as const) items.push({ y: r.y + r.h, draw: () => building(r, c) });
-  for (const t of TREES) items.push({ y: t.y, draw: () => (t.kind === 2 ? (tree(t.x, t.y, 0.8, false), circle(t.x - 8, t.y - 10, 6, "#ff6b6b")) : tree(t.x, t.y, t.s * 0.75, t.kind === 1)) });
+  for (const t0 of TREES) {
+    // 세 섬: 과수원은 물길 건너 동쪽 섬으로, 물길·큰 나무 빈터에 걸린 나무는 뺀다
+    const t = t0.kind === 2 ? { ...t0, x: t0.x + L.orchardDx } : t0;
+    if (inChannel(t, L.channels) || (split && Math.hypot(t.x - L.oldTree.x, t.y - L.oldTree.y) < L.oldTree.r + 30)) continue;
+    items.push({ y: t.y, draw: () => (t.kind === 2 ? (tree(t.x, t.y, 0.8, false), circle(t.x - 8, t.y - 10, 6, "#ff6b6b")) : tree(t.x, t.y, t.s * 0.75, t.kind === 1)) });
+  }
   items.push({ y: ISLET.y + 10, draw: () => tree(ISLET.x, ISLET.y + 10, 1.25, false) });
-  items.push({ y: OLD_TREE.y, draw: () => bigTree(OLD_TREE.x, OLD_TREE.y) });
+  items.push({ y: L.oldTree.y, draw: () => bigTree(L.oldTree.x, L.oldTree.y) });
+  if (split) for (const b of SPLIT.boats) items.push({ y: b.y, draw: () => drawBoat(ctx, b.x, b.y, b.s, b.f) });
   // 갯바위
   for (const [dx, dy, s] of [[0, 0, 1.4], [-120, 60, 1.1], [-60, -110, 1.2], [-210, -20, 0.9], [60, 110, 0.9]] as const) items.push({ y: SEA_ROCKS.y + dy, draw: () => rock(SEA_ROCKS.x + dx, SEA_ROCKS.y + dy, s) });
   // 낚시 명당 표시
@@ -493,25 +549,18 @@ function render() {
   items.push({ y: LH.y + 20, draw: () => lighthouse(LH.x + BW_LEN - 50, LH.y + 20) });
 
   // 새 나무: 숲은 빽빽하게, 나머지 넓힌 땅은 듬성듬성 (길·물·집터·빈터 피해서)
-  const segNear = (p: Vec, pts: Vec[], m: number) =>
-    pts.some((a, i) => {
-      if (!i) return false;
-      const b = pts[i - 1];
-      const dx = a.x - b.x;
-      const dy = a.y - b.y;
-      const t = Math.max(0, Math.min(1, ((p.x - b.x) * dx + (p.y - b.y) * dy) / (dx * dx + dy * dy)));
-      return Math.hypot(p.x - b.x - dx * t, p.y - b.y - dy * t) < m;
-    });
   const oldLand = (p: Vec) => p.x > 0 && p.x < W && p.y > 0;
+  const orch = L.orchard;
   const keepClear = (p: Vec) =>
-    Math.hypot(p.x - OLD_TREE.x, p.y - OLD_TREE.y) < OLD_TREE.r + 30 ||
-    LOTS.some((l) => inEll(p, l, 1.05)) ||
-    segNear(p, RIVER, RIVER_HW + 60) || [...PATHS, ...NEW_PATHS].some((r) => segNear(p, r, 60)) ||
+    Math.hypot(p.x - L.oldTree.x, p.y - L.oldTree.y) < L.oldTree.r + 30 ||
+    L.lots.some((l) => inEll(p, l, 1.05)) ||
+    (split ? inChannel(p, L.channels) : segNear(p, RIVER, RIVER_HW + 60)) || [...PATHS, ...L.paths].some((r) => segNear(p, r, 60)) ||
+    (orch !== undefined && p.x > orch.x && p.x < orch.x + orch.w && p.y > orch.y && p.y < orch.y + orch.h) ||
     PONDS.some((o) => inEll(p, o, 1.25)) || p.y > BEACH_Y - 60;
   for (let k = 0; k < 2800; k++) {
     const p = { x: VIEW.x + rnd() * VIEW.w, y: VIEW.y + rnd() * (BEACH_Y - VIEW.y) };
     if (!onLand(p) || keepClear(p)) continue;
-    const deep = inEll(p, FOREST_ZONE) || inEll(p, FOREST);
+    const deep = inEll(p, L.forest) || inEll(p, FOREST);
     if (oldLand(p) && !inEll(p, FOREST)) continue;
     if (!deep && rnd() > 0.2) continue;
     const s = 0.85 + rnd() * 0.45;
@@ -520,7 +569,8 @@ function render() {
   }
   for (const it of items.sort((a, b) => a.y - b.y)) it.draw();
 
-  ZONES.forEach((z, i) => label(i + 1, z.name, z.x, z.y - z.ry * 0.2));
+  if (split) for (const s of SPLIT.islands) islandName(ctx, s.name, s.x, s.y);
+  L.zones.forEach((z, i) => label(i + 1, z.name, z.x, z.y - z.ry * 0.2));
 
   ctx.strokeStyle = "rgba(98,71,62,0.45)";
   ctx.lineWidth = 10;
@@ -528,17 +578,28 @@ function render() {
   ctx.strokeRect(0, 0, W, BEACH_Y);
   ctx.setLineDash([]);
 
-  stats.textContent = `섬 약 ${RX * 2}×${RY * 2} (지금 땅의 약 ${(((W + E * 2) * (BEACH_Y + E)) / (W * BEACH_Y)).toFixed(1)}배) · 끝에서 끝까지 걸어서 약 ${Math.round((RX * 2) / WALK_SPEED)}초 · 점선 = 지금 땅`;
+  const size = `섬 약 ${RX * 2}×${RY * 2} (지금 땅의 약 ${(((W + E * 2) * (BEACH_Y + E)) / (W * BEACH_Y)).toFixed(1)}배)`;
+  stats.textContent = split
+    ? `${size} · 물길 폭 남북 ${NS_W} · 동서 ${WE_W} (가장 큰 배 344×122) · 다리 ${SPLIT.bridges.length}곳 · 점선 = 지금 땅`
+    : `${size} · 끝에서 끝까지 걸어서 약 ${Math.round((RX * 2) / WALK_SPEED)}초 · 점선 = 지금 땅`;
+  zoneList.replaceChildren(
+    ...L.zones.map((z) => {
+      const li = document.createElement("li");
+      const b = document.createElement("b");
+      b.textContent = `${z.name}${z.tag === "new" ? " · 새로" : z.tag === "deco" ? " · 꾸밈" : ""}`;
+      li.append(b, ` ${z.what}`);
+      return li;
+    }),
+  );
+  for (const b of modeBtns) b.setAttribute("aria-pressed", String((b.dataset.mode === "split") === split));
 }
 
-zoneList.replaceChildren(
-  ...ZONES.map((z) => {
-    const li = document.createElement("li");
-    const b = document.createElement("b");
-    b.textContent = `${z.name}${z.tag === "new" ? " · 새로" : z.tag === "deco" ? " · 꾸밈" : ""}`;
-    li.append(b, ` ${z.what}`);
-    return li;
-  }),
-);
+for (const b of modeBtns) {
+  b.onclick = () => {
+    split = b.dataset.mode === "split";
+    history.replaceState(null, "", split ? "#split" : location.pathname);
+    render();
+  };
+}
 addEventListener("resize", render);
 render();

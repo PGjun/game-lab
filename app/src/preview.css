@@ -208,6 +208,8 @@ html:has(.outfit-page), .outfit-page { height: auto; overflow: auto; user-select
 .map-page main { max-width: 1100px; margin: 3vh auto; }
 .map-page canvas { border-radius: 12px; }
 .map-stats { margin: 10px 0; font-weight: 650; }
+.map-mode { display: flex; gap: 8px; }
+.map-mode button[aria-pressed="true"] { background: #e3edc5; border-color: #9eb574; color: #405735; }
 .zone-list { margin: 14px 0 0; padding-left: 24px; line-height: 1.6; }
 .zone-list b { margin-right: 4px; }
 .map-scroll { overflow: auto; max-height: 80vh; margin-top: 10px; border-radius: 12px; }

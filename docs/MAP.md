@@ -59,10 +59,11 @@
 
 - 깊은 숲 크리스마스트리와 강 동쪽 눈 시안: `winter-preview.ts`
 
-- 닉네임 시안 (첫 입장 창·곁에 가면 남의 머리 위 이름·내 이름은 설정 창 맨 위, 돌아다니는 사람 이름과 겹치면 거절): `nickname-preview.ts`. 창·이름표·규칙은 게임 `nickui.ts`·`nametags.ts`·`nick.ts`를 그대로, 마을·사람은 게임 `render.ts`·첫 화면 `title-cast.ts`, 설정 창은 공용 `mountSettings`. 저장하지 않는다.
+- 닉네임 시안 (첫 입장 자동 이름·설정 창 맨 위 내 이름과 연필로 바꾸기·곁에 가면 남의 머리 위 이름, 돌아다니는 사람 이름과 겹치면 거절): `nickname-preview.ts`. 창·이름표·규칙은 게임 `nickui.ts`·`nametags.ts`·`nick.ts`를 그대로, 마을·사람은 게임 `render.ts`·첫 화면 `title-cast.ts`, 설정 창은 공용 `mountSettings`. 저장하지 않는다.
 
 - 말풍선 시안 (게임 말풍선 창 그대로, 마을 사람들도 조합한 말을 하고, 만든 문장이 다른 언어로 어떻게 보이는지 아래 줄에): `say-preview.ts`. 창·단어·찾기는 게임 `sayui.ts`·`saywords.ts`·`saysearch.ts`.
-- 섬 전체 보기: `island-view.ts` / 섬 시안: `island-preview.ts` / 배 꾸미기·어항 창 UI 시안: `boat-ui-preview.ts`·`boat-tank-ui.ts`
+
+- 섬 전체 보기: `island-view.ts` / 섬 시안: `island-preview.ts` (세 섬 버튼: 물길로 나눈 시안 `island-split.ts`) / 배 꾸미기·어항 창 UI 시안: `boat-ui-preview.ts`·`boat-tank-ui.ts`
 
 ## 공용 UI (새로 만들지 말고 이걸 쓴다)
 

@@ -1,7 +1,7 @@
 import { Fx } from "@party/art";
 import { mountIcons, mountSettings, onLangChange } from "@party/ui";
 import { applyTexts, getLang } from "@party/ui/lang";
-import { Settings, UserRound } from "lucide";
+import { Pencil, Settings, UserRound } from "lucide";
 import "../../games/fish/src/style.css";
 import { createCamera } from "../../games/fish/src/camera";
 import type { Char } from "../../games/fish/src/chardraw";
@@ -11,7 +11,7 @@ import { createInput } from "../../games/fish/src/input";
 import { draw, type Scene } from "../../games/fish/src/render";
 import { createNameTags, NAME_REACH } from "../../games/fish/src/nametags";
 import { nickKey } from "../../games/fish/src/nick";
-import { createNickPop } from "../../games/fish/src/nickui";
+import { createNick } from "../../games/fish/src/nickui";
 import type { Bubble } from "../../games/fish/src/sprites";
 import { t as gameText } from "../../games/fish/src/texts";
 import { COLOR_COUNT, HOUR, WALK_SPEED, type Vec } from "../../games/fish/src/types";
@@ -21,16 +21,16 @@ import { createTitleCast, type Look } from "./title-cast";
 import { randomLooks, TOWN } from "./title-looks";
 
 /**
- * 닉네임 시안: 처음 들어오면 닉네임 정하는 창, 마을 광장에서 다른 사람 곁에 가면 머리 위에 이름이 보인다.
- * 내 이름은 머리 위에 안 띄우고 설정 창 맨 위에서 본다. 돌아다니는 사람 이름은 이미 있는 이름으로 친다 (겹침 알림 보기).
+ * 닉네임 시안: 처음 들어오면 자동 이름(용감한수달4551)으로 바로 놀고, 설정 창 맨 위 내 이름 옆 연필로 바꾸는 창.
+ * 마을 광장에서 다른 사람 곁에 가면 머리 위에 이름이 보인다. 돌아다니는 사람 이름은 이미 있는 이름으로 친다 (겹침 알림 보기).
  * 창·이름표·규칙은 게임 nickui.ts·nametags.ts·nick.ts, 마을 그리기는 게임 render.ts, 돌아다니는 사람은 첫 화면 title-cast.ts,
  * 걷기·조작은 게임 walk·input, 설정 창은 공용 mountSettings 를 그대로 쓴다. 저장하지 않는다 (서버 대신 여기서 바로 답한다).
  */
 const ja = getLang() === "ja";
 const tx = ja ? {
-  back: "← テスト一覧", again: "最初の入場", day: "昼", night: "夜", reach: "距離", settings: "設定", nick: "ニックネーム",
+  back: "← テスト一覧", again: "最初の入場", day: "昼", night: "夜", reach: "距離", settings: "設定", nick: "ニックネーム", edit: "変更",
 } : {
-  back: "← 테스트 목록", again: "첫 입장 다시", day: "낮", night: "밤", reach: "거리", settings: "설정", nick: "닉네임",
+  back: "← 테스트 목록", again: "첫 입장 다시", day: "낮", night: "밤", reach: "거리", settings: "설정", nick: "닉네임", edit: "변경",
 };
 applyTexts(document, tx);
 document.title = ja ? "ニックネーム試案" : "닉네임 시안";
@@ -74,24 +74,34 @@ const settings = mountSettings();
 const settingsOverlay = settings.panel.closest<HTMLElement>(".overlay")!;
 const nickRow = document.createElement("div");
 nickRow.className = "setting-row nick-setting";
-nickRow.innerHTML = `<span class="setting-label"><i data-icon="user-round"></i><span></span></span><b class="nick-setting-name"></b>`;
+nickRow.innerHTML = `<span class="setting-label"><i data-icon="user-round"></i><span></span></span>
+  <span class="nick-setting-value"><b class="nick-setting-name"></b><button type="button" class="icon-btn"><i data-icon="pencil"></i></button></span>`;
 nickRow.querySelector("span span")!.textContent = tx.nick;
-mountIcons(nickRow, { UserRound });
+nickRow.querySelector("button")!.ariaLabel = tx.edit;
+mountIcons(nickRow, { Pencil, UserRound });
 settings.panel.prepend(nickRow);
 onLangChange(() => location.reload());
 
-/** 서버 대신: 돌아다니는 사람 이름과 겹치면 거절, 아니면 받아 준다 */
+/** 서버 대신: 돌아다니는 사람 이름과 겹치면 거절, 아니면 받아 준다 (게임처럼 저장의 이름을 saved 로 알린다) */
 const taken = new Set(NAMES.map(nickKey));
-const pop = createNickPop(get(".g-fish"), () => myLook, () => fx.font, (name) => {
+let mine = "";
+const nick = createNick(get(".g-fish"), () => myLook, () => fx.font, (name) => {
   setTimeout(() => {
-    if (taken.has(nickKey(name))) return pop.refused("taken");
+    if (taken.has(nickKey(name))) return nick.refused("taken");
+    mine = name;
     nickRow.querySelector(".nick-setting-name")!.textContent = name;
-    pop.close();
+    nick.saved(name);
   }, 250);
 });
+nickRow.querySelector("button")!.onclick = () => {
+  settings.close();
+  nick.open();
+};
+/** 첫 입장 다시: 이름 없는 새 사람처럼 (자동 이름부터) */
 get("#again").onclick = () => {
   input.release();
-  pop.open();
+  mine = "";
+  nick.saved("");
 };
 get(".nick-settings").onclick = () => {
   input.release();
@@ -124,7 +134,7 @@ const scene: Omit<Scene, "cam" | "t" | "now" | "chars" | "time" | "bubbles" | "n
 
 /** 내 걸음: 게임처럼 walk (막히면 미끄러진다). 창이 열려 있으면 서 있는다 */
 function step(dt: number) {
-  const dir = pop.isOpen() || !settingsOverlay.hidden ? { x: 0, y: 0 } : input.readDir();
+  const dir = nick.isOpen() || !settingsOverlay.hidden ? { x: 0, y: 0 } : input.readDir();
   const d = Math.hypot(dir.x, dir.y);
   if (d > 0.2) me.face = { x: dir.x / d, y: dir.y / d };
   const before = { ...me.pos };
@@ -179,4 +189,4 @@ function frame(ms: number) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-pop.open();
+nick.saved("");
