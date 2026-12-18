@@ -53,6 +53,7 @@ type FishDesign = {
   marks: readonly [string, string][];
   details?: readonly [string, string][];
   eye: readonly [number, number];
+  plainEye?: boolean;
 };
 
 const newDesigns: FishDesign[] = [
@@ -134,13 +135,14 @@ const newDesigns: FishDesign[] = [
   },
   {
     name: "악마가오리", comparison: 19, // Mobula mobular
-    body: "#6c8292", fin: "#526978", belly: "#bbc7ca",
-    profile: "M-30 0 Q-21 -10 -16 -21 Q-12 -32 -21 -44 Q-6 -42 9 -30 Q23 -19 34 -18 L46 -12 Q51 -5 50 3 Q47 13 37 16 Q24 18 10 31 Q-5 41 -23 44 Q-12 29 -17 20 Q-24 9 -30 5Z",
+    body: "#465663", fin: "#394955", belly: "#84939c",
+    profile: "M-30 0 Q-21 -10 -16 -21 Q-12 -32 -21 -44 Q-6 -42 9 -30 Q23 -19 34 -18 Q43 -18 49 -22 Q58 -27 64 -21 Q67 -17 64 -15 Q56 -21 49 -13 Q45 -9 49 -4 Q52 1 58 3 Q68 5 68 11 Q68 15 64 15 Q60 8 52 10 Q47 14 37 16 Q24 18 10 31 Q-5 41 -23 44 Q-12 29 -17 20 Q-24 9 -30 5Z",
     fins: "M-25 -1 Q-40 -4 -53 -13 Q-67 -23 -75 -17 Q-77 -16 -76 -14 Q-67 -18 -55 -9 Q-41 2 -26 4Z M-27 1 Q-30 -13 -24 -16 Q-18 -12 -17 -5Z M-26 7 Q-27 16 -20 19 Q-13 20 -9 14Z",
-    underside: "M-30 4 Q-16 5 -2 17 Q-6 30 -23 44 Q-5 41 10 31 Q25 19 37 17 Q47 12 50 4 Q29 12 11 15 Q-10 3 -30 4Z M-21 -44 Q-7 -40 9 -30 L30 -18 Q4 -32 -21 -44Z",
-    marks: [["#4c6276", "M-13 -5 Q7 -14 24 -14 Q35 -17 46 -11 L49 0 Q34 -4 24 -7 Q6 -7 -13 1Z"], ["#91a5b3", "M-12 -27 Q3 -25 13 -16 Q8 -15 -12 -27Z M-13 19 Q-1 23 10 20 Q-3 27 -13 19Z"], ["#c6d1d2", "M36 -12 Q42 -11 47 -5 L43 -2 Q40 -6 36 -12Z"]],
-    details: [["#526978", "M39 -11 Q48 -19 60 -19 Q66 -17 67 -12 Q54 -14 46 -5Z M47 3 Q59 1 66 6 Q70 10 66 14 Q59 7 48 12Z"], ["#94aab6", "M44 -10 Q50 -15 60 -16 L63 -14 Q52 -14 46 -7Z M49 5 Q58 4 65 9 L65 11 Q56 6 50 8Z"], ["#e0e4d7", "M-24 -16 L-18 -11 L-22 -10Z M30 -15 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0"], ["#423842", "M32 -15 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0"]],
-    eye: [42, -4],
+    underside: "M-30 4 Q-16 5 -2 17 Q-6 30 -23 44 Q-5 41 10 31 Q25 19 37 17 Q49 13 54 10 Q44 8 29 12 Q20 14 11 15 Q-10 3 -30 4Z M-21 -44 Q-7 -40 9 -30 L30 -18 Q4 -32 -21 -44Z",
+    marks: [["#354652", "M-13 -5 Q7 -14 24 -14 Q35 -18 46 -13 Q51 -9 49 0 Q34 -4 24 -7 Q6 -7 -13 1Z"], ["#617480", "M-12 -27 Q3 -25 13 -16 Q8 -15 -12 -27Z M-13 19 Q-1 23 10 20 Q-3 27 -13 19Z M44 -16 Q54 -25 63 -20 Q53 -22 48 -12Z M49 4 Q60 3 66 11 Q56 6 51 9Z"]],
+    details: [["#9ba7ae", "M-24 -16 L-18 -11 L-22 -10Z"]],
+    eye: [40, -5],
+    plainEye: true,
   },
 ];
 
@@ -163,7 +165,10 @@ function drawNewFish(ctx: CanvasRenderingContext2D, fish: FishDesign, x: number,
   ctx.restore();
   for (const [color, path] of fish.details ?? []) fill(color, path);
   const [ex, ey] = fish.eye;
-  for (const [dx, dy, r, color] of [[0, 0, 5.2, "#fff1d3"], [0.5, 0, 3.3, "#423842"], [1.3, -1.2, 1.1, "#fffaf0"]] as const) {
+  const eyeLayers = fish.plainEye
+    ? [[0, 0, 2.4, "#292d34"]] as const
+    : [[0, 0, 5.2, "#fff1d3"], [0.5, 0, 3.3, "#423842"], [1.3, -1.2, 1.1, "#fffaf0"]] as const;
+  for (const [dx, dy, r, color] of eyeLayers) {
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(ex + dx, ey + dy, r, 0, Math.PI * 2);
