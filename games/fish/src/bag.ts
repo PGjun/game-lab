@@ -1,6 +1,6 @@
 import { Coins, Megaphone } from "lucide";
 import { getLang, iconEl } from "@party/ui";
-import { itemCanvas, priceTag, rarityTag } from "./cards";
+import { itemCanvas, priceTag, rarityTag, variantTags } from "./cards";
 import { itemColor, itemName } from "./catalog";
 import { decoCanvas } from "./decoart";
 import { CROPS } from "./crops";
@@ -206,7 +206,7 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
     size.textContent = `${c.size}cm`;
     const tags = document.createElement("div");
     tags.className = "tags";
-    tags.append(rarityTag(c), priceTag(c));
+    tags.append(rarityTag(c), ...variantTags(c), priceTag(c));
     info.append(name, size, tags);
     const btns = document.createElement("div");
     btns.className = "detail-btns";

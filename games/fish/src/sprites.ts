@@ -282,7 +282,7 @@ export function heldPose(ctx: CanvasRenderingContext2D, p: Vec, c: Held, font: s
       ctx.save();
       if (c.find) drawFind(ctx, c.sp, x, y, length);
       else if (c.bug) drawBug(ctx, c.sp, x, y, length, -Math.PI / 2, 0);
-      else drawFish(ctx, c.sp, x, y, length);
+      else drawFish(ctx, c.sp, x, y, length, c.v);
       drawHeldStats(ctx, x, y - length * (c.find || c.bug ? 0.52 : 0.26) - 9, c, font);
       ctx.restore();
     },

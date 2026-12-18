@@ -1,3 +1,4 @@
+import { VARIANT_COUNT, VARIANT_KIND } from "./fishes";
 import { silhouette } from "./silhouette";
 
 type FishStudy = {
@@ -368,6 +369,52 @@ function prepare(fish: FishStudy) {
 
 const art = new Map<number, ReturnType<typeof prepare>>();
 
+/**
+ * 색변종 색 묶음 (fishes.ts 의 COLOR_PALETTES 와 같은 수·순서, 새 것은 뒤에만).
+ * 무늬의 밝고 어두움은 원래 그림을 따르고 색만 바꾼다: 몸·배·무늬는 hue, 지느러미·수염은 fin.
+ * s: 진하기 (0~1), lift: 밝기를 이만큼 밝게(+)·어둡게(-). 지느러미는 finS·finLift (없으면 s 와 0.55 중 큰 것·lift)
+ */
+const PALETTES: readonly { hue: number; fin: number; s: number; lift: number; finS?: number; finLift?: number }[] = [
+  { hue: 14, fin: 44, s: 0.72, lift: 0 }, // 노을
+  { hue: 192, fin: 214, s: 0.6, lift: 0.08 }, // 얼음
+  { hue: 272, fin: 318, s: 0.5, lift: 0 }, // 보라
+  { hue: 128, fin: 58, s: 0.48, lift: 0 }, // 숲
+  { hue: 340, fin: 8, s: 0.62, lift: 0.1 }, // 벚꽃
+  { hue: 214, fin: 172, s: 0.62, lift: -0.06 }, // 깊은 바다
+  { hue: 236, fin: 44, s: 0.14, lift: -0.22, finS: 0.8, finLift: 0.15 }, // 흑요 (어두운 몸, 금빛 지느러미)
+  { hue: 48, fin: 200, s: 0.2, lift: 0.2 }, // 백금 (밝은 몸)
+];
+
+export const PALETTE_COUNT = PALETTES.length;
+
+/** #rrggbb 의 밝기 (0~1) */
+function lightOf(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  return (Math.max(n >> 16, (n >> 8) & 255, n & 255) + Math.min(n >> 16, (n >> 8) & 255, n & 255)) / 510;
+}
+
+function recolor(fish: FishStudy, p: (typeof PALETTES)[number]): FishStudy {
+  // 흑요처럼 진하기가 낮은 몸이어도 지느러미는 또렷하게
+  const tint = (hex: string, hue: number, s: number, lift = p.lift) => {
+    const l = Math.min(0.94, Math.max(0.1, lightOf(hex) + lift));
+    return `hsl(${hue} ${Math.round(s * 100)}% ${Math.round(l * 100)}%)`;
+  };
+  const body = (hex: string) => tint(hex, p.hue, p.s);
+  const fin = (hex: string) => tint(hex, p.fin, p.finS ?? Math.max(p.s, 0.55), p.finLift ?? p.lift);
+  const layers = (items: FishStudy["marks"] = [], c: (hex: string) => string) => items.map(([color, path]): [string, string] => [c(color), path]);
+  return {
+    ...fish, body: body(fish.body), fin: fin(fish.fin), belly: tint(fish.belly, p.hue, p.s * 0.6),
+    marks: layers(fish.marks, body), details: layers(fish.details, fin),
+  };
+}
+
+/** 변종 그림 (v: fishes.ts 의 변종 번호, VARIANT_KIND 를 따른다) */
+function design(sp: number, v: number): FishStudy | undefined {
+  const base = designs.get(sp);
+  if (!base || VARIANT_KIND[v] !== "color") return base;
+  return recolor(base, PALETTES[v - 1]);
+}
+
 function fill(ctx: CanvasRenderingContext2D, color: string, path: Path2D) {
   ctx.fillStyle = color;
   ctx.fill(path);
@@ -381,13 +428,14 @@ function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
 }
 
 /** 포획·가방·도감·상점에 쓰는 어종별 그림. 시안의 기준 길이는 126. */
-export function drawFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y: number, len: number): void {
-  let fish = art.get(sp);
+export function drawFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y: number, len: number, v = 0): void {
+  const id = sp * VARIANT_COUNT + v;
+  let fish = art.get(id);
   if (!fish) {
-    const design = designs.get(sp);
-    if (!design) return;
-    fish = prepare(design);
-    art.set(sp, fish);
+    const d = design(sp, v);
+    if (!d) return;
+    fish = prepare(d);
+    art.set(id, fish);
   }
 
   ctx.save();
@@ -413,7 +461,7 @@ export function drawFish(ctx: CanvasRenderingContext2D, sp: number, x: number, y
 }
 
 /** 작은 캔버스에 물고기 하나 (카드·도감용, dark: 아직 못 잡은 그림자) */
-export function fishCanvas(sp: number, w: number, h: number, dark = false): HTMLCanvasElement {
+export function fishCanvas(sp: number, w: number, h: number, dark = false, v = 0): HTMLCanvasElement {
   const c = document.createElement("canvas");
   const dpr = devicePixelRatio || 1;
   c.width = w * dpr;
@@ -422,7 +470,7 @@ export function fishCanvas(sp: number, w: number, h: number, dark = false): HTML
   c.style.height = `${h}px`;
   const ctx = c.getContext("2d")!;
   ctx.scale(dpr, dpr);
-  drawFish(ctx, sp, w / 2, h / 2, Math.min(w * 0.82, h * 1.38));
+  drawFish(ctx, sp, w / 2, h / 2, Math.min(w * 0.82, h * 1.38), v);
   if (dark) silhouette(ctx, w, h);
   return c;
 }

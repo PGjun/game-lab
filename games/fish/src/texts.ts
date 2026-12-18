@@ -216,6 +216,8 @@ const ko = {
   r2: "귀함",
   r3: "아주 귀함",
   r4: "전설",
+  /** 물고기 변종 이름 (fishes.ts 의 VARIANT_KIND) */
+  vColor: "색변종",
   // 도움말
   controls: "조작",
   key_move: "이동: 화면 끌기 · 방향키 · WASD",
@@ -456,6 +458,7 @@ const ja: Texts = {
   r2: "めずらしい",
   r3: "とてもめずらしい",
   r4: "でんせつ",
+  vColor: "色ちがい",
   controls: "操作",
   key_move: "移動: 画面をひく · 矢印キー · WASD",
   key_act: "右下の大きいボタン · Space: なげる · あわせ · 円をとめる · つかまえる",

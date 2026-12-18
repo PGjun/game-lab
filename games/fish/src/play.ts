@@ -26,7 +26,7 @@ import { createNameTags } from "./nametags";
 import { createCamera } from "./camera";
 import { createSnowTracks } from "./winter";
 import { BUGS } from "./bugs";
-import { bragNotice, catchNotice } from "./cards";
+import { bragNotice, catchNotice, variantLook } from "./cards";
 import { itemColor } from "./catalog";
 import { createCostume } from "./costumeui";
 import { createCrowd, PICK_TIME } from "./crowd";
@@ -39,7 +39,7 @@ import { createDex } from "./dexui";
 import { freshSave, ROD_RANGE, type Save } from "./economy";
 import { createEmotePicker } from "./emote";
 import { FINDS, findByKey, type Find } from "./finds";
-import { SPECIES } from "./fishes";
+import { SPECIES, VARIANT_COUNT } from "./fishes";
 import { createFarmUI } from "./farmui";
 import { createFisher } from "./fisher";
 import { createWakeLock } from "./wakelock";
@@ -673,6 +673,8 @@ export function startFish(gc: GameContext): () => void {
   function holdUp(who: number, c: Catch, rec: DexRec) {
     const p = posOf(who);
     fx.burst(p.x, p.y - 30, [...PETALS, itemColor(c)], 14);
+    const look = variantLook(c.v);
+    if (look) fx.float(p.x, p.y - 62, look.text, look.color);
     if (who === me) {
       sound.play("catch");
       if (rec) catchNotice(v.discoveries, c, rec === "new" ? "isNew" : "isBest");
@@ -841,7 +843,7 @@ export function startFish(gc: GameContext): () => void {
       collector.paid(m.amount);
     } else if (m.k === "caught") {
       life.caught(m.key);
-      caughtBy(m.who, { sp: m.sp, size: m.size }, m.rec);
+      caughtBy(m.who, m.v ? { sp: m.sp, size: m.size, v: m.v } : { sp: m.sp, size: m.size }, m.rec);
     } else if (m.k === "bugged") {
       life.caught(m.key);
       if (m.who !== me) {
@@ -864,7 +866,7 @@ export function startFish(gc: GameContext): () => void {
       }
       if (m.at) pets.undropped({ who: m.who, ...m.at });
       else life.caught(m.key);
-      caughtBy(m.who, { sp: m.sp, size: m.size, bug: m.bug, find: m.find }, m.rec, true);
+      caughtBy(m.who, { sp: m.sp, size: m.size, v: m.v, bug: m.bug, find: m.find }, m.rec, true);
     } else if (m.k === "no") {
       if (m.key === "nick") return nickPop.refused(m.why);
       if (m.key === "sell") pendingSale = false;
@@ -943,6 +945,7 @@ export function startFish(gc: GameContext): () => void {
       if (!p || !c || typeof c !== "object" || from === me) return;
       const species = c.find ? FINDS : c.bug ? BUGS : SPECIES;
       if (!Number.isInteger(c.sp) || !species[c.sp] || !Number.isFinite(c.size) || c.size <= 0 || c.size > species[c.sp].max) return;
+      if (c.v !== undefined && (c.bug || c.find || !Number.isInteger(c.v) || c.v < 1 || c.v >= VARIANT_COUNT)) return;
       crowd.hold(from, holdItem(c, BRAG_TIME), p);
       const color = PLAYER_COLORS[colorOf(from) % PLAYER_COLORS.length][0];
       bragNotice(v.brags, c, color, () => gc.send({ k: "cheer" } satisfies NetMsg, from));

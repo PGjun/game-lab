@@ -15,7 +15,7 @@ const ARC = 46;
 type Landing = { who: number; c: Catch; rec: DexRec; from: Vec | null; t: number; time: number };
 type Landed = { who: number; c: Catch; rec: DexRec };
 /** 끌려 오는 물고기 하나 (그릴 자리, 기울기) */
-export type Reeling = { sp: number; len: number; x: number; y: number; a: number };
+export type Reeling = { sp: number; v?: number; len: number; x: number; y: number; a: number };
 
 export function createLanding() {
   let list: Landing[] = [];
@@ -46,6 +46,7 @@ export function createLanding() {
         const e = k * k * (3 - 2 * k);
         out.push({
           sp: l.c.sp,
+          v: l.c.v,
           len: shadowLen(l.c.size),
           x: l.from.x + (to.x - l.from.x) * e,
           y: l.from.y + (to.y - l.from.y) * e - Math.sin(k * Math.PI) * ARC,

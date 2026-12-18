@@ -1,5 +1,5 @@
 import { slotEl } from "./bag";
-import { itemCanvas, priceTag, rarityTag } from "./cards";
+import { itemCanvas, priceTag, rarityTag, variantTags } from "./cards";
 import { itemName } from "./catalog";
 import type { Save } from "./economy";
 import type { Panels } from "./panels";
@@ -33,7 +33,7 @@ export function createTank(v: FishView, save: Save, panels: Panels, ship: () => 
     a.append(itemCanvas(c, 44, 28));
     const info = el("div", "detail-info");
     const tags = el("div", "tags");
-    tags.append(rarityTag(c), priceTag(c));
+    tags.append(rarityTag(c), ...variantTags(c), priceTag(c));
     info.append(el("b", "card-name", itemName(c)), el("span", "card-size", `${c.size}cm`), tags);
     const btns = el("div", "detail-btns");
     const go = el("button", "btn small");
