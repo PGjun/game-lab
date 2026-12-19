@@ -16,7 +16,7 @@ import { createCabinRoom } from "./cabinroom";
 import { createShipDress } from "./shipdressui";
 import type { Furn } from "./ships";
 import { createTank } from "./tankui";
-import { canRecall, isLifeboat, launchSpot, nearCabinDoor, shipIndex, waitLeft, type Boat } from "./boats";
+import { canBoard, canRecall, isLifeboat, launchSpot, nearCabinDoor, shipIndex, waitLeft, type Boat } from "./boats";
 import { createPets, dropSpot } from "./petctl";
 import { createPetShop } from "./petshopui";
 import { createCollector } from "./collectorui";
@@ -622,7 +622,8 @@ export function startFish(gc: GameContext): () => void {
     const mineOut = b ? undefined : boats.all().find((x) => x.owner === me && !isLifeboat(x));
     const idle = !b && ready && !indoors && !fisher.busy();
     const recall = idle && !!mineOut && !mineOut.moving && canRecall(mineOut, myPos);
-    const launch = idle && canLaunch(mineOut);
+    // 내 배에 바로 탈 수 있으면 띄우기(옮겨 오기)는 안 보인다
+    const launch = idle && !(mineOut && !mineOut.moving && canBoard(mineOut, myPos)) && canLaunch(mineOut);
     const myOn = boats.myOn();
     const cabinBtn = !!b && !raft && rideShip() >= 0 && !!myOn && nearCabinDoor(b, myOn);
     const key = b ? `${helm},${helmBtn},${lifeBtn},${off},${cabinBtn}` : `${launch},${recall}`;
