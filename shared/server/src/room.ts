@@ -4,15 +4,24 @@ import { freshSave, loadedSave } from "@party/fish/economy";
 import { loadDecos } from "@party/fish/decos";
 import type { Vec, WorldIn } from "@party/fish/types";
 import { createVillage, type Cast, type Out, type Village, type VillageData } from "@party/fish/village";
-import { ROOM_SEATS, ROOM_SIZE, type ClientMsg, type ServerMsg } from "@party/net/protocol";
+import { PING, PING_DEAD, PONG, ROOM_SEATS, ROOM_SIZE, type ClientMsg, type ServerMsg } from "@party/net/protocol";
 import type { Env } from "./index";
 import { MAX_MSG, newBucket, spend, type Bucket } from "./limit";
 import { claimed, makeSpot, readSpot, SPOT_GAP, SPOT_REFRESH, spotKey, type Spot } from "./spot";
 
 type Boat = NonNullable<ReturnType<Village["rideOf"]>>;
-const send = (ws: WebSocket, msg: ServerMsg) => ws.send(JSON.stringify(msg));
-/** 소켓마다 붙여 둔 것 (잠들었다 깨도 남는다): 자리, 들어온 때, 사람 id·열쇠, 마을의 마지막 위치, 타고 있던 배, 물에 있던 찌 */
-type Tag = { seat: number; at: number; pid: string; key: string; x?: number; y?: number; ride?: Boat | null; cast?: Cast | null };
+const send = (ws: WebSocket, msg: ServerMsg) => {
+  try {
+    ws.send(JSON.stringify(msg));
+  } catch {
+    // 닫히는 중
+  }
+};
+/**
+ * 소켓마다 붙여 둔 것 (잠들었다 깨도 남는다): 자리, 들어온 때, 사람 id·열쇠, 마을의 마지막 위치, 타고 있던 배, 물에 있던 찌,
+ * 방에서 나감(out: 닫힘 답이 아직 없어 방이 쥐고 있어도 잠들었다 깨서 다시 세지 않게)
+ */
+type Tag = { seat: number; at: number; pid: string; key: string; x?: number; y?: number; ride?: Boat | null; cast?: Cast | null; out?: true };
 const tagOf = (ws: WebSocket) => (ws.deserializeAttachment() as Tag | null) ?? { seat: -1, at: Infinity, pid: "", key: "" };
 export const ID_RE = /^[0-9a-f-]{36}$/;
 export const KEY_RE = /^[0-9a-f]{32,64}$/;
@@ -53,8 +62,40 @@ export class Room extends DurableObject<Env> {
   /** 배에 탄 채 나간 사람들 (방 저장소에서 한 번 읽어 둔다) */
   private awaysLoad: Promise<Map<string, Away>> | null = null;
 
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    // 기기의 ping 에 방이 깨지 않고 답한다 (답한 때는 getWebSocketAutoResponseTimestamp 로 본다)
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
+  }
+
+  /** 방에 있는 연결: 나간 것·닫는 중인 것(Cloudflare 는 닫힘 답이 올 때까지 돌려준다)은 뺀다 */
   private members() {
-    return this.ctx.getWebSockets().filter((m) => !this.gone.has(m));
+    return this.ctx.getWebSockets().filter((m) => !this.gone.has(m) && m.readyState === WebSocket.OPEN && !tagOf(m).out);
+  }
+
+  /**
+   * 끊긴 연결 치우기 (들어오거나 인원을 물을 때): 닫힘 없이 사라진 연결(폰이 꺼짐·통신 끊김)은 Cloudflare 가 알려 주지 않아
+   * PING_DEAD 동안 ping 이 없으면 내보낸다. 안 치우면 유령이 자리를 쥐고 남아 방이 꽉 찬다
+   */
+  private async prune() {
+    const now = Date.now();
+    for (const m of this.ctx.getWebSockets()) {
+      const tag = tagOf(m);
+      if (this.gone.has(m) || tag.out) continue;
+      const last = this.ctx.getWebSocketAutoResponseTimestamp(m)?.getTime() ?? tag.at;
+      if (m.readyState === WebSocket.OPEN && now - last <= PING_DEAD) continue;
+      await this.kick(m, 4003, "dead");
+    }
+  }
+
+  /** 서버가 내보내기: 방에서 먼저 빼고 닫는다 (닫힘 답이 안 와도 자리·인원에 남지 않게) */
+  private async kick(ws: WebSocket, code: number, reason: string) {
+    await this.leave(ws);
+    try {
+      ws.close(code, reason);
+    } catch {
+      // 이미 닫힘
+    }
   }
 
   /** 지금 방장 자리 (가장 먼저 들어온 사람) */
@@ -77,8 +118,10 @@ export class Room extends DurableObject<Env> {
     const code = url.searchParams.get("code") ?? "";
     const pid = url.searchParams.get("pid") ?? "";
     const key = url.searchParams.get("key") ?? "";
-    const members = this.members();
     const owned = (await this.ctx.storage.get<string>("owner")) !== undefined;
+    await this.prune();
+    // 인원·자리는 기다림 없이 바로 이어서 센다 (사이에 다른 사람이 들어와 같은 자리를 받지 않게)
+    const members = this.members();
     // 접속 인원만 묻기 (없는 방이면 -1)
     if (mode === "count") return Response.json({ n: owned ? members.length : -1 });
     if (!ID_RE.test(pid) || !KEY_RE.test(key)) return new Response(null, { status: 400 });
@@ -125,7 +168,7 @@ export class Room extends DurableObject<Env> {
     let b = this.buckets.get(ws);
     if (!b) this.buckets.set(ws, (b = newBucket(now)));
     const verdict = raw.length > MAX_MSG ? "drop" : spend(b, now);
-    if (verdict === "kick") return ws.close(1008, "flood");
+    if (verdict === "kick") return this.kick(ws, 1008, "flood");
     if (verdict === "drop") return;
 
     let msg: ClientMsg;
@@ -160,9 +203,14 @@ export class Room extends DurableObject<Env> {
   }
 
   private async leave(ws: WebSocket) {
-    if (this.gone.has(ws)) return;
-    this.gone.add(ws);
     const tag = tagOf(ws);
+    if (this.gone.has(ws) || tag.out) return;
+    this.gone.add(ws);
+    try {
+      ws.serializeAttachment({ ...tag, out: true } satisfies Tag);
+    } catch {
+      // 이미 닫힘: 방도 곧 놓는다
+    }
     const seat = tag.seat;
     await this.leaveVillage(tag);
     const rest = this.members();
@@ -287,7 +335,7 @@ export class Room extends DurableObject<Env> {
         const r = await this.player(tag.pid).open(tag.key, this.ctx.id.toString(), lease);
         if (!r) {
           this.leases.delete(tag.seat);
-          return ws.close(4001, "auth");
+          return this.kick(ws, 4001, "auth");
         }
         // 배에 탄 채 나간 기록 (여는 사이 같은 사람의 예전 연결이 나가며 적었을 수 있어 연 뒤에 본다). 새로 들어올 때 한 번 꺼낸다
         const away = tag.x === undefined ? await this.takeAway(tag.pid) : null;
@@ -457,8 +505,7 @@ export class Room extends DurableObject<Env> {
     for (const m of this.members()) {
       if (this.leases.get(tagOf(m).seat)?.lease !== lease) continue;
       found = true;
-      await this.leave(m);
-      m.close(4002, "elsewhere");
+      await this.kick(m, 4002, "elsewhere");
     }
     if (found) await this.flush();
   }
@@ -477,7 +524,7 @@ export class Room extends DurableObject<Env> {
     }
     if (ok) return true;
     this.leases.delete(seat);
-    for (const m of this.members()) if (tagOf(m).seat === seat) m.close(4002, "elsewhere");
+    for (const m of this.members()) if (tagOf(m).seat === seat) await this.kick(m, 4002, "elsewhere");
     return true;
   }
 }

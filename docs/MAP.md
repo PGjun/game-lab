@@ -80,6 +80,7 @@
 ## 함정
 
 - `village.ts`·`villageboat.ts`·`villagemove.ts`·`economy.ts`·`world.ts`·`island.ts`는 서버도 가져다 쓴다: DOM·브라우저 전용 코드를 넣지 않는다.
+- 방 서버는 닫힘 없이 사라진 연결(폰 꺼짐·통신 끊김)을 스스로 모르고, 서버가 닫은 연결도 답이 올 때까지 쥐고 있다: 안 치우면 유령이 자리를 쥐어 방이 꽉 찬다. 기기가 `PING_MS`마다 `ping`(서버는 깨지 않고 자동 `pong`, `shared/net/src/protocol.ts`), 들어오거나 인원을 물을 때 `room.ts`의 `prune`이 `PING_DEAD` 넘게 조용한 연결을 내보낸다. 서버가 내보낼 땐 `close` 대신 `kick`(방에서 먼저 빼고 닫는다)
 - 방 서버는 메시지가 없으면 잠들어 마을 심판(`village.ts`) 메모리를 잊는다: 잠든 사이에도 이어져야 하는 것(위치·탄 배·물에 있는 찌)은 `room.ts`가 소켓에 붙여 두고 깨어날 때 `join`으로 돌려준다.
 - 가방(사람 저장, `Player`)과 맵(잡힌 것·장식품, `Room` 저장소)은 따로 저장된다: 사람 저장을 먼저 쓴다. 다른 곳에서 열면 `Player.open`이 예전 방 `release`로 남은 저장을 받은 뒤 넘긴다 (`shared/server/src`).
 - 물고기·곤충·줍는 것·나무 배치는 씨앗으로 모든 기기와 서버가 똑같이 계산한다: `Math.random` 금지, rnd 를 뽑는 순서를 바꾸면 배치가 바뀐다.

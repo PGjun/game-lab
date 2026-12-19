@@ -1,5 +1,5 @@
 import { identityQuery } from "./identity";
-import { DEV_PORT, type ClientMsg, type ServerMsg } from "./protocol";
+import { DEV_PORT, PING, PING_MS, PONG, type ClientMsg, type ServerMsg } from "./protocol";
 
 export type RoomErrorReason = "no-room" | "full" | "connect";
 /** 끊긴 까닭: elsewhere 같은 사람이 다른 곳(새 탭)에서 들어옴 · refused 서버가 내보냄 (열쇠가 틀림·너무 많이 보냄) · lost 그 밖 (배포·통신 끊김: 다시 들어가도 된다) */
@@ -53,7 +53,12 @@ export class Room {
     public host: number,
   ) {
     this.peers = new Set(peers);
+    // 살아 있다는 표시 (서버는 이게 오래 없으면 끊긴 연결로 보고 자리를 비운다)
+    const ping = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(PING);
+    }, PING_MS);
     ws.addEventListener("message", (e) => {
+      if (e.data === PONG) return;
       const msg = JSON.parse(e.data) as ServerMsg;
       if (msg.t === "world") this.onWorld(msg.data);
       else if (msg.t === "relay") this.onMessage(msg.data, msg.from);
@@ -67,6 +72,7 @@ export class Room {
       }
     });
     ws.addEventListener("close", (e) => {
+      clearInterval(ping);
       if (!this.closed) this.onDisconnect(e.code === 4002 ? "elsewhere" : e.code === 4001 || e.code === 1008 ? "refused" : "lost");
     });
   }
