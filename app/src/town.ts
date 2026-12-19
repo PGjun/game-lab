@@ -68,20 +68,19 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
   });
   const hallState = () => ({ size: Math.max(1, party.members().length), leader: party.isLeader() });
 
-  const mount = (mod: GameModule, ctx: Omit<GameContext, "root" | "menu">) => {
+  const mount = (mod: GameModule, ctx: Omit<GameContext, "root" | "menu" | "menuDot">) => {
     stop?.();
     onTown = onGame = onWorld = null;
     closeHall();
     current = mod;
     if (import.meta.env.DEV && devGrantRow) devGrantRow.hidden = mod !== TOWN;
-    // 닉네임 바꾸기 창은 마을에 있다 (미니게임 중엔 이름만)
-    ui.nickEdit.hidden = mod !== TOWN;
     const root = document.createElement("div");
     root.className = "game-root";
     ui.play.replaceChildren(root);
     ui.menuGame.replaceChildren();
+    ui.menuBtn.classList.remove("has-dot");
     show("play");
-    stop = mod.start({ root, menu: ui.menuGame, ...ctx });
+    stop = mod.start({ root, menu: ui.menuGame, menuDot: (on) => ui.menuBtn.classList.toggle("has-dot", on), ...ctx });
   };
 
   const startTown = () => {
@@ -98,11 +97,6 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
         invite: party.invite,
         openHall: () => openHall({ ...hallState(), pick }),
         colors: (c) => pui.paint(c),
-        nick: (name, change) => {
-          ui.nickName.textContent = name;
-          ui.nickRow.hidden = !name;
-          ui.nickEdit.onclick = change;
-        },
       },
     });
     pui.bar(party.members(), true);
@@ -196,6 +190,7 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
     }
     ui.play.replaceChildren();
     ui.menuGame.replaceChildren();
+    ui.menuBtn.classList.remove("has-dot");
     pui.reset();
     window.removeEventListener("popstate", onPop);
     history.back();

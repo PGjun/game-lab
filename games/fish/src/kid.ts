@@ -379,7 +379,7 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: num
   drawFace(ctx, x, hy + 2, o.look, o.eye, o.blush);
   if (hat) {
     ctx.save();
-    hat.draw(ctx, x, hy);
+    hat.draw(ctx, x, hy, t);
     ctx.restore();
   } else if (o.hat >= 0) drawHat(ctx, head, o.hat, t);
   if (o.heldItem) arms(ctx, x, gy - 21 - b, o, sleeve, b);

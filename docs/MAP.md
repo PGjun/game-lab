@@ -4,7 +4,9 @@
 
 **끝내기 전에 `pnpm check`** (타입 검사 + 맵 검사 `games/fish/tools/check-map.ts`). 실패하면 고치고 끝낸다. 지킬 것이 새로 생기면 그 파일에 한 줄 늘린다.
 
-**밸런스 표: `pnpm balance`** (`games/fish/tools/balance`, 30초쯤). 하나 값·시간당 수입·미끼 손익·농사·의뢰·살 것이 몇 시간 일감인지 표로 나온다. 값·확률·나오는 수·입질·의뢰 보상·상점 값을 바꾸면 바꾸기 전과 후를 돌려 보고에 넣는다. 게임 값을 복사하지 않고 가져다 쓰니, 새 종류·새 돈벌이를 넣으면 표에도 넣는다. 물고기 값은 `fishes.ts`의 등급 값 × `FISH_PRICE` × 때 배율(`timePrice`, 짧게 나올수록) × 크기이고 곳과 상관없다 (곳마다 수입은 등급 몫·나오는 때로 맞춘다). 가방·창고에 든 물고기 값도 같이 바뀌니 밸런스 때문에 올리고 내리는 건 되지만 한 번에 크게 흔들리지 않게 한다 (바꾸기 전·후 값을 보고에 넣는다). 물고기는 등급 몫(`FISH_TIER_SHARE`)이 정해져 있어 새 물고기를 넣어도 같은 등급이면 수입이 그대로다. `odds`는 같은 등급 안에서 더·덜 나오게만 한다.
+**밸런스 표: `pnpm balance`** (`games/fish/tools/balance`, 1분쯤). 하나 값·시간당 수입·숙련 랭크 효과·미끼 손익·농사·의뢰·살 것이 몇 시간 일감인지 표로 나온다. 값·확률·나오는 수·입질·의뢰 보상·상점 값을 바꾸면 바꾸기 전과 후를 돌려 보고에 넣는다. 게임 값을 복사하지 않고 가져다 쓰니, 새 종류·새 돈벌이를 넣으면 표에도 넣는다. 물고기 값은 `fishes.ts`의 등급 값 × `FISH_PRICE` × 때 배율(`timePrice`, 짧게 나올수록) × 크기이고 곳과 상관없다 (곳마다 수입은 등급 몫·나오는 때로 맞춘다). 가방·창고에 든 물고기 값도 같이 바뀌니 밸런스 때문에 올리고 내리는 건 되지만 한 번에 크게 흔들리지 않게 한다 (바꾸기 전·후 값을 보고에 넣는다). 물고기는 등급 몫(`FISH_TIER_SHARE`)이 정해져 있어 새 물고기를 넣어도 같은 등급이면 수입이 그대로다. `odds`는 같은 등급 안에서 더·덜 나오게만 한다. 크기가 같은 등급 물고기와 많이 다른 새 물고기는 큰 것 위주·미끼 수입을 움직이니 표를 돌려 본다.
+
+**밸런스 기준**: 하루(24분) 내내 한 곳에서 미끼 없이 "큰 것 위주"로 낚는 시간당 수입(`pnpm balance`의 큰 것 위주 표)으로 본다. 미끼는 덤. 땅 낚시(강·연못·바닷가·깊은 바다)는 서로 비슷하게(2만 중후반~3만 초반, 줍기·곤충보다 조금 위), 먼바다는 배 값 보상으로 땅의 1.3~1.5배쯤이고 4만을 넘지 않게. 숫자를 딱 맞추는 "황금밸런스"는 노리지 않는다: 꼭 너프·버프할 곳만 고친다.
 
 **물고기 데이터: `pnpm fish-data`** (몇 초). 물고기 숫자(등급 몫·크기 구간·변종 확률·곳마다 리스폰·값 배율·한 마리 기대값·곳·때 등급 몫과 빈 칸 ✗·물고기마다 확률·값)가 필요하면 스크립트를 새로 짜지 말고 이것부터 본다. 표는 `games/fish/tools/data/tables.ts` 한 곳에서 만들고, 데이터 페이지(`app/fish-data.html`)도 같은 표를 그린다. 새 지표가 필요하면 여기에 늘린다. 곳·때마다 흔함(깊은 바다·먼바다는 보통)~아주 귀함은 비지 않게 둔다 (빈 칸은 몫이 가장 흔한 등급으로 넘어가 수입이 흔들린다).
 
@@ -30,19 +32,21 @@
 - 버린 것 다시 줍기 (뭍에서 버린 사람만 `DROP_BACK`초): 되돌리기 `economy.ts`(`undropItem`), 심판 `village.ts`(`undrop`, 방 메모리만, 주우면 평소 줍기와 같은 `found`로 손에 든다), 바닥 그림·줍는 자리 `dropback.ts` (물고기는 모두에게 보이는 바닥 물고기 `petctl.ts`)
 - 펫: 규칙 `pets.ts`, 움직임 `petctl.ts` / 장식 놓기: `decos.ts`
 - 도감 (물고기·곤충·줍는 것, 사람 저장): 규칙 `dex.ts` (서버가 잡을 때 적고 처음·최고를 `rec`로 알린다), 창 `dexui.ts`(물고기·곤충 칸 아래 나오는 때 아이콘, 시계와 같은 `hud.ts`의 `DAY_ICONS`), 예전에 기기에만 남던 도감 옮기기 `save.ts`(`takeOldDex`)
-- 기록 (숙련도·업적 바탕, 사람 저장 `Save.stats`): 종류마다 잡은 수·색변종·빛남·초대물 수·판 돈·끝낸 의뢰 수 `stats.ts`. 서버만 센다(잡기 `village.ts`의 `noteStats`, 팔기 `economy.ts`의 `sellItems`, 의뢰 `questMsg`). 기록이 없던 저장은 도감에 있는 종류를 1마리로 쳐 준다(`loadStats`)
+- 기록 (숙련도·업적 바탕, 사람 저장 `Save.stats`): 종류마다 잡은 수·색변종(모두·변종 번호마다 `variant`)·빛남·초대물 수·판 돈·끝낸 의뢰 수 `stats.ts`. 서버만 센다(잡기 `village.ts`의 `noteStats`, 팔기 `economy.ts`의 `sellItems`, 의뢰 `questMsg`). 기록이 없던 저장은 도감에 있는 종류를 1마리로 쳐 준다(`loadStats`)
+- 숙련도 (랭크 15개, 저장 없이 기록에서 늘 다시 셈): 점수·랭크·효과 표·등급업·크기 업 `rank.ts`(`RANK_NEED`·`SKILLS`, 서버도 씀). 효과는 이름마다 하나씩 열린다(견습 입질 → 숙련 큰 물고기 → 전문 귀한 물고기 → 명인 강화). 입질·끌림은 내 찌에 물고기가 올 때 `life.ts`, 등급업·크기 업은 서버가 잡을 때 `village.ts`의 `awardFish`(`rankCatch`, 물고기 이름표마다 정해진 운, 등급업이면 `caught`에 `up`). 내 정보 창(오른쪽 위 메뉴, 카드·칭호·랭크 보너스, 이름 바꾸기 연필, 칭호 고르기는 같은 창 안쪽 화면)·랭크 업 알림 `rankui.ts`·`rank.css`, 등급업 알림 `cards.ts`(`tierUpNotice`). 효과 수치를 바꾸면 `pnpm balance`의 숙련 표를 본다
+- 업적 (37개, 보상은 냥·칭호·머리 장식 하나): 표·진행 셈 `feats.ts`(서버도 씀, 진행은 기록·도감·배·펫·선실에서 늘 다시 세고 받은 번호만 저장 `Save.feats`, 단 칭호 `Save.title`=칭호를 준 업적 번호, 새 업적은 맨 뒤에만, 종류가 늘어도 뜻이 같게 "전부 모으기" 없이 정한 수로, 같은 셈의 단계 업적 `chain`은 앞 단계를 받아야 다음이 보이고 받는다 `featShown`), 받기·칭호 달기 `economy.ts`(`takeFeat`·`wearTitle`), 심판 `village.ts`(`feat`·`title`), 창·빨간 점·"업적 달성!" 알림 `featsui.ts`·`feats.css`(잡은 것은 손에 들 때 `play.ts`의 `holdUp`, 나머지는 저장이 올 때), 메뉴 버튼 점은 `GameContext.menuDot`
 - 수집가 의뢰: 표·하루 횟수 `quests.ts`, 심판 `village.ts`(`questMsg`), 창 `collectorui.ts`
 - 서버 심판 (방 서버가 가져다 씀): `village.ts`, 배 `villageboat.ts`, 걸음 빠르기 셈 `villagemove.ts`, 돈·가방 셈 `economy.ts`
 - 캐릭터 그림: `kid.ts`(흐린 몸 그림자는 모습마다 구워 두고 붙인다 `bodyShadow`), `kidface.ts`, `kidhair.ts` / 사람 한 명 그리기 (몸 + 든 것 + 찌 + 내 표시, 섬·선실 같이 씀): `chardraw.ts` / 보이는 사람 따라가기 (섬 또는 선실, 보는 곳이 바뀌면 `clear`): `crowd.ts`
-- 옷가게 그림은 `kid.ts`(옷 0~7), `hats.ts`(장식 0~14), `costumeart.ts`(옷 8~18과 장식 15~20). 이름은 `shop.ts`, 가격은 `economy.ts`에서 같은 번호로 맞춘다. 장식 10~14는 선물 전용이라 가격이 없다. `app/src/outfit-preview.ts`는 판매품 그림을 공유한다.
-- 닉네임 (처음 들어오면 자동 이름 `용감한수달4551`로 바로, 설정 창 내 이름 옆 연필로 바꾼다, 남과 겹치면 안 됨): 규칙·자동 이름 낱말 `nick.ts`(`randomNick`·`NICK_WORDS`)·금칙어 `nickban.ts`(기본만, 늘릴 땐 목록에 한 줄)(둘 다 서버도 씀), 저장 `Save.nick`, 심판 `village.ts`(`nickWant`·`nickSet`). 겹침은 방 서버가 이름마다 하나인 `shared/server/src/nick.ts`(`Nick`, 잡은 사람 것, 바꾸면 저장을 쓴 뒤 예전 이름을 `release`)에 묻는다(`room.ts`의 `nick`). 자동 이름 보내기·바꾸기 창 `nickui.ts`(`createNick`, 저장에 이름이 없으면 `saved`가 자동 이름을 보낸다, 겹치면 다른 이름으로 몇 번 더), 곁에 온 사람 머리 위 이름 `nametags.ts`(그리기 `sprites.ts`의 `drawNames`, 펫 이름과 같은 `drawNameTag`), 내 이름은 머리 위 대신 앱 설정 창 맨 위(`TownLink.nick` → `app/src/town.ts`)
+- 옷가게 그림은 `kid.ts`(옷 0~7), `hats.ts`(장식 0~14), `costumeart.ts`(옷 8~18과 장식 15~20), `rewardhatart.ts`(장식 21~24 업적 보상, 티아라 반짝임은 구운 빛). 이름은 `shop.ts`, 가격은 `economy.ts`에서 같은 번호로 맞춘다. 장식 10~14는 선물 전용, 21~24는 업적 보상 전용이라 가격이 없다. `app/src/outfit-preview.ts`는 판매품·업적 보상 장식 그림을 공유한다.
+- 닉네임 (처음 들어오면 자동 이름 `용감한수달4551`로 바로, 내 정보 창 카드의 이름(연필)을 눌러 바꾼다, 남과 겹치면 안 됨): 규칙·자동 이름 낱말 `nick.ts`(`randomNick`·`NICK_WORDS`)·금칙어 `nickban.ts`(기본만, 늘릴 땐 목록에 한 줄)(둘 다 서버도 씀), 저장 `Save.nick`, 심판 `village.ts`(`nickWant`·`nickSet`). 겹침은 방 서버가 이름마다 하나인 `shared/server/src/nick.ts`(`Nick`, 잡은 사람 것, 바꾸면 저장을 쓴 뒤 예전 이름을 `release`)에 묻는다(`room.ts`의 `nick`). 자동 이름 보내기·바꾸기 창 `nickui.ts`(`createNick`, 저장에 이름이 없으면 `saved`가 자동 이름을 보낸다, 겹치면 다른 이름으로 몇 번 더), 곁에 온 사람 머리 위 이름 `nametags.ts`(그리기 `sprites.ts`의 `drawNames`, 펫 이름과 같은 `drawNameTag`, 단 칭호는 이름 위에 작게: 서버가 `Player.title`로 알린다), 내 이름은 머리 위 대신 내 정보 창 카드(`rankui.ts`)
 - 머리 위 말풍선·감정 그리기 (섬·선실 같이 씀): `sprites.ts`의 `drawTalk` / 보내기·받기 `play.ts` (`emote`·`say`, 서버 안 거치고 방 사람에게 바로)
 - 말풍선 창 (번개 탭: 기본 49개·고정한 말, 시계 탭: 최근에 한 말, 누르면 바로, 목록 우측 고정 연필·번개로 숏컷 삭제·추가 모드 / 한마디·누구·것·때·곳·하기·느낌 탭과 찾기: 단어를 최대 5개 이어 "나 오늘 밥 먹어"): 바로 쓰는 말·단어 표·받은 말 확인 `saywords.ts`(`PHRASES`·`WORDS`·`cleanSay`, 번호로 주고받아 받는 사람 언어로 보인다, 새 단어는 맨 뒤에), 찾기(한글 자모·초성, 가타카나=히라가나, 비슷한 말) `saysearch.ts`, 창·자리(말풍선 버튼 왼쪽, 폰 자판에 가리면 위로 올린다 `lift`)·최근(기기 `fish.say`)·숏컷(기기 `fish.say.shortcuts`), 검색 중에는 목록 한 줄과 아래 두 줄 입력창 `sayui.ts`
 - 문구 (한국어·일본어): `texts.ts`
 
 ## 앱 틀 (`app`)
 
-- 오른쪽 위 메뉴(가이드·설정): `index.html`의 `#corner`, 여닫기 `src/main.ts` / 설정 창: `shared/ui/src/settings.ts` (소리 조절은 한 단계 안쪽 화면, 머리의 ‹ 로 돌아온다)
+- 오른쪽 위 메뉴(가이드·설정): `index.html`의 `#corner`, 여닫기 `src/main.ts`, 받을 것이 있을 때 메뉴 버튼 빨간 점 `has-dot`(게임이 `GameContext.menuDot`으로 켠다, `src/town.ts`) / 설정 창: `shared/ui/src/settings.ts` (소리 조절은 한 단계 안쪽 화면, 머리의 ‹ 로 돌아온다)
 - 프레임 시간 재기 (개발 서버에서 F2로 켜고 끄기): `shared/core/src/perf.ts` (재기는 `loop.ts`의 `startLoop`, 구간 나누기 `lap`, 마을 그리기 구간은 `render.ts`의 `draw`). 큰 기능·효과를 넣으면 한 번 켜서 "간격"이 16.7ms(1초 60장) 안인지 본다. 간격이 긴데 JS가 짧으면 그리기 명령 자체(그림 크기·흐림·빛)가 무거운 것
 - 첫 화면 배경 (진짜 마을을 그대로 그려 천천히 훑는다, 페이지를 열 때마다 장소 하나): `src/title-backdrop.ts`, 돌아다니는·낚시하는 사람들 `src/title-cast.ts`, 차림(모자·옷 세트, 얼굴은 아무거나) `src/title-looks.ts`. 첫 화면에서만 그리고 마을에 들어가면 멈춘다 (`src/ui.ts`의 `show`)
 - 계정 (기기에 남는 id·열쇠 `shared/net/src/identity.ts`): 첫 화면 "게스트로 시작"(계정 없는 기기만)·"계정 불러오기"·설정 창 계정 코드 줄 `src/accountui.ts`, 요청 `shared/net/src/account.ts`, 코드 글자 `shared/net/src/account-code.ts`(서버도 씀). 서버는 `shared/server/src/account.ts`(`/account/code`·`/account/redeem`), 코드→사람 찾아보기 `transfer.ts`, 기기 열쇠 목록(최대 8, 넘치면 가장 오래 안 쓴 기기가 빠짐)·코드 확인(한 번만, 새 코드면 예전 것 못 씀) `player.ts`

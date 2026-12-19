@@ -1,0 +1,43 @@
+/* ---------- 내 정보 창 (rankui.ts): 낚시꾼 카드 · 랭크 보너스 · 칭호 고르기 ---------- */
+.g-fish .me-box { display: flex; flex-direction: column; padding-bottom: 12px; }
+.g-fish .me-card {
+  display: flex; align-items: center; gap: 18px; margin-bottom: 6px; padding: 20px 20px 20px 18px; border-radius: 22px;
+  background: color-mix(in srgb, var(--cream-dark) 55%, var(--cream));
+  box-shadow: 0 0 0 3px var(--line) inset, 0 6px 0 var(--line);
+}
+.g-fish .me-face { flex: none; border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 4px var(--line); }
+.g-fish .me-info { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; min-width: 0; }
+.g-fish .me-nick {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 0; border: 0; background: none;
+  color: var(--text); font: inherit; font-size: 19px; line-height: 1.1; overflow-wrap: anywhere; text-align: left; cursor: pointer;
+}
+.g-fish .me-nick svg { flex: none; width: 14px; height: 14px; color: var(--muted); }
+.g-fish .me-who { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 100%; }
+.g-fish .me-title {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 0 10px; border: 0; border-radius: 999px;
+  background: var(--cream); color: var(--apricot-dark); font: inherit; font-size: 13px; cursor: pointer;
+}
+.g-fish .me-title svg { width: 12px; height: 12px; color: var(--muted); }
+.g-fish .me-title.empty { color: var(--muted); }
+.g-fish .title-list { display: flex; flex-direction: column; gap: 6px; }
+.g-fish .title-row {
+  display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 16px; border: 0; border-radius: 16px;
+  background: var(--cream-dark); color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer;
+}
+.g-fish .title-row.none { color: var(--muted); }
+.g-fish .title-row.on { box-shadow: 0 0 0 3px var(--gold) inset; }
+.g-fish .title-row svg { width: 18px; height: 18px; color: var(--apricot-dark); }
+.g-fish .me-level { display: flex; flex-direction: column; gap: 7px; align-self: stretch; }
+.g-fish .me-rank { color: var(--c); font-size: 16px; font-weight: normal; line-height: 1; filter: brightness(0.85); }
+.g-fish .rank-bar { display: block; height: 10px; border-radius: 999px; background: var(--cream); overflow: hidden; }
+.g-fish .rank-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--apricot), var(--gold)); }
+.g-fish .me-label { margin: 26px 0 10px 4px; color: var(--muted); font-size: 14px; line-height: 1; }
+.g-fish .me-perks { display: flex; flex-wrap: wrap; gap: 8px; }
+.g-fish .m-tag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px;
+  background: var(--cream-dark); font-size: 14px; white-space: nowrap;
+}
+.g-fish .m-tag svg { width: 15px; height: 15px; color: var(--apricot-dark); }
+.g-fish .m-tag.off { opacity: 0.55; }
+.g-fish .m-tag.off svg { color: var(--muted); }
+.g-fish .m-tag.up { background: color-mix(in srgb, var(--gold) 35%, var(--cream)); }

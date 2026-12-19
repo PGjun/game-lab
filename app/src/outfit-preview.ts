@@ -5,52 +5,10 @@ import { drawKid, kidCanvas, type KidLookPick, type OutfitArt } from "../../game
 import { BLUSHES, EYES, HATS, OUTFITS, SHAPES } from "../../games/fish/src/shop";
 import { HAT_ORDER, OUTFIT_ORDER } from "../../games/fish/src/costumeui";
 import { HAIR_COUNT } from "../../games/fish/src/types";
-import { hatArt } from "../../games/fish/src/costumeart";
-import { fill, line, oval, round } from "../../games/fish/src/shiputil";
+import { FEAT_HATS } from "../../games/fish/src/feats";
 
 /** 판매 전인 옷만 등록한다. 판매품은 OUTFITS에서 불러온다. */
 const DRAFTS: { name: string; draft: OutfitArt }[] = [];
-
-
-// 업적 보상 시안. 게임의 장식 번호와 겹치지 않는 음수 번호를 사용한다.
-type RewardHat = { name: string; confirmed?: boolean; draw: (ctx: CanvasRenderingContext2D, x: number, hy: number) => void };
-
-const REWARD_HATS: RewardHat[] = [
-  {
-    name: "스노클 마스크",
-    confirmed: true,
-    draw: (c, x, hy) => {
-      c.translate(x, hy);
-
-      // 얼굴 바깥으로 올라가는 호흡관과 상단 마개.
-      const tube = "M15 6 Q19 6 19 0 L19 -15";
-      line(c, tube, "#669ddd", 5.2);
-      line(c, "M15.1 4.8 Q17.8 4.8 17.8 0 L17.8 -15", "#8bbbea", 1.7);
-      round(c, 16, -21, 6, 6.5, 2.2, "#e86f56");
-      round(c, 16.3, -21, 5.4, 3.3, 1.5, "#ffaf80");
-      oval(c, 18.7, -20.2, 1.7, 0.7, "#fff2c9");
-      round(c, 14, -2.2, 5.5, 4.5, 1.5, "#f2be62");
-
-      // 둥근 통유리 안에 눈이 비치고 코까지 같은 실루엣으로 감싼다.
-      const edge = "M-10.5 -6.8 C-15.7 -6.8 -16.3 -2.4 -14.6 2.1 Q-13 6.8 -7 6.8 Q-4 6.8 -2.9 8.3 Q0 11 2.9 8.3 Q4 6.8 7 6.8 Q13 6.8 14.6 2.1 C16.3 -2.4 15.7 -6.8 10.5 -6.8 Q0 -7.5 -10.5 -6.8Z";
-      const glass = "M-10.1 -4.1 Q0 -5 10.1 -4.1 Q13 -4 12.5 0 Q12 4.1 7.5 4.1 Q3.5 4.1 1.6 6.1 Q0 7.6 -1.6 6.1 Q-3.5 4.1 -7.5 4.1 Q-12 4.1 -12.5 0 Q-13 -4 -10.1 -4.1Z";
-      fill(c, glass, "rgba(113,199,240,0.17)");
-      const rim = new Path2D(edge + " " + glass);
-      c.fillStyle = "#345984";
-      c.fill(rim, "evenodd");
-      c.save();
-      c.clip(rim, "evenodd");
-      fill(c, "M-17 -9 H17 V2 Q8 8 0 7 Q-8 8 -17 2Z", "#6baadf");
-      line(c, "M-10.5 -6 Q0 -6.9 10.5 -6", "#b5e9f8", 1.1);
-      c.restore();
-      // 겉으로 튀어나오는 밴드와 입 주변의 호스 없이 렌즈에만 작은 빛을 그린다.
-      oval(c, -10, -2, 1.4, 0.8, "#f5ffff");
-      oval(c, 9.9, -2.6, 1, 0.65, "#f5ffff");
-    },
-  },
-];
-const rewardHatId = (i: number) => -2 - i;
-REWARD_HATS.forEach((reward, i) => { hatArt[rewardHatId(i)] = reward; });
 
 // ---------- 고른 모습 ----------
 type Look = { color: number; hair: number; outfit: number; draft: number; hat: number; eye: number; blush: number; shape: number };
@@ -149,7 +107,7 @@ function rows(): HTMLElement[] {
   }
   if (tab === "hat") return [
     row("없음", w({ hat: -1 }), me.hat === -1),
-    ...HAT_ORDER.map(i => row(HATS[i].ko, w({ hat: i }), me.hat === i)),
+    ...HAT_ORDER.filter(i => !FEAT_HATS.includes(i)).map(i => row(HATS[i].ko, w({ hat: i }), me.hat === i)),
   ];
   if (tab === "eye") return EYES.map((e, i) => row(e.ko, w({ eye: i }), me.eye === i, true));
   if (tab === "blush") return BLUSHES.map((n, i) => row(n.ko, w({ blush: i }), me.blush === i, true));
@@ -178,10 +136,8 @@ function pickGrid(count: number, look: (i: number) => Look, now: (i: number) => 
 function render() {
   tabsEl.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   listEl.replaceChildren(...rows());
-  rewardListEl.replaceChildren(...REWARD_HATS.map((reward, i) => {
-    const hat = rewardHatId(i);
-    return row(reward.name, { ...me, hat }, me.hat === hat, true, !reward.confirmed);
-  }));
+  // 업적 보상 장식 (게임 그림 rewardhatart.ts, 업적 feats.ts)
+  rewardListEl.replaceChildren(...FEAT_HATS.map(hat => row(HATS[hat].ko, { ...me, hat }, me.hat === hat, true)));
 }
 render();
 

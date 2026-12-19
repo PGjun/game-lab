@@ -2,7 +2,8 @@ import { bugsAt, FISH_FADE, fishesAt, type Bob } from "./ambient";
 import { QUIET_GAP, QUIET_LIFE, QUIET_WAIT, quietFish, quietSlot, sameBob, slotOfKey, type QuietFish } from "./quietbite";
 import { findsAt, type Find } from "./finds";
 import { BUGS } from "./bugs";
-import { SPECIES } from "./fishes";
+import { sizeRatio, SPECIES } from "./fishes";
+import { BIG_FROM, RARE_FROM, type Skill } from "./rank";
 import type { Hooked } from "./fishing";
 import { NET_R, NOTICE_R, PICK_R, shadowLen, type Bug, type Player, type Shadow, type Vec } from "./types";
 import { zoneAt } from "./world";
@@ -125,9 +126,9 @@ export function createLife() {
     },
     /**
      * 한 프레임: 보일 물고기·곤충, 내 찌를 문 물고기 (한 번만)
-     * waiting: 내 찌가 물에서 기다리는 중, bait: 미끼가 있음
+     * waiting: 내 찌가 물에서 기다리는 중, bait: 미끼가 있음, skill: 내 숙련 효과 (입질 빠르기 · 귀한·큰 물고기 끌림, rank.ts)
      */
-    frame(t: number, dt: number, me: number, players: (Player | null)[], myPos: Vec, bob: Vec | null, waiting: boolean, bait: boolean) {
+    frame(t: number, dt: number, me: number, players: (Player | null)[], myPos: Vec, bob: Vec | null, waiting: boolean, bait: boolean, skill: Skill) {
       let bite: Hooked | null = null;
       const others = new Map<string, Vec>();
       players.forEach((p, s) => {
@@ -248,14 +249,17 @@ export function createLife() {
       // 물에서 사라진 것(수명 끝·잡힘)은 기억에서도
       for (const k of leaving.keys()) if (!fish.some((f) => f.key === k)) leaving.delete(k);
 
-      // 내 찌: 근처 물고기가 가끔 알아챈다 (미끼면 자주, 귀한 것이 먼저)
-      if (bob && waiting && !mine && Math.random() < NOTICE_RATE * (bait ? BAIT_NOTICE : 1) * dt) {
+      // 내 찌: 근처 물고기가 가끔 알아챈다 (미끼·입질 효과면 자주, 미끼·끌림 효과면 귀한 것·큰 것이 먼저. 밸런스 표 tools/balance 와 같은 셈)
+      if (bob && waiting && !mine && Math.random() < NOTICE_RATE * (bait ? BAIT_NOTICE : 1) * (1 + skill.bite) * dt) {
         const z = zoneAt(bob);
         const near = fish.filter(
           (f) => f.zone === z && f.alpha >= 1 && f.left > MIN_LEFT && !others.has(f.key) && (shy.get(f.key) ?? 0) < t && dist(f, bob) < NOTICE_R,
         );
         if (near.length) {
-          const w = near.map((f) => (bait ? 1 + SPECIES[f.sp].rarity : 1));
+          const w = near.map(
+            (f) =>
+              (bait ? 1 + SPECIES[f.sp].rarity : 1) * (SPECIES[f.sp].rarity >= RARE_FROM ? 1 + skill.rare : 1) * (sizeRatio(f.sp, f.size) >= BIG_FROM ? 1 + skill.big : 1),
+          );
           let r = Math.random() * w.reduce((a, b) => a + b, 0);
           const pick = near.find((_, k) => (r -= w[k]) <= 0) ?? near[0];
           mine = { key: pick.key, from: { x: pick.x, y: pick.y }, at: t, phase: "come", hover: 0, told: false };

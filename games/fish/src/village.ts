@@ -4,7 +4,8 @@ import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { fishShine, fishVariant, isNightOnly } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
 import { noteStats } from "./stats";
-import { bagFull, buy, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, importSave, itemPrice, parseGoods, payStyle, sellItems, STASH_MAX, stashPut, stashTake, stashUsed, undropItem, type Save, type StockSlot } from "./economy";
+import { rankCatch, skillOf } from "./rank";
+import { bagFull, buy, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, importSave, itemPrice, parseGoods, payStyle, sellItems, STASH_MAX, stashPut, stashTake, stashUsed, takeFeat, undropItem, wearTitle, type Save, type StockSlot } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
@@ -168,8 +169,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     const outfit = p.outfit === -1 || m.save.outfits.includes(p.outfit) ? p.outfit : -1;
     const fk = typeof p.fk === "string" && p.fk.length <= 24 ? p.fk : null;
     const on = p.on && num(p.on.x) && num(p.on.y) ? { x: p.on.x, y: p.on.y } : null;
-    // 색·닉네임은 서버가 정한 것 그대로 (기기가 보낸 값은 안 믿는다)
-    return { x: p.x, y: p.y, on, bob, hat, hair, eye, blush, shape, outfit, color: m.p.color, fk, pet: petOf(m.save), nick: m.p.nick, cabin: m.p.cabin };
+    // 색·닉네임·칭호는 서버가 정한 것 그대로 (기기가 보낸 값은 안 믿는다)
+    return { x: p.x, y: p.y, on, bob, hat, hair, eye, blush, shape, outfit, color: m.p.color, fk, pet: petOf(m.save), nick: m.p.nick, title: m.p.title, cabin: m.p.cabin };
   }
 
   function claimFish(seat: number, m: Mate, key: unknown, now: number): Out[] {
@@ -202,14 +203,16 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     remember(f.key, now);
     if (f.key.startsWith("q:")) quiet.watch(seat, null, clock(now));
     const v = fishVariant(data.seed, f.key);
-    const c: Catch = { sp: f.sp, size: f.size };
+    // 숙련 효과: 내 랭크로 한 등급 위 물고기 · 한 크기 구간 위 (rank.ts)
+    const r = rankCatch(data.seed, f.key, dayPart(dayTime(clock(now))), skillOf(m.save.stats), f.sp, f.size);
+    const c: Catch = { sp: r.sp, size: r.size };
     if (v) c.v = v;
     if (fishShine(data.seed, f.key, v)) c.shine = true;
     m.save.bag.push(c);
     if (m.save.bait > 0) m.save.bait--;
     const rec = noteDex(m.save.dex, c);
     noteStats(m.save.stats, c);
-    return [{ to: "all", m: { k: "caught", who: seat, key: f.key, sp: f.sp, size: f.size, v: c.v, shine: c.shine, rec } }, changed(seat, m)];
+    return [{ to: "all", m: { k: "caught", who: seat, key: f.key, sp: c.sp, size: c.size, v: c.v, shine: c.shine, rec, up: r.up || undefined } }, changed(seat, m)];
   }
 
   function claimBug(seat: number, m: Mate, key: unknown, now: number): Out[] {
@@ -407,6 +410,13 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         m.save.hat = msg.hat;
         return [changed(seat, m)];
       }
+      case "feat":
+        if (!takeFeat(m.save, msg.id)) return no(seat, "bad", "feat");
+        return [changed(seat, m)];
+      case "title":
+        if (!Number.isInteger(msg.id) || !wearTitle(m.save, msg.id)) return no(seat, "bad");
+        m.p = { ...m.p, title: msg.id >= 0 ? msg.id : undefined };
+        return [changed(seat, m), { to: "others", m: { k: "me", s: seat, p: m.p } }];
       case "hair": {
         // 바꿀 때마다 돈을 낸다 (같은 것은 안 받음)
         if (!inRange(msg.hair, HAIR_COUNT) || msg.hair === m.save.hair || !payStyle(m.save)) return no(seat, "bad");
@@ -499,7 +509,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       const near = at && inMap(at) ? nearWalkable(at, AT_NEAR) : null;
       // 배 위에서 끊겼으면 (배는 없어졌으니) 선착장 끝에서
       const start = near ?? (at && zoneAt(at) ? BOAT_LANDING : SPAWN[seat]);
-      const p: Player = { ...start, on: null, bob: null, hat: save.hats.includes(save.hat) ? save.hat : -1, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfits.includes(save.outfit) ? save.outfit : -1, color: pickColor(save.color, seat), fk: null, pet: petOf(save), nick: save.nick || undefined };
+      const p: Player = { ...start, on: null, bob: null, hat: save.hats.includes(save.hat) ? save.hat : -1, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfits.includes(save.outfit) ? save.outfit : -1, color: pickColor(save.color, seat), fk: null, pet: petOf(save), nick: save.nick || undefined, title: save.title >= 0 ? save.title : undefined };
       mates.set(seat, { p, ...gait(now, WALK_SPEED), save, fresh, fishAt: 0, bugAt: 0, pickAt: 0, questAt: -Infinity, nickAt: -Infinity });
       const boat = boats.join(seat, ride, from, now);
       if (cast) quiet.restore(seat, cast);

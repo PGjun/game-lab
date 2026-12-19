@@ -10,10 +10,13 @@ import { CHRISTMAS, claimLoot, lootReady } from "../src/personalLoot";
 import { CLOCK_OFFSET, DAY_LEN, DAY_START_HOUR, HOUR, WALK_SPEED } from "../src/types";
 import { DEX_MOVES, freshDex, noteDex } from "../src/dex";
 import { findsAt } from "../src/finds";
-import { COLOR_PALETTES, fishShine, fishVariant, SPECIES } from "../src/fishes";
+import { COLOR_PALETTES, fishShine, fishVariant, SIZE_BANDS, sizeRatio, SPECIES, speciesShares } from "../src/fishes";
+import { MASTER_FROM, PERK_FROM, RANK_NEED, rankCatch, rankOf, rankScore, sizeUp, SKILLS, tierUpTo } from "../src/rank";
+import { freshStats, noteStats } from "../src/stats";
+import { FEAT_HATS, FEATS, featShown, featsReady, givesTitle } from "../src/feats";
 import { PALETTE_COUNT } from "../src/fishart";
 import { BUGS } from "../src/bugs";
-import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, freshSave, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE } from "../src/economy";
+import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, freshSave, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE, takeFeat, wearTitle } from "../src/economy";
 import { HATS, OUTFITS } from "../src/shop";
 import { canPlace, FURN_DECO } from "../src/decos";
 import { BOAT_WAIT, boatFits, boatsTouch, canBoard, freeBerth, hullBox, launchSpot, LIFEBOAT, lifeboatSpot, RETIRED_BOATS, RETIRED_BOAT_TO } from "../src/boats";
@@ -438,23 +441,23 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
   check("옷가게: 이름과 가격 번호 일치", HATS.length === HAT_PRICE.length && OUTFITS.length === OUTFIT_PRICE.length);
   const save = freshSave();
   save.coins = 100000;
-  for (const hat of CHRISTMAS.hats) {
-    check("옷가게: 이벤트 장식 판매 금지", !parseGoods({ kind: "hat", hat }) && !buy(save, { kind: "hat", hat }));
+  for (const hat of [...CHRISTMAS.hats, ...FEAT_HATS]) {
+    check("옷가게: 이벤트·업적 장식 판매 금지", !parseGoods({ kind: "hat", hat }) && !buy(save, { kind: "hat", hat }));
   }
   for (const [kind, prices] of [["hat", HAT_PRICE], ["outfit", OUTFIT_PRICE]] as const) {
     for (const [id, price] of prices.entries()) {
-      if (kind === "hat" && CHRISTMAS.hats.includes(id)) continue;
+      if (kind === "hat" && (CHRISTMAS.hats.includes(id) || FEAT_HATS.includes(id))) continue;
       const goods = parseGoods({ kind, [kind]: id });
       const before = save.coins;
       check(`옷가게: ${kind} ${id} 구매·착용`, !!goods && !!price && buy(save, goods) && save[kind] === id &&
         !buy(save, goods) && save.coins === before - price);
     }
   }
-  save.hats.push(...CHRISTMAS.hats);
+  save.hats.push(...CHRISTMAS.hats, ...FEAT_HATS);
   const restored = loadedSave(save);
   check("옷가게: 구매품과 선물 함께 복원", restored.hats.length === HATS.length && restored.outfits.length === OUTFITS.length &&
     restored.hat === save.hat && restored.outfit === save.outfit);
-  check("옷가게: 기기 저장은 판매 장식만 허용", importSave(save).hats.length === HATS.length - CHRISTMAS.hats.length);
+  check("옷가게: 기기 저장은 판매 장식만 허용", importSave(save).hats.length === HATS.length - CHRISTMAS.hats.length - FEAT_HATS.length);
 }
 
 // 버린 것: 버린 사람만 DROP_BACK 초 안에 다시 줍는다 (서버)
@@ -660,6 +663,71 @@ if (CHRISTMAS.enabled) {
     cleanSay({ k: "say", phrase: 0 }) !== null && cleanSay({ phrase: PHRASES.length }) === null && cleanSay({ words: s }) !== null
     && cleanSay({ words: [] }) === null && cleanSay({ words: Array(SAY_MAX + 1).fill(0) }) === null && cleanSay({ words: [WORDS.length] }) === null
     && cleanSay({ words: [1.5] }) === null && cleanSay("say") === null);
+}
+
+{
+  // 숙련도 (rank.ts): 랭크마다 효과 하나, 이름마다 하나씩 열리고 줄지 않는다
+  check("숙련: 랭크 점수·효과 표 수가 같고 점수는 오르기만",
+    SKILLS.length === RANK_NEED.length && RANK_NEED.every((n, i) => i === 0 || n > RANK_NEED[i - 1]));
+  check("숙련: 효과는 랭크가 올라도 줄지 않는다",
+    SKILLS.every((s, i) => i === 0 || (Object.keys(s) as (keyof typeof s)[]).every((k) => s[k] >= SKILLS[i - 1][k])));
+  check("숙련: 견습 입질 → 숙련 큰 물고기 → 전문 귀한 물고기 → 명인 강화",
+    PERK_FROM.bite === 3 && PERK_FROM.big === 6 && PERK_FROM.rare === 9 && MASTER_FROM === 12, JSON.stringify(PERK_FROM));
+  check("숙련: 기록 없으면 초보 3, 점수 끝이면 명인 1", rankOf(rankScore(freshStats())) === 0 && rankOf(RANK_NEED[RANK_NEED.length - 1]) === RANK_NEED.length - 1);
+  const legend = SPECIES.findIndex((s) => s.rarity === 4);
+  const bad = SPECIES.flatMap((s, sp) => ([0, 1, 2, 3] as const).flatMap((part) => {
+    if (!speciesShares(s.zone, part).some(([i]) => i === sp)) return [];
+    const to = tierUpTo(sp, s.max, part, 0.5);
+    if (!to) return s.rarity === 4 ? [] : speciesShares(s.zone, part).some(([i]) => SPECIES[i].rarity === s.rarity + 1) ? [s.name.ko] : [];
+    const u = SPECIES[to[0]];
+    return u.zone === s.zone && u.rarity === s.rarity + 1 && (!u.when || u.when.includes(part)) && to[1] === u.max ? [] : [s.name.ko];
+  }));
+  check("숙련: 등급업은 같은 곳·같은 때 한 등급 위, 크기는 같은 자리, 전설은 그대로", bad.length === 0 && tierUpTo(legend, SPECIES[legend].min, 1, 0.5) === null, bad.join(","));
+  const mid = SPECIES[1];
+  const sz = Math.round(mid.min + (mid.max - mid.min) * 0.3);
+  check("숙련: 크기 업은 한 구간 위, 맨 위 구간은 그대로",
+    sizeRatio(1, sizeUp(1, sz)) > SIZE_BANDS[0].to && sizeRatio(1, sizeUp(1, sz)) <= SIZE_BANDS[1].to && sizeUp(1, mid.max) === mid.max);
+  check("숙련: 효과 없으면 잡은 그대로", (() => { const r = rankCatch(1, "f:1:2", 1, SKILLS[0], 3, 20); return r.sp === 3 && r.size === 20 && !r.up; })());
+}
+
+{
+  // 업적 (feats.ts): 진행은 저장에서 세고, 받기·칭호는 서버가 다시 본다 (economy.ts 의 takeFeat·wearTitle)
+  check("업적: 이름·보상이 있고 할 수는 1 이상", FEATS.every((f) => f.need >= 1 && !!f.name.ko && !!f.name.ja));
+  const titles = FEATS.flatMap((f) => ("title" in f.reward ? [f.reward.title.ko] : []));
+  check("업적: 칭호 이름이 겹치지 않는다", new Set(titles).size === titles.length);
+  check("업적: 색변종마다 칭호 업적 하나", FEATS.filter((f) => f.name.ko.endsWith(" 색변종 낚기")).length === COLOR_PALETTES);
+  check("업적: 보상 장식은 값 없이 업적으로만, 겹치지 않는다",
+    new Set(FEAT_HATS).size === FEAT_HATS.length && FEAT_HATS.every((h) => !!HATS[h] && HAT_PRICE[h] === undefined && !CHRISTMAS.hats.includes(h)));
+  const save = freshSave();
+  check("업적: 새 저장은 받을 것이 없다", featsReady(save).length === 0);
+  const first = FEATS.findIndex((_, id) => givesTitle(id));
+  const hundred = FEATS.findIndex((f) => f.name.ko === "물고기 100마리");
+  save.stats.fish[0] = 100;
+  const hidden = featsReady(save).join() === String(first) && !featShown(save, hundred) && !takeFeat(save, hundred);
+  const noTitle = !wearTitle(save, first);
+  check("업적: 단계 업적은 앞 단계를 받아야 다음이 보이고 받는다", hidden && takeFeat(save, first) && featsReady(save).includes(hundred));
+  save.stats.fish[0] = 99;
+  const early = !takeFeat(save, hundred);
+  save.stats.fish[0] = 100;
+  check("업적: 다 해야 받고, 냥은 한 번만", early && takeFeat(save, hundred) && save.coins === 3000 && !takeFeat(save, hundred) && save.coins === 3000);
+  const hatFeat = FEATS.findIndex((f) => "hat" in f.reward && f.need <= 1000);
+  save.stats.fish[0] = 1000;
+  check("업적: 장식 업적은 장식을 준다", takeFeat(save, hatFeat) && save.hats.includes(FEAT_HATS[0]));
+  check("업적: 칭호는 받은 칭호 업적만 단다", noTitle && wearTitle(save, first) && save.title === first &&
+    !wearTitle(save, hundred) && wearTitle(save, -1) && save.title === -1 && !takeFeat(save, "0" as unknown as number));
+  wearTitle(save, first);
+  const back = loadedSave({ ...save, feats: [...save.feats, first, "x", FEATS.length, -1, 1.5] });
+  check("업적: 받은 것·칭호가 저장에서 돌아오고 이상한 값은 버린다",
+    back.feats.length === save.feats.length && back.title === first && loadedSave({ ...save, title: hundred }).title === -1 && importSave(save).feats.length === 0);
+  const v = createVillage({ seed: 1, born: 0 }, new Map());
+  v.join(0, loadedSave(save), false, 0);
+  const joined = v.join(1, freshSave(), false, 0).find((o) => o.m.k === "hello");
+  const seen = joined?.m.k === "hello" && joined.m.players.find((o) => o.s === 0)?.p.title === first;
+  const off = v.take(0, { k: "title", id: -1 }, 1000).find((o) => o.to === "others" && o.m.k === "me");
+  check("업적: 단 칭호는 방 사람들에게 보이고, 떼면 알린다 (이름 위)", seen && off?.m.k === "me" && off.m.p.title === undefined);
+  const st = freshStats();
+  noteStats(st, { sp: 0, size: SPECIES[0].min, v: 3 });
+  check("기록: 색변종은 번호마다도 센다", st.color === 1 && st.variant[2] === 1 && st.variant.length === COLOR_PALETTES);
 }
 
 console.log(failed ? `\n실패 ${failed}개` : "\n모두 통과");

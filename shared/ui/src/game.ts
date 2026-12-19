@@ -10,6 +10,8 @@ export type GameContext = {
   root: HTMLElement;
   /** 오른쪽 위 메뉴에서 게임이 채우는 자리 (가이드·설정 위, 게임마다 비워서 준다). 안의 .menu-item 을 누르면 메뉴가 닫힌다 */
   menu: HTMLElement;
+  /** 오른쪽 위 메뉴 버튼의 빨간 점 (받을 것이 있을 때, 게임이 바뀌거나 끝나면 지워진다) */
+  menuDot(on: boolean): void;
   isHost: boolean;
   /** 내 자리 번호 (방 자리 0~7) */
   me: number;
@@ -35,8 +37,6 @@ export type TownLink = {
   openHall(): void;
   /** 자리마다 색 번호 (옷가게에서 바꾼다, 바뀔 때만 알린다) */
   colors(c: number[]): void;
-  /** 내 닉네임 (설정 창 맨 위에 보인다, 바뀔 때만 알린다. "" 아직 없음) · 그 줄의 변경 버튼을 누르면 부를 것 (게임의 바꾸기 창) */
-  nick(name: string, change: () => void): void;
 };
 
 /** 게임 목록에 올라가는 게임 하나 */

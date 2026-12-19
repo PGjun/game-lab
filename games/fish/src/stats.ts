@@ -1,22 +1,23 @@
 import { BUGS } from "./bugs";
 import { dexTab, type Dex } from "./dex";
 import { FINDS } from "./finds";
-import { SIZE_BANDS, sizeRatio, SPECIES } from "./fishes";
+import { SIZE_BANDS, sizeRatio, SPECIES, VARIANT_COUNT } from "./fishes";
 import type { Catch } from "./types";
 
 /**
  * 기록 (사람 저장, 서버가 센다. 숙련도·업적에 쓴다): 종류마다 잡은 수 (도감과 같은 번호 순서),
- * 색변종·빛나는 물고기 수, 초대물(크기 맨 위 구간) 물고기 수, 팔아서 번 돈, 끝낸 수집가 의뢰 수.
+ * 색변종 수 (모두·변종 번호마다), 빛나는 물고기 수, 초대물(크기 맨 위 구간) 물고기 수, 팔아서 번 돈, 끝낸 수집가 의뢰 수.
  * 저장 횟수는 늘지 않는다: 잡기·팔기·의뢰로 이미 저장이 바뀔 때 같이 센다
  */
-export type Stats = { fish: number[]; bug: number[]; find: number[]; color: number; shine: number; huge: number; sold: number; quests: number };
+/** variant: 색변종 번호(Catch.v) 1 부터 마다 잡은 수 (칸 v - 1) */
+export type Stats = { fish: number[]; bug: number[]; find: number[]; color: number; variant: number[]; shine: number; huge: number; sold: number; quests: number };
 
 /** 수 하나의 끝 (저장이 이상해도 끝없이 커지지 않게) */
 const STAT_MAX = 1e12;
 /** 초대물: 크기가 맨 위 구간 (fishes.ts 의 SIZE_BANDS) */
 const HUGE_FROM = SIZE_BANDS[SIZE_BANDS.length - 2].to;
 
-export const freshStats = (): Stats => ({ fish: SPECIES.map(() => 0), bug: BUGS.map(() => 0), find: FINDS.map(() => 0), color: 0, shine: 0, huge: 0, sold: 0, quests: 0 });
+export const freshStats = (): Stats => ({ fish: SPECIES.map(() => 0), bug: BUGS.map(() => 0), find: FINDS.map(() => 0), color: 0, variant: Array<number>(VARIANT_COUNT - 1).fill(0), shine: 0, huge: 0, sold: 0, quests: 0 });
 
 const count = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? Math.min(v, STAT_MAX) : 0);
 
@@ -28,7 +29,7 @@ export function loadStats(v: unknown, dex: Dex): Stats {
     for (const tab of ["fish", "bug", "find"] as const) s[tab] = dex[tab].map((size) => (size > 0 ? 1 : 0));
     return s;
   }
-  for (const tab of ["fish", "bug", "find"] as const) {
+  for (const tab of ["fish", "bug", "find", "variant"] as const) {
     const old = r[tab];
     if (Array.isArray(old)) s[tab] = s[tab].map((_, i) => count(old[i]));
   }
@@ -41,7 +42,10 @@ export function noteStats(s: Stats, c: Catch) {
   const tab = dexTab(c);
   if (s[tab][c.sp] !== undefined) s[tab][c.sp] = Math.min(s[tab][c.sp] + 1, STAT_MAX);
   if (tab !== "fish") return;
-  if (c.v) s.color++;
+  if (c.v) {
+    s.color++;
+    if (s.variant[c.v - 1] !== undefined) s.variant[c.v - 1] = Math.min(s.variant[c.v - 1] + 1, STAT_MAX);
+  }
   if (c.shine) s.shine++;
   if (sizeRatio(c.sp, c.size) >= HUGE_FROM) s.huge++;
 }

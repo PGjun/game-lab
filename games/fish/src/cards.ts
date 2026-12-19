@@ -46,6 +46,11 @@ export function catchNotice(box: HTMLElement, c: Catch, kind: "isNew" | "isBest"
   itemNotice(box, c, t()[kind], kind === "isBest");
 }
 
+/** 숙련 효과로 한 등급 위 물고기가 됐을 때 (rank.ts): 바뀐 물고기 이름 */
+export function tierUpNotice(box: HTMLElement, c: Catch): void {
+  itemNotice(box, c, t().tierUp, false);
+}
+
 /** 변종(색변종·빛나는 것)을 낚을 때마다: 처음·최고 알림 대신 제목·이름·크기 아래 변종 표 */
 export function variantNotice(box: HTMLElement, c: Catch): void {
   const tx = t();

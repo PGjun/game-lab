@@ -1,6 +1,7 @@
 import { loadLootTimes, type LootTimes } from "./personalLoot";
 import { freshDex, loadDex, type Dex } from "./dex";
 import { freshStats, loadStats, noteSold, type Stats } from "./stats";
+import { FEATS, featDone, featShown, givesTitle, loadFeats, loadTitle } from "./feats";
 import { HATS } from "./shop";
 import { BOAT_KINDS, RETIRED_BOATS, RETIRED_BOAT_TO, shipIndex } from "./boats";
 import { DECO_HOLD, DECO_KINDS, GARDEN_DECO } from "./decos";
@@ -51,10 +52,13 @@ export type Save = Stock & {
   dex: Dex;
   stats: Stats;
   nick: string;
+  /** 받은 업적 번호 · 단 칭호 (칭호를 준 업적 번호, -1 = 없음): feats.ts */
+  feats: number[];
+  title: number;
 };
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [] }, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "" });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [] }, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1 });
 
 const STOCK_KEYS = ["decos", "seeds", "produce"] as const;
 export type StockKey = (typeof STOCK_KEYS)[number];
@@ -107,6 +111,7 @@ export const HAT_PRICE = [
   200, 350, 600, 900, 3000, 500, 400, 300, 1500, 700,
   undefined, undefined, undefined, undefined, undefined, // 10~14 크리스마스 선물 전용
   3200, 2100, 2400, 1500, 800, 1400,
+  undefined, undefined, undefined, undefined, // 21~24 업적 보상 전용 (feats.ts)
 ];
 /** 머리 모양·눈·볼·얼굴형 바꾸기 값 (바꿀 때마다 낸다, 가지는 게 아님) */
 export const STYLE_PRICE = 300;
@@ -247,6 +252,24 @@ export function undropItem(s: Save, item: Catch | StockSlot): boolean {
   return true;
 }
 
+/** 업적 받기 (서버): 다 했고 아직 안 받은 것만 (단계 업적은 앞 단계를 받은 뒤), 보상(냥 · 머리 장식, 칭호는 받은 업적으로 가진다)을 준다 */
+export function takeFeat(s: Save, id: number): boolean {
+  const f = Number.isInteger(id) ? FEATS[id] : undefined;
+  if (!f || s.feats.includes(id) || !featShown(s, id) || !featDone(s, id)) return false;
+  const r = f.reward;
+  if ("coins" in r) s.coins = Math.min(s.coins + r.coins, COINS_MAX);
+  else if ("hat" in r && !s.hats.includes(r.hat)) s.hats.push(r.hat);
+  s.feats.push(id);
+  return true;
+}
+
+/** 칭호 달기 (받은 칭호 업적 번호, -1 = 떼기) */
+export function wearTitle(s: Save, id: number): boolean {
+  if (id !== -1 && !(s.feats.includes(id) && givesTitle(id))) return false;
+  s.title = id;
+  return true;
+}
+
 // ---------- 밖에서 온 값 검사 (서버) ----------
 const int = (v: unknown, lo: number, hi: number): number | null =>
   typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : null;
@@ -353,6 +376,9 @@ export function loadedSave(v: unknown): Save {
   save.ships = loadShips(stored?.ships);
   // 닉네임은 서버 저장에서만 (예전 기기 저장 가져오기로는 못 정한다: 겹침을 안 거쳐서)
   save.nick = cleanNick(stored?.nick) ?? "";
+  // 업적은 서버 저장에서만 (받을 때 서버가 조건을 다시 센다)
+  save.feats = loadFeats(stored?.feats);
+  save.title = loadTitle(stored?.title, save.feats);
   const stash = stored?.stash as Partial<Stash> | undefined;
   save.stash = {
     items: Array.isArray(stash?.items) ? stash.items.slice(0, STASH_MAX).map(parseCatch).filter((c): c is Catch => !!c) : [],

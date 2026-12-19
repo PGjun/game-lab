@@ -4,8 +4,9 @@
  */
 import { BAG_START } from "../../src/economy";
 import { bugValue, FIND_HOMES, FIND_HOME_NAMES, findValue, fishValue, HABITATS, HABITAT_NAMES, PART_NAMES, PARTS, ZONE_NAMES, ZONES } from "./values";
-import { fishingTable } from "./fishing";
-import { bugRun, findRun } from "./gather";
+import { FISH_ZONES, fishJobs, fishRows, type FishAvg } from "./fishing";
+import { rankGroup, rankNum, SKILLS } from "../../src/rank";
+import { runJobs } from "./pool";
 import { baitEach, farmRows, gardenPrice, questRows, rerollPrice, shopRows } from "./extras";
 
 /** 마을 씨앗 · 셈을 시작하는 마을 시계 (초) · 줍기·곤충을 흉내 내는 시간 (초, 귀한 것 운이 고르게 섞이게 길게) */
@@ -32,9 +33,20 @@ table(["곤충", ...PART_NAMES], HABITATS.map((h) => [HABITAT_NAMES[h], ...PARTS
 table(["줍는 것", "한 개"], FIND_HOMES.map((h) => [FIND_HOME_NAMES[h], n(findValue(h))]));
 
 console.log("## 시간당 수입\n");
-const fishing = fishingTable(SEED, T0);
-const finds = findRun(SEED, T0, GATHER_TIME);
-const bugs = bugRun(SEED, T0, GATHER_TIME);
+// 오래 걸리는 줍기·곤충을 먼저 넣고, 낚시는 곳·방법마다 따로 (코어마다 나눠 셈)
+// 숙련: 대표 랭크 (견습 1 · 숙련 1 · 전문 1 · 명인 1) 의 효과로 큰 것 위주·미끼 없이 (한 자리 · 따라다님)
+const RANKS = [5, 8, 11, 14];
+const BIG_MODES = [{ bait: false, moving: false, big: true }, { bait: false, moving: true, big: true }];
+const rankJobs = RANKS.flatMap((r) => FISH_ZONES.flatMap((zone) => BIG_MODES.map((m) => ({ kind: "fish" as const, seed: SEED, t0: T0, job: { zone, ...m, skill: SKILLS[r] } }))));
+const plainJobs = fishJobs(SEED, T0);
+const [finds, bugs, ...fishAvgs] = await runJobs([
+  { kind: "finds", seed: SEED, t0: T0, dur: GATHER_TIME },
+  { kind: "bugs", seed: SEED, t0: T0, dur: GATHER_TIME },
+  ...plainJobs,
+  ...rankJobs,
+]);
+const fishing = fishRows(fishAvgs.slice(0, plainJobs.length) as FishAvg[]);
+const rankAvgs = fishAvgs.slice(plainJobs.length) as FishAvg[];
 const bagMin = (perHour: number) => (perHour > 0 ? d1((BAG_START / perHour) * 60) : "-");
 console.log("낚시는 두 방법 중 더 버는 쪽: '따라다님'은 찌 곁에 물고기가 없으면 가까운 물고기 곁으로 옮겨 다시 던질 때, '한 자리'는 한 곳에서 기다릴 때 (조용한 입질). 줍기·곤충은 가장 빨리 닿는 것부터 쫓을 때 (장애물 없이 곧게 걷는다고 셈).\n");
 table(
@@ -61,6 +73,25 @@ table(
     const bb = f.bigBait.coins >= f.bigBaitStay.coins ? f.bigBait : f.bigBaitStay;
     const net = bb.coins - bb.fish * baitEach();
     return [ZONE_NAMES[f.zone], `${Math.round(f.cut)} 이상`, n(all), n(b.coins), n(b.fish), n(b.coins / Math.max(1, b.fish)), roam ? "따라다님" : "한 자리", n(bb.coins), n(net)];
+  }),
+);
+
+const RANK_NAMES = ["초보", "견습", "숙련", "전문", "명인"];
+console.log("## 숙련 (랭크 효과, 큰 것 위주·미끼 없이)\n");
+console.log("랭크 효과(rank.ts)를 켜고 큰 것 위주로 낚을 때 시간당 냥 (괄호는 초보 3 보다 늘어난 만큼, 두 방법 중 더 버는 쪽).\n");
+table(
+  ["곳", "초보 3", ...RANKS.map((r) => `${RANK_NAMES[rankGroup(r)]} ${rankNum(r)}`)],
+  fishing.map((f, z) => {
+    const base = Math.max(f.bigRoam.coins, f.bigStay.coins);
+    return [
+      ZONE_NAMES[f.zone],
+      n(base),
+      ...RANKS.map((_, k) => {
+        const i = (k * FISH_ZONES.length + z) * BIG_MODES.length;
+        const v = Math.max(rankAvgs[i].coins, rankAvgs[i + 1].coins);
+        return `${n(v)} (${v >= base ? "+" : ""}${Math.round((v / base - 1) * 100)}%)`;
+      }),
+    ];
   }),
 );
 

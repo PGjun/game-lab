@@ -102,7 +102,9 @@ export const SHAPE_COUNT = 4;
 /** 캐릭터 색 수 (@party/art 의 PLAYER_COLORS). 남과 겹쳐도 된다 */
 export const COLOR_COUNT = 16;
 /** 캐릭터: 위치, 찌, 머리 장식(-1 없음), 머리 모양, 눈·볼·얼굴형, 옷(-1 기본), 색 (서버가 정한다), 찌에 오는 물고기 이름표, 배에 탔으면 갑판 자리 (배 기준), 데리고 다니는 펫·닉네임 (서버가 저장에서 넣는다, 닉네임은 정한 뒤에만) */
-export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair: number; eye: number; blush: number; shape: number; outfit: number; color: number; fk: string | null; pet: Pet | null; nick?: string; tent?: number; cabin?: true };
+export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair: number; eye: number; blush: number; shape: number; outfit: number; color: number; fk: string | null; pet: Pet | null; nick?: string; tent?: number; cabin?: true;
+  /** 단 칭호 (칭호를 준 업적 번호, feats.ts): 곁에 오면 이름 위에 작게 */
+  title?: number };
 
 /** 내 화면 → 방 서버의 마을 */
 export type WorldIn =
@@ -137,6 +139,9 @@ export type WorldIn =
   | { k: "dress"; outfit: number }
   /** 옷가게: 색 바꾸기 (공짜, 다른 사람이 쓰는 색은 안 됨) */
   | { k: "color"; color: number }
+  /** 업적 받기 (다 한 것만, 서버가 다시 센다: feats.ts) · 칭호 달기 (받은 칭호 업적 번호, -1 = 떼기) */
+  | { k: "feat"; id: number }
+  | { k: "title"; id: number }
   /** 닉네임 정하기·바꾸기 (처음엔 기기가 자동 이름을, 규칙 nick.ts). 남과 겹치면 no "taken" */
   | { k: "nick"; name: string }
   /** 예전 기기 저장을 처음 한 번만 옮기기 */
@@ -186,7 +191,7 @@ export type WorldOut =
   /** 내가 보낸 위치가 말이 안 됨 → 여기로 */
   | { k: "pos"; p: Vec }
   /** rec: 잡은 사람 도감에 처음 · 최고 크기 */
-  | { k: "caught"; who: number; key: string; sp: number; size: number; v?: number; shine?: true; rec: DexRec }
+  | { k: "caught"; who: number; key: string; sp: number; size: number; v?: number; shine?: true; rec: DexRec; /** 숙련 효과로 한 등급 위 물고기가 됨 (rank.ts) */ up?: true }
   | { k: "bugged"; who: number; key: string; sp: number; size: number; rec: DexRec }
   /** 주움: 떨어진 것 (key "p:…") 또는 방금 버린 것을 버린 사람이 다시 (key "d:…", at: 버린 자리). 모두 같은 모습으로 손에 든다 */
   | { k: "found"; who: number; key: string; sp: number; size: number; v?: number; shine?: true; bug?: boolean; find?: boolean; at?: Vec; rec: DexRec }

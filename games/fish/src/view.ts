@@ -1,5 +1,5 @@
-import { Anchor, Backpack, House, BookOpen, ChevronDown, Coins, Grid2x2Plus, LifeBuoy, LogOut, MessageCircle, Sailboat, ShipWheel, Smile, Sun, Worm, X } from "lucide";
-import { mountIcons } from "@party/ui";
+import { Anchor, Backpack, House, BookOpen, ChevronDown, ChevronLeft, Coins, Grid2x2Plus, LifeBuoy, LogOut, MessageCircle, Sailboat, ShipWheel, Smile, Sun, Trophy, User, Worm, X } from "lucide";
+import { iconEl, mountIcons } from "@party/ui";
 import "./style.css";
 
 /** 창 하나 (가방·상점·옷가게·도감 같은 모양). fixed: 내용이 바뀌는 창은 크기 고정 (공용 .fixed) */
@@ -16,7 +16,7 @@ const sheet = (cls: string, title: string, body: string, fixed = true) => `
 
 /**
  * 게임 화면 DOM: 캔버스, 위 시계·돈·미끼, 오른쪽 아래 말풍선·감정(접기)·가방·행동 버튼, 배에 타면 아래 가운데 배 버튼 (키 · 내리기), 알림 카드, 창들.
- * menu: 오른쪽 위 메뉴의 게임 자리 (도감)
+ * menu: 오른쪽 위 메뉴의 게임 자리 (내 정보 · 도감 · 업적)
  */
 export function buildView(root: HTMLElement, menu: HTMLElement) {
   root.classList.add("g-fish");
@@ -158,13 +158,27 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <div class="panel-content stash-box"><div class="slots stash-bag"></div></div>`, false)}
     ${sheet("dex-panel", `<span data-t="dex"></span> <small class="dex-count"></small>`, `
       <div class="sheet-fixed seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button><button data-tab="find" data-t="finds"></button></div>
-      <div class="panel-content"><div class="dex-grid"></div></div>`)}`;
+      <div class="panel-content"><div class="dex-grid"></div></div>`)}
+    ${sheet("me-panel", `<span class="me-head" data-t="me"></span><span class="me-head" data-t="titles" hidden></span>`, `<div class="panel-content me-box"></div>`, false)}
+    ${sheet("feat-panel", `<span data-t="feats"></span>`, `<div class="panel-content feat-list"></div>`)}`;
   mountIcons(root, { Anchor, Backpack, House, ChevronDown, Coins, LifeBuoy, LogOut, MessageCircle, Placement: Grid2x2Plus, Sailboat, ShipWheel, Smile, Sun, Worm, X });
+  const meBtn = document.createElement("button");
+  meBtn.className = "menu-item";
+  meBtn.innerHTML = `<i data-icon="user"></i><span data-t="me"></span>`;
   const dexBtn = document.createElement("button");
   dexBtn.className = "menu-item";
   dexBtn.innerHTML = `<i data-icon="book-open"></i><span data-t="dex"></span>`;
-  mountIcons(dexBtn, { BookOpen });
-  menu.append(dexBtn);
+  const featBtn = document.createElement("button");
+  featBtn.className = "menu-item";
+  featBtn.innerHTML = `<i data-icon="trophy"></i><span data-t="feats"></span>`;
+  menu.append(meBtn, dexBtn, featBtn);
+  mountIcons(menu, { BookOpen, Trophy, User });
+  // 내 정보 안쪽 화면 (칭호 고르기) 에서 카드로 돌아오기 (설정 창 소리 화면과 같은 머리 ‹)
+  const meBack = document.createElement("button");
+  meBack.className = "icon-btn panel-back";
+  meBack.hidden = true;
+  meBack.append(iconEl(ChevronLeft));
+  root.querySelector(".me-panel .panel-header")!.prepend(meBack);
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   return {
     root,
@@ -195,7 +209,10 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     speechBtn: q<HTMLButtonElement>(".speech-btn"),
     quickTools: q(".quick-tools"),
     quickToggle: q<HTMLButtonElement>(".quick-toggle"),
+    meBtn,
     dexBtn,
+    featBtn,
+    meBack,
     bagBtn: q<HTMLButtonElement>(".bag-btn"),
     bagCount: q(".bag-count"),
     act: q<HTMLButtonElement>(".act"),
@@ -269,6 +286,11 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     dexCount: q(".dex-count"),
     dexTabs: q(".dex-tabs"),
     dexGrid: q(".dex-grid"),
+    mePanel: q(".me-panel"),
+    meBox: q(".me-box"),
+    meHeads: [...root.querySelectorAll<HTMLElement>(".me-head")],
+    featPanel: q(".feat-panel"),
+    featList: q(".feat-list"),
   };
 }
 

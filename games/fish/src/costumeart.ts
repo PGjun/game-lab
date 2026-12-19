@@ -1,4 +1,5 @@
 import type { OutfitArt } from "./kid";
+import { REWARD_HAT_ART } from "./rewardhatart";
 
 const TAU = Math.PI * 2;
 const SKIN = "#ffe2cc";
@@ -342,12 +343,14 @@ export const outfitArt: Partial<Record<number, OutfitArt>> = {
   },
 };
 
-type HatArt = {
-  draw: (ctx: CanvasRenderingContext2D, x: number, hy: number) => void;
+/** 머리 장식 그림 하나 (hy: 머리 가운데 높이, t: 시각 초, 반짝임처럼 움직이는 것만 쓴다) */
+export type HatArt = {
+  draw: (ctx: CanvasRenderingContext2D, x: number, hy: number, t: number) => void;
 };
 
-/** 장식 10~14번은 크리스마스 선물 전용. */
+/** 장식 10~14번은 크리스마스 선물 전용, 21~24번은 업적 보상 전용 (rewardhatart.ts). */
 export const hatArt: Partial<Record<number, HatArt>> = {
+  ...REWARD_HAT_ART,
   15: { // 별빛 모자
     draw: (ctx, x, hy) => {
       ctx.translate(x, hy);

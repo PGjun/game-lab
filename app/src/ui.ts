@@ -53,9 +53,6 @@ export const ui = {
   askYes: $<HTMLButtonElement>("ask-yes"),
   askNo: $<HTMLButtonElement>("ask-no"),
   toast: $("party-toast"),
-  nickRow: $("nick-row"),
-  nickName: $("nick-name"),
-  nickEdit: $<HTMLButtonElement>("nick-edit"),
   roomRows: $("room-rows"),
   roomCode: $("room-code"),
   copy: $<HTMLButtonElement>("copy"),
@@ -95,7 +92,6 @@ export function show(screen: Screen): void {
   ui.back.hidden = true;
   ui.helpBtn.hidden = screen !== "play";
   ui.roomRows.hidden = screen !== "play";
-  ui.nickRow.hidden = screen !== "play" || !ui.nickName.textContent;
   ui.help.hidden = true;
   ui.hall.hidden = true;
 }

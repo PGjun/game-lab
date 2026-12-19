@@ -1,0 +1,15 @@
+/* ---------- 업적 창 (featsui.ts): 한 줄에 아이콘 · 이름과 보상 · 막대 또는 받기 (막대는 rank.css 의 rank-bar) ---------- */
+.g-fish .feat-list { display: flex; flex-direction: column; gap: 6px; }
+.g-fish .feat-row {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(56px, 28%); align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 16px; background: var(--cream-dark);
+}
+.g-fish .feat-row .btn.small { justify-self: end; }
+.g-fish .feat-row.took { opacity: 0.6; }
+.g-fish .feat-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--cream); color: var(--muted); }
+.g-fish .feat-icon.done { background: var(--gold); color: #fff; }
+.g-fish .feat-icon svg { width: 18px; height: 18px; }
+.g-fish .feat-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.g-fish .feat-text strong { font-size: 16px; font-weight: normal; }
+.g-fish .feat-text small { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; }
+.g-fish .feat-text small svg { flex: none; width: 14px; height: 14px; color: var(--apricot-dark); }

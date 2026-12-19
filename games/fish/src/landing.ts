@@ -12,26 +12,29 @@ const PICK_DELAY = PICK_TIME;
 /** 끌려 올라올 때 포물선 높이 */
 const ARC = 46;
 
-type Landing = { who: number; c: Catch; rec: DexRec; from: Vec | null; t: number; time: number };
-type Landed = { who: number; c: Catch; rec: DexRec };
+/** up: 숙련 효과로 한 등급 위 물고기가 됨 (rank.ts) */
+type Landing = { who: number; c: Catch; rec: DexRec; up: boolean; from: Vec | null; t: number; time: number };
+type Landed = { who: number; c: Catch; rec: DexRec; up: boolean };
 /** 끌려 오는 물고기 하나 (그릴 자리, 기울기) */
 export type Reeling = { sp: number; v?: number; shine?: true; len: number; x: number; y: number; a: number };
 
 export function createLanding() {
   let list: Landing[] = [];
   return {
-    /** from: 물고기를 문 찌 (없으면 끌려 오는 모습 없이 잠깐 뒤에 든다) · rec: 잡은 사람 도감에 처음·최고 */
-    add(who: number, c: Catch, rec: DexRec, from: Vec | null) {
+    /** from: 물고기를 문 찌 (없으면 끌려 오는 모습 없이 잠깐 뒤에 든다) · rec: 잡은 사람 도감에 처음·최고 · up: 등급업 */
+    add(who: number, c: Catch, rec: DexRec, from: Vec | null, up = false) {
       const fish = !c.bug && !c.find;
       const time = c.find ? PICK_DELAY : fish && from ? REEL_TIME : NET_DELAY;
-      list.push({ who, c, rec, from: fish ? from : null, t: 0, time });
+      list.push({ who, c, rec, up, from: fish ? from : null, t: 0, time });
     },
+    /** 그 사람이 손에 들 것이 아직 오는 중인가 */
+    has: (who: number) => list.some((l) => l.who === who),
     /** 손에 들 때가 된 것들 */
     update(dt: number): Landed[] {
       const done: Landed[] = [];
       list = list.filter((l) => {
         if ((l.t += dt) < l.time) return true;
-        done.push({ who: l.who, c: l.c, rec: l.rec });
+        done.push({ who: l.who, c: l.c, rec: l.rec, up: l.up });
         return false;
       });
       return done;

@@ -242,8 +242,8 @@ export function variantGain(sp: number): number {
   return VARIANT_RATE.reduce((a, r, v) => a + r * (variantBonus(sp, v) + shineRate(v) * shine), plain * SHINE_RATE * shine);
 }
 
-/** 씨앗·이름표·소금으로 정해진 0~1 (rnd 순서를 건드리지 않는다) */
-function keyRoll(seed: number, key: string, salt: number): number {
+/** 씨앗·이름표·소금으로 정해진 0~1 (rnd 순서를 건드리지 않는다. 숙련 효과 rank.ts 도 쓴다, 소금은 저마다 다르게) */
+export function keyRoll(seed: number, key: string, salt: number): number {
   let h = (seed ^ salt) | 0;
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
   h ^= h >>> 15;
