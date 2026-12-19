@@ -558,6 +558,7 @@ export function startFish(gc: GameContext): () => void {
     // 키를 잡은 채로 들어가면 선실에 있는 동안 아무도 키를 못 잡는다: 놓고 들어간다
     if (boats.mine()?.helm === me) toWorld({ k: "helm" });
     guestFurn = [];
+    guestRooms = [0];
     setCabin(true);
     toWorld({ k: "cabin-in" });
   };

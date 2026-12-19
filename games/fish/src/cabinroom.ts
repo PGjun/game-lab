@@ -195,14 +195,19 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
       });
     },
     update(dt: number, dir: Vec) {
+      // 선 자리가 방 밖이거나 가구에 막혔으면 1층 문 앞으로: 손님은 들어온 뒤에야 주인의 넓힌 방·가구가 와서 (그 전엔 기본 방 문 앞),
+      // 넓힌 방에서는 그 자리가 가구 사이일 수 있다. 주인이 내 자리에 가구를 놓아도 같다
+      if (rooms().length <= floor) floor = 0;
+      const r = room();
+      if (pos.x < r.left + 14 || pos.x > r.right - 14 || pos.y < r.top + 1 || pos.y > r.bottom - BLOB_R || decoBlocks(decos(), pos)) {
+        floor = 0;
+        pos.x = doorX();
+        pos.y = room().bottom - BLOB_R;
+      }
       const d = Math.hypot(dir.x, dir.y);
       if (d <= 0.2) return;
       look = { x: dir.x / d, y: dir.y / d };
-      // 섬과 같은 걷기 (벽 따라 미끄러지기), 걸을 수 있는 곳만 선실 바닥 안 · 가구 없는 곳 (방이 줄어든 층이면 먼저 방 안으로)
-      if (rooms().length <= floor) floor = 0;
-      const r = room();
-      pos.x = Math.min(r.right - 14, Math.max(r.left + 14, pos.x));
-      pos.y = Math.min(r.bottom - BLOB_R, Math.max(r.top + 1, pos.y));
+      // 섬과 같은 걷기 (벽 따라 미끄러지기), 걸을 수 있는 곳만 선실 바닥 안 · 가구 없는 곳
       walkOn(pos, dir, WALK_SPEED, dt, (p) => p.x >= r.left + 14 && p.x <= r.right - 14 && p.y >= r.top + 1 && p.y <= r.bottom - BLOB_R && !decoBlocks(decos(), p));
     },
     target,
