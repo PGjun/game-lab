@@ -70,8 +70,9 @@ const BRAG_TIME = 4.5;
 const CATCH_TIME = 2.8;
 /** 멈추고 이만큼(초) 뒤에 마지막 자리를 한 번 더 보낸다 */
 const RESEND_AFTER = 0.4;
-/** 로딩창: 최소 보이는 시간 (번쩍 지나가지 않게, 서버가 더 늦으면 오자마자) · 걷히는 시간 (style.css 의 .loading transition 과 같게) (ms) */
+/** 로딩창: 최소 보이는 시간 (번쩍 지나가지 않게, 서버가 더 늦으면 오자마자, 선실은 짧게) · 걷히는 시간 (style.css 의 .loading transition 과 같게) (ms) */
 const LOADING_MIN = 600;
+const LOADING_CABIN = 250;
 const LOADING_FADE = 300;
 /** 파티 요청은 나란히 붙어 섰을 때만 (몸 반폭 둘 사이에 틈이 거의 없다) */
 const PARTY_R = BLOB_R * 2 + 2;
@@ -89,7 +90,7 @@ const NO_WATERING: ReadonlyMap<number, Watering> = new Map();
 export function startFish(gc: GameContext): () => void {
   const v = buildView(gc.root, gc.menu);
   const sound = createTownSound(gc.root, v);
-  const loadingAt = performance.now();
+  let loadingAt = performance.now();
   let loadingTimer = 0;
   const ctx = v.canvas.getContext("2d")!;
   const fx = new Fx();
@@ -320,7 +321,12 @@ export function startFish(gc: GameContext): () => void {
     cabinSent = "";
     crowd.clear();
     if (on) cabinRoom.enter();
-    else setCabinEdit(false);
+    else {
+      setCabinEdit(false);
+      // 주인의 방이 오기 전에 나왔으면 (거절·배가 없어짐) 로딩창을 걷는다
+      if (guestFresh) hideLoading(0);
+      guestFresh = false;
+    }
     setEditing(false);
     fisher.reset();
     input.release();
@@ -561,7 +567,8 @@ export function startFish(gc: GameContext): () => void {
     if (boats.mine()?.helm === me) toWorld({ k: "helm" });
     guestFurn = [];
     guestRooms = [0];
-    guestFresh = true;
+    guestFresh = boats.mine()?.owner !== me;
+    if (guestFresh) showLoading("loadingCabin");
     setCabin(true);
     toWorld({ k: "cabin-in" });
   };
@@ -691,9 +698,22 @@ export function startFish(gc: GameContext): () => void {
     }
   }
 
-  /** 첫 입장 로딩창: 내 저장(모습·자리)이 처음 오면 걷는다 (다시 연결될 때는 안 띄운다) */
-  function hideLoading() {
-    const wait = Math.max(0, LOADING_MIN - (performance.now() - loadingAt));
+  /** 로딩창 다시 띄우기 (남의 배 선실: 주인의 방 넓이·가구가 올 때까지, 작은 방이 보였다가 커지지 않게) */
+  function showLoading(key: "loading" | "loadingCabin") {
+    clearTimeout(loadingTimer);
+    const p = v.loading.querySelector<HTMLElement>("p")!;
+    p.dataset.t = key;
+    p.textContent = t()[key];
+    loadingAt = performance.now();
+    v.loading.hidden = false;
+    v.loading.classList.remove("done");
+  }
+
+  /** 로딩창 걷기: 첫 입장은 내 저장(모습·자리)이 처음 오면 (다시 연결될 때는 안 띄운다), 선실은 주인의 방이 오면 */
+  function hideLoading(min = LOADING_MIN) {
+    if (v.loading.hidden || v.loading.classList.contains("done")) return;
+    clearTimeout(loadingTimer);
+    const wait = Math.max(0, min - (performance.now() - loadingAt));
     loadingTimer = window.setTimeout(() => {
       v.loading.classList.add("done");
       loadingTimer = window.setTimeout(() => (v.loading.hidden = true), LOADING_FADE);
@@ -750,6 +770,7 @@ export function startFish(gc: GameContext): () => void {
       guestFurn = m.furn;
       guestRooms = m.rooms;
       if (guestFresh && inCabin) cabinRoom.toDoor();
+      if (guestFresh) hideLoading(LOADING_CABIN);
       guestFresh = false;
     } else if (m.k === "cabin-at") {
       cabinRoom.other(m.s, m.p);
