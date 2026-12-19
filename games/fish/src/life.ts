@@ -1,4 +1,4 @@
-import { bugsAt, FISH_FADE, fishesAt, type Bob } from "./ambient";
+import { addRest, bugsAt, FISH_FADE, fishesAt, noRests, resting, restingFish, type Bob } from "./ambient";
 import { QUIET_GAP, QUIET_LIFE, QUIET_WAIT, quietFish, quietSlot, sameBob, slotOfKey, type QuietFish } from "./quietbite";
 import { findsAt, type Find } from "./finds";
 import { BUGS } from "./bugs";
@@ -50,6 +50,8 @@ export function createLife() {
   /** 서버 시각 - 내 시각 (ms) */
   let offset = 0;
   const caught = new Set<string>();
+  /** 곳마다 전설 쉼이 끝나는 때 (잡힌 것 목록의 쉼 이름표, ambient.ts) */
+  let rests = noRests();
   const shy = new Map<string, number>();
   const fled = new Map<string, { from: Vec; dir: Vec; at: number }>();
   /** 다른 사람 찌로 오는 물고기: 처음 본 자리 · 때 */
@@ -87,7 +89,11 @@ export function createLife() {
       born = s.born;
       offset = s.now - Date.now();
       caught.clear();
-      s.caught.forEach((k) => caught.add(k));
+      rests = noRests();
+      s.caught.forEach((k) => {
+        caught.add(k);
+        addRest(rests, k);
+      });
       if (same) return;
       mine = null;
       steered.clear();
@@ -103,6 +109,7 @@ export function createLife() {
     seedOf: () => seed,
     caught(key: string) {
       caught.add(key);
+      addRest(rests, key);
       for (const [s, f] of quiet) if (f.key === key) quiet.delete(s);
     },
     /** 내 찌의 물고기를 놓침: 한동안 안 온다 */
@@ -161,7 +168,7 @@ export function createLife() {
       for (const [s, q] of quiet) {
         const qb = s === me ? bob : (players[s]?.bob ?? null);
         const age = t - q.at;
-        if (!sameBob(qb, q.bob) || age > QUIET_LIFE || caught.has(q.key)) {
+        if (!sameBob(qb, q.bob) || age > QUIET_LIFE || caught.has(q.key) || resting(rests, q.zone, q.sp, q.at)) {
           quiet.delete(s);
           if (mine?.key === q.key) mine = null;
           continue;
@@ -172,7 +179,7 @@ export function createLife() {
           bite = { key: q.key, sp: q.sp, size: q.size };
         }
         fish.push({
-          key: q.key, n: q.at, sp: q.sp, size: q.size, zone: zoneAt(q.bob) ?? "sea", x: q.x, y: q.y, tx: q.bob.x, ty: q.bob.y,
+          key: q.key, n: q.at, sp: q.sp, size: q.size, zone: q.zone, x: q.x, y: q.y, tx: q.bob.x, ty: q.bob.y,
           alpha: Math.min(1, age / FISH_FADE), left: QUIET_LIFE - age, biting: up,
         });
       }
@@ -183,7 +190,7 @@ export function createLife() {
         if (!b) bobs.delete(s);
         else if (!sameBob(bobs.get(s) ?? null, b)) bobs.set(s, { x: b.x, y: b.y, since: t });
       });
-      const present = fishesAt(seed, t, [...bobs.values()]);
+      const present = fishesAt(seed, t, [...bobs.values()]).filter((f) => !restingFish(seed, rests, f));
       if (mine && !mine.key.startsWith("q:") && !present.some((f) => f.key === mine?.key && !caught.has(f.key))) {
         release(mine.key);
         mine = null;

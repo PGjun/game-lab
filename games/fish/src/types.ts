@@ -191,7 +191,7 @@ export type WorldOut =
   /** 내가 보낸 위치가 말이 안 됨 → 여기로 */
   | { k: "pos"; p: Vec }
   /** rec: 잡은 사람 도감에 처음 · 최고 크기 */
-  | { k: "caught"; who: number; key: string; sp: number; size: number; v?: number; shine?: true; rec: DexRec; /** 숙련 효과로 한 등급 위 물고기가 됨 (rank.ts) */ up?: true }
+  | { k: "caught"; who: number; key: string; sp: number; size: number; v?: number; shine?: true; rec: DexRec; /** 숙련 효과로 한 등급 위 물고기가 됨 (rank.ts) */ up?: true; /** 전설이라 그 곳 전설 쉼 이름표 (ambient.ts) */ rest?: string }
   | { k: "bugged"; who: number; key: string; sp: number; size: number; rec: DexRec }
   /** 주움: 떨어진 것 (key "p:…") 또는 방금 버린 것을 버린 사람이 다시 (key "d:…", at: 버린 자리). 모두 같은 모습으로 손에 든다 */
   | { k: "found"; who: number; key: string; sp: number; size: number; v?: number; shine?: true; bug?: boolean; find?: boolean; at?: Vec; rec: DexRec }

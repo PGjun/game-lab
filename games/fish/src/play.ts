@@ -895,6 +895,7 @@ export function startFish(gc: GameContext): () => void {
       collector.paid(m.amount);
     } else if (m.k === "caught") {
       life.caught(m.key);
+      if (m.rest) life.caught(m.rest);
       caughtBy(m.who, { sp: m.sp, size: m.size, v: m.v, shine: m.shine }, m.rec, false, !!m.up);
     } else if (m.k === "bugged") {
       life.caught(m.key);

@@ -6,7 +6,7 @@
  * 물고기가 찌를 알아채고 다가오고 망설이고 가 버리는 것, 조용한 입질은 게임(life.ts·quietbite.ts) 값을 그대로 쓴다.
  * 사람은 실수 없음: 쑥 하면 바로 걸고, 원은 늘 맞힌다 (그래서 최대치). 가방 팔러 가는 시간은 뺀다.
  */
-import { dayPart, dayTime, fishesAt } from "../../src/ambient";
+import { dayPart, dayTime, fishesAt, LEGEND_REST, noRests, resting, restingFish, ZONES } from "../../src/ambient";
 import { BOAT_KINDS } from "../../src/boats";
 import { CAST_TIME, REEL_PAUSE } from "../../src/fishing";
 import { fishVariant, priceOf, RARITY, rollSize, sizeRatio, SPECIES, speciesShares, variantBonus, type DayPart, type Zone } from "../../src/fishes";
@@ -116,6 +116,8 @@ export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: 
   const rnd = seeded((Math.imul(start.bob.x, 73856093) ^ Math.imul(start.bob.y, 19349663) ^ (bait ? 7 : 3) ^ (roam ? 11 : 0)) | 0);
   const shy = new Map<string, number>();
   const caught = new Set<string>();
+  /** 전설 쉼 (ambient.ts): 전설을 잡으면 그 곳은 한동안 전설이 안 나온다 */
+  const rests = noRests();
   const boat = zone === "open";
   let { stand, bob } = start;
   let t = t0;
@@ -139,13 +141,14 @@ export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: 
     if (skill.tierUp > 0 && rnd() < skill.tierUp) [sp, size] = tierUpTo(sp, size, dayPart(dayTime(t)), rnd()) ?? [sp, size];
     if (skill.sizeUp > 0 && rnd() < skill.sizeUp) size = sizeUp(sp, size);
     caught.add(key);
+    if (SPECIES[sp].rarity === 4) rests[ZONES.indexOf(zone)] = t + LEGEND_REST;
     run.fish++;
     run.tiers[SPECIES[sp].rarity]++;
     run.coins += priceOf(sp, size) + variantBonus(sp, fishVariant(seed, key));
     recast();
   };
   while (t < t0 + dur) {
-    const fish = fishNow(seed, t).filter((f) => f.zone === zone && f.alpha >= 1 && f.left > MIN_LEFT && !caught.has(f.key) && (shy.get(f.key) ?? 0) < t && shadowLen(f.size) >= minShadow);
+    const fish = fishNow(seed, t).filter((f) => f.zone === zone && f.alpha >= 1 && f.left > MIN_LEFT && !caught.has(f.key) && (shy.get(f.key) ?? 0) < t && shadowLen(f.size) >= minShadow && !restingFish(seed, rests, f));
     const near = fish.filter((f) => Math.hypot(f.x - bob.x, f.y - bob.y) < NOTICE_R);
     lonely = near.length ? 0 : lonely + DT;
     if (roam && lonely >= ROAM_WAIT) {
@@ -186,7 +189,7 @@ export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: 
     if (slot !== lastSlot) {
       lastSlot = slot;
       const q = slot * QUIET_GAP >= castAt + QUIET_WAIT ? quietFish(seed, bob, slot) : null;
-      if (q && !caught.has(q.key)) {
+      if (q && !caught.has(q.key) && !resting(rests, q.zone, q.sp, q.at)) {
         t += 1.5;
         land(q.key, q.sp, q.size);
         continue;

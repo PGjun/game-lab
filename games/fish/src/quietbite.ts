@@ -1,5 +1,5 @@
 import { dayPart, dayTime, FISH_FADE, hasFishNear } from "./ambient";
-import { rollSize, rollSpecies, SPECIES } from "./fishes";
+import { rollSize, rollSpecies, SPECIES, type Zone } from "./fishes";
 import { shadowLen, type Vec } from "./types";
 import { seeded, zoneAt } from "./world";
 
@@ -17,8 +17,8 @@ const QUIET_RATE = 0.38;
 /** 서버가 찌를 받는 게 조금 늦으니 봐주는 시간 (초) */
 const CAST_SLACK = 1.5;
 
-/** 나온 물고기: 이름표, 종류·크기, 찌, 나온 때 (마을 시계), 몸 가운데 (입 끝이 찌에 닿는 자리) */
-export type QuietFish = { key: string; sp: number; size: number; bob: Vec; at: number; x: number; y: number };
+/** 나온 물고기: 이름표, 종류·크기, 곳, 찌, 나온 때 (마을 시계), 몸 가운데 (입 끝이 찌에 닿는 자리) */
+export type QuietFish = { key: string; sp: number; size: number; zone: Zone; bob: Vec; at: number; x: number; y: number };
 
 export const sameBob = (a: Vec | null, b: Vec | null) => a?.x === b?.x && a?.y === b?.y;
 export const quietSlot = (t: number) => Math.floor(t / QUIET_GAP);
@@ -47,7 +47,7 @@ export function quietFish(seed: number, bob: Vec, slot: number): QuietFish | nul
     const a = angle + (turn * Math.PI) / 4;
     const x = bob.x + Math.cos(a) * half;
     const y = bob.y + Math.sin(a) * half;
-    if (zoneAt({ x, y }) === zone) return { key: `q:${slot}:${bx}:${by}`, sp, size, bob: { x: bob.x, y: bob.y }, at, x, y };
+    if (zoneAt({ x, y }) === zone) return { key: `q:${slot}:${bx}:${by}`, sp, size, zone, bob: { x: bob.x, y: bob.y }, at, x, y };
   }
   return null;
 }

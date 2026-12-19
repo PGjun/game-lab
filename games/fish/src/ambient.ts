@@ -1,5 +1,5 @@
 import { BUGS, rollBug, rollBugSize, type BugKind, type Habitat } from "./bugs";
-import { isNightOnly, rollSize, rollSpecies, type DayPart, type Zone } from "./fishes";
+import { isNightOnly, rollSize, rollSpecies, SPECIES, type DayPart, type Zone } from "./fishes";
 import { CLOCK_OFFSET, DAY_LEN, FISH_COUNT, NOTICE_R, PART_START, type Bug, type Shadow, type Vec } from "./types";
 import { bugSpot, fishStart, fishStep, seeded } from "./world";
 
@@ -104,7 +104,7 @@ function ease(f: number): number {
  * 그 자리에 남는다 (HOLD 초까지). 찌는 모두에게 보내지니 모든 기기가 같이 셈하고, 서버는 잡았다고 할 때 그 사람 찌로 본다
  */
 export type Bob = Vec & { since: number };
-const HOLD = 60;
+export const HOLD = 60;
 const NO_BOBS: Bob[] = [];
 
 /** 생 시작에서 u 초 뒤 자리와 가는 쪽 */
@@ -229,6 +229,31 @@ export function heldByKey(seed: number, key: string, t: number, bob: Bob): Shado
   const f = s && heldAt(seed, s[0], s[1], t, [bob]);
   return f && f.key === key ? f : null;
 }
+
+/**
+ * 전설 쉼: 전설을 잡으면 그 곳은 LEGEND_REST 초 동안 전설이 안 나온다 (떠 있던 전설도 같이 사라진다).
+ * 서버가 잡힌 것 목록에 `r:곳 번호:끝나는 때(마을 시계 초)` 이름표로 적어 두고, 모든 기기와 서버가 같은 셈으로 가린다
+ */
+export const LEGEND_REST = 240;
+export const restKey = (zone: Zone, until: number) => `r:${ZONES.indexOf(zone)}:${Math.ceil(until)}`;
+/** 쉼 이름표 하나를 곳마다 끝나는 때에 더한다 (쉼 이름표가 아니면 그대로) */
+export function addRest(rests: number[], key: string) {
+  const m = /^r:(\d):(\d{1,9})$/.exec(key);
+  if (m && Number(m[1]) < ZONES.length) rests[Number(m[1])] = Math.max(rests[Number(m[1])], Number(m[2]));
+}
+export const noRests = () => ZONES.map(() => -Infinity);
+/** 물고기가 생겨난 때 (마을 시계 초, 자리 물고기 이름표만. 아니면 null) */
+export function fishBorn(seed: number, key: string): number | null {
+  const s = fishSlotOf(key);
+  if (!s) return null;
+  const { L, off } = fishSlot(seed, s[0], s[1]);
+  return Number(key.split(":")[3]) * L - off;
+}
+/** 쉼 때문에 안 보이는 물고기인가: 전설이고, 그 곳 쉼이 끝나기 전에 생겨난 것 (born: 생겨난 때) */
+export const resting = (rests: number[], zone: Zone, sp: number, born: number) => SPECIES[sp].rarity === 4 && born < rests[ZONES.indexOf(zone)];
+/** 자리 물고기(f: 이름표)가 쉼 때문에 안 보이나 (전설일 때만 생겨난 때를 셈한다) */
+export const restingFish = (seed: number, rests: number[], f: { key: string; sp: number; zone: Zone }) =>
+  SPECIES[f.sp].rarity === 4 && (fishBorn(seed, f.key) ?? Infinity) < rests[ZONES.indexOf(f.zone)];
 
 // ---------- 곤충 ----------
 const HOMES: Habitat[] = ["field", "water", "light", "forest"];

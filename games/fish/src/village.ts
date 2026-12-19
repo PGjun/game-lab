@@ -1,7 +1,7 @@
 import { claimLoot, LOOT_SOURCES, nearLoot } from "./personalLoot";
-import { bugByKey, dayPart, dayTime, fishByKey, heldByKey } from "./ambient";
+import { addRest, bugByKey, dayPart, dayTime, fishByKey, heldByKey, HOLD, LEGEND_REST, noRests, restKey, resting, restingFish } from "./ambient";
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
-import { fishShine, fishVariant, isNightOnly } from "./fishes";
+import { fishShine, fishVariant, isNightOnly, SPECIES, type Zone } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
 import { noteStats } from "./stats";
 import { rankCatch, skillOf } from "./rank";
@@ -48,8 +48,9 @@ const PICK_REACH = PICK_R + 70;
 const FISH_GAP = 2;
 const BUG_GAP = 0.35;
 const PICK_GAP = 0.35;
-/** 잡힌 것은 이만큼 기억 (생이 끝나면 이름표도 바뀐다) */
+/** 잡힌 것은 이만큼 기억 (생이 끝나면 이름표도 바뀐다). 자리 물고기는 남은 생 + 찌 곁에 남는 시간(HOLD) + KEEP_SLACK 초 */
 const CAUGHT_KEEP = 90_000;
+const KEEP_SLACK = 10;
 /** 다시 들어올 때 마지막 자리가 막혔으면 이만큼 안에서 걸을 수 있는 곳을 찾는다 */
 const AT_NEAR = 40;
 /** 펫샵 문 앞에서 이만큼 */
@@ -151,6 +152,12 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     caught.set(key, now + keep);
     caughtChanged = true;
   };
+  /** 곳마다 전설 쉼이 끝나는 때 (잡힌 것 목록의 쉼 이름표, ambient.ts) */
+  const restsNow = () => {
+    const r = noRests();
+    for (const k of caught.keys()) addRest(r, k);
+    return r;
+  };
 
   /** 받은 캐릭터가 말이 되면 깨끗한 모양으로 */
   function parsePlayer(v: unknown, m: Mate): Player | null {
@@ -180,7 +187,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     const t = clock(now);
     if (key.startsWith("q:")) {
       const f = quiet.claim(seat, key, t);
-      if (!f || caught.has(key)) return no(seat, "gone", key);
+      if (!f || caught.has(key) || resting(restsNow(), f.zone, f.sp, f.at)) return no(seat, "gone", key);
       return awardFish(seat, m, f, now);
     }
     // 싸우는 사이 생이 막 끝났어도 봐준다. 생이 끝났어도 이 사람 찌 곁이라 남은 물고기면 받는다
@@ -188,6 +195,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     const f = fishByKey(data.seed, key, t) ?? fishByKey(data.seed, key, t - 6)
       ?? (bob && (heldByKey(data.seed, key, t, bob) ?? heldByKey(data.seed, key, t - 6, bob)));
     if (!f || caught.has(key)) return no(seat, "gone", key);
+    if (restingFish(data.seed, restsNow(), f)) return no(seat, "gone", key);
     if (isNightOnly(f.sp) && dayPart(dayTime(t)) !== 3) return no(seat, "gone", key);
     let near = dist(f, m.p);
     for (let k = 0; k <= FISH_LOOK; k++) {
@@ -198,9 +206,10 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     return awardFish(seat, m, f, now);
   }
 
-  function awardFish(seat: number, m: Mate, f: { key: string; sp: number; size: number }, now: number): Out[] {
+  function awardFish(seat: number, m: Mate, f: { key: string; sp: number; size: number; zone: Zone; left?: number }, now: number): Out[] {
     m.fishAt = now;
-    remember(f.key, now);
+    // 자리 물고기는 생이 다 끝날 때까지 기억한다 (늦게 들어온 사람에게 다시 보이지 않게)
+    remember(f.key, now, f.key.startsWith("q:") || f.left === undefined ? CAUGHT_KEEP : (f.left + HOLD + KEEP_SLACK) * 1000);
     if (f.key.startsWith("q:")) quiet.watch(seat, null, clock(now));
     const v = fishVariant(data.seed, f.key);
     // 숙련 효과: 내 랭크로 한 등급 위 물고기 · 한 크기 구간 위 (rank.ts)
@@ -212,7 +221,13 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     if (m.save.bait > 0) m.save.bait--;
     const rec = noteDex(m.save.dex, c);
     noteStats(m.save.stats, c);
-    return [{ to: "all", m: { k: "caught", who: seat, key: f.key, sp: c.sp, size: c.size, v: c.v, shine: c.shine, rec, up: r.up || undefined } }, changed(seat, m)];
+    // 전설을 잡으면 그 곳은 한동안 전설이 안 나온다
+    let rest: string | undefined;
+    if (SPECIES[c.sp].rarity === 4) {
+      rest = restKey(f.zone, clock(now) + LEGEND_REST);
+      remember(rest, now, LEGEND_REST * 1000);
+    }
+    return [{ to: "all", m: { k: "caught", who: seat, key: f.key, sp: c.sp, size: c.size, v: c.v, shine: c.shine, rec, up: r.up || undefined, rest } }, changed(seat, m)];
   }
 
   function claimBug(seat: number, m: Mate, key: unknown, now: number): Out[] {

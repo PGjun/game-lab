@@ -52,7 +52,7 @@ export const SPECIES: Species[] = [
   // 깊은 바다 (선착장 끝에서)
   { name: { ko: "갈치", ja: "タチウオ" }, zone: "deep", rarity: 1, min: 60, max: 120, when: [2, 3], color: "#e6ecf2", fin: "#b9c6d2" },
   { name: { ko: "가오리", ja: "エイ" }, zone: "deep", rarity: 2, min: 60, max: 150, color: "#9a8f84", fin: "#7a7066", shape: "flat" },
-  { name: { ko: "참치", ja: "マグロ" }, zone: "deep", rarity: 3, min: 100, max: 200, when: [0, 1], color: "#4f6f99", fin: "#f2d36b" },
+  { name: { ko: "참치", ja: "マグロ" }, zone: "deep", rarity: 3, min: 100, max: 200, color: "#4f6f99", fin: "#f2d36b" },
   { name: { ko: "개복치", ja: "マンボウ" }, zone: "deep", rarity: 4, min: 150, max: 300, when: [1, 2], color: "#c9d3dc", fin: "#9aa6b2", shape: "round" },
   { name: { ko: "달빛 물고기", ja: "つきのさかな" }, zone: "deep", rarity: 4, min: 40, max: 70, when: [3], color: "#d9e4ff", fin: "#a9b8ff" },
   // 먼바다 (배를 타고). 도감·가방이 번호로 기억하니 새 물고기는 늘 맨 뒤에 붙인다
