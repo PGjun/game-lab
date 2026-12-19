@@ -3,10 +3,10 @@ import { CROPS, GARDEN_SLOTS } from "../../src/crops";
 import { DECO_KINDS, GARDEN_DECO } from "../../src/decos";
 import { BAIT_PACK, BAG_START, BAG_STEP, freshSave, goodsPrice, SEED_PACK } from "../../src/economy";
 import { QUESTS, QUEST_DAILY, QUEST_REROLL_PRICE } from "../../src/quests";
-import { BOATS, RODS } from "../../src/shop";
+import { BOATS, FURN_NAMES, RODS } from "../../src/shop";
 import { BOAT_KINDS, RETIRED_BOATS } from "../../src/boats";
 import { HOUR } from "../../src/types";
-import { FLOOR2_PRICE, ROOM_STEPS } from "../../src/ships";
+import { FLOOR2_PRICE, FURN, ROOM_STEPS } from "../../src/ships";
 
 /** 작물마다: 실제 분, 칸 하나 남는 돈, 텃밭 하나 시간당, 텃밭 값 뽑는 수확 횟수 */
 export function farmRows() {
@@ -33,7 +33,7 @@ export const rerollPrice = QUEST_REROLL_PRICE;
 /** 미끼 하나 값 (낚을 때마다 하나 쓴다) */
 export const baitEach = () => (goodsPrice(freshSave(), { kind: "bait" }) ?? 0) / BAIT_PACK;
 
-/** 살 것: 낚싯대 단계·가방 늘리기·배·선실 넓히기 */
+/** 살 것: 낚싯대 단계·가방 늘리기·배·선실 넓히기·선실 가구 */
 export function shopRows(): { name: string; price: number }[] {
   const out: { name: string; price: number }[] = [];
   const s = freshSave();
@@ -57,5 +57,6 @@ export function shopRows(): { name: string; price: number }[] {
   ROOM_STEPS.forEach((price, i) => out.push({ name: `선실 넓히기 ${i + 1}단계`, price }));
   out.push({ name: "선실 2층", price: FLOOR2_PRICE });
   out.push({ name: "선실 1·2층 다 넓히기 (합계)", price: 2 * ROOM_STEPS.reduce((a, b) => a + b, 0) + FLOOR2_PRICE });
+  FURN.forEach((f, i) => out.push({ name: FURN_NAMES[i].ko, price: f.price }));
   return out;
 }

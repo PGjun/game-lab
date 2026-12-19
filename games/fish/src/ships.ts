@@ -26,7 +26,7 @@ export type Kept = (typeof KEPT)[number];
 export const FURN = [
   { price: 5000, fish: 3, w: 3, h: 1 },
   { price: 15000, fish: 5, w: 4, h: 2 },
-  { price: 40000, fish: 7, w: 5, h: 2 },
+  { price: 30000, fish: 7, w: 5, h: 2 },
   { price: 20000, fish: 0, w: 1, h: 1 },
 ];
 export const FURN_STASH = 3;
