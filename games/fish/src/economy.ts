@@ -99,7 +99,7 @@ export const ROD_RANGE = 25;
 export const BAG_STEP = 10;
 const BAG_PRICE = [300, 900, 2500];
 export const BAIT_PACK = 5;
-const BAIT_PRICE = 100;
+const BAIT_PRICE = 50;
 /** 머리 장식 값 · 옷 값 (이름은 shop.ts, 머리 모양 수는 kid.ts) */
 export const HAT_PRICE = [
   200, 350, 600, 900, 3000, 500, 400, 300, 1500, 700,

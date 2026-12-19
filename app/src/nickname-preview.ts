@@ -181,7 +181,7 @@ function frame(ms: number) {
     { ...myLook, seat: ME, pos: me.pos, look: me.face, step: me.step, stride: me.moving ? 1 : 0, bob: null, held: null, swing: null, emote: null },
   ];
   draw(ctx, {
-    ...scene, chars, bubbles, time: (night ? 18 : 6) * HOUR, names: nameTags.step(dt, ME, chars, (s) => NAMES[s] ?? ""),
+    ...scene, chars, bubbles, time: (night ? 19 : 7) * HOUR, names: nameTags.step(dt, ME, chars, (s) => NAMES[s] ?? ""),
     cam: camera(canvas, me.pos, dt), t: reduced ? 0 : (ms - begin) / 1000, now: Date.now(),
   });
   // draw 가 끝나면 마을 좌표 그대로

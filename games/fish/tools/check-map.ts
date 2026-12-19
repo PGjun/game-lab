@@ -7,7 +7,7 @@ import {
   BOULDERS, BREAKWATER, HEADLAND, inPoly, LAWN, NORTH_PIER, OLD_TREE, onIsland, polyDist, SAFE, WRECK,
 } from "../src/island";
 import { CHRISTMAS, claimLoot, lootReady } from "../src/personalLoot";
-import { DAY_LEN, WALK_SPEED } from "../src/types";
+import { CLOCK_OFFSET, DAY_LEN, DAY_START_HOUR, HOUR, WALK_SPEED } from "../src/types";
 import { DEX_MOVES, freshDex, noteDex } from "../src/dex";
 import { findsAt } from "../src/finds";
 import { COLOR_PALETTES, fishShine, fishVariant, SPECIES } from "../src/fishes";
@@ -528,7 +528,7 @@ if (CHRISTMAS.enabled) {
   check("선물: 완성 후 알림만 보냄", done.length === 1 && done[0].m.k === "loot-result" && done[0].m.reward === null);
   const second = { ...CHRISTMAS, id: "test-independent", clock: "game" as const, days: 2, grant: () => 0 };
   check("개인 루팅: 다른 콘텐츠의 주기와 수령 기록은 독립", claimLoot(second, b, 0, 5000) === 0 &&
-    b.lootTimes[second.id] === 468000 + DAY_LEN * 1000 && b.lootTimes[open.id] === midnight);
+    b.lootTimes[second.id] === 2 * DAY_LEN * 1000 - Math.round((DAY_START_HOUR * HOUR + CLOCK_OFFSET) * 1000) && b.lootTimes[open.id] === midnight);
   check("선물: 종료 후 지급 중단", claimLoot({ ...CHRISTMAS, enabled: false }, b, 0, midnight) === undefined);
 }
 

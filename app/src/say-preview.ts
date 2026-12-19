@@ -148,7 +148,7 @@ function frame(ms: number) {
   ];
   const bubbles: Bubble[] = said.map((s) => ({ who: s.who, text: sayText(s.pick), t: s.t }));
   draw(ctx, {
-    ...scene, chars, bubbles, names: [], time: 8 * HOUR,
+    ...scene, chars, bubbles, names: [], time: 9 * HOUR,
     cam: camera(canvas, me.pos, dt), t: reduced ? 0 : (ms - begin) / 1000, now: Date.now(),
   });
   requestAnimationFrame(frame);

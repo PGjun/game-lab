@@ -6,6 +6,7 @@
     "typecheck": "pnpm -r typecheck",
     "check": "pnpm typecheck && tsx games/fish/tools/check-map.ts",
     "balance": "tsx games/fish/tools/balance/index.ts",
+    "fish-data": "tsx games/fish/tools/data/index.ts",
     "dev": "pnpm --filter @party/app dev",
     "build": "pnpm --filter @party/app build",
     "build:site": "pnpm build",

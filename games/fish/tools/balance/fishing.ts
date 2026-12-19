@@ -2,17 +2,18 @@
  * 낚시 흉내: 물가에 서서 처음 낚싯대로 던지고 게임 하루 내내 낚는다. 두 가지로 셈한다.
  * - 한 자리: 한 곳에만 서 있는다 (곁의 물고기를 다 낚으면 새로 올 때까지 기다리거나 조용한 입질).
  * - 따라다님: 찌 곁에 물고기가 없으면 가장 가까운 물고기 곁으로 옮겨 다시 던진다 (부지런한 사람).
+ * 큰 것 위주: 위 둘을 그림자가 그 곳 가운데(BIG_CUT) 이상인 물고기만 노리고 작은 것은 지나칠 때로 한 번 더 셈한다 (조용한 입질은 못 고르니 그대로).
  * 물고기가 찌를 알아채고 다가오고 망설이고 가 버리는 것, 조용한 입질은 게임(life.ts·quietbite.ts) 값을 그대로 쓴다.
  * 사람은 실수 없음: 쑥 하면 바로 걸고, 원은 늘 맞힌다 (그래서 최대치). 가방 팔러 가는 시간은 뺀다.
  */
 import { fishesAt } from "../../src/ambient";
 import { BOAT_KINDS } from "../../src/boats";
 import { CAST_TIME, REEL_PAUSE } from "../../src/fishing";
-import { fishVariant, priceOf, RARITY, SPECIES, variantBonus, type Zone } from "../../src/fishes";
+import { fishVariant, priceOf, RARITY, rollSize, SPECIES, speciesShares, variantBonus, type DayPart, type Zone } from "../../src/fishes";
 import { MAP } from "../../src/island";
 import { APPROACH, BAIT_NOTICE, GIVE_UP, HOVER, HOVER_R, MIN_LEFT, NOTICE_RATE, SHY } from "../../src/life";
 import { quietFish, QUIET_GAP, QUIET_WAIT } from "../../src/quietbite";
-import { CAST_THROW, DAY_LEN, H, NOTICE_R, WALK_SPEED, type Shadow, type Vec } from "../../src/types";
+import { CAST_THROW, DAY_LEN, H, NOTICE_R, PART_START, shadowLen, WALK_SPEED, type Shadow, type Vec } from "../../src/types";
 import { castTarget, seeded, walkable, zoneAt } from "../../src/world";
 
 /** 한 번에 흉내 내는 시간 간격 (초) · 쑥에 반응하는 시간 · 원이 돌기 시작해 칸에 닿기까지 (바늘 0도 → 칸 가운데 평균 200도) */
@@ -86,10 +87,28 @@ function bucketsOf(spots: Spot[]) {
   };
 }
 
-export type FishRun = { fish: number; coins: number };
+/** 낚은 수 · 번 돈 · 등급마다 낚은 수 */
+export type FishRun = { fish: number; coins: number; tiers: number[] };
 
 /** start 에서 t0 부터 dur 초 동안. roam: 옮겨 다닐 자리들 (null 이면 한 자리) */
-export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: number, bait: boolean, roam: ((p: Vec) => Spot[]) | null): FishRun {
+/** 큰 것 위주의 기준: 그 곳에 하루 동안 생기는 물고기 그림자 길이의 가운데값 (등급 몫·크기 굴림을 그대로 훑는다) */
+export function bigCut(zone: Zone): number {
+  const parts: DayPart[] = [0, 1, 2, 3];
+  const STEPS = 100;
+  const list: [len: number, w: number][] = [];
+  for (const p of parts) {
+    const share = ((p < 3 ? PART_START[p + 1] : DAY_LEN) - PART_START[p]) / DAY_LEN;
+    for (const [sp, w] of speciesShares(zone, p)) {
+      for (let i = 0; i < STEPS; i++) list.push([shadowLen(rollSize(sp, () => (i + 0.5) / STEPS)), (share * w) / STEPS]);
+    }
+  }
+  list.sort((a, b) => a[0] - b[0]);
+  let acc = 0;
+  for (const [len, w] of list) if ((acc += w) >= 0.5) return len;
+  return 0;
+}
+
+export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: number, bait: boolean, roam: ((p: Vec) => Spot[]) | null, minShadow = 0): FishRun {
   const rnd = seeded((Math.imul(start.bob.x, 73856093) ^ Math.imul(start.bob.y, 19349663) ^ (bait ? 7 : 3) ^ (roam ? 11 : 0)) | 0);
   const shy = new Map<string, number>();
   const caught = new Set<string>();
@@ -99,7 +118,7 @@ export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: 
   let castAt = t0;
   let lastSlot = Math.floor(t0 / QUIET_GAP);
   let lonely = 0;
-  const run: FishRun = { fish: 0, coins: 0 };
+  const run: FishRun = { fish: 0, coins: 0, tiers: RARITY.map(() => 0) };
   const recast = () => {
     castAt = t;
     lastSlot = Math.floor(t / QUIET_GAP);
@@ -115,11 +134,12 @@ export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: 
     t += rings * (RING_TO_ZONE / r.speed) + REEL_PAUSE + CAST_TIME;
     caught.add(key);
     run.fish++;
+    run.tiers[SPECIES[sp].rarity]++;
     run.coins += priceOf(sp, size) + variantBonus(sp, fishVariant(seed, key));
     recast();
   };
   while (t < t0 + dur) {
-    const fish = fishNow(seed, t).filter((f) => f.zone === zone && f.alpha >= 1 && f.left > MIN_LEFT && !caught.has(f.key) && (shy.get(f.key) ?? 0) < t);
+    const fish = fishNow(seed, t).filter((f) => f.zone === zone && f.alpha >= 1 && f.left > MIN_LEFT && !caught.has(f.key) && (shy.get(f.key) ?? 0) < t && shadowLen(f.size) >= minShadow);
     const near = fish.filter((f) => Math.hypot(f.x - bob.x, f.y - bob.y) < NOTICE_R);
     lonely = near.length ? 0 : lonely + DT;
     if (roam && lonely >= ROAM_WAIT) {
@@ -171,22 +191,24 @@ export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: 
   return run;
 }
 
-/** 곳마다 시간당: 한 자리 · 따라다님 · 따라다님 + 미끼 */
+/** 곳마다 시간당: 한 자리 · 따라다님 · 따라다님 + 미끼 · 큰 것 위주 (한 자리·따라다님, 미끼 쓰고 한 자리·따라다님) */
 export function fishingTable(seed: number, t0: number) {
   const spots = allSpots();
   return (Object.keys(spots) as Zone[]).map((zone) => {
     const roam = bucketsOf(spots[zone]);
-    const avg = (starts: Spot[], bait: boolean, moving: boolean) => {
-      const s = { fish: 0, coins: 0 };
+    const cut = bigCut(zone);
+    const avg = (starts: Spot[], bait: boolean, moving: boolean, minShadow = 0) => {
+      const s = { fish: 0, coins: 0, tiers: RARITY.map(() => 0) };
       for (const st of starts) {
-        const r = fishRun(seed, zone, st, t0, DAY_LEN, bait, moving ? roam : null);
+        const r = fishRun(seed, zone, st, t0, DAY_LEN, bait, moving ? roam : null, minShadow);
         s.fish += r.fish;
         s.coins += r.coins;
+        r.tiers.forEach((v, k) => (s.tiers[k] += v));
       }
       const hours = (Math.max(1, starts.length) * DAY_LEN) / 3600;
-      return { fish: s.fish / hours, coins: s.coins / hours };
+      return { fish: s.fish / hours, coins: s.coins / hours, tiers: s.tiers.map((v) => v / hours) };
     };
     const starts = spread(spots[zone], SPOTS);
-    return { zone, stay: avg(starts, false, false), roam: avg(starts, false, true), bait: avg(starts, true, true) };
+    return { zone, cut, stay: avg(starts, false, false), roam: avg(starts, false, true), bait: avg(starts, true, true), bigStay: avg(starts, false, false, cut), bigRoam: avg(starts, false, true, cut), bigBait: avg(starts, true, true, cut), bigBaitStay: avg(starts, true, false, cut) };
   });
 }

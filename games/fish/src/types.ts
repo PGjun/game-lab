@@ -18,18 +18,18 @@ export const SEND_HZ = 10;
 /** 자리 번호 수 (`ROOM_SEATS`와 같게: 정원 20 + 새로고침 겹침 4). 정원은 index.ts */
 export const MAX_PLAYERS = 24;
 
-/** 하루 한 바퀴 (초, 실제 12분). 끝나지 않고 계속 돈다 */
-export const DAY_LEN = 720;
+/** 하루 한 바퀴 (초, 실제 24분: 게임 1시간 = 실제 1분). 끝나지 않고 계속 돈다 */
+export const DAY_LEN = 1440;
 /** 게임 1시간 (초) */
 export const HOUR = DAY_LEN / 24;
-/** 하루 0 의 시계 시각 (아침이 시작하는 7시 반) */
-export const DAY_START_HOUR = 7.5;
+/** 하루 0 의 시계 시각 (아침이 시작하는 6시 반) */
+export const DAY_START_HOUR = 6.5;
 export const CLOCK_OFFSET = HOUR * 0.9;
 /**
- * 때가 시작하는 시각 (하루 0 부터): 아침 7시 반 · 낮 12시 · 저녁 6시 · 밤 9시 반.
- * 빛은 때가 끝나기 1시간 반 전부터 다음 때로 넘어간다: 8시부터 어두워지고 6시부터 밝아진다 (여름 해)
+ * 때가 시작하는 시각 (하루 0 부터): 아침 6시 반 · 낮 12시 · 저녁 6시 · 밤 10시 반.
+ * 빛은 때가 끝나기 1시간 반 전부터 다음 때로 넘어간다: 9시부터 어두워지고 5시부터 밝아진다 (여름 해)
  */
-export const PART_START = [0, 4.5 * HOUR, 10.5 * HOUR, 14 * HOUR] as const;
+export const PART_START = [0, 5.5 * HOUR, 11.5 * HOUR, 16 * HOUR] as const;
 
 export const WALK_SPEED = 190;
 /** 던지기: 보는 쪽 물이 이만큼 안이어야(물가에 서야) 하고, 찌는 내 위치에서 이만큼 앞에 (낚싯대가 좋으면 더) */
@@ -87,12 +87,8 @@ export type Bug = {
   life: number;
 };
 
-/** 아주 큰 물고기 (4m 넘게, 고래상어·악마가오리): 그림자가 보통 끝 크기(62)보다 살짝만 크다 (확 키우면 멀리서 골라 노리기 쉬워진다) */
-const BIG_FISH = 400;
-const BIG_SHADOW = 62 * 1.15;
-/** 크기(cm) → 물고기 그림자 길이 (그림과 찌 무는 자리가 같이 쓴다) */
-export const shadowLen = (size: number) =>
-  size < BIG_FISH ? Math.min(62, 14 + Math.sqrt(size) * 3.4) : BIG_SHADOW;
+/** 크기(cm) → 물고기 그림자 길이 (그림과 찌 무는 자리가 같이 쓴다). 2m쯤부터 62로 멈춘다: 고래상어처럼 아주 큰 것도 따로 크게 하지 않는다 (그림자만 보고 골라 노리지 않게) */
+export const shadowLen = (size: number) => Math.min(62, 14 + Math.sqrt(size) * 3.4);
 
 /** 가방에 든 것: 물고기 · 곤충 (bug) · 주운 것 (find: 사과·조개) */
 /** 잡은 것. v: 물고기 변종 번호 (없으면 보통, fishes.ts 의 VARIANT_KIND), shine: 빛나는 물고기 (색과 따로) */

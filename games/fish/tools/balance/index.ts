@@ -50,6 +50,20 @@ table(
   ],
 );
 
+console.log("## 큰 것 위주 낚시\n");
+console.log("그림자가 그 곳 가운데값 이상인 물고기만 노리고 작은 것은 지나칠 때 (두 방법 중 더 버는 쪽, 조용한 입질은 못 고르니 그대로).\n");
+table(
+  ["곳", "그림자 기준", "다 잡기 시간당", "큰 것 위주 시간당", "시간당 개수", "하나", "방법", "+ 미끼 시간당", "미끼 값 빼고"],
+  fishing.map((f) => {
+    const all = Math.max(f.roam.coins, f.stay.coins);
+    const roam = f.bigRoam.coins >= f.bigStay.coins;
+    const b = roam ? f.bigRoam : f.bigStay;
+    const bb = f.bigBait.coins >= f.bigBaitStay.coins ? f.bigBait : f.bigBaitStay;
+    const net = bb.coins - bb.fish * baitEach();
+    return [ZONE_NAMES[f.zone], `${Math.round(f.cut)} 이상`, n(all), n(b.coins), n(b.fish), n(b.coins / Math.max(1, b.fish)), roam ? "따라다님" : "한 자리", n(bb.coins), n(net)];
+  }),
+);
+
 console.log(`## 미끼 (낚을 때마다 하나, 하나에 ${n(baitEach())}냥, 따라다님 기준)\n`);
 table(
   ["곳", "안 쓰면 시간당", "쓰면 시간당", "미끼 값 시간당", "남는 돈"],

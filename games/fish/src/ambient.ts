@@ -47,9 +47,10 @@ export function memo<T>(make: (key: string) => T, max = 600) {
 
 // ---------- 물고기 ----------
 export const ZONES: Zone[] = ["river", "pond", "sea", "deep", "open"];
-/** 한 생 길이 (초), 사라져 있는 틈, 스르륵 나타나고 사라지는 시간, 한 구간 헤엄 시간 */
-const FISH_LIFE: [number, number] = [90, 160];
-const FISH_GAP = 4;
+/** 한 생 길이 (초), 스르륵 나타나고 사라지는 시간, 한 구간 헤엄 시간 */
+export const FISH_LIFE: [number, number] = [90, 160];
+/** 생이 끝나고 다음 물고기까지 비는 틈 (초): 물고기 수에 비례한다 (강 13마리에 4초 기준, 4초보다 짧게는 안 한다). 많은 곳이 금방 다시 차지 않게 */
+export const FISH_GAP = Object.fromEntries(ZONES.map((z) => [z, Math.max(4, Math.round((4 * FISH_COUNT[z]) / 13))])) as Record<Zone, number>;
 export const FISH_FADE = 1.5;
 const LEG = 9;
 /** 자리마다 맡은 몫 (k/n) 에서 몇 몫 넓이까지 흔들어 붙박이 자리를 잡나: 1 이면 줄 맞춘 듯 고르고, 클수록 모이는 곳이 생긴다 */
@@ -72,7 +73,7 @@ function makeFishLife(seed: number, zi: number, k: number, c: number): FishLife 
   const lane = () => ((((k + 0.5 + (rnd() - 0.5) * LANE_SPREAD) / count) % 1) + 1) % 1;
   const start = fishStart(zone, lane, rnd);
   const pts = [start];
-  const n = Math.ceil((L - FISH_GAP) / LEG) + 1;
+  const n = Math.ceil((L - FISH_GAP[zone]) / LEG) + 1;
   for (let i = 0; i < n; i++) pts.push(fishStep(zone, start, pts[pts.length - 1], rnd));
   return { sp, size, pts };
 }
@@ -123,7 +124,7 @@ function fishAt(seed: number, zi: number, k: number, t: number, bobs = NO_BOBS):
   const { L, off } = fishSlot(seed, zi, k);
   const c = Math.floor((t + off) / L);
   const u = t + off - c * L;
-  const end = L - FISH_GAP;
+  const end = L - FISH_GAP[ZONES[zi]];
   if (u > end) return null;
   const life = fishLife(seed, zi, k, c);
   let left = end - u;
@@ -155,12 +156,12 @@ function fishAt(seed: number, zi: number, k: number, t: number, bobs = NO_BOBS):
 function heldAt(seed: number, zi: number, k: number, t: number, bobs: Bob[]): Shadow | null {
   if (!bobs.length) return null;
   const { L, off } = fishSlot(seed, zi, k);
-  const end = L - FISH_GAP;
+  const end = L - FISH_GAP[ZONES[zi]];
   const c0 = Math.floor((t + off) / L);
   const u0 = t + off - c0 * L;
   // 지금 생의 틈이면 그 생, 아니면 바로 앞 생 (HOLD 가 생보다 짧아 둘뿐이다)
   const c = u0 > end ? c0 : c0 - 1;
-  const age = u0 > end ? u0 - end : u0 + FISH_GAP;
+  const age = u0 > end ? u0 - end : u0 + FISH_GAP[ZONES[zi]];
   if (age >= HOLD) return null;
   const life = fishLife(seed, zi, k, c);
   if (isNightOnly(life.sp) && dayPart(dayTime(t)) !== 3) return null;
