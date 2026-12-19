@@ -20,41 +20,116 @@ export const KEPT = ["hull", "cabin", "sail", "deck", "wall", "floor"] as const;
 export type Kept = (typeof KEPT)[number];
 
 /**
- * 선실 가구: 0 소형 · 1 가로형 · 2 전시 어항 (넣는 물고기 수, 전시는 대형 선박만) · 3 개인 창고 (마을 창고와 같은 보관함을 여는 자리).
-가구는 장식품 뒤 종류(decos.ts FURN_DECO)로 가방에 담기고, 내 배 선실 바닥(섬 장식품처럼 32px 칸)에 놓는다. 어항 속 물고기는 가방 칸을 비운다
+ * 선실 가구: 0 소형 · 1 가로형 · 2 전시 어항 (넣는 물고기 수, 바닥 칸 w×h 는 그림 크기에 맞춘다) · 3 개인 창고 (마을 창고와 같은 보관함을 여는 자리).
+ * 가구는 장식품 뒤 종류(decos.ts FURN_DECO)로 가방에 담기고, 내 배 선실 바닥(섬 장식품처럼 32px 칸)에 놓는다. 어항 속 물고기는 가방 칸을 비운다
  */
 export const FURN = [
-  { price: 5000, fish: 3, w: 3, h: 2, only: -1 },
-  { price: 15000, fish: 5, w: 3, h: 2, only: -1 },
-  { price: 40000, fish: 7, w: 3, h: 2, only: 1 },
-  { price: 20000, fish: 0, w: 1, h: 1, only: -1 },
+  { price: 5000, fish: 3, w: 3, h: 1 },
+  { price: 15000, fish: 5, w: 4, h: 2 },
+  { price: 40000, fish: 7, w: 5, h: 2 },
+  { price: 20000, fish: 0, w: 1, h: 1 },
 ];
 export const FURN_STASH = 3;
+/** 배 하나 선실에 놓을 수 있는 가구 수 (층 모두 합쳐서: 저장 크기 상한) */
+export const FURN_MAX = 80;
 /** 선실 칸 크기 (섬 장식품과 같다) */
 export const ROOM_CELL = 32;
-/** 선실 바닥 (장면 좌표, 칸에 맞는다): 중형은 9×4칸, 대형은 13×5칸 (중형의 1.8배) */
-export const SHIP_ROOM = [
-  { left: 128, right: 416, top: 96, bottom: 224 },
-  { left: 64, right: 480, top: 96, bottom: 256 },
+/** 선실 바닥 기본 (넓히기 0단계, 장면 좌표 왼쪽 위와 칸 수): 중형은 9×4칸, 대형은 13×5칸 */
+const ROOM_BASE = [
+  { left: 128, top: 96, w: 9, h: 4 },
+  { left: 64, top: 96, w: 13, h: 5 },
 ];
+/** 넓히기: 단계마다 값 (한 단계에 가로 2칸 · 세로 1칸, 오른쪽·아래로 늘어난다). 1층·2층이 따로 단계를 가진다 */
+export const ROOM_STEPS = [20000, 40000, 70000, 110000, 160000, 230000, 320000];
+/** 2층 값 (처음엔 기본 넓이) */
+export const FLOOR2_PRICE = 300000;
+/** 층 수 */
+export const FLOORS = 2;
+/** 2층은 같은 장면 좌표에서 이만큼 아래에 있다 (가구 칸·걸음 자리를 층 번호 없이 그대로 쓴다) */
+export const FLOOR_DY = 640;
+/** 계단 칸 수 (층마다 왼쪽 위 구석, 2층이 있을 때만 비워 둔다) */
+export const STAIR_W = 2;
+
+export type Room = { left: number; right: number; top: number; bottom: number };
+
+/** 이 층의 바닥 네모 (rooms: 층마다 넓히기 단계, 없는 층이면 null) */
+export function shipRoom(ship: number, rooms: readonly number[], floor: number): Room | null {
+  const base = ROOM_BASE[ship];
+  const lv = rooms[floor];
+  if (!base || lv === undefined) return null;
+  const top = base.top + floor * FLOOR_DY;
+  return { left: base.left, top, right: base.left + (base.w + 2 * lv) * ROOM_CELL, bottom: top + (base.h + lv) * ROOM_CELL };
+}
+
+/** 이 자리가 있는 층 (층 사이면 가까운 층) */
+export const floorAt = (ship: number, y: number): number => (y >= (ROOM_BASE[ship]?.top ?? 0) + FLOOR_DY - 160 ? 1 : 0);
+
+/** 계단 칸 네모 (2층이 있을 때 층마다 왼쪽 위 구석) */
+export function stairRect(room: Room): Room {
+  return { left: room.left, right: room.left + STAIR_W * ROOM_CELL, top: room.top, bottom: room.top + ROOM_CELL };
+}
+
+/** 넓히기 값 (floor 0 · 1, 다 넓혔으면 undefined). 2층이 없으면 2층 값이 2층 짓기 값 */
+export function roomPrice(rooms: readonly number[], floor: number): number | undefined {
+  if (floor === 1 && rooms.length < 2) return FLOOR2_PRICE;
+  const lv = rooms[floor];
+  return lv === undefined ? undefined : ROOM_STEPS[lv];
+}
+
 /** 어항 속 물고기 (종류 번호 · 크기) */
 export type TankFish = { sp: number; size: number; v?: number; shine?: true };
-/** 놓인 가구: 종류, 왼쪽 위 칸 (장면 칸 번호), 든 물고기 */
+/** 놓인 가구: 종류, 왼쪽 위 칸 (장면 칸 번호, 2층은 FLOOR_DY 만큼 아래 칸), 든 물고기 */
 export type Furn = { kind: number; cx: number; cy: number; fish: TankFish[] };
 
-/** 이 자리(칸)에 놓을 수 있나: 선실 안, 문 앞 줄(가운데 3칸)은 비워 둔다, 다른 가구와 안 겹친다 */
-export function furnFits(ship: number, list: readonly Furn[], kind: number, cx: number, cy: number): boolean {
+const hits = (a: Room, b: Room) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** 이 자리(칸)에 놓을 수 있나: 한 층 바닥 안, 1층 문 앞 줄(가운데 3칸)·계단 칸은 비워 둔다, 다른 가구와 안 겹친다 */
+export function furnFits(ship: number, rooms: readonly number[], list: readonly Furn[], kind: number, cx: number, cy: number): boolean {
   const f = FURN[kind];
-  const room = SHIP_ROOM[ship];
-  if (!f || !room || (f.only >= 0 && f.only !== ship)) return false;
+  if (!f) return false;
   const c = ROOM_CELL;
-  if (cx * c < room.left || cy * c < room.top || (cx + f.w) * c > room.right || (cy + f.h) * c > room.bottom) return false;
+  const box: Room = { left: cx * c, top: cy * c, right: (cx + f.w) * c, bottom: (cy + f.h) * c };
+  const floor = rooms.findIndex((_, i) => {
+    const r = shipRoom(ship, rooms, i)!;
+    return box.left >= r.left && box.top >= r.top && box.right <= r.right && box.bottom <= r.bottom;
+  });
+  if (floor < 0) return false;
+  const room = shipRoom(ship, rooms, floor)!;
   const mid = (room.left + room.right) / 2;
-  if ((cy + f.h) * c > room.bottom - c && (cx + f.w) * c > mid - 1.5 * c && cx * c < mid + 1.5 * c) return false;
+  if (floor === 0 && hits(box, { left: mid - 1.5 * c, right: mid + 1.5 * c, top: room.bottom - c, bottom: room.bottom })) return false;
+  if (rooms.length > 1 && hits(box, stairRect(room))) return false;
   return !list.some((o) => cx < o.cx + FURN[o.kind].w && o.cx < cx + f.w && cy < o.cy + FURN[o.kind].h && o.cy < cy + f.h);
 }
 
-export type ShipSave = { look: Look; own: Record<Kept, number>; speed: number; furn: Furn[] };
+/**
+ * 가구를 다시 앉힌다 (불러올 때 · 2층을 지을 때): 놓인 자리에 그대로 맞는 것은 두고, 안 맞는 것(가구 크기가 바뀜·계단 자리)은 빈 칸을 찾아 옮긴다.
+ * 자리를 못 찾은 것을 돌려준다
+ */
+function settle(ship: number, rooms: readonly number[], list: readonly Furn[]): { placed: Furn[]; left: Furn[] } {
+  const placed: Furn[] = [];
+  const rest: Furn[] = [];
+  for (const f of list) (furnFits(ship, rooms, placed, f.kind, f.cx, f.cy) ? placed : rest).push(f);
+  const left: Furn[] = [];
+  for (const f of rest) {
+    const spot = freeSpot(ship, rooms, placed, f.kind);
+    if (spot) placed.push({ ...f, ...spot });
+    else left.push(f);
+  }
+  return { placed, left };
+}
+
+/** 이 가구가 들어갈 첫 빈 칸 (층 순서, 위에서 아래로) */
+function freeSpot(ship: number, rooms: readonly number[], list: readonly Furn[], kind: number): { cx: number; cy: number } | null {
+  for (let i = 0; i < rooms.length; i++) {
+    const r = shipRoom(ship, rooms, i)!;
+    for (let cy = r.top / ROOM_CELL; cy < r.bottom / ROOM_CELL; cy++) {
+      for (let cx = r.left / ROOM_CELL; cx < r.right / ROOM_CELL; cx++) if (furnFits(ship, rooms, list, kind, cx, cy)) return { cx, cy };
+    }
+  }
+  return null;
+}
+
+export type ShipSave = { look: Look; own: Record<Kept, number>; speed: number; furn: Furn[]; rooms: number[] };
 
 /** 속도 업그레이드: 단계마다 값 · 한 단계에 오르는 % (사는 즉시 반영) */
 export const SPEED_STEPS = [2000, 4000, 8000, 16000, 32000];
@@ -64,7 +139,7 @@ export const speedMul = (level: number) => 1 + (Math.max(0, level) * SPEED_PCT) 
 /** 기본 배 상태: 기본형 옵션만 가졌다 */
 const DEFAULT_LOOK: Look = { hull: 0, cabin: 0, sail: 1, deck: 0, color: 0, roof: 2, wall: 0, floor: 0 };
 const DEFAULT_OWN: Record<Kept, number> = { hull: 1 << 0, cabin: 1 << 0, sail: (1 << 0) | (1 << 1), deck: 1 << 0, wall: 1 << 0, floor: 1 << 0 };
-export const freshShip = (): ShipSave => ({ look: { ...DEFAULT_LOOK }, own: { ...DEFAULT_OWN }, speed: 0, furn: [] });
+export const freshShip = (): ShipSave => ({ look: { ...DEFAULT_LOOK }, own: { ...DEFAULT_OWN }, speed: 0, furn: [], rooms: [0] });
 
 /**
  * 값: 기본형 4000(선체·선실)·돛 2000~3000, 테마형은 그림을 보고 4000 / 7000 / 11000 / 17000 / 30000 중에서 (선체·선실),
@@ -132,6 +207,23 @@ export function dressShip(save: Wallet, index: number, v: unknown): boolean {
   return true;
 }
 
+/** 선실 넓히기 · 2층 짓기 (floor 1 이 없으면 짓는다: 1층 계단 자리의 가구는 빈 칸으로 옮긴다, 못 옮기면 false) */
+export function upgradeRoom(save: Wallet, index: number, floor: unknown): boolean {
+  const ship = save.ships[index];
+  if (!ship || (floor !== 0 && floor !== 1)) return false;
+  const price = roomPrice(ship.rooms, floor);
+  if (price === undefined || save.coins < price) return false;
+  const rooms = [...ship.rooms];
+  if (floor >= rooms.length) rooms.push(0);
+  else rooms[floor]++;
+  const { placed, left } = settle(index, rooms, ship.furn);
+  if (left.length) return false;
+  save.coins -= price;
+  ship.rooms = rooms;
+  ship.furn = placed;
+  return true;
+}
+
 /** 속도 한 단계 올리기 (안 되면 false) */
 export function upgradeSpeed(save: Wallet, index: number): boolean {
   const ship = save.ships[index];
@@ -158,11 +250,14 @@ export function loadShips(v: unknown): ShipSave[] {
     // 쓰는 소장 옵션은 가졌다고 본다
     for (const f of KEPT) s.own[f] |= 1 << s.look[f];
     s.speed = int(r.speed, 0, SPEED_STEPS.length) ?? 0;
-    for (const o of Array.isArray(r.furn) ? r.furn.slice(0, 24) : []) {
+    const rooms = Array.isArray(r.rooms) ? r.rooms.slice(0, FLOORS).map((n) => int(n, 0, ROOM_STEPS.length)) : [];
+    s.rooms = rooms.length && rooms.every((n) => n !== null) ? (rooms as number[]) : [0];
+    const furn: Furn[] = [];
+    for (const o of Array.isArray(r.furn) ? r.furn.slice(0, FURN_MAX) : []) {
       const kind = int(o?.kind, 0, FURN.length - 1);
       const cx = int(o?.cx, 0, 99);
       const cy = int(o?.cy, 0, 99);
-      if (kind === null || cx === null || cy === null || !furnFits(i, s.furn, kind, cx, cy)) continue;
+      if (kind === null || cx === null || cy === null) continue;
       const fish: TankFish[] = [];
       for (const c of Array.isArray(o.fish) ? o.fish : []) {
         if (fish.length >= FURN[kind].fish) break;
@@ -175,7 +270,16 @@ export function loadShips(v: unknown): ShipSave[] {
         if (c?.shine === true) one.shine = true;
         fish.push(one);
       }
-      s.furn.push({ kind, cx, cy, fish });
+      furn.push({ kind, cx, cy, fish });
+    }
+    // 놓인 자리에 안 맞으면 빈 칸으로 옮기고, 그래도 자리가 없으면 (가구 크기가 커졌을 때) 1층을 넓혀 준다: 어항·물고기를 잃지 않게
+    for (;;) {
+      const { placed, left } = settle(i, s.rooms, furn);
+      if (!left.length || s.rooms[0] >= ROOM_STEPS.length) {
+        s.furn = placed;
+        break;
+      }
+      s.rooms[0]++;
     }
     return s;
   });

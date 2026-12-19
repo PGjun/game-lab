@@ -16,13 +16,13 @@ import { BUGS } from "../src/bugs";
 import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, freshSave, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE } from "../src/economy";
 import { HATS, OUTFITS } from "../src/shop";
 import { canPlace, FURN_DECO } from "../src/decos";
-import { BOAT_WAIT, boatFits, boatsTouch, canBoard, freeBerth, hullBox, launchSpot, LIFEBOAT, lifeboatSpot, RETIRED_BOAT, RETIRED_BOAT_TO } from "../src/boats";
+import { BOAT_WAIT, boatFits, boatsTouch, canBoard, freeBerth, hullBox, launchSpot, LIFEBOAT, lifeboatSpot, RETIRED_BOATS, RETIRED_BOAT_TO } from "../src/boats";
 import { createVillage } from "../src/village";
 import { hullDesigns } from "../src/shiphull";
 import { DOOR_X, WHALE_HULL } from "../src/shipgeom";
 import { cabinDesigns } from "../src/shipcabin";
 import { furnLift, furnPlace, tankPut, tankTake } from "../src/cabin";
-import { dressShip, loadShips, lookCost, lookPrice, SPEED_STEPS, upgradeSpeed } from "../src/ships";
+import { dressShip, FLOOR2_PRICE, FLOOR_DY, FURN, loadShips, lookCost, lookPrice, ROOM_CELL, ROOM_STEPS, shipRoom, SPEED_STEPS, upgradeRoom, upgradeSpeed, type Furn } from "../src/ships";
 import type { Vec } from "../src/types";
 import { nearWalkable, onPier, SPAWN, TREES, walk, walkable } from "../src/world";
 import { cleanNick, NICK_MAX, NICK_WORDS, nickKey, nickProblem } from "../src/nick";
@@ -158,15 +158,15 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
   check("빛남: 색 굴림과 따로 (보통 빛남은 색과 상관없다)", both < 5, `${both}`);
 }
 
-// 없앤 고래호: 불러올 때 중형 선박이 되고 (이미 있으면 하나만), 더 팔지 않는다
-{
+// 없앤 고래호·대형 선박: 불러올 때 중형 선박이 되고 (이미 있으면 하나만), 더 팔지 않는다
+for (const RETIRED_BOAT of RETIRED_BOATS) {
   const a = loadedSave({ ...freshSave(), boats: [0, RETIRED_BOAT], boat: RETIRED_BOAT });
-  check("고래호 → 중형 선박 (끼던 배도)", !a.boats.includes(RETIRED_BOAT) && a.boats.includes(RETIRED_BOAT_TO) && a.boat === RETIRED_BOAT_TO && a.boats.includes(0));
+  check(`없앤 배 ${RETIRED_BOAT} → 중형 선박 (끼던 배도)`, !a.boats.includes(RETIRED_BOAT) && a.boats.includes(RETIRED_BOAT_TO) && a.boat === RETIRED_BOAT_TO && a.boats.includes(0));
   const b = loadedSave({ ...freshSave(), boats: [RETIRED_BOAT, RETIRED_BOAT_TO] });
-  check("고래호 + 중형을 다 가졌으면 중형 하나", b.boats.filter((x) => x === RETIRED_BOAT_TO).length === 1 && !b.boats.includes(RETIRED_BOAT));
+  check(`없앤 배 ${RETIRED_BOAT} + 중형을 다 가졌으면 중형 하나`, b.boats.filter((x) => x === RETIRED_BOAT_TO).length === 1 && !b.boats.includes(RETIRED_BOAT));
   const c = freshSave();
   c.coins = 999999;
-  check("고래호는 더 팔지 않는다", !buy(c, { kind: "boat", boat: RETIRED_BOAT }) && buy(c, { kind: "boat", boat: RETIRED_BOAT_TO }) && c.coins === 899999);
+  check(`없앤 배 ${RETIRED_BOAT}는 더 팔지 않는다`, !buy(c, { kind: "boat", boat: RETIRED_BOAT }) && buy(c, { kind: "boat", boat: RETIRED_BOAT_TO }) && c.coins === 899999);
 }
 
 // 배 띄우기 (boats.ts): 크기와 상관없이 해안선에 붙어야 뜬다
@@ -377,17 +377,42 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
   check("선실: 사면 값이 나가고 장식품 칸에 담긴다", buy(w, { kind: "deco", deco: tank }) && w.coins === 185000 && w.decos[tank] === 1 && bagUsed(w) === 4);
   check("선실: 놓으면 가방에서 빠진다", furnPlace(w, 0, 1, 5, 3) && w.decos[tank] === 0 && !furnPlace(w, 0, 1, 5, 3) && !furnPlace(w, 0, 0, 99, 99));
   check("선실: 방 밖·문 앞 줄·겹침은 못 놓는다", buy(w, { kind: "deco", deco: small }) && !furnPlace(w, 0, 0, 1, 3) && !furnPlace(w, 0, 0, 7, 6) && !furnPlace(w, 0, 0, 6, 3) && furnPlace(w, 0, 0, 4, 5));
-  check("선실: 전시 어항은 대형 선박만 놓는다", buy(w, { kind: "deco", deco: FURN_DECO + 2 }) && !furnPlace(w, 0, 2, 9, 3) && furnPlace(w, 1, 2, 9, 3));
+  check("선실: 전시 어항도 중형 선박에 놓는다", (() => { const x = freshSave(); x.coins = 99999; return buy(x, { kind: "deco", deco: FURN_DECO + 2 }) && furnPlace(x, 0, 2, 4, 3); })());
+  check("선실: 어항은 소형 < 가로형 < 전시 순으로 바닥을 차지한다", FURN[0].w * FURN[0].h < FURN[1].w * FURN[1].h && FURN[1].w * FURN[1].h < FURN[2].w * FURN[2].h);
   check("선실: 곤충은 어항에 못 넣고 물고기는 넣는다", !tankPut(w, 0, 5, 3, 1) && tankPut(w, 0, 5, 3, 0) && w.bag.length === 2);
   check("선실: 물고기가 든 어항은 못 치운다", !furnLift(w, 0, 5, 3) && tankTake(w, 0, 5, 3, 0) && furnLift(w, 0, 5, 3) && w.decos[tank] === 1);
   check("선실: 섬에는 못 놓고, 팔면 반값", !canPlace([], tank, 30, 30, { x: 960, y: 960 }) && (() => { const c = w.coins; return sellItems(w, { catches: [], stock: [{ kind: "structure", id: tank, count: 1 }] }) && w.coins === c + 7500 && w.decos[tank] === 0; })());
   check("선실: 없는 배·가구는 거절", !tankPut(w, 9, 5, 3, 0) && !furnPlace(w, 0, 7, 4, 3));
 }
 
+// 선실 넓히기·2층 (ships.ts): 값을 내고 넓어지고, 2층을 지으면 계단 자리 가구는 옮기고, 예전 자리에 안 맞는 가구는 잃지 않는다
+{
+  const w = freshSave();
+  w.coins = 1e9;
+  const r0 = shipRoom(0, w.ships[0].rooms, 0)!;
+  check("넓히기: 값이 나가고 가로 2칸·세로 1칸 넓어진다", upgradeRoom(w, 0, 0) && w.coins === 1e9 - ROOM_STEPS[0] && (() => { const r = shipRoom(0, w.ships[0].rooms, 0)!; return r.right - r0.right === 2 * ROOM_CELL && r.bottom - r0.bottom === ROOM_CELL && r.left === r0.left; })());
+  for (let i = 1; i < ROOM_STEPS.length; i++) upgradeRoom(w, 0, 0);
+  check("넓히기: 끝 단계 다음은 거절", w.ships[0].rooms[0] === ROOM_STEPS.length && !upgradeRoom(w, 0, 0) && !upgradeRoom(w, 0, 2));
+  // 1층 왼쪽 위 (계단 자리)에 소형 어항을 놓고 2층을 짓는다
+  check("2층: 계단 자리에도 2층 전에는 놓을 수 있다", buy(w, { kind: "deco", deco: FURN_DECO }) && furnPlace(w, 0, 0, 4, 3));
+  const coins = w.coins;
+  check("2층: 지으면 값이 나가고 계단 자리 가구는 빈 칸으로 옮긴다", upgradeRoom(w, 0, 1) && w.coins === coins - FLOOR2_PRICE && w.ships[0].rooms.length === 2 && w.ships[0].furn.length === 1 && !(w.ships[0].furn[0].cx === 4 && w.ships[0].furn[0].cy === 3));
+  const top2 = (96 + FLOOR_DY) / ROOM_CELL;
+  check("2층: 계단 자리는 못 놓고 2층 바닥에는 놓는다", buy(w, { kind: "deco", deco: FURN_DECO }) && !furnPlace(w, 0, 0, 4, top2) && furnPlace(w, 0, 0, 6, top2));
+  check("2층: 2층도 넓힌다", upgradeRoom(w, 0, 1) && w.ships[0].rooms[1] === 1);
+  check("2층: 저장했다 불러와도 그대로", JSON.stringify(loadShips(JSON.parse(JSON.stringify(w.ships)))[0]) === JSON.stringify(w.ships[0]));
+  // 예전 크기(3×2)로 놓인 가로형 어항 다섯 (물고기 든 채): 하나도 잃지 않고 안 겹치게
+  const old: Furn[] = [[4, 3], [7, 3], [10, 3], [4, 5], [10, 5]].map(([cx, cy]) => ({ kind: 1, cx, cy, fish: [{ sp: 3, size: 20 }] }));
+  const moved = loadShips([{ furn: old }])[0];
+  const overlap = moved.furn.some((a, i) => moved.furn.some((b, j) => i < j && a.cx < b.cx + FURN[b.kind].w && b.cx < a.cx + FURN[a.kind].w && a.cy < b.cy + FURN[b.kind].h && b.cy < a.cy + FURN[a.kind].h));
+  check("선실: 가구 크기가 바뀌어도 예전 어항·물고기는 남는다 (자리가 없으면 넓혀 준다)", moved.furn.length === 5 && moved.furn.every((f) => f.fish.length === 1) && !overlap, `${moved.furn.length}개, 넓이 ${moved.rooms}`);
+}
+
 // 같은 선실의 사람끼리 서로 보인다 (선실 안 걸음을 서버가 같은 선실 사람에게만 전한다)
 {
   const v = createVillage({ seed: 1, born: 0 }, new Map());
   const A = freshSave();
+  A.ships[0].rooms = [0, 0];
   // 배 가게 앞 빈 자리에서 중형 선박이 들어갈 때까지 바다 쪽으로
   const berth = { ...freeBerth(0, [])! };
   while (!boatFits(3, berth)) berth.y += 8;
@@ -403,6 +428,8 @@ check("선실 문 자리 표", cabinDesigns.every((c, i) => DOOR_X[i] === (c.doo
   check("선실: 선실 밖 사람은 걸음을 못 보낸다", v.take(2, { k: "cabin-at", p: { x: 220, y: 160 } }, 1400).length === 0);
   const clamp = v.take(1, { k: "cabin-at", p: { x: 99999, y: -99999 } }, 1500);
   check("선실: 방 밖 자리는 방 안으로 맞춘다", (to(clamp, 0)[0]?.x ?? 99999) < 1000 && (to(clamp, 0)[0]?.y ?? -1) >= 0);
+  const up = v.take(1, { k: "cabin-at", p: { x: 300, y: 96 + FLOOR_DY + 60 } }, 3000);
+  check("선실: 2층 자리는 2층 바닥 안으로 전한다", (to(up, 0)[0]?.y ?? 0) >= 96 + FLOOR_DY);
   check("선실: 나가면 같은 선실 사람에게 알린다", to(v.take(1, { k: "cabin-out" }, 1600), 0)[0] === null);
 }
 

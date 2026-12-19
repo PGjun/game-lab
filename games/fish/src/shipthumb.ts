@@ -2,7 +2,7 @@ import { drawBoatBack, drawBoatFront } from "./boat";
 import type { ShownBoat } from "./boatctl";
 import { drawCabinFinishes } from "./cabinfinish";
 import { drawShip } from "./shipart";
-import { SHIP_FIRST, SHIP_ROOM, type Look, type LookField } from "./ships";
+import { SHIP_FIRST, shipRoom, type Look, type LookField } from "./ships";
 
 /** 배 하나를 (0,0) = 배 가운데 물 높이로 그린다 */
 export function drawShipAt(ctx: CanvasRenderingContext2D, kind: number, look: Look) {
@@ -87,7 +87,7 @@ function onlyPart(kind: number, look: Look, part: "deck" | "cabin" | "sail") {
 
 /** 벽지·바닥: 무늬가 보이는 한 조각만 크게 */
 function patch(kind: number, look: Look, field: "wall" | "floor") {
-  const r = SHIP_ROOM[kind - SHIP_FIRST];
+  const r = shipRoom(kind - SHIP_FIRST, [0], 0)!;
   const { c, dpr, ctx } = blank();
   const pw = 42;
   const ph = (pw * H) / W;

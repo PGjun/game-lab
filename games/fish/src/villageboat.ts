@@ -1,7 +1,7 @@
 import { BOAT_KINDS, BOAT_LANDING, BOAT_WAIT, boatFits, boatsTouch, canBoard, canRecall, deckWorld, freeBerth, isLifeboat, kindAt, kindOf, landingSpot, LAUNCH_SLACK, launchSpot, LIFEBOAT, lifeboatSpot, nearHelm, onDeck, RENT_PRICE, shipIndex, speedOf, spotOf, type Boat } from "./boats";
 import { furnLift, furnPlace, tankPut, tankTake } from "./cabin";
 import type { Save } from "./economy";
-import { dressShip, SHIP_ROOM, upgradeSpeed } from "./ships";
+import { dressShip, floorAt, shipRoom, upgradeRoom, upgradeSpeed } from "./ships";
 import type { NoWhy, Player, WorldIn } from "./types";
 import type { Mate, Out } from "./village";
 import { dist, gait, ME_GAP, NEAR_SLACK, num, stride, type Gait } from "./villagemove";
@@ -42,7 +42,9 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
   /** 같은 배 선실에 들어와 있는 사람들 (나 말고) */
   const cabinMates = (b: Boat, except: number) => b.riders.filter((r) => r !== except && mates.get(r)?.p.cabin);
   /** 이 배 주인의 선실 가구 (주인이 없으면 빈 것) */
-  const cabinFurn = (b: Boat) => mates.get(b.owner)?.save.ships[shipIndex(b.kind)]?.furn ?? [];
+  const cabinShip = (b: Boat) => mates.get(b.owner)?.save.ships[shipIndex(b.kind)];
+  /** 손님이 보는 주인의 선실 (가구 · 층마다 넓이) */
+  const cabinView = (b: Boat): Out["m"] => ({ k: "cabin-view", furn: cabinShip(b)?.furn ?? [], rooms: cabinShip(b)?.rooms ?? [0] });
   /** 탄 사람들 위치를 배 위 갑판 자리에 맞춘다 (잡기 거리 셈에 쓴다). 갑판 자리가 없으면 처음 서는 자리 */
   const seatRiders = (b: Boat) =>
     b.riders.forEach((s, i) => {
@@ -229,13 +231,14 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
         return [changed(seat, m), boatList()];
       }
       case "ship-dress":
-      case "ship-speed": {
+      case "ship-speed":
+      case "ship-room": {
         // 배 가게 앞에서만, 내 배가 나와 있지 않을 때 (나온 배의 모양이 어긋나지 않게)
         const i = shipIndex(msg.kind);
         if (mine || dist(m.p, BOATSHOP.front) > TALK_R + NEAR_SLACK) return no(seat, "far", "ship");
         if (i < 0 || !m.save.boats.includes(msg.kind)) return no(seat, "bad", "ship");
         if (ownBoat(seat)) return no(seat, "own", "ship");
-        const ok = msg.k === "ship-dress" ? dressShip(m.save, i, msg.look) : upgradeSpeed(m.save, i);
+        const ok = msg.k === "ship-dress" ? dressShip(m.save, i, msg.look) : msg.k === "ship-room" ? upgradeRoom(m.save, i, msg.floor) : upgradeSpeed(m.save, i);
         return ok ? [changed(seat, m)] : no(seat, "bad", "ship");
       }
       case "cabin-in":
@@ -249,7 +252,7 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
         } else {
           if (!mine || shipIndex(mine.kind) < 0 || mine.owner < 0) return no(seat, "far", "cabin-in");
           m.p = { ...m.p, cabin: true, bob: null, fk: null };
-          if (mine.owner !== seat) out.push({ to: seat, m: { k: "cabin-view", furn: cabinFurn(mine) } });
+          if (mine.owner !== seat) out.push({ to: seat, m: cabinView(mine) });
           // 이미 선실에 있는 사람들의 자리를 알려 준다
           for (const r of cabinMates(mine, seat)) {
             const at = mates.get(r)?.cabinAt;
@@ -266,7 +269,9 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
         if (i < 0 || !m.p.cabin || !p || !num(p.x) || !num(p.y)) return [];
         if (now - (m.cabinTick ?? 0) < ME_GAP) return [];
         m.cabinTick = now;
-        const r = SHIP_ROOM[i];
+        // 그 자리가 있는 층의 바닥 안으로 (2층은 같은 좌표에서 아래)
+        const rooms = cabinShip(mine!)?.rooms ?? [0];
+        const r = shipRoom(i, rooms, Math.min(rooms.length - 1, floorAt(i, p.y)))!;
         m.cabinAt = { x: Math.min(r.right, Math.max(r.left, p.x)), y: Math.min(r.bottom, Math.max(r.top, p.y)) };
         return cabinMates(mine!, seat).map((o): Out => ({ to: o, m: { k: "cabin-at", s: seat, p: m.cabinAt! } }));
       }
@@ -284,7 +289,7 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
         if (!ok) return no(seat, "bad", "cabin");
         // 선실 안에 있는 손님에게 바뀐 가구를 다시 보낸다
         const guests = mine!.riders.filter((r) => r !== seat && mates.get(r)?.p.cabin);
-        return [changed(seat, m), ...guests.map((r): Out => ({ to: r, m: { k: "cabin-view", furn: cabinFurn(mine!) } }))];
+        return [changed(seat, m), ...guests.map((r): Out => ({ to: r, m: cabinView(mine!) }))];
       }
       case "launch": {
         // 적용한 배를 내 곁 물가에 띄운다 (공짜). 한 사람이 한 척만: 이미 띄운 배가 있으면 그 배를 여기로 옮긴다 (탄 손님은 땅이나 구명보트로)

@@ -18,7 +18,7 @@ export const RENT_PRICE = 500;
 /**
  * 배 종류: 탈 수 있는 사람 · 빠르기 · 사는 값 · 물에 닿는 네모 (반 너비 hw·반 높이 hh, 가운데는 배 자리에서 cy 만큼 아래: 그림의 선체·갑판에 맞춘다) · 그림 (style: 통통배 모양 · 쾌속선 모양 · 요트 모양, art: 배율, 색) · 이름은 shop.ts.
  * 갑판(deck): 탄 사람이 걸어 다닐 수 있는 곳 (배 가운데 기준, 뱃머리 쪽이 +x, 캐릭터 가운데 자리), helm: 키 자리, spots: 처음 서는 자리.
- * 0 = 통통배 (빌리는 배와 같다) · 1 = 쾌속선 · 2 = 고래호 (없앤 배: 아래 RETIRED_BOAT) · 3 = 중형 선박 · 4 = 대형 선박 (꾸미기·속도 업그레이드는 ships.ts, 그림은 요트 모양으로 자리표시).
+ * 0 = 통통배 (빌리는 배와 같다) · 1 = 쾌속선 · 2 = 고래호 · 4 = 대형 선박 (둘 다 없앤 배: 아래 RETIRED_BOATS) · 3 = 중형 선박 (꾸미기·속도 업그레이드는 ships.ts, 그림은 요트 모양으로 자리표시).
  * 도감처럼 번호로 저장하니 새 배는 맨 뒤에 붙인다
  */
 export type BoatKind = {
@@ -26,8 +26,11 @@ export type BoatKind = {
   style: "tug" | "speed" | "yacht" | "life"; art: number; colors: { wall: string; stripe: string; bottom: string; cabin: string };
   deck: { x0: number; x1: number; y0: number; y1: number }; helm: Vec; spots: Vec[];
 };
-/** 없앤 배(고래호): 저장이 번호를 쓰니 자리만 남기고 팔지 않는다. 가지고 있던 사람은 불러올 때 중형 선박이 된다 (economy.ts) */
-export const RETIRED_BOAT = 2;
+/**
+ * 없앤 배 (고래호·대형 선박): 저장이 번호를 쓰니 자리만 남기고 팔지 않는다. 가지고 있던 사람은 불러올 때 중형 선박이 된다 (economy.ts).
+ * 대형 선박은 그림·크기·선실 코드(shipgeom.ts SHIP_SIZES 등)를 그대로 두었다: 다시 팔려면 여기서 빼면 된다
+ */
+export const RETIRED_BOATS: readonly number[] = [2, 4];
 export const RETIRED_BOAT_TO = 3;
 export const BOAT_KINDS: BoatKind[] = [
   {

@@ -5,13 +5,13 @@ import { fitLine } from "./fit";
 import type { Panels } from "./panels";
 import { drawRoomView } from "./cabinroom";
 import { drawShipAt, fitShip, partThumb } from "./shipthumb";
-import { KEPT, LOOK_COUNT, lookCost, lookPrice, SHIP_COLORS, SHIP_FIRST, SPEED_PCT, SPEED_STEPS, type Furn, type Look, type LookField } from "./ships";
+import { FLOORS, KEPT, LOOK_COUNT, lookCost, lookPrice, ROOM_CELL, ROOM_STEPS, roomPrice, SHIP_COLORS, SHIP_FIRST, shipRoom, SPEED_PCT, SPEED_STEPS, type Look, type LookField, type ShipSave } from "./ships";
 import { BOATS, SHIP_COLOR_NAMES, SHIP_DECKS, SHIP_FLOORS, SHIP_WALLS } from "./shop";
 import { t } from "./texts";
 import type { FishView } from "./view";
 
 type Tab = "outer" | "inner" | "perf";
-const SUBS: Record<Tab, string[]> = { outer: ["hull", "cabin", "sail", "deck", "color", "roof"], inner: ["wall", "floor"], perf: ["speed"] };
+const SUBS: Record<Tab, string[]> = { outer: ["hull", "cabin", "sail", "deck", "color", "roof"], inner: ["wall", "floor", "room"], perf: ["speed"] };
 const TABS: Tab[] = ["outer", "inner", "perf"];
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] => {
@@ -26,8 +26,8 @@ const coins = (n: number) => {
   return s;
 };
 
-/** 꾸미기 창 위의 배 그림 (고른 모양 그대로) */
-function drawLook(canvas: HTMLCanvasElement, kind: number, look: Look, inner: Furn[] | null) {
+/** 꾸미기 창 위의 배 그림 (고른 모양 그대로), inner: 선실 한 층을 보일 때 */
+function drawLook(canvas: HTMLCanvasElement, kind: number, look: Look, inner: { ship: ShipSave; floor: number } | null) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = canvas.clientWidth || 300;
   const h = 190;
@@ -37,23 +37,25 @@ function drawLook(canvas: HTMLCanvasElement, kind: number, look: Look, inner: Fu
   if (inner) {
     ctx.fillStyle = "#e9ded0";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    return drawRoomView(ctx, w, h, dpr, kind - SHIP_FIRST, look, inner, 0);
+    return drawRoomView(ctx, w, h, dpr, kind - SHIP_FIRST, look, inner.ship.furn, inner.ship.rooms, inner.floor, 0);
   }
   fitShip(ctx, kind, w, h, dpr);
   drawShipAt(ctx, kind, look);
 }
 
 /**
- * 중형·대형 선박 꾸미기 창 (배 가게에서만 연다): 외관(선체·선실·돛·갑판·색) · 내부(벽지·바닥) · 성능(속도).
- * 고른 것은 적용을 눌러야 서버가 값을 받는다. 값 셈은 ships.ts (서버와 같은 것). 속도는 사는 즉시.
+ * 중형·대형 선박 꾸미기 창 (배 가게에서만 연다): 외관(선체·선실·돛·갑판·색) · 내부(벽지·바닥·넓히기) · 성능(속도).
+ * 고른 것은 적용을 눌러야 서버가 값을 받는다. 값 셈은 ships.ts (서버와 같은 것). 속도·넓히기는 사는 즉시.
  */
-export function createShipDress(v: FishView, save: Save, panels: Panels, on: { dress(kind: number, look: Look): void; speed(kind: number): void}) {
+export function createShipDress(v: FishView, save: Save, panels: Panels, on: { dress(kind: number, look: Look): void; speed(kind: number): void; room(kind: number, floor: number): void }) {
   const win = v.dressPanel;
   const title = win.querySelector<HTMLElement>(".panel-title")!;
   let kind = SHIP_FIRST;
   let tab: Tab = "outer";
   let sub = "hull";
   let now: Look | null = null;
+  /** 넓히기에서 미리 보는 층 */
+  let shown = 0;
 
   const ship = () => save.ships[kind - SHIP_FIRST];
 
@@ -89,7 +91,7 @@ export function createShipDress(v: FishView, save: Save, panels: Panels, on: { d
     if (!s) return;
     now ??= { ...s.look };
     const num = (tpl: string, n: number) => tpl.replace("{n}", String(n + 1));
-    const label: Record<string, string> = { hull: tx.subHull, cabin: tx.subCabin, sail: tx.subSail, deck: tx.subDeck, color: tx.hullColor, roof: tx.cabinColor, wall: tx.subWall, floor: tx.subFloor, speed: tx.speedName };
+    const label: Record<string, string> = { hull: tx.subHull, cabin: tx.subCabin, sail: tx.subSail, deck: tx.subDeck, color: tx.hullColor, roof: tx.cabinColor, wall: tx.subWall, floor: tx.subFloor, room: tx.subRoom, speed: tx.speedName };
     const tabName: Record<Tab, string> = { outer: tx.tabOuter, inner: tx.tabInner, perf: tx.tabPerf };
 
     v.dressTabs.replaceChildren(...TABS.map((id) => {
@@ -110,17 +112,14 @@ export function createShipDress(v: FishView, save: Save, panels: Panels, on: { d
       return b;
     }));
 
-    const buyList = sub === "speed";
-    v.dressContent.classList.toggle("shop-buy", buyList);
-    v.dressBar.hidden = buyList;
-    const content: HTMLElement[] = [];
-    if (sub === "speed") {
-      const price = SPEED_STEPS[s.speed];
+    const buyList = sub === "speed" || sub === "room";
+    /** 사는 줄 하나: 이름 · 단계 눈금 · 설명 · 값 버튼 (다 샀으면 최대) */
+    const buyRow = (name: string, steps: number, lv: number, note: string, price: number | undefined, go: () => void) => {
       const r = el("div", "buy-row");
       const text = el("span", "buy-text");
       const pips = el("small", "speed-pips");
-      for (let i = 0; i < SPEED_STEPS.length; i++) pips.append(el("i", i < s.speed ? "on" : ""));
-      text.append(el("b", "", tx.speedName), pips, el("small", "", `${s.speed}/${SPEED_STEPS.length} · +${s.speed * SPEED_PCT}%`));
+      for (let i = 0; i < steps; i++) pips.append(el("i", i < lv ? "on" : ""));
+      text.append(el("b", "", name), ...(steps ? [pips] : []), el("small", "", note));
       const buy = price === undefined ? el("button", "btn ghost", tx.max) : el("button", "btn mint");
       if (price === undefined) buy.disabled = true;
       else {
@@ -128,11 +127,33 @@ export function createShipDress(v: FishView, save: Save, panels: Panels, on: { d
         buy.disabled = save.coins < price;
         buy.onclick = () => {
           buy.disabled = true;
-          on.speed(kind);
+          go();
         };
       }
       r.append(text, buy);
-      content.push(r);
+      return r;
+    };
+    v.dressContent.classList.toggle("shop-buy", buyList);
+    v.dressBar.hidden = buyList;
+    const content: HTMLElement[] = [];
+    if (sub === "speed") {
+      content.push(buyRow(tx.speedName, SPEED_STEPS.length, s.speed, `${s.speed}/${SPEED_STEPS.length} · +${s.speed * SPEED_PCT}%`, SPEED_STEPS[s.speed], () => on.speed(kind)));
+    } else if (sub === "room") {
+      // 층마다 한 줄: 넓이 칸 수 (2층이 없으면 짓기). 줄을 누르면 그 층을 위에 보인다
+      for (let f = 0; f < FLOORS; f++) {
+        const r = shipRoom(kind - SHIP_FIRST, s.rooms, f);
+        const lv = s.rooms[f];
+        const size = r ? `${(r.right - r.left) / ROOM_CELL}×${(r.bottom - r.top) / ROOM_CELL}` : "";
+        const row = buyRow(tx.floorN.replace("{n}", String(f + 1)), lv === undefined ? 0 : ROOM_STEPS.length, lv ?? 0, size, roomPrice(s.rooms, f), () => on.room(kind, f));
+        if (r) {
+          row.classList.toggle("on", shown === f);
+          row.onclick = () => {
+            shown = f;
+            render();
+          };
+        }
+        content.push(row);
+      }
     } else {
       const range = (f: LookField) => Array.from({ length: LOOK_COUNT[f] }, (_, i) => i);
       if (sub === "hull") content.push(grid("hull", range("hull").map((i) => ({ name: num(tx.hullN, i), art: partThumb(kind, now!, "hull", i) }))));
@@ -151,7 +172,8 @@ export function createShipDress(v: FishView, save: Save, panels: Panels, on: { d
     v.dressApply.disabled = cost === 0 && JSON.stringify(now) === JSON.stringify(s.look) ? true : cost > save.coins;
     v.dressUndo.disabled = JSON.stringify(now) === JSON.stringify(s.look);
     title.textContent = tx.dressTitle.replace("{name}", BOATS[kind][lang]);
-    drawLook(v.dressCanvas, kind, now, tab === "inner" ? s.furn : null);
+    if (s.rooms[shown] === undefined) shown = 0;
+    drawLook(v.dressCanvas, kind, now, tab === "inner" ? { ship: s, floor: sub === "room" ? shown : 0 } : null);
   };
 
   v.dressUndo.onclick = () => {
@@ -168,6 +190,7 @@ export function createShipDress(v: FishView, save: Save, panels: Panels, on: { d
       kind = k;
       tab = "outer";
       sub = "hull";
+      shown = 0;
       now = null;
       render();
       panels.open(win);

@@ -287,6 +287,7 @@ export function startFish(gc: GameContext): () => void {
   const shipDress = createShipDress(v, save, panels, {
     dress: (kind, look) => toWorld({ k: "ship-dress", kind, look }),
     speed: (kind) => toWorld({ k: "ship-speed", kind }),
+    room: (kind, floor) => toWorld({ k: "ship-room", kind, floor }),
   });
   /** 내가 탄 내 중형·대형 배의 꾸미기 자리 (아니면 -1) */
   const myShip = () => {
@@ -300,9 +301,10 @@ export function startFish(gc: GameContext): () => void {
   };
   /** 남의 배 선실 구경: 주인의 가구 (서버가 보내 준다) */
   let guestFurn: Furn[] = [];
+  let guestRooms = [0];
   const guestView = () => {
     const b = boats.mine();
-    return b && b.owner !== me && b.ship ? { furn: guestFurn, look: b.ship.look } : null;
+    return b && b.owner !== me && b.ship ? { furn: guestFurn, look: b.ship.look, rooms: guestRooms } : null;
   };
   const tank = createTank(v, save, panels, myShip, toWorld);
   const cabinRoom = createCabinRoom(save, rideShip, guestView);
@@ -480,6 +482,7 @@ export function startFish(gc: GameContext): () => void {
         setCabin(false);
         return toWorld({ k: "cabin-out" });
       }
+      if (target.kind === "stairs") return cabinRoom.climb();
       if (target.kind === "stash") return stash.open();
       if (target.kind === "tank") return tank.open(target.cx, target.cy);
       if (target.kind === "lift") return toWorld({ k: "cabin-lift", cx: target.cx, cy: target.cy });
@@ -741,6 +744,7 @@ export function startFish(gc: GameContext): () => void {
       toWorld({ k: "join" });
     } else if (m.k === "cabin-view") {
       guestFurn = m.furn;
+      guestRooms = m.rooms;
     } else if (m.k === "cabin-at") {
       cabinRoom.other(m.s, m.p);
     } else if (m.k === "boats") {
@@ -1070,7 +1074,7 @@ export function startFish(gc: GameContext): () => void {
     if (indoors) kind = "tentExit";
     if (inCabin) {
       const target = cabinRoom.target();
-      kind = !target ? "none" : target.kind === "door" ? "tentExit" : target.kind;
+      kind = !target ? "none" : target.kind === "door" ? "tentExit" : target.kind === "stairs" ? (cabinRoom.floor() ? "stairsDown" : "stairsUp") : target.kind;
     }
     v.placeBar.hidden = decos.placing() === null;
     hud.setAct(kind);

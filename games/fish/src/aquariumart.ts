@@ -1,3 +1,4 @@
+import { drawBaked } from "./bake";
 import { drawFish } from "./fishart";
 import { fill, line, oval, round } from "./shiputil";
 import type { TankFish } from "./ships";
@@ -78,24 +79,41 @@ export function drawAquarium(ctx: CanvasRenderingContext2D, tank: Aquarium, x: n
   ctx.restore();
 }
 
-/** 어항 하나 (발 자리 foot, 가로 w 칸 폭에 맞춘다) + 든 물고기가 느리게 헤엄친다 */
-export function drawTank(ctx: CanvasRenderingContext2D, kind: number, foot: { x: number; y: number }, w: number, fish: readonly TankFish[], t: number) {
+/** 어항 속 물고기 길이 (그림 px): 실제 크기(cm)를 따라 송사리·금붕어는 작게, 고래상어는 어항이 좁아 보이게 (어항 가로의 0.9 까지) */
+export const tankFishLen = (tank: Aquarium, size: number) => Math.max(9, Math.min(tank.width * 0.9, 10 * (Math.max(1, size) / 8) ** 0.48));
+
+/** 어항 하나 (발 자리 foot, 바닥 칸은 그림 크기에 맞춘다) + 든 물고기가 느리게 헤엄친다 (큰 것을 뒤에, 물 밖으로 나간 몸은 잘린다) */
+export function drawTank(ctx: CanvasRenderingContext2D, kind: number, foot: { x: number; y: number }, fish: readonly TankFish[], t: number) {
   const tank = AQUARIUMS[kind];
   const scale = 0.98;
+  const frame = 2;
   ctx.save();
   ctx.translate(foot.x, foot.y);
-  ctx.scale(Math.min(1, (w - 4) / (tank.width * scale)), 1);
-  drawAquarium(ctx, tank, 0, 0, scale, false);
+  // 어항 몸은 종류마다 한 번 구워 붙이고, 물고기만 매 프레임
+  const bw = tank.width * scale;
+  const bh = (tank.height + 14) * scale;
+  drawBaked(ctx, `tank${kind}`, { x: -bw / 2 - 2, y: -bh - 2, w: bw + 4, h: bh + 4 }, (c) => drawAquarium(c, tank, 0, 0, scale, false));
   // 어항 안 (시안의 물 칸): 물고기마다 시안의 자리 둘레를 천천히 돈다
   ctx.translate(-tank.width * scale / 2, -(tank.height + 14) * scale);
   ctx.scale(scale, scale);
-  fish.forEach((c, n) => {
+  ctx.beginPath();
+  ctx.roundRect(frame, frame, tank.width - 2 * frame, tank.height - 2 * frame, tank.radius - frame);
+  ctx.clip();
+  fish.map((c, n) => ({ c, n, len: tankFishLen(tank, c.size) })).sort((a, b) => b.len - a.len).forEach(({ c, n, len }) => {
     const slot = tank.fish[n % tank.fish.length];
     const p = t * 0.7 + n * 1.9;
+    // 몸이 어항 안에 들도록 자리를 안쪽으로 (큰 물고기는 덜 움직인다)
+    const lo = len / 2 + 3;
+    const hi = tank.width - len / 2 - 3;
+    const swing = Math.max(0, Math.min(7, (hi - lo) / 2));
+    const x = lo > hi ? tank.width / 2 : Math.min(hi - swing, Math.max(lo + swing, slot[1]));
+    const top = len * 0.22 + 4;
+    const bottom = tank.height - len * 0.22 - 5;
+    const y = top > bottom ? tank.height / 2 : Math.min(bottom, Math.max(top, slot[2]));
     ctx.save();
-    ctx.translate(slot[1] + Math.sin(p) * 7, slot[2] + Math.cos(p * 1.3) * 3);
+    ctx.translate(x + Math.sin(p) * swing, y + Math.cos(p * 1.3) * Math.min(3, swing));
     if (Math.cos(p) < 0) ctx.scale(-1, 1);
-    drawFish(ctx, c.sp, 0, 0, slot[3], c.v, c.shine);
+    drawFish(ctx, c.sp, 0, 0, len, c.v, c.shine);
     ctx.restore();
   });
   ctx.restore();

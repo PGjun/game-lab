@@ -1,4 +1,4 @@
-import { Archive, Backpack, BookOpen, Bug, CircleDot, Dices, Fish, FishingRod, Hammer, Hand, HandHeart, LogOut, Moon, PackageOpen, PawPrint, Sailboat, Ship, Shirt, Store, Sun, Sunrise, Sunset, Undo2, UserPlus, Zap, type IconNode } from "lucide";
+import { Archive, Backpack, BookOpen, Bug, CircleDot, Dices, Fish, FishingRod, Hammer, Hand, HandHeart, LogOut, Moon, PackageOpen, PawPrint, Sailboat, Ship, Shirt, StairsArrowDownLeft, StairsArrowUpRight, Store, Sun, Sunrise, Sunset, Undo2, UserPlus, Zap, type IconNode } from "lucide";
 import { bump, iconEl } from "@party/ui";
 import { dayPart } from "./ambient";
 import { bagFull, bagUsed, type Save } from "./economy";
@@ -9,7 +9,7 @@ import type { FishView } from "./view";
 const DAY_ICONS: IconNode[] = [Sunrise, Sun, Sunset, Moon];
 
 /** 행동 버튼 모양: 던지기 · 걷기 · 챔질 · 멈추기 · 가게 · 게임장 · 옷가게 · 배 가게 · 배 타기 · 펫샵 · 창고 · 펫 쓰다듬기 · 가방 꽉 · 곤충 잡기 · 줍기 · 파티 요청 · 장식 놓기(못 놓는 칸이면 못 누름) · 치우기 · 물가 아님 · 잠깐 */
-export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "supply" | "plant" | "water" | "watering" | "harvest" | "tent" | "tentExit" | "hall" | "costume" | "boatshop" | "board" | "petshop" | "collector" | "stash" | "tank" | "pat" | "full" | "net" | "loot" | "pick" | "party" | "place" | "placeNo" | "lift" | "edit" | "none" | "busy";
+export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "supply" | "plant" | "water" | "watering" | "harvest" | "tent" | "tentExit" | "stairsUp" | "stairsDown" | "hall" | "costume" | "boatshop" | "board" | "petshop" | "collector" | "stash" | "tank" | "pat" | "full" | "net" | "loot" | "pick" | "party" | "place" | "placeNo" | "lift" | "edit" | "none" | "busy";
 const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: boolean }> = {
   cast: { icon: FishingRod, label: "act_cast" },
   reel: { icon: Undo2, label: "act_reel" },
@@ -23,6 +23,8 @@ const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: 
   harvest: { icon: Hand, label: "harvest", cls: "pick" },
   tent: { icon: Hand, label: "tentEnter", cls: "pick" },
   tentExit: { icon: LogOut, label: "tentExit", cls: "pick" },
+  stairsUp: { icon: StairsArrowUpRight, label: "stairsUp", cls: "pick" },
+  stairsDown: { icon: StairsArrowDownLeft, label: "stairsDown", cls: "pick" },
   hall: { icon: Dices, label: "act_hall", cls: "hall" },
   costume: { icon: Shirt, label: "act_costume", cls: "costume" },
   boatshop: { icon: Sailboat, label: "act_boatshop", cls: "boat" },

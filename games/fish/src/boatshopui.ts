@@ -2,7 +2,7 @@ import { Coins } from "lucide";
 import { getLang, iconEl } from "@party/ui";
 import { drawBoatBack, drawBoatFront } from "./boat";
 import type { ShownBoat } from "./boatctl";
-import { BOAT_KINDS, RENT_PRICE, RETIRED_BOAT } from "./boats";
+import { BOAT_KINDS, RENT_PRICE, RETIRED_BOATS } from "./boats";
 import { FURN_DECO } from "./decos";
 import { FURN, SHIP_FIRST, type Look } from "./ships";
 import { bagFull, goodsPrice, type Goods, type Save } from "./economy";
@@ -99,7 +99,7 @@ export function createBoatShop(
     if (tab === "boat") rows.push(row(boatIcon(0), tx.rentBoat, tx.rentOnce, rent));
 
     if (tab === "boat") BOAT_KINDS.forEach((k, i) => {
-      if (i === RETIRED_BOAT) return;
+      if (RETIRED_BOATS.includes(i)) return;
       const fx = tx.seatsN.replace("{n}", String(k.seats)) + (i === 1 ? ` · ${tx.fast}` : "");
       let btn: HTMLButtonElement;
       if (save.boats.includes(i)) {
@@ -139,8 +139,7 @@ export function createBoatShop(
       const g: Goods = { kind: "deco", deco: FURN_DECO + i };
       const price = goodsPrice(save, g);
       const have = save.decos[FURN_DECO + i] ?? 0;
-      const only = f.only >= 0 ? BOATS[SHIP_FIRST + f.only][lang] : "";
-      const fx = [f.fish ? tx.fishN.replace("{n}", String(f.fish)) : "", only, have ? `${tx.have} ${have}` : ""].filter(Boolean).join(" · ");
+      const fx = [f.fish ? tx.fishN.replace("{n}", String(f.fish)) : "", have ? `${tx.have} ${have}` : ""].filter(Boolean).join(" · ");
       let btn: HTMLButtonElement;
       if (price === null) {
         btn = document.createElement("button");

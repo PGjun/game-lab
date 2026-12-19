@@ -756,4 +756,5 @@
 .g-fish .speed-pips { display: flex; gap: 4px; margin: 2px 0; }
 .g-fish .speed-pips i { width: 16px; height: 8px; border-radius: 4px; background: var(--line); }
 .g-fish .speed-pips i.on { background: var(--mint-dark, #5fb98c); }
+.g-fish .buy-row.on { box-shadow: 0 0 0 2px var(--apricot) inset; }
 .g-fish .coins-tag { display: inline-flex; align-items: center; gap: 3px; }

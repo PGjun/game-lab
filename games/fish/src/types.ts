@@ -153,6 +153,7 @@ export type WorldIn =
   /** 중형·대형 선박: 배 가게 앞에서 꾸미기 적용 (값은 서버가 셈) · 속도 한 단계 올리기 */
   | { k: "ship-dress"; kind: number; look: Look }
   | { k: "ship-speed"; kind: number }
+  | { k: "ship-room"; kind: number; floor: number }
   /** 선실 가구 사기·되팔기 (배 가게 앞) */
   /** 선실 (내 중형·대형 배에 탄 채로): 가구 놓기·치우기 · 어항에 물고기 넣기(가방 칸 i)·꺼내기(어항 속 번호 i) */
   | { k: "cabin-in" | "cabin-out" }
@@ -205,7 +206,7 @@ export type WorldOut =
   /** 배 목록 (생김·탐·내림·키가 바뀔 때, 내 배가 말이 안 되게 움직였을 때) · 다른 사람이 모는 배 자리 */
   | { k: "boats"; boats: Boat[] }
   /** 탄 배 주인의 선실 가구 (손님이 선실에 들어갈 때와, 주인이 가구를 바꿀 때 선실 안 손님에게만) */
-  | { k: "cabin-view"; furn: Furn[] }
+  | { k: "cabin-view"; furn: Furn[]; rooms: number[] }
   /** 같은 선실에 있는 사람의 자리 (null: 나감) */
   | { k: "cabin-at"; s: number; p: Vec | null }
   | { k: "sail"; id: number; x: number; y: number; f: 1 | -1 }

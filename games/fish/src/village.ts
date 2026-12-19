@@ -445,6 +445,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       case "tank-take":
       case "ship-dress":
       case "ship-speed":
+      case "ship-room":
       case "boat-use":
       case "launch":
       case "recall":
