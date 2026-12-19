@@ -276,7 +276,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     const m = mates.get(seat);
     if (!m || !msg || typeof msg !== "object") return [];
     if (m.p.tent !== undefined && msg.k !== "tent-exit") return [];
-    // 구명보트에 탔으면 움직이기·내리기·남의 배 타기만
+    // 구명보트에 탔으면 움직이기·내리기·남의 배 타기·낚시만 (villageboat.ts RAFT_OK)
     if (!boats.allows(seat, msg.k)) return [];
     if (typeof LOCAL_DEV_GRANT !== "undefined" && LOCAL_DEV_GRANT && (msg as { k: string }).k === "dev-grant-coins") {
       const coins = Math.min(COINS_MAX, m.save.coins + 1_000_000);

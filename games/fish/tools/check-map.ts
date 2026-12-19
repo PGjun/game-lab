@@ -277,7 +277,8 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
     v.take(1, { k: "lifeboat" }, 5300);
     const raft = v.rideOf(1);
     check("구명보트: 손님이 타면 혼자 타고 늘 키를 잡는다", raft?.kind === LIFEBOAT && raft.owner === 1 && raft.helm === 1 && raft.riders.length === 1 && v.rideOf(0)?.id === id);
-    check("구명보트: 몰기·내리기·배 타기 말고는 안 받는다", !v.take(1, { k: "helm" }, 5400).length && !v.take(1, { k: "cabin-in" }, 5500).length && v.rideOf(1)?.helm === 1);
+    check("구명보트: 몰기·내리기·배 타기·낚시 말고는 안 받는다", !v.take(1, { k: "helm" }, 5400).length && !v.take(1, { k: "cabin-in" }, 5500).length && v.rideOf(1)?.helm === 1);
+    check("구명보트: 낚시는 받는다 (서버가 물고기를 확인)", v.take(1, { k: "catch", key: "없는 물고기" }, 5550).length > 0);
     const again = v.take(1, { k: "board", id }, 5600);
     const rafts = again.find((x) => x.m.k === "boats")?.m as { boats: { kind: number }[] } | undefined;
     check("구명보트: 남의 배에 다시 타면 구명보트는 없어진다", !no(again) && v.rideOf(1)?.id === id && !!rafts && rafts.boats.every((b) => b.kind !== LIFEBOAT));
@@ -293,6 +294,18 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
     const land = v.take(4, { k: "off" }, 9100);
     const left = land.find((x) => x.m.k === "boats")?.m as { boats: { kind: number }[] } | undefined;
     check("구명보트: 땅에 내리면 없어진다", !no(land) && !v.rideOf(4) && walkable(v.posOf(4)!) && !!left && left.boats.every((b) => b.kind !== LIFEBOAT));
+    // 주인도 내 배에서 구명보트로: 내 배는 그 자리에 남고, 나갔다 1분 안에 돌아오면 둘 다 내 것
+    v.take(0, { k: "launch" }, 10000);
+    const ship = v.rideOf(0)!;
+    v.take(0, { k: "board", id: ship.id }, 10100);
+    const own = v.take(0, { k: "lifeboat" }, 10200);
+    const both = own.find((x) => x.m.k === "boats")?.m as { boats: { id: number; kind: number; owner: number; helm: number; riders: number[] }[] } | undefined;
+    const stay = both?.boats.find((b) => b.id === ship.id);
+    check("구명보트: 주인도 타고, 내 배는 그 자리에 남는다", !no(own) && v.rideOf(0)?.kind === LIFEBOAT && !!stay && stay.owner === 0 && stay.helm === -1 && !stay.riders.length);
+    const raftRide = v.rideOf(0)!, raftAt = v.posOf(0)!;
+    v.leave(0, 11000);
+    v.join(6, owner, false, 12000, raftAt, raftRide, null, 0);
+    check("구명보트: 주인이 나갔다 돌아오면 기다리던 내 배도 다시 내 것", v.rideOf(6)?.kind === LIFEBOAT && !no(v.take(6, { k: "board", id: ship.id }, 12200)) && v.rideOf(6)?.id === ship.id && v.rideOf(6)?.owner === 6);
   }
   // 먼 바다에서 주인이 나가면 배는 1분 기다리고 (선실 손님은 갑판으로), 지나면 남은 손님은 그 자리 구명보트로 (서버)
   {

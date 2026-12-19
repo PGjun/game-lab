@@ -9,8 +9,8 @@ import { BOATSHOP } from "./world";
 
 /** 배 가게 가판대 앞에서 이만큼 */
 const TALK_R = 60;
-/** 구명보트에 탄 사람이 보낼 수 있는 것: 움직이기·땅에 내리기·남의 배 타기 (와 들어올 때 옛 저장 옮기기). 나머지는 모두 안 받는다 */
-const RAFT_OK = new Set<string>(["me", "sail", "off", "board", "lifeboat", "import", "dex-import"]);
+/** 구명보트에 탄 사람이 보낼 수 있는 것: 움직이기·땅에 내리기·남의 배 타기·낚시·잡기·줍기·버리기 (와 들어올 때 옛 저장 옮기기). 나머지는 모두 안 받는다 */
+const RAFT_OK = new Set<string>(["me", "sail", "off", "board", "lifeboat", "catch", "net", "pick", "drop", "import", "dex-import"]);
 
 type Deps = {
   mates: Map<number, Mate>;
@@ -344,9 +344,9 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
         return [boatList(), { to: seat, m: { k: "pos", p: spot } }, meOut(seat, m)];
       }
       case "lifeboat": {
-        // 손님이 남의 배에서 구명보트로 (배 곁 바다에 나온다). 이미 구명보트면 그대로
+        // 탄 배에서 구명보트로 (배 곁 바다에 나온다). 이미 구명보트면 그대로. 주인이 타도 내 배는 그 자리에 남는다 (내렸을 때처럼)
         if (!mine || isLifeboat(mine)) return [];
-        if (mine.owner === seat || m.p.cabin) return no(seat, "bad");
+        if (m.p.cabin) return no(seat, "bad");
         unseat(mine, seat);
         // 구명보트를 먼저 (배와 안 겹치는 곳에): 빈 배를 없애도 주인이 돌아오면 그 자리에 다시 띄울 수 있게
         const out = toLifeboat(seat, mine.f, now);
@@ -406,7 +406,12 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
     /** 들어올 때 배 되살리기. ride: 방이 기억한 탄 배·띄운 배, from: 잠깐 나갔다 돌아왔으면 그때 자리 번호 (없으면 서버가 잠들었다 깸) */
     join(seat: number, ride: Boat | null | undefined, from: number | undefined, now: number): Boat | null {
       if (!ride || typeof ride !== "object") return null;
-      return from === undefined ? restoreBoat(seat, ride) : backBoat(seat, ride, from, now);
+      if (from === undefined) return restoreBoat(seat, ride);
+      const b = backBoat(seat, ride, from, now);
+      // 내 배에서 구명보트로 옮겨 탄 채 나갔으면 방은 구명보트만 기억한다: 기다리던 내 배도 다시 내 배로
+      const left = list().find((o) => o.owner === -1 && o.was === from && !isLifeboat(o));
+      if (b && isLifeboat(b) && left && !ownBoat(seat)) claim(left, seat);
+      return b;
     },
     /** 나감: 탄 배에서 내리고, 내 배(구명보트 포함)는 주인 없이 기다린다 */
     leave(seat: number, now: number): Out[] {

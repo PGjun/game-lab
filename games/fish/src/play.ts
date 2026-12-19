@@ -618,7 +618,7 @@ export function startFish(gc: GameContext): () => void {
     const off = !!boats.landing();
     const helm = b ? (b.helm === me ? "me" : b.helm < 0 && boats.atHelm() ? "free" : "no") : "";
     const helmBtn = !!b && !raft && b.owner === me; // 운전은 주인만
-    const lifeBtn = !!b && !raft && b.owner !== me;
+    const lifeBtn = !!b && !raft;
     const mineOut = b ? undefined : boats.all().find((x) => x.owner === me && !isLifeboat(x));
     const idle = !b && ready && !indoors && !fisher.busy();
     const recall = idle && !!mineOut && !mineOut.moving && canRecall(mineOut, myPos);
@@ -1048,10 +1048,10 @@ export function startFish(gc: GameContext): () => void {
     }
     // 배에 타면 걷지 않는다: 키를 잡았으면 배를 몰고, 배가 움직이면 (탄 사람 모두) 낚시는 그만
     const boat = boats.mine();
-    // 구명보트: 늘 키를 잡은 채로 몰기만 (낚시 X)
+    // 구명보트: 늘 키를 잡은 채 (서 있으면 다른 배처럼 낚시)
     const raft = !!boat && isLifeboat(boat);
     const sail = boats.update(dt, boat && moving ? dir : { x: 0, y: 0 });
-    if ((boat?.moving || raft) && fisher.busy()) fisher.reset();
+    if (boat?.moving && fisher.busy()) fisher.reset();
     if (sail) toWorld(sail);
     if (boat && waitLeft(boat, life.now()) <= 0 && lateSent !== boat.id) {
       lateSent = boat.id;
@@ -1093,7 +1093,7 @@ export function startFish(gc: GameContext): () => void {
     const stashNear = ashore && nearStash(myPos);
     // 남의 배 타기: 땅에서, 또는 선 구명보트에서
     const boardNear = (ashore || (raft && !boat.moving)) && !!boats.boardable(myPos);
-    const free = ready && !editing && !indoors && !inCabin && !raft && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !petShopNear && !collectorNear && !stashNear && !boardNear && (ashore || !boat.moving);
+    const free = ready && !editing && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !petShopNear && !collectorNear && !stashNear && !boardNear && (ashore || !boat.moving);
     aim = free ? castTarget(myPos, lastDir, reach()) : null;
     mate = free && ashore ? mateNear() : -1;
     const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : boardNear ? "board" : null;
