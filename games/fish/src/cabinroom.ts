@@ -112,6 +112,12 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
     }
     return best;
   };
+  /** 1층 문 앞에 선다 */
+  const toDoor = () => {
+    floor = 0;
+    pos.x = doorX();
+    pos.y = room().bottom - BLOB_R;
+  };
   const doorX = () => (room().left + room().right) / 2;
   const chosen = () => (placing >= 0 && (save.decos[FURN_DECO + placing] ?? 0) > 0 ? placing : -1);
 
@@ -142,9 +148,7 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
   return {
     enter() {
       others.clear();
-      floor = 0;
-      pos.x = doorX();
-      pos.y = room().bottom - BLOB_R;
+      toDoor();
       look = { x: 0, y: -1 };
       editing = false;
       placing = -1;
@@ -159,6 +163,8 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
       editing = true;
       placing = f;
     },
+    /** 문 앞에 다시 선다 (손님: 들어간 뒤 주인의 방 넓이가 처음 왔을 때, 넓힌 방의 진짜 문 앞으로) */
+    toDoor,
     /** 계단으로 다른 층의 계단 앞에 간다 (놓던 가구는 내려놓는다) */
     climb() {
       if (rooms().length < 2) return;
@@ -195,15 +201,10 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
       });
     },
     update(dt: number, dir: Vec) {
-      // 선 자리가 방 밖이거나 가구에 막혔으면 1층 문 앞으로: 손님은 들어온 뒤에야 주인의 넓힌 방·가구가 와서 (그 전엔 기본 방 문 앞),
-      // 넓힌 방에서는 그 자리가 가구 사이일 수 있다. 주인이 내 자리에 가구를 놓아도 같다
+      // 선 자리가 방 밖이거나 가구에 막혔으면 1층 문 앞으로 (주인이 손님이 선 자리에 가구를 놓았을 때)
       if (rooms().length <= floor) floor = 0;
       const r = room();
-      if (pos.x < r.left + 14 || pos.x > r.right - 14 || pos.y < r.top + 1 || pos.y > r.bottom - BLOB_R || decoBlocks(decos(), pos)) {
-        floor = 0;
-        pos.x = doorX();
-        pos.y = room().bottom - BLOB_R;
-      }
+      if (pos.x < r.left + 14 || pos.x > r.right - 14 || pos.y < r.top + 1 || pos.y > r.bottom - BLOB_R || decoBlocks(decos(), pos)) toDoor();
       const d = Math.hypot(dir.x, dir.y);
       if (d <= 0.2) return;
       look = { x: dir.x / d, y: dir.y / d };

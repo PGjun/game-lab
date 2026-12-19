@@ -302,6 +302,8 @@ export function startFish(gc: GameContext): () => void {
   /** 남의 배 선실 구경: 주인의 가구 (서버가 보내 준다) */
   let guestFurn: Furn[] = [];
   let guestRooms = [0];
+  /** 손님으로 들어가 주인의 방을 아직 못 받았다 (받으면 넓힌 방의 진짜 문 앞에 선다) */
+  let guestFresh = false;
   const guestView = () => {
     const b = boats.mine();
     return b && b.owner !== me && b.ship ? { furn: guestFurn, look: b.ship.look, rooms: guestRooms } : null;
@@ -559,6 +561,7 @@ export function startFish(gc: GameContext): () => void {
     if (boats.mine()?.helm === me) toWorld({ k: "helm" });
     guestFurn = [];
     guestRooms = [0];
+    guestFresh = true;
     setCabin(true);
     toWorld({ k: "cabin-in" });
   };
@@ -746,6 +749,8 @@ export function startFish(gc: GameContext): () => void {
     } else if (m.k === "cabin-view") {
       guestFurn = m.furn;
       guestRooms = m.rooms;
+      if (guestFresh && inCabin) cabinRoom.toDoor();
+      guestFresh = false;
     } else if (m.k === "cabin-at") {
       cabinRoom.other(m.s, m.p);
     } else if (m.k === "boats") {
