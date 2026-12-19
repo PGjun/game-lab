@@ -6,7 +6,8 @@ import { t } from "./texts";
 import { DAY_LEN, DAY_START_HOUR } from "./types";
 import type { FishView } from "./view";
 
-const DAY_ICONS: IconNode[] = [Sunrise, Sun, Sunset, Moon];
+/** 아침 · 낮 · 저녁 · 밤 아이콘 (위 시계, 도감의 나오는 때) */
+export const DAY_ICONS: IconNode[] = [Sunrise, Sun, Sunset, Moon];
 
 /** 행동 버튼 모양: 던지기 · 걷기 · 챔질 · 멈추기 · 가게 · 게임장 · 옷가게 · 배 가게 · 배 타기 · 펫샵 · 창고 · 펫 쓰다듬기 · 가방 꽉 · 곤충 잡기 · 줍기 · 파티 요청 · 장식 놓기(못 놓는 칸이면 못 누름) · 치우기 · 물가 아님 · 잠깐 */
 export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "supply" | "plant" | "water" | "watering" | "harvest" | "tent" | "tentExit" | "stairsUp" | "stairsDown" | "hall" | "costume" | "boatshop" | "board" | "petshop" | "collector" | "stash" | "tank" | "pat" | "full" | "net" | "loot" | "pick" | "party" | "place" | "placeNo" | "lift" | "edit" | "none" | "busy";

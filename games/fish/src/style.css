@@ -691,6 +691,9 @@
 .g-fish .dex-cell small { color: var(--muted); }
 .g-fish .dex-cell .dot-r { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .g-fish .dex-cell.none { color: var(--muted); }
+.g-fish .dex-when { display: flex; gap: 3px; margin-top: 2px; color: var(--apricot-dark); }
+.g-fish .dex-when svg { width: 13px; height: 13px; }
+.g-fish .dex-when svg.off { opacity: 0.2; }
 .g-fish .slot small svg { width: 1em; height: 1em; margin-right: 1px; color: var(--gold); vertical-align: -2px; }
 
 @media (max-width: 480px) {

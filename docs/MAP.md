@@ -29,7 +29,7 @@
 - 가방 물건 (물고기·곤충·주운 것 + 장식품·씨앗·작물) 팔기·버리기·창고: 규칙 `economy.ts`(`sellItems`·`dropItem`, 칸 번호 순서 `slotOf`), 팔기 칸 `sellui.ts` (냥이 상점·잡화점 같이)
 - 버린 것 다시 줍기 (뭍에서 버린 사람만 `DROP_BACK`초): 되돌리기 `economy.ts`(`undropItem`), 심판 `village.ts`(`undrop`, 방 메모리만, 주우면 평소 줍기와 같은 `found`로 손에 든다), 바닥 그림·줍는 자리 `dropback.ts` (물고기는 모두에게 보이는 바닥 물고기 `petctl.ts`)
 - 펫: 규칙 `pets.ts`, 움직임 `petctl.ts` / 장식 놓기: `decos.ts`
-- 도감 (물고기·곤충·줍는 것, 사람 저장): 규칙 `dex.ts` (서버가 잡을 때 적고 처음·최고를 `rec`로 알린다), 창 `dexui.ts`, 예전에 기기에만 남던 도감 옮기기 `save.ts`(`takeOldDex`)
+- 도감 (물고기·곤충·줍는 것, 사람 저장): 규칙 `dex.ts` (서버가 잡을 때 적고 처음·최고를 `rec`로 알린다), 창 `dexui.ts`(물고기·곤충 칸 아래 나오는 때 아이콘, 시계와 같은 `hud.ts`의 `DAY_ICONS`), 예전에 기기에만 남던 도감 옮기기 `save.ts`(`takeOldDex`)
 - 수집가 의뢰: 표·하루 횟수 `quests.ts`, 심판 `village.ts`(`questMsg`), 창 `collectorui.ts`
 - 서버 심판 (방 서버가 가져다 씀): `village.ts`, 배 `villageboat.ts`, 걸음 빠르기 셈 `villagemove.ts`, 돈·가방 셈 `economy.ts`
 - 캐릭터 그림: `kid.ts`(흐린 몸 그림자는 모습마다 구워 두고 붙인다 `bodyShadow`), `kidface.ts`, `kidhair.ts` / 사람 한 명 그리기 (몸 + 든 것 + 찌 + 내 표시, 섬·선실 같이 씀): `chardraw.ts` / 보이는 사람 따라가기 (섬 또는 선실, 보는 곳이 바뀌면 `clear`): `crowd.ts`

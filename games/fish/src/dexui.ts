@@ -1,13 +1,14 @@
-import { getLang } from "@party/ui";
+import { getLang, iconEl } from "@party/ui";
 import { itemCanvas } from "./cards";
 import { DEX_LISTS, type DexTab } from "./dex";
 import type { Save } from "./economy";
 import { RARITY } from "./fishes";
+import { DAY_ICONS } from "./hud";
 import type { Panels } from "./panels";
 import { t } from "./texts";
 import type { FishView } from "./view";
 
-/** 도감 창 (물고기 · 곤충 · 줍는 것 탭): 잡아 본 것과 가장 큰 크기 (서버 저장). 등급 · 못 잡은 건 그림자 */
+/** 도감 창 (물고기 · 곤충 · 줍는 것 탭): 잡아 본 것과 가장 큰 크기 (서버 저장). 등급 · 못 잡은 건 그림자. 물고기·곤충은 나오는 때(아침·낮·저녁·밤)를 못 잡아도 보인다 */
 export function createDex(v: FishView, save: Save, panels: Panels) {
   let tab: DexTab = "fish";
 
@@ -31,6 +32,13 @@ export function createDex(v: FishView, save: Save, panels: Panels) {
         dot.className = "dot-r";
         dot.style.setProperty("--c", RARITY[s.rarity].color);
         cell.append(dot, itemCanvas({ sp: i, bug: tab === "bug", find: tab === "find" }, 80, 40, !got), name, size);
+        const when = "when" in s ? s.when : undefined;
+        if (tab !== "find") {
+          const row = document.createElement("span");
+          row.className = "dex-when";
+          row.append(...DAY_ICONS.map((icon, p) => iconEl(icon, when && !when.some((w) => w === p) ? { class: "off" } : {})));
+          cell.append(row);
+        }
         return cell;
       }),
     );
