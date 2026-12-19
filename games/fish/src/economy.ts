@@ -1,5 +1,6 @@
 import { loadLootTimes, type LootTimes } from "./personalLoot";
 import { freshDex, loadDex, type Dex } from "./dex";
+import { freshStats, loadStats, noteSold, type Stats } from "./stats";
 import { HATS } from "./shop";
 import { BOAT_KINDS, RETIRED_BOATS, RETIRED_BOAT_TO, shipIndex } from "./boats";
 import { DECO_HOLD, DECO_KINDS, GARDEN_DECO } from "./decos";
@@ -23,7 +24,7 @@ export type Stock = { decos: number[]; seeds: number[]; produce: number[] };
 /** 개인 창고: 물고기·곤충·주운 것 + 장식품·씨앗·작물 */
 export type Stash = { items: Catch[] } & Stock;
 
-/** 내 것: 돈, 가방, 창고, 낚싯대 단계, 미끼, 가진 머리 장식·쓴 것, 머리 모양, 눈·볼·얼굴형, 가진 옷·입은 옷 (-1 기본 옷), 고른 색 (-1 자리 색), 산 배 (종류 번호) · 적용한 배 (-1 없음) · 꾸밀 수 있는 배(중형·대형)의 모양·소장·속도 (ships.ts), 가진 펫 · 데리고 다니는 펫 (종류 번호, -1 없음), 가방의 장식품·씨앗·작물 수 (Stock), 도감 (dex.ts), 닉네임 ("" 아직 안 정함, nick.ts) */
+/** 내 것: 돈, 가방, 창고, 낚싯대 단계, 미끼, 가진 머리 장식·쓴 것, 머리 모양, 눈·볼·얼굴형, 가진 옷·입은 옷 (-1 기본 옷), 고른 색 (-1 자리 색), 산 배 (종류 번호) · 적용한 배 (-1 없음) · 꾸밀 수 있는 배(중형·대형)의 모양·소장·속도 (ships.ts), 가진 펫 · 데리고 다니는 펫 (종류 번호, -1 없음), 가방의 장식품·씨앗·작물 수 (Stock), 도감 (dex.ts), 기록 (stats.ts, 서버가 센다), 닉네임 ("" 아직 안 정함, nick.ts) */
 export type Save = Stock & {
   coins: number;
   bag: Catch[];
@@ -48,11 +49,12 @@ export type Save = Stock & {
   pet: number;
   quests: QuestState;
   dex: Dex;
+  stats: Stats;
   nick: string;
 };
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [] }, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], quests: freshQuests(), dex: freshDex(), nick: "" });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [] }, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "" });
 
 const STOCK_KEYS = ["decos", "seeds", "produce"] as const;
 export type StockKey = (typeof STOCK_KEYS)[number];
@@ -347,6 +349,7 @@ export function loadedSave(v: unknown): Save {
   }
   save.quests = loadQuests(stored?.quests);
   save.dex = loadDex(stored?.dex);
+  save.stats = loadStats(stored?.stats, save.dex);
   save.ships = loadShips(stored?.ships);
   // 닉네임은 서버 저장에서만 (예전 기기 저장 가져오기로는 못 정한다: 겹침을 안 거쳐서)
   save.nick = cleanNick(stored?.nick) ?? "";
@@ -400,5 +403,6 @@ export function sellItems(s: Save, sale: Sale): boolean {
   s.bag = s.bag.filter((_, i) => !catches.has(i));
   for (const { counts, id, count } of changes) counts[id] -= count;
   s.coins += total;
+  noteSold(s.stats, total);
   return true;
 }

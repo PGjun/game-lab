@@ -3,6 +3,7 @@ import { bugByKey, dayPart, dayTime, fishByKey, heldByKey } from "./ambient";
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { fishShine, fishVariant, isNightOnly } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
+import { noteStats } from "./stats";
 import { bagFull, buy, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, importSave, itemPrice, parseGoods, payStyle, sellItems, STASH_MAX, stashPut, stashTake, stashUsed, undropItem, type Save, type StockSlot } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
@@ -139,6 +140,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     m.save.bag.splice(pick, 1);
     m.save.coins += amount;
     countQuest(state, state.active, now);
+    m.save.stats.quests++;
     state.offers = rollQuests([state.active]);
     state.active = null;
     return [...saveChange(), { to: seat, m: { k: "quest-paid", amount } }];
@@ -206,6 +208,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     m.save.bag.push(c);
     if (m.save.bait > 0) m.save.bait--;
     const rec = noteDex(m.save.dex, c);
+    noteStats(m.save.stats, c);
     return [{ to: "all", m: { k: "caught", who: seat, key: f.key, sp: f.sp, size: f.size, v: c.v, shine: c.shine, rec } }, changed(seat, m)];
   }
 
@@ -223,6 +226,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     const c = { sp: b.sp, size: b.size, bug: true };
     m.save.bag.push(c);
     const rec = noteDex(m.save.dex, c);
+    noteStats(m.save.stats, c);
     return [{ to: "all", m: { k: "bugged", who: seat, key, sp: b.sp, size: b.size, rec } }, changed(seat, m)];
   }
 
@@ -241,6 +245,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     const c = { sp: f.sp, size: f.size, find: true };
     m.save.bag.push(c);
     const rec = noteDex(m.save.dex, c);
+    noteStats(m.save.stats, c);
     return [{ to: "all", m: { k: "found", who: seat, key, sp: f.sp, size: f.size, find: true, rec } }, changed(seat, m)];
   }
 
