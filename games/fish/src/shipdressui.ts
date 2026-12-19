@@ -30,7 +30,7 @@ const coins = (n: number) => {
 function drawLook(canvas: HTMLCanvasElement, kind: number, look: Look, inner: { ship: ShipSave; floor: number } | null) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = canvas.clientWidth || 300;
-  const h = 190;
+  const h = canvas.clientHeight || 110;
   canvas.width = w * dpr;
   canvas.height = h * dpr;
   const ctx = canvas.getContext("2d")!;

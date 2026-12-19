@@ -73,6 +73,7 @@
 
 - 스크롤 영역: `panel-content` (나무색 스크롤바·터치, `shared/ui/src/theme.css`). 높이만 따로 준다
 - 창: `view.ts`의 `sheet(...)` + 여닫기 `panels.ts` / 창 안 고정 줄: `sheet-fixed`, 위 줄 `shop-top`, 아래 줄 `sell-bar`
+- 폰 키에서 아래 버튼 줄이 잘리지 않게: `sheet-fixed`는 줄지 않으니 목록(`panel-content`)·위 그림이 줄어들게 둔다(`flex: 0 1 …` + 한 줄 `min-height`, 배 꾸미기는 위 그림이 먼저 줄어든다). 어항 창은 폰에서 화면 높이를 다 쓴다(`max-height: 100%`). 바꾸면 375×550에서 아래 줄이 창 안인지 잰다
 - 칸 목록: `slots` + `slot`(`empty`·`on`) / 가방 칸 만들기 `bag.ts`의 `slotEl`·`farmSlotEl` / 팔기 칸 `sellui.ts`
 - 물건 그림·표: `cards.ts`(`itemCanvas`·`rarityTag`·`priceTag`) / 고른 물건 아래 칸: `bag-detail`(`detail-art`·`detail-info`·`detail-btns`)
 - 사는 목록 한 줄: `shop-buy` 안 `buy-row`(`buy-icon`·`buy-text`), 예: `shopui.ts`
