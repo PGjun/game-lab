@@ -156,8 +156,8 @@ export function drawTalk(ctx: CanvasRenderingContext2D, people: readonly Talker[
   }
 }
 
-/** 이름표: 흰 테두리 + 갈색 글자 (사람 닉네임·펫 이름 같이 씀) */
-export function drawNameTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, font: string, alpha = 1, size = 13, color = "#5a4636"): void {
+/** 이름표: 흰 테두리 + 갈색 글자 (사람 닉네임·칭호·펫 이름 같이 씀) */
+export function drawNameTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, font: string, alpha = 1, size = 12, color = "#5a4636"): void {
   if (alpha <= 0 || !text) return;
   ctx.save();
   ctx.globalAlpha = alpha;
