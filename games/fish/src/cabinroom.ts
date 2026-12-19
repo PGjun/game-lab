@@ -1,7 +1,7 @@
 import { BLOB_R } from "@party/art/size";
 import { drawTank } from "./aquariumart";
 import { drawCabinFinishes } from "./cabinfinish";
-import { cellAhead, decoBlocks, decoFoot, decoNear, decoRect, FURN_DECO, type Deco } from "./decos";
+import { cellAhead, decoBlocks, decoFoot, decoRect, FURN_DECO, type Deco } from "./decos";
 import { drawStash } from "./stashart";
 import type { Save } from "./economy";
 import { drawChar, type Char, type CharStage } from "./chardraw";
@@ -12,6 +12,9 @@ import { WALK_SPEED, type Player, type Vec } from "./types";
 
 /** 가구는 장식품 뒤 종류 (섬과 같은 걷기·놓기·치우기 규칙을 쓴다, 칸 크기는 ships.ts FURN) */
 const footOf = (kind: number) => FURN_DECO + kind;
+/** 가구를 열거나 치울 수 있는 거리 (가구 칸 가장자리에서, 사람 가운데까지) */
+const FURN_REACH = 30;
+
 /** 바깥 틀까지 보이는 장면 네모 (벽 위 53 · 문 아래 22) */
 const frameOf = (r: Room) => ({ x0: r.left - 10, x1: r.right + 10, y0: r.top - 53, y1: r.bottom + 22 });
 
@@ -66,7 +69,7 @@ export type CabinTarget =
  * 걷는 선실 (탄 중형·대형 배, 가구는 주인만 만진다): 섬 일부를 떼어 붙인 것처럼 공간만 따로.
  * 사람 쪽 (걷기 walkOn · 따라가기 crowd · 그리기 drawChar · 말풍선 drawTalk)은 섬과 같은 것을 쓰고, 여기는 선실 바닥·가구만.
  * 내 걸음은 같은 선실 사람에게만 간다 (cabin-at). 가구가 놓인 칸은 못 지나가고,
- * 놓기는 보는 쪽 한 칸 앞 (섬과 같은 cellAhead), 치우기는 곁의 것 (decoNear). 문은 아래 가운데
+ * 놓기는 보는 쪽 한 칸 앞 (섬과 같은 cellAhead), 열기·치우기는 곁의 것 (furnNear: 어느 쪽에서든). 문은 아래 가운데
  */
 export function createCabinRoom(save: Save, ship: () => number, guest: () => { furn: Furn[]; look: Look; rooms: number[] } | null) {
   const pos: Vec = { x: 0, y: 0 };
@@ -89,6 +92,26 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
   const stairSpot = (r: Room): Vec => ({ x: r.left + (stairRect(r).right - r.left) / 2, y: r.top + ROOM_CELL + BLOB_R });
   /** 섬 장식품 모양으로 (번호 = 가구 순서 + 1) */
   const decos = (): Deco[] => furn().map((f, i) => ({ id: i + 1, kind: footOf(f.kind), cx: f.cx, cy: f.cy }));
+  /**
+   * 곁의 가구 (위·아래·옆 어느 쪽에서든): 칸 가장자리까지 FURN_REACH 안인 것 중 보는 쪽에 가장 가까운 것.
+   * 넓은 어항은 가운데까지 멀어서 섬 장식품처럼 가운데로 재면 옆·뒤에서 안 열린다
+   */
+  const furnNear = (): Furn | null => {
+    const edge = (r: { x: number; y: number; w: number; h: number }, p: Vec) => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.w), Math.max(r.y - p.y, 0, p.y - r.y - r.h));
+    const aim = { x: pos.x + look.x * 24, y: pos.y + look.y * 24 };
+    let best: Furn | null = null;
+    let bestD = Infinity;
+    for (const f of furn()) {
+      const r = decoRect(footOf(f.kind), f.cx, f.cy);
+      if (edge(r, pos) > FURN_REACH) continue;
+      const d = edge(r, aim);
+      if (d < bestD) {
+        best = f;
+        bestD = d;
+      }
+    }
+    return best;
+  };
   const doorX = () => (room().left + room().right) / 2;
   const chosen = () => (placing >= 0 && (save.decos[FURN_DECO + placing] ?? 0) > 0 ? placing : -1);
 
@@ -109,8 +132,7 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
     if (guest()) return door ? { kind: "door" } : null;
     const g = ghost();
     if (g) return { kind: g.ok ? "place" : "placeNo", cx: g.deco.cx, cy: g.deco.cy };
-    const near = decoNear(decos(), pos, look);
-    const f = near && furn()[near.id - 1];
+    const f = furnNear();
     if (editing && f) return { kind: "lift", cx: f.cx, cy: f.cy };
     if (door) return { kind: "door" };
     if (!editing && f) return { kind: f.kind === FURN_STASH ? "stash" : "tank", cx: f.cx, cy: f.cy };
