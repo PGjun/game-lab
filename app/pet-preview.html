@@ -5,12 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>아워타운 펫 시안</title>
   <link rel="stylesheet" href="/src/preview.css">
-  <style>html:root, html body { height: auto; overflow: visible; }</style>
+  <style>
+    html:root, html body { height: auto; overflow: visible; }
+    .pet-modes { position: sticky; top: 0; z-index: 1; background: #f7eee7; padding: 8px 0; }
+    .pet-modes button { flex: 1; }
+    .pet-modes button[aria-pressed="true"] { background: #e3edc5; border-color: #9eb574; color: #405735; font-weight: 700; }
+    main section h2 { scroll-margin-top: 70px; }
+  </style>
 </head>
 <body>
   <main>
     <a href="/tests.html">← 테스트 목록</a>
-    <h1>펫 시안 7종</h1>
+    <h1>펫 시안 10종</h1>
+    <div class="controls pet-modes" role="group" aria-label="펫 움직임">
+      <button type="button" data-mode="stop" aria-pressed="false">멈추기</button>
+      <button type="button" data-mode="walk" aria-pressed="true">걷기</button>
+      <button type="button" data-mode="run" aria-pressed="false">뛰기</button>
+      <button type="button" data-mode="happy" aria-pressed="false">웃기</button>
+    </div>
     <section aria-labelledby="rabbit-title">
       <h2 id="rabbit-title">흰 토끼</h2>
       <canvas width="640" height="224" role="img" aria-label="분홍빛 긴 귀와 솜방울 꼬리가 달린 흰 토끼"></canvas>
@@ -33,13 +45,24 @@
     </section>
     <section aria-labelledby="ragdoll-title">
       <h2 id="ragdoll-title">랙돌</h2>
-      <canvas width="640" height="224" role="img" aria-label="크림색 털과 파란 눈, 풍성한 갈색 꼬리를 가진 랙돌"></canvas>
+      <canvas width="640" height="224" role="img" aria-label="회갈색 얼굴과 귀, 이마에서 코까지 흰 줄무늬를 가진 바이컬러 랙돌"></canvas>
     </section>
     <section aria-labelledby="chihuahua-title">
       <h2 id="chihuahua-title">치와와</h2>
       <canvas width="640" height="224" role="img" aria-label="크고 쫑긋한 귀와 작은 몸을 가진 치와와"></canvas>
     </section>
-    <div class="controls"><button id="pet-walk" type="button">멈추기</button></div>
+    <section aria-labelledby="poodle-title">
+      <h2 id="poodle-title">갈색 푸들</h2>
+      <canvas width="640" height="224" role="img" aria-label="곱슬 털과 처진 귀, 둥근 발을 가진 갈색 푸들"></canvas>
+    </section>
+    <section aria-labelledby="bichon-title">
+      <h2 id="bichon-title">비숑</h2>
+      <canvas width="640" height="224" role="img" aria-label="둥글고 풍성한 흰 털과 말린 꼬리를 가진 비숑"></canvas>
+    </section>
+    <section aria-labelledby="jindo-title">
+      <h2 id="jindo-title">진돗개 (호구)</h2>
+      <canvas width="640" height="224" role="img" aria-label="검고 갈색인 호피 무늬와 쫑긋한 귀, 위로 선 꼬리를 가진 진돗개"></canvas>
+    </section>
   </main>
   <script type="module" src="/src/pet-preview.ts"></script>
 </body>

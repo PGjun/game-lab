@@ -13,6 +13,9 @@ export const PET_KINDS: { dog: boolean; price: number }[] = [
   { dog: false, price: 5000 },
   { dog: false, price: 2000 },
   { dog: false, price: 1000 },
+  { dog: true, price: 3000 },
+  { dog: true, price: 4000 },
+  { dog: true, price: 5000 },
 ];
 
 /** 가진 펫 하나: 종류, 지어 준 이름 ("" = 종류 이름), 마지막으로 먹은 때 (서버 시각 ms) */

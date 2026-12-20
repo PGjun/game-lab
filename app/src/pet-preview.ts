@@ -1,10 +1,13 @@
 import { drawFlowers, fillLawn, makeFlowers } from "@party/art";
 import { drawKid } from "../../games/fish/src/kid";
 
-import { drawPet } from "../../games/fish/src/petart";
+import { Heart } from "lucide";
+import { drawPet, petTop } from "../../games/fish/src/petart";
+import { iconImage } from "@party/ui";
 
 const scenes = [...document.querySelectorAll("canvas")].map((canvas) => canvas.getContext("2d")!);
-const toggle = document.querySelector<HTMLButtonElement>("#pet-walk")!;
+const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-mode]")];
+const heart = iconImage(Heart, "#ff6b8a", "#ff6b8a", 2.4);
 const lawn = document.createElement("canvas");
 lawn.width = 320;
 lawn.height = 112;
@@ -12,11 +15,41 @@ const ground = lawn.getContext("2d")!;
 fillLawn(ground, 0, 0, lawn.width, lawn.height);
 drawFlowers(ground, makeFlowers(-20, -20, 360, 152, 24));
 
-const kinds = ["rabbit", 5, 4, 0, 2, 3, 1] as const;
+const kinds = ["rabbit", 5, 4, 0, 2, 3, 1, 6, 7, 8] as const;
 const kid = {
   look: { x: 0.8, y: 0.5 }, hair: 2, eye: 0, blush: 0, shape: 0, outfit: -1, hat: -1, step: 0, stride: 0,
 };
-function drawRabbit(ctx: CanvasRenderingContext2D, phase: number) {
+/** 웃는 눈 (게임 petEye 의 기쁜 눈과 같은 모양) */
+function drawSmileEye(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, color: string) {
+  ctx.beginPath();
+  ctx.moveTo(x - rx, y);
+  ctx.quadraticCurveTo(x, y - 2.6, x + rx, y);
+  ctx.lineCap = "round";
+  ctx.lineWidth = 1.15;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+}
+
+/** 머리 위 하트 (게임 render.ts 의 펫 하트와 같은 모양) */
+function drawPetHeart(ctx: CanvasRenderingContext2D, x: number, y: number, top: number, t: number) {
+  if (!heart.complete) return;
+  const cy = Math.max(14, y - top - 14 - Math.sin(t * 6) * 2);
+  ctx.save();
+  ctx.fillStyle = "#fff8e6";
+  ctx.strokeStyle = "#ff6b8a";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, cy, 12, 0, Math.PI * 2);
+  ctx.moveTo(x - 4, cy + 10.5);
+  ctx.lineTo(x, cy + 16);
+  ctx.lineTo(x + 4, cy + 10.5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.drawImage(heart, x - 8, cy - 8, 16, 16);
+  ctx.restore();
+}
+
+function drawRabbit(ctx: CanvasRenderingContext2D, phase: number, happy: boolean) {
   function oval(x: number, y: number, rx: number, ry: number, color: string, angle = 0) {
     ctx.beginPath();
     ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
@@ -27,7 +60,7 @@ function drawRabbit(ctx: CanvasRenderingContext2D, phase: number) {
   ctx.scale(.62, .62);
   oval(0, 0, 17, 4, "#55794940");
   const white = "#fff9ee";
-  const hop = walking ? Math.max(0, Math.sin(phase)) : 0;
+  const hop = happy ? Math.abs(Math.sin(elapsed * 9)) : mode !== "stop" ? Math.max(0, Math.sin(phase)) : 0;
   ctx.translate(0, -5 * hop);
   oval(-17, -12, 5, 5, white);
   oval(11, -5, 3, 4, "#dec9c0");
@@ -44,7 +77,8 @@ function drawRabbit(ctx: CanvasRenderingContext2D, phase: number) {
   oval(7, -19, 13, 11.5, white);
   oval(8, -15, 13.5, 7.5, white);
   for (const x of [4, 16]) {
-    oval(x, -18, 1.65, 2.1, ink);
+    if (happy) drawSmileEye(ctx, x, -18, 1.65, ink);
+    else oval(x, -18, 1.65, 2.1, ink);
     oval(x + (x === 4 ? -2 : 2), -14.6, 2.5, 1.4, "#fac1b8");
   }
   oval(10.5, -15.5, 1.6, 1.1, "#cc8584");
@@ -52,25 +86,39 @@ function drawRabbit(ctx: CanvasRenderingContext2D, phase: number) {
   oval(11.4, -13.9, 1.2, .5, ink, .45);
 }
 
-let walking = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+type Mode = "stop" | "walk" | "run" | "happy";
+let mode: Mode = matchMedia("(prefers-reduced-motion: reduce)").matches ? "stop" : "walk";
 let elapsed = 0;
 let previous = 0;
-function updateButton() {
-  toggle.textContent = walking ? "멈추기" : "걷기";
+let distance = 0;
+let step = 0;
+let rabbitPhase = 0;
+
+function updateButtons() {
+  for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
 }
-updateButton();
-toggle.addEventListener("click", () => {
-  walking = !walking;
-  updateButton();
-});
+updateButtons();
+for (const button of buttons) {
+  button.addEventListener("click", () => {
+    mode = button.dataset.mode as Mode;
+    updateButtons();
+  });
+}
 
 function draw(now: number) {
-  if (walking && previous) elapsed += Math.min(now - previous, 50) / 1000;
+  const dt = previous ? Math.min(now - previous, 50) / 1000 : 0;
   previous = now;
-  const distance = elapsed * 34 % 250;
+  const moving = mode === "walk" || mode === "run";
+  const happy = mode === "happy";
+  const running = mode === "run";
+  if (moving || happy) elapsed += dt;
+  if (moving) {
+    distance = (distance + dt * (running ? 65 : 34)) % 250;
+    step += dt * (running ? 18 : 12);
+    rabbitPhase += dt * (running ? 15 : 10);
+  }
   const facing = distance < 125 ? 1 : -1;
   const x = 124 + (facing === 1 ? distance : 250 - distance);
-  const step = elapsed * 12;
 
   scenes.forEach((ctx, i) => {
     ctx.setTransform(2, 0, 0, 2, 0, 0);
@@ -78,14 +126,15 @@ function draw(now: number) {
     const kind = kinds[i];
     drawKid(ctx, { x: 61, y: 65 }, 0, 0, kid);
     if (typeof kind === "number") {
-      drawPet(ctx, kind, x, 81, facing, elapsed, { step, stride: walking ? 1 : 0, eat: false, happy: false });
+      drawPet(ctx, kind, x, 81, facing, elapsed, { step, stride: moving ? 1 : 0, eat: false, happy });
     } else {
       ctx.save();
       ctx.translate(x, 81);
       ctx.scale(facing, 1);
-      drawRabbit(ctx, elapsed * 10);
+      drawRabbit(ctx, rabbitPhase, happy);
       ctx.restore();
     }
+    if (happy) drawPetHeart(ctx, x, 81, typeof kind === "number" ? petTop(kind) : 28, elapsed);
   });
   requestAnimationFrame(draw);
 }

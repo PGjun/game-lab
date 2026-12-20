@@ -31,7 +31,7 @@
 - 개인 창고: 규칙 `economy.ts`(`stashPut`·`stashTake`), 자리 `world.ts`(`STASH`), 그림 `stashart.ts`, 창 `stashui.ts`
 - 가방 물건 (물고기·곤충·주운 것 + 장식품·씨앗·작물) 팔기·버리기·창고: 규칙 `economy.ts`(`sellItems`·`dropItem`, 칸 번호 순서 `slotOf`), 팔기 칸 `sellui.ts` (냥이 상점·잡화점 같이)
 - 버린 것 다시 줍기 (뭍에서 버린 사람만 `DROP_BACK`초): 되돌리기 `economy.ts`(`undropItem`), 심판 `village.ts`(`undrop`, 방 메모리만, 주우면 평소 줍기와 같은 `found`로 손에 든다), 바닥 그림·줍는 자리 `dropback.ts` (물고기는 모두에게 보이는 바닥 물고기 `petctl.ts`)
-- 펫: 규칙 `pets.ts`, 움직임 `petctl.ts` / 장식 놓기: `decos.ts`
+- 펫: 규칙·값 `pets.ts`(이름 `shop.ts`의 `PETS`), 움직임 `petctl.ts`, 그림 `petart.ts`(종류 표 `looks`, 다리는 `step`을 거꾸로 돌린다)·새 개 3종 `petdogs.ts`·공용 조각 `petkit.ts`, 시안 `app/src/pet-preview.ts` / 장식 놓기: `decos.ts`
 - 도감 (물고기·곤충·줍는 것, 사람 저장): 규칙 `dex.ts` (서버가 잡을 때 적고 처음·최고를 `rec`로 알린다), 창 `dexui.ts`(물고기·곤충 칸 아래 나오는 때 아이콘, 시계와 같은 `hud.ts`의 `DAY_ICONS`), 예전에 기기에만 남던 도감 옮기기 `save.ts`(`takeOldDex`)
 - 기록 (숙련도·업적 바탕, 사람 저장 `Save.stats`): 종류마다 잡은 수·색변종(모두·변종 번호마다 `variant`)·빛남·초대물 수·판 돈·끝낸 의뢰 수 `stats.ts`. 서버만 센다(잡기 `village.ts`의 `noteStats`, 팔기 `economy.ts`의 `sellItems`, 의뢰 `questMsg`). 기록이 없던 저장은 도감에 있는 종류를 1마리로 쳐 준다(`loadStats`)
 - 숙련도 (랭크 15개, 저장 없이 기록에서 늘 다시 셈): 점수·랭크·효과 표·등급업·크기 업 `rank.ts`(`RANK_NEED`·`SKILLS`, 서버도 씀). 효과는 이름마다 하나씩 열린다(견습 입질 → 숙련 큰 물고기 → 전문 귀한 물고기 → 명인 강화). 입질·끌림은 내 찌에 물고기가 올 때 `life.ts`, 등급업·크기 업은 서버가 잡을 때 `village.ts`의 `awardFish`(`rankCatch`, 물고기 이름표마다 정해진 운, 등급업이면 `caught`에 `up`). 내 정보 창(오른쪽 위 메뉴, 카드·칭호·랭크 보너스, 이름 바꾸기 연필, 칭호 고르기는 같은 창 안쪽 화면)·랭크 업 알림 `rankui.ts`·`rank.css`, 등급업 알림 `cards.ts`(`tierUpNotice`). 효과 수치를 바꾸면 `pnpm balance`의 숙련 표를 본다

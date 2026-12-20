@@ -1,13 +1,8 @@
-/** 외곽선 없는 반측면 펫 그림. 발 가운데가 (x, y). */
-export type PetPose = { step: number; stride: number; eat: boolean; happy: boolean };
+/** 외곽선 없는 반측면 펫 그림. 발 가운데가 (x, y). 새 개 3종은 petdogs.ts, 공용 조각은 petkit.ts */
+import { bichon, curlyDog, jindoDog, poodle } from "./petdogs";
+import { feedingDip, fill, oval, PET_SHADOW, petEye, tailWag, type PetPose } from "./petkit";
 
-function tailWag(t: number, pose: PetPose, amount: number) {
-  return Math.sin(t * (pose.happy ? 16 : pose.stride > 0.3 ? 8 : 3)) * amount * (pose.happy ? 2 : 1);
-}
-
-function feedingDip(t: number, pose: PetPose) {
-  return pose.eat ? 7 + Math.abs(Math.sin(t * 10)) * 1.5 : 0;
-}
+export type { PetPose };
 
 const calico = {
   fur: "#fff0d9", shade: "#e7ceaf", bib: "#fff8e8", ear: "#e5a5a2",
@@ -23,44 +18,11 @@ const fluffy = {
   tail: new Path2D("M-14 -12 C-22 -7 -33 -11 -37 -22 Q-40 -30 -32 -30 Q-27 -28 -27 -23 Q-21 -24 -22 -19 L-14 -18Z"),
   head: new Path2D("M-13 -6 Q-13 -16 0 -17 Q13 -17 16 -8 Q20 -6 21 -2 L19 0 L22 3 L17 5 L16 9 L10 8 Q3 12 -6 8 L-9 9 L-11 6 L-15 4 L-13 1 L-16 -1Z"),
 };
-const ragdoll = {
-  ...fluffy,
-  fur: "#efe3d5", shade: "#d4c0b1", bib: "#fff5e8", ear: "#c49ca3",
-  patch: "#94766f", dark: "#876b69",
-  tail: new Path2D("M-15 -13 C-25 -8 -38 -14 -42 -23 Q-48 -32 -39 -33 Q-32 -34 -29 -28 Q-27 -24 -22 -22 L-15 -20Z"),
-};
 const nearEar = new Path2D("M-11 -7 Q-17 -20 -12 -23 Q-9 -24 0 -14Z");
 const farEar = new Path2D("M5 -14 Q13 -23 16 -21 Q19 -18 16 -7Z");
 const innerEar = new Path2D("M-11 -12 Q-14 -20 -11 -20 Q-8 -19 -5 -15Z");
 const calicoMask = new Path2D("M-11 -6 Q-10 -14 1 -15 Q5 -15 6 -12 Q6 -8 0 -6 Q-5 -3 -11 -6Z");
 const calicoBack = new Path2D("M-18 -12 Q-19 -20 -9 -22 Q-4 -22 -3 -19 Q-3 -15 -7 -15 Q-11 -15 -11 -10 Q-14 -8 -18 -12Z");
-const ragdollMask = new Path2D("M-8 -6 Q-5 -12 5 -12 Q14 -12 17 -5 Q20 0 17 5 Q12 9 4 8 Q-7 7 -8 -6Z");
-
-function fill(ctx: CanvasRenderingContext2D, path: Path2D, color: string) {
-  ctx.fillStyle = color;
-  ctx.fill(path);
-}
-
-function oval(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, color: string) {
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI);
-  ctx.fillStyle = color;
-  ctx.fill();
-}
-
-function petEye(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, color: string, happy: boolean, happyColor = "#51444f") {
-  if (!happy) {
-    oval(ctx, x, y, rx, ry, color);
-    return;
-  }
-  ctx.beginPath();
-  ctx.moveTo(x - rx, y);
-  ctx.quadraticCurveTo(x, y - 2.6, x + rx, y);
-  ctx.lineCap = "round";
-  ctx.lineWidth = 1.15;
-  ctx.strokeStyle = happyColor;
-  ctx.stroke();
-}
 
 function paw(ctx: CanvasRenderingContext2D, x: number, y: number, step: number, stride: number, color: string, footColor = color) {
   const swing = Math.cos(step) * 4 * stride;
@@ -75,7 +37,6 @@ function paw(ctx: CanvasRenderingContext2D, x: number, y: number, step: number, 
 
 function cat(ctx: CanvasRenderingContext2D, coat: typeof calico, t: number, pose: PetPose, blink: boolean) {
   const { step, stride } = pose;
-  const isRagdoll = coat === ragdoll;
   const bob = Math.cos(2 * step) * 0.65 * stride;
   ctx.save();
   ctx.translate(0, bob);
@@ -96,18 +57,66 @@ function cat(ctx: CanvasRenderingContext2D, coat: typeof calico, t: number, pose
 
   ctx.save();
   ctx.translate(11, (coat === calico ? -19 : -22) + bob + feedingDip(t, pose));
-  fill(ctx, farEar, isRagdoll ? coat.dark : coat.shade);
+  fill(ctx, farEar, coat.shade);
   fill(ctx, nearEar, coat.patch);
   fill(ctx, innerEar, coat.ear);
   fill(ctx, coat.head, coat.fur);
   if (coat === calico) fill(ctx, calicoMask, coat.patch);
-  if (isRagdoll) fill(ctx, ragdollMask, coat.patch);
   oval(ctx, 11, 4, 7.6, 3.8, coat.bib);
   oval(ctx, -1, 3, 3.2, 1.5, coat.ear);
-  const eye = isRagdoll ? "#83c8e9" : "#51444f";
-  petEye(ctx, 3, -2, 1.55, blink ? 0.45 : 2.15, eye, pose.happy);
-  petEye(ctx, 14, -3, 1.15, blink ? 0.4 : 1.75, eye, pose.happy);
+  petEye(ctx, 3, -2, 1.55, blink ? 0.45 : 2.15, "#51444f", pose.happy);
+  petEye(ctx, 14, -3, 1.15, blink ? 0.4 : 1.75, "#51444f", pose.happy);
   oval(ctx, 13, 2.4, 1.35, 0.95, "#b77a83");
+  ctx.restore();
+}
+
+/** 랙돌 (바이컬러): 회갈색 얼굴·귀에 이마에서 코까지 흰 줄, 흰 가슴·앞발 */
+const ragdoll = {
+  fur: "#f5efe7", white: "#fff9ef", shade: "#ded4c9", point: "#a59691",
+  tailColor: "#95817b", ear: "#796b6c", nose: "#c17d88", eye: "#526f85",
+  backMark: new Path2D("M-21 -13 Q-23 -22 -13 -24 Q-8 -26 -3 -23 Q-9 -20 -9 -16 Q-10 -12 -17 -11Z"),
+  chest: new Path2D("M1 -19 Q9 -21 13 -16 Q17 -12 12 -8 L9 -6 Q5 -8 2 -6 Q-3 -9 -3 -13 Q-2 -17 1 -19Z"),
+  tail: new Path2D("M-15 -13 C-25 -8 -38 -14 -42 -23 Q-48 -32 -39 -33 Q-32 -34 -29 -28 Q-27 -24 -22 -22 L-15 -20Z"),
+  mask: new Path2D("M-13 -7 Q-13 -17 0 -18 Q13 -19 17 -9 Q19 -5 20 0 Q19 4 13 4 L7 5 Q1 6 -6 5 Q-13 3 -13 -7Z"),
+  blaze: new Path2D("M5 -18 Q9 -18 10 -15 Q8 -11 10 -8 Q11 -4 14 -1 Q17 1 20 4 Q15 10 5 9 Q0 8 -4 4 Q1 1 4 -3 Q7 -8 5 -12Z"),
+};
+
+function ragdollCat(ctx: CanvasRenderingContext2D, t: number, pose: PetPose, blink: boolean) {
+  const { step, stride } = pose;
+  const r = ragdoll;
+  const bob = Math.cos(2 * step) * 0.65 * stride;
+  ctx.save();
+  ctx.translate(0, bob);
+  ctx.rotate(tailWag(t, pose, 0.09));
+  fill(ctx, r.tail, r.tailColor);
+  ctx.restore();
+
+  paw(ctx, -12, -4, step + 1.4, stride, r.shade);
+  paw(ctx, 11, -5, step + 4.5, stride, r.shade);
+  ctx.save();
+  ctx.translate(0, bob);
+  fill(ctx, fluffy.coat, r.fur);
+  fill(ctx, r.backMark, r.shade);
+  fill(ctx, r.chest, r.white);
+  ctx.restore();
+  paw(ctx, -12, 0, step + 3.1, stride, r.white);
+  paw(ctx, 9, -1, step, stride, r.white);
+
+  ctx.save();
+  ctx.translate(11, -22 + bob + feedingDip(t, pose));
+  fill(ctx, farEar, r.ear);
+  fill(ctx, nearEar, r.ear);
+  fill(ctx, innerEar, r.point);
+  fill(ctx, fluffy.head, r.fur);
+  ctx.save();
+  ctx.clip(fluffy.head);
+  fill(ctx, r.mask, r.point);
+  fill(ctx, r.blaze, r.white);
+  ctx.restore();
+  oval(ctx, 10.5, 4, 8, 3.8, r.white);
+  petEye(ctx, 2.8, -2.5, 1.65, blink ? 0.45 : 2.2, r.eye, pose.happy);
+  petEye(ctx, 14.3, -3, 1.25, blink ? 0.4 : 1.75, r.eye, pose.happy);
+  oval(ctx, 12.6, 2.2, 1.5, 1.05, r.nose);
   ctx.restore();
 }
 
@@ -204,15 +213,22 @@ function dog(ctx: CanvasRenderingContext2D, look: typeof retriever, t: number, p
   ctx.restore();
 }
 
-// PET_KINDS 순서. 저장된 종류 번호는 유지한다.
-const looks = [
-  { dog: retriever, scale: 1, width: 86, height: 44 },
-  { dog: chihuahua, scale: 0.7, width: 62, height: 53 },
-  { dog: dachshund, scale: 1, width: 88, height: 36 },
-  { cat: ragdoll, scale: 0.82, width: 89, height: 47 },
-  { cat: fluffy, scale: 0.8, width: 77, height: 47 },
-  { cat: calico, scale: 0.76, width: 66, height: 44 },
-] as const;
+type Draw = (ctx: CanvasRenderingContext2D, t: number, pose: PetPose, blink: boolean) => void;
+const asDog = (look: typeof retriever): Draw => (ctx, t, pose, blink) => dog(ctx, look, t, pose, blink);
+const asCat = (coat: typeof calico): Draw => (ctx, t, pose, blink) => cat(ctx, coat, t, pose, blink);
+
+// PET_KINDS 순서. 저장된 종류 번호는 유지한다. shadow: 발밑 그림자 너비 (0 = 없음)
+const looks: { draw: Draw; scale: number; width: number; height: number; shadow: number }[] = [
+  { draw: asDog(retriever), scale: 1, width: 86, height: 44, shadow: 22 },
+  { draw: asDog(chihuahua), scale: 0.7, width: 62, height: 53, shadow: 22 },
+  { draw: asDog(dachshund), scale: 1, width: 88, height: 36, shadow: 0 },
+  { draw: ragdollCat, scale: 0.82, width: 89, height: 47, shadow: 22 },
+  { draw: asCat(fluffy), scale: 0.8, width: 77, height: 47, shadow: 22 },
+  { draw: asCat(calico), scale: 0.76, width: 66, height: 44, shadow: 22 },
+  { draw: (ctx, t, pose, blink) => curlyDog(ctx, poodle, t, pose, blink), scale: 0.78, width: 68, height: 56, shadow: 22 },
+  { draw: (ctx, t, pose, blink) => curlyDog(ctx, bichon, t, pose, blink), scale: 0.72, width: 79, height: 61, shadow: 22 },
+  { draw: jindoDog, scale: 0.82, width: 86, height: 65, shadow: 26 },
+];
 
 const lookFor = (kind: number) => looks[kind] ?? looks[0];
 export const petLen = (kind: number) => lookFor(kind).width * lookFor(kind).scale;
@@ -225,12 +241,10 @@ export function drawPet(ctx: CanvasRenderingContext2D, kind: number, x: number, 
 
   ctx.save();
   ctx.translate(x, y);
-  if (!("dog" in look && look.dog === dachshund)) {
-    oval(ctx, 0, 1, 22 * look.scale, 4 * look.scale, "rgba(68,87,42,0.16)");
-  }
+  if (look.shadow) oval(ctx, 0, 1, look.shadow * look.scale, 4 * look.scale, PET_SHADOW);
   ctx.translate(0, hop);
   ctx.scale(f * look.scale, look.scale);
-  if ("cat" in look) cat(ctx, look.cat, t, pose, blink);
-  else dog(ctx, look.dog, t, pose, blink);
+  // 다리는 step 을 거꾸로 돌려 움직인다 (펫 시안에서 정한 걸음새)
+  look.draw(ctx, t, { step: -pose.step, stride: pose.stride, eat: pose.eat, happy: pose.happy }, blink);
   ctx.restore();
 }
