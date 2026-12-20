@@ -224,6 +224,11 @@ export function heldByKey(seed: number, key: string, t: number, bob: Bob): Shado
   return f && f.key === key ? f : null;
 }
 
+/** 자리 물고기가 생겨난 곳 (밸런스 표의 잡힌 자리 쉼 시험용) */
+export function fishHome(seed: number, key: string): Vec | null {
+  const s = fishSlotOf(key);
+  return s ? fishLife(seed, s[0], s[1], Number(key.split(":")[3])).pts[0] : null;
+}
 /**
  * 전설 쉼: 전설을 잡으면 그 곳은 LEGEND_REST 초 동안 새 전설이 안 생긴다 (이미 떠 있던 전설은 그대로).
  * 서버가 잡힌 것 목록에 `r:곳 번호:끝나는 때(마을 시계 초)` 이름표로 적어 두고, 모든 기기와 서버가 같은 셈으로 가린다

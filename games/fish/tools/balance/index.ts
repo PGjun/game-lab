@@ -39,14 +39,19 @@ const RANKS = [5, 8, 11, 14];
 const BIG_MODES = [{ bait: false, moving: false, big: true }, { bait: false, moving: true, big: true }];
 const rankJobs = RANKS.flatMap((r) => FISH_ZONES.flatMap((zone) => BIG_MODES.map((m) => ({ kind: "fish" as const, seed: SEED, t0: T0, job: { zone, ...m, skill: SKILLS[r] } }))));
 const plainJobs = fishJobs(SEED, T0);
+// 깊은 바다를 배(중형 선박)로 돌 때: 다 잡기 · 찾아서만 · 큰 것 · 큰 것 찾아서만
+const DEEP_BOAT = [{ big: false, quiet: true }, { big: false, quiet: false }, { big: true, quiet: true }, { big: true, quiet: false }];
+const deepBoatJobs = DEEP_BOAT.map((m) => ({ kind: "fish" as const, seed: SEED, t0: T0, job: { zone: "deep" as const, bait: false, moving: true, boat: true, ...m } }));
 const [finds, bugs, ...fishAvgs] = await runJobs([
   { kind: "finds", seed: SEED, t0: T0, dur: GATHER_TIME },
   { kind: "bugs", seed: SEED, t0: T0, dur: GATHER_TIME },
   ...plainJobs,
   ...rankJobs,
+  ...deepBoatJobs,
 ]);
 const fishing = fishRows(fishAvgs.slice(0, plainJobs.length) as FishAvg[]);
-const rankAvgs = fishAvgs.slice(plainJobs.length) as FishAvg[];
+const rankAvgs = fishAvgs.slice(plainJobs.length, plainJobs.length + rankJobs.length) as FishAvg[];
+const deepBoat = fishAvgs.slice(plainJobs.length + rankJobs.length) as FishAvg[];
 const bagMin = (perHour: number) => (perHour > 0 ? d1((BAG_START / perHour) * 60) : "-");
 console.log("낚시는 두 방법 중 더 버는 쪽: '따라다님'은 찌 곁에 물고기가 없으면 가까운 물고기 곁으로 옮겨 다시 던질 때, '한 자리'는 한 곳에서 기다릴 때 (조용한 입질). 줍기·곤충은 가장 빨리 닿는 것부터 쫓을 때 (장애물 없이 곧게 걷는다고 셈).\n");
 table(
@@ -74,6 +79,16 @@ table(
     const net = bb.coins - bb.fish * baitEach();
     return [ZONE_NAMES[f.zone], `${Math.round(f.cut)} 이상`, n(all), n(b.coins), n(b.fish), n(b.coins / Math.max(1, b.fish)), roam ? "따라다님" : "한 자리", n(bb.coins), n(net)];
   }),
+);
+
+console.log("## 찾아서만 낚시\n");
+console.log("조용한 입질을 기다리지 않고, 보이는 물고기를 찾아 옮겨 다니며 낚을 때 (미끼 없이). 깊은 바다(배)는 중형 선박으로 깊은 바다를 돌 때.\n");
+table(
+  ["곳", "조용한 입질 포함 (다 잡기)", "찾아서만 (다 잡기)", "조용한 입질 포함 (큰 것)", "찾아서만 (큰 것)"],
+  fishing.map((f) => {
+    const big = Math.max(f.bigRoam.coins, f.bigStay.coins);
+    return [ZONE_NAMES[f.zone], n(Math.max(f.roam.coins, f.stay.coins)), n(f.findRoam.coins), n(big), n(f.findBig.coins)];
+  }).concat([["깊은 바다(배)", ...deepBoat.map((a) => n(a.coins))]]),
 );
 
 const RANK_NAMES = ["초보", "견습", "숙련", "전문", "명인"];

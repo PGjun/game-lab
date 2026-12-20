@@ -49,7 +49,7 @@ export const SWING_TIME = 0.4;
  * 곳마다 물고기 자리 수. 자리마다 물길·띠 둘레를 나눠 맡아서 (`world.ts`의 `fishStart`), 화면 크기 835×470 에
  * 평균 얕은 바다 3.9 · 중간 바다 2.6 · 먼바다 1.6 마리쯤. 한 마리 둘레 140 안에 같은 곳 물고기는 많아야 5마리 (연못은 좁아서 8)
  */
-export const FISH_COUNT: Record<Zone, number> = { river: 13, pond: 10, sea: 83, deep: 61, open: 116 };
+export const FISH_COUNT: Record<Zone, number> = { river: 13, pond: 10, sea: 83, deep: 50, open: 116 };
 
 /** 물속 그림자 (ambient.ts 가 정한다). key: 이름표, n: 꼬리 흔들기 위상 */
 export type Shadow = {
