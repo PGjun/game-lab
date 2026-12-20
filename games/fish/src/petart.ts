@@ -48,7 +48,7 @@ function oval(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, r
   ctx.fill();
 }
 
-function petEye(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, color: string, happy: boolean) {
+function petEye(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, color: string, happy: boolean, happyColor = "#51444f") {
   if (!happy) {
     oval(ctx, x, y, rx, ry, color);
     return;
@@ -58,7 +58,7 @@ function petEye(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number,
   ctx.quadraticCurveTo(x, y - 2.6, x + rx, y);
   ctx.lineCap = "round";
   ctx.lineWidth = 1.15;
-  ctx.strokeStyle = "#51444f";
+  ctx.strokeStyle = happyColor;
   ctx.stroke();
 }
 
@@ -192,12 +192,13 @@ function dog(ctx: CanvasRenderingContext2D, look: typeof retriever, t: number, p
   if (small) fill(ctx, chihuahuaInnerEar, "#dda39a");
   ctx.restore();
   const eye = isDachshund ? "#161419" : "#503d37";
+  const happyEye = isDachshund ? eye : undefined;
   if (isDachshund) {
     oval(ctx, look.eyeX, -9, 2.15, 1.75, look.light);
     oval(ctx, 10.8, -9.2, 1.3, 1.1, look.light);
   }
-  petEye(ctx, look.eyeX, -4, small ? 2.2 : 1.8, blink ? 0.45 : (small ? 2.65 : 2.05), eye, pose.happy);
-  petEye(ctx, small ? 11.5 : 12.5, -6, 1.05, blink ? 0.4 : 1.45, eye, pose.happy);
+  petEye(ctx, look.eyeX, -4, small ? 2.2 : 1.8, blink ? 0.45 : (small ? 2.65 : 2.05), eye, pose.happy, happyEye);
+  petEye(ctx, small ? 11.5 : 12.5, -6, 1.05, blink ? 0.4 : 1.45, eye, pose.happy, happyEye);
   oval(ctx, look.noseX, -1, small ? 1.9 : 2.7, 1.8, "#59423c");
   oval(ctx, look.noseX - 4, 4.3, 2.6, 0.85, look.ear);
   ctx.restore();
