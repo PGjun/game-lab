@@ -84,7 +84,7 @@ export function createQuietCasts(seed: number) {
       const f = quietFish(seed, c.bob, slot);
       if (!f || f.key !== key || f.at < c.at + QUIET_WAIT - CAST_SLACK || t - f.at < FISH_FADE || t - f.at > QUIET_LIFE + BITE_KEEP + 5) return null;
       const when = SPECIES[f.sp].when;
-      if (when?.length === 1 && when[0] === 3 && dayPart(dayTime(t)) !== 3) return null;
+      if (when?.length === 1 && when[0] === 3 && dayPart(dayTime(f.at)) !== 3) return null;
       return f;
     },
   };
