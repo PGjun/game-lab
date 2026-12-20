@@ -1,7 +1,7 @@
 import { BUGS, rollBug, rollBugSize, type BugKind, type Habitat } from "./bugs";
 import { rollSize, rollSpecies, SPECIES, type DayPart, type Zone } from "./fishes";
-import { CLOCK_OFFSET, DAY_LEN, FISH_COUNT, NOTICE_R, PART_START, type Bug, type Shadow, type Vec } from "./types";
-import { bugSpot, fishStart, fishStep, seeded } from "./world";
+import { CLOCK_OFFSET, DAY_LEN, FISH_COUNT, FISH_SCHOOL, NOTICE_R, PART_START, SCHOOL_MOVE, SCHOOL_R, type Bug, type Shadow, type Vec } from "./types";
+import { bugSpot, fishStart, fishStep, insideZone, seeded } from "./world";
 
 /**
  * 마을에 사는 물고기·곤충: 마을 씨앗(seed)과 마을 시계(t, 초)만으로 정해진다.
@@ -70,8 +70,27 @@ function makeFishLife(seed: number, zi: number, k: number, c: number): FishLife 
   const sp = rollSpecies(zone, dayPart(dayTime(c * L - off)), rnd);
   const size = rollSize(sp, rnd);
   const count = FISH_COUNT[zone];
-  const lane = () => ((((k + 0.5 + (rnd() - 0.5) * LANE_SPREAD) / count) % 1) + 1) % 1;
-  const start = fishStart(zone, lane, rnd);
+  const school = FISH_SCHOOL[zone];
+  let start: Vec;
+  if (school <= 1) {
+    const lane = () => ((((k + 0.5 + (rnd() - 0.5) * LANE_SPREAD) / count) % 1) + 1) % 1;
+    start = fishStart(zone, lane, rnd);
+  } else {
+    // 떼: 자리 school 개가 한 떼. 떼 자리는 SCHOOL_MOVE 초마다 (생겨난 때로) 정하고, 물고기는 그 둘레에서 생긴다
+    const g = Math.floor(k / school);
+    const groups = Math.ceil(count / school);
+    const rg = seeded(mix(seed, 5, zi, g, Math.floor((c * L - off) / SCHOOL_MOVE)));
+    const lane = () => ((((g + 0.5 + (rg() - 0.5) * LANE_SPREAD) / groups) % 1) + 1) % 1;
+    const home = fishStart(zone, lane, rg);
+    start = home;
+    for (let i = 0; i < 6; i++) {
+      const p = { x: home.x + (rnd() * 2 - 1) * SCHOOL_R, y: home.y + (rnd() * 2 - 1) * SCHOOL_R };
+      if (insideZone(zone, p)) {
+        start = p;
+        break;
+      }
+    }
+  }
   const pts = [start];
   const n = Math.ceil((L - FISH_GAP[zone]) / LEG) + 1;
   for (let i = 0; i < n; i++) pts.push(fishStep(zone, start, pts[pts.length - 1], rnd));
