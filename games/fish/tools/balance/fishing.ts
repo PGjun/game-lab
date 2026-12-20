@@ -12,7 +12,7 @@ import { CAST_TIME, REEL_PAUSE } from "../../src/fishing";
 import { fishVariant, priceOf, RARITY, rollSize, sizeRatio, SPECIES, speciesShares, variantBonus, type DayPart, type Zone } from "../../src/fishes";
 import { BIG_FROM, RARE_FROM, sizeUp, SKILLS, tierUpTo, type Skill } from "../../src/rank";
 import { MAP } from "../../src/island";
-import { APPROACH, BAIT_NOTICE, GIVE_UP, HOVER, HOVER_R, MIN_LEFT, NOTICE_RATE, SHY } from "../../src/life";
+import { APPROACH, BAIT_NOTICE, GIVE_UP, HOVER, HOVER_R, MIN_LEFT, NOTICE_DELAY, NOTICE_RATE, SHY } from "../../src/life";
 import { quietFish, QUIET_GAP, QUIET_WAIT } from "../../src/quietbite";
 import { CAST_THROW, DAY_LEN, H, NOTICE_R, PART_START, shadowLen, WALK_SPEED, type Shadow, type Vec } from "../../src/types";
 import { castTarget, seeded, walkable, zoneAt } from "../../src/world";
@@ -172,7 +172,7 @@ export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: 
       }
       lonely = 0;
     }
-    if (near.length && rnd() < NOTICE_RATE * (bait ? BAIT_NOTICE : 1) * (1 + skill.bite) * DT) {
+    if (near.length && t - castAt >= NOTICE_DELAY && rnd() < NOTICE_RATE * (bait ? BAIT_NOTICE : 1) * (1 + skill.bite) * DT) {
       const w = near.map((f) => (bait ? 1 + SPECIES[f.sp].rarity : 1) * (SPECIES[f.sp].rarity >= RARE_FROM ? 1 + skill.rare : 1) * (sizeRatio(f.sp, f.size) >= BIG_FROM ? 1 + skill.big : 1));
       let r = rnd() * w.reduce((a, b) => a + b, 0);
       const f = near.find((_, k) => (r -= w[k]) <= 0) ?? near[0];

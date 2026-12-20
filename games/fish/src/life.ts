@@ -9,7 +9,9 @@ import { NET_R, NOTICE_R, PICK_R, shadowLen, type Bug, type Player, type Shadow,
 import { zoneAt } from "./world";
 
 /** 물고기가 찌를 알아채는 정도 (초당 확률, 미끼면 더), 다가오는 빠르기, 찌 옆에서 망설이는 시간·거리(입 끝에서), 그냥 가 버릴 확률 (밸런스 표 tools/balance 도 이 값을 쓴다) */
-export const NOTICE_RATE = 0.15;
+export const NOTICE_RATE = 0.12;
+/** 찌가 물에 떨어지고 이만큼(초)은 아무 물고기도 알아채지 않는다 */
+export const NOTICE_DELAY = 0.5;
 export const BAIT_NOTICE = 2;
 export const APPROACH = 26;
 export const HOVER: [number, number] = [1, 3.5];
@@ -266,7 +268,7 @@ export function createLife() {
       for (const k of leaving.keys()) if (!fish.some((f) => f.key === k)) leaving.delete(k);
 
       // 내 찌: 근처 물고기가 가끔 알아챈다 (미끼·입질 효과면 자주, 미끼·끌림 효과면 귀한 것·큰 것이 먼저. 밸런스 표 tools/balance 와 같은 셈)
-      if (bob && waiting && !mine && Math.random() < NOTICE_RATE * (bait ? BAIT_NOTICE : 1) * (1 + skill.bite) * dt) {
+      if (bob && waiting && cast && t - cast.at >= NOTICE_DELAY && !mine && Math.random() < NOTICE_RATE * (bait ? BAIT_NOTICE : 1) * (1 + skill.bite) * dt) {
         const z = zoneAt(bob);
         const near = fish.filter(
           (f) => f.zone === z && f.alpha >= 1 && f.left > MIN_LEFT && !others.has(f.key) && (shy.get(f.key) ?? 0) < t && dist(f, bob) < NOTICE_R,
