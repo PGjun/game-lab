@@ -2,6 +2,7 @@ import { drawFlowers, fillLawn, makeFlowers } from "@party/art";
 import { drawKid } from "../../games/fish/src/kid";
 
 import { Heart } from "lucide";
+import { drawFish } from "../../games/fish/src/fishart";
 import { drawPet, petTop } from "../../games/fish/src/petart";
 import { iconImage } from "@party/ui";
 
@@ -28,6 +29,16 @@ function drawSmileEye(ctx: CanvasRenderingContext2D, x: number, y: number, rx: n
   ctx.lineWidth = 1.15;
   ctx.strokeStyle = color;
   ctx.stroke();
+}
+
+/** 버린 물고기 (게임 render.ts 의 바닥 물고기와 같은 모양) */
+function drawGroundFish(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  const len = 18;
+  ctx.fillStyle = "rgba(60,40,20,0.18)";
+  ctx.beginPath();
+  ctx.ellipse(x, y + 4, len * 0.45, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  drawFish(ctx, 0, x, y, len);
 }
 
 /** 머리 위 하트 (게임 render.ts 의 펫 하트와 같은 모양) */
@@ -86,7 +97,7 @@ function drawRabbit(ctx: CanvasRenderingContext2D, phase: number, happy: boolean
   oval(11.4, -13.9, 1.2, .5, ink, .45);
 }
 
-type Mode = "stop" | "walk" | "run" | "happy";
+type Mode = "stop" | "walk" | "run" | "eat" | "happy";
 let mode: Mode = matchMedia("(prefers-reduced-motion: reduce)").matches ? "stop" : "walk";
 let elapsed = 0;
 let previous = 0;
@@ -110,8 +121,9 @@ function draw(now: number) {
   previous = now;
   const moving = mode === "walk" || mode === "run";
   const happy = mode === "happy";
+  const eating = mode === "eat";
   const running = mode === "run";
-  if (moving || happy) elapsed += dt;
+  if (moving || happy || eating) elapsed += dt;
   if (moving) {
     distance = (distance + dt * (running ? 65 : 34)) % 250;
     step += dt * (running ? 18 : 12);
@@ -126,7 +138,9 @@ function draw(now: number) {
     const kind = kinds[i];
     drawKid(ctx, { x: 61, y: 65 }, 0, 0, kid);
     if (typeof kind === "number") {
-      drawPet(ctx, kind, x, 81, facing, elapsed, { step, stride: moving ? 1 : 0, eat: false, happy });
+      // 먹기: 게임처럼 바닥에 누운 물고기 앞에서 (펫 발 앞 10)
+      if (eating) drawGroundFish(ctx, x + facing * 10, 81);
+      drawPet(ctx, kind, x, 81, facing, elapsed, { step, stride: moving ? 1 : 0, eat: eating, happy });
     } else {
       ctx.save();
       ctx.translate(x, 81);
