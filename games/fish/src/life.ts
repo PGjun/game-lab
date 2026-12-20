@@ -56,8 +56,8 @@ export function createLife() {
   let rests = noRests();
   const shy = new Map<string, number>();
   const fled = new Map<string, { from: Vec; dir: Vec; at: number }>();
-  /** 다른 사람 찌로 오는 물고기: 처음 본 자리 · 때 */
-  const coming = new Map<string, { from: Vec; at: number }>();
+  /** 다른 사람 찌로 오는 물고기: 처음 본 자리 · 때, 마지막으로 본 모습 · 생이 끝난 때 (내 찌처럼 그 사람 낚시가 끝날 때까지 BITE_KEEP 초 남는다) */
+  const coming = new Map<string, { from: Vec; at: number; last?: Shadow; gone?: number }>();
   /** 찌 쪽으로 끌려 와 그려진 자리 · 찌에서 떠나 제 길로 돌아가는 중인 자리 (순간이동 안 하게) */
   const steered = new Map<string, Vec>();
   const leaving = new Map<string, Vec>();
@@ -171,8 +171,9 @@ export function createLife() {
       for (const [s, q] of quiet) {
         const qb = s === me ? bob : (players[s]?.bob ?? null);
         const age = t - q.at;
-        // 문 물고기는 낚시가 끝날 때까지 남는다
-        const life = mine?.key === q.key ? QUIET_LIFE + BITE_KEEP : QUIET_LIFE;
+        // 문 물고기는 (내 것이든 남의 것이든) 낚시가 끝날 때까지 남는다
+        const hooked = s === me ? mine?.key === q.key : players[s]?.fk === q.key;
+        const life = hooked ? QUIET_LIFE + BITE_KEEP : QUIET_LIFE;
         if (!sameBob(qb, q.bob) || age > life || caught.has(q.key) || resting(rests, q.zone, q.sp, q.at)) {
           quiet.delete(s);
           if (mine?.key === q.key) mine = null;
@@ -204,6 +205,12 @@ export function createLife() {
           release(mine.key);
           mine = null;
         }
+      }
+      // 생이 끝난 남의 찌 물고기도 그 사람 낚시가 끝날 때까지
+      for (const [key, c] of coming) {
+        if (!others.has(key) || !c.last || caught.has(key) || present.some((f) => f.key === key)) continue;
+        c.gone ??= t;
+        if (t - c.gone < BITE_KEEP) present.push(c.last);
       }
       for (const f of present) {
         if (caught.has(f.key)) continue;
@@ -240,6 +247,7 @@ export function createLife() {
         if (ob) {
           let c = coming.get(f.key);
           if (!c) coming.set(f.key, (c = { from: { x: f.x, y: f.y }, at: t }));
+          c.last = f;
           // 남의 찌도 입 끝이 닿는 자리까지만
           const mouth = toward(ob, c.from, shadowLen(f.size) / 2);
           const p = toward(c.from, mouth, (t - c.at) * APPROACH);
