@@ -1,5 +1,5 @@
 import { claimLoot, LOOT_SOURCES, nearLoot } from "./personalLoot";
-import { addRest, bugByKey, dayPart, dayTime, fishByKey, heldByKey, HOLD, LEGEND_REST, noRests, restKey, resting, restingFish } from "./ambient";
+import { addRest, bugByKey, dayPart, BITE_KEEP, dayTime, fishByKey, heldByKey, HOLD, LEGEND_REST, noRests, restKey, resting, restingFish } from "./ambient";
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { fishShine, fishVariant, isNightOnly, SPECIES, type Zone } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
@@ -40,6 +40,8 @@ export type Out = { to: number | "all" | "others"; m: WorldOut };
 /** 낚았다고 할 때 그 물고기가 지난 FISH_LOOK 초 동안 이만큼 안에 왔어야 한다 */
 const FISH_REACH = 330;
 const FISH_LOOK = 25;
+/** 문 물고기가 남는 시간(BITE_KEEP) 끝에 서버가 더 봐주는 시간 (초, 받는 게 늦으니) */
+const BITE_SLACK = 5;
 /** 곤충은 지금(조금 전) 이만큼 안 */
 const BUG_REACH = NET_R + 150;
 /** 줍기: 이만큼 안 (보낸 위치가 조금 늦어도 봐준다) */
@@ -190,16 +192,20 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       if (!f || caught.has(key) || resting(restsNow(), f.zone, f.sp, f.at)) return no(seat, "gone", key);
       return awardFish(seat, m, f, now);
     }
-    // 싸우는 사이 생이 막 끝났어도 봐준다. 생이 끝났어도 이 사람 찌 곁이라 남은 물고기면 받는다
+    // 찌로 오기 시작한 물고기는 낚는 사이 생이 끝나도 남는다 (BITE_KEEP): 생이 끝난 지 그 안이면 받는다.
+    // 생이 끝났어도 이 사람 찌 곁이라 남은 물고기면 받는다
     const bob = quiet.bob(seat);
-    const f = fishByKey(data.seed, key, t) ?? fishByKey(data.seed, key, t - 6)
-      ?? (bob && (heldByKey(data.seed, key, t, bob) ?? heldByKey(data.seed, key, t - 6, bob)));
+    let at = t;
+    let f = fishByKey(data.seed, key, at);
+    for (let k = 1; !f && k <= BITE_KEEP + BITE_SLACK; k++) f = fishByKey(data.seed, key, (at = t - k));
+    if (!f && bob) f = heldByKey(data.seed, key, (at = t), bob) ?? heldByKey(data.seed, key, (at = t - 6), bob);
     if (!f || caught.has(key)) return no(seat, "gone", key);
     if (restingFish(data.seed, restsNow(), f)) return no(seat, "gone", key);
-    if (isNightOnly(f.sp) && dayPart(dayTime(t)) !== 3) return no(seat, "gone", key);
+    if (isNightOnly(f.sp) && dayPart(dayTime(at)) !== 3) return no(seat, "gone", key);
+    // 살아 있던 마지막 때까지 FISH_LOOK 초 안에 곁에 왔어야 한다
     let near = dist(f, m.p);
     for (let k = 0; k <= FISH_LOOK; k++) {
-      const g = fishByKey(data.seed, key, t - k);
+      const g = fishByKey(data.seed, key, at - k);
       if (g) near = Math.min(near, dist(g, m.p));
     }
     if (near > FISH_REACH) return no(seat, "far", key);

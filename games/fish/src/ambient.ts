@@ -105,6 +105,8 @@ function ease(f: number): number {
  */
 export type Bob = Vec & { since: number };
 export const HOLD = 60;
+/** 찌로 오기 시작한 물고기는 생이 끝나도 낚시가 끝날 때까지 이만큼(초) 더 남는다 (내 화면). 서버는 생이 끝난 지 이만큼 + 몇 초 안이면 받는다 */
+export const BITE_KEEP = 35;
 const NO_BOBS: Bob[] = [];
 
 /** 생 시작에서 u 초 뒤 자리와 가는 쪽 */

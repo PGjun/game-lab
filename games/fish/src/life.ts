@@ -1,4 +1,4 @@
-import { addRest, bugsAt, FISH_FADE, fishesAt, noRests, resting, restingFish, type Bob } from "./ambient";
+import { addRest, BITE_KEEP, bugsAt, FISH_FADE, fishesAt, noRests, resting, restingFish, type Bob } from "./ambient";
 import { QUIET_GAP, QUIET_LIFE, QUIET_WAIT, quietFish, quietSlot, sameBob, slotOfKey, type QuietFish } from "./quietbite";
 import { findsAt, type Find } from "./finds";
 import { BUGS } from "./bugs";
@@ -15,8 +15,8 @@ export const APPROACH = 26;
 export const HOVER: [number, number] = [1, 3.5];
 export const HOVER_R = 26;
 export const GIVE_UP = 0.2;
-/** 곧 사라질 물고기는 안 온다 (낚는 사이 생이 끝나지 않게) */
-export const MIN_LEFT = 25;
+/** 사라지기 직전 물고기는 안 온다 (오기 시작한 물고기는 생이 끝나도 BITE_KEEP 초 남는다) */
+export const MIN_LEFT = 3;
 /** 놀란 물고기는 한동안 찌를 무시 (초) */
 export const SHY = 10;
 /** 찌에서 떠난 물고기가 제 길로 헤엄쳐 돌아가는 빠르기 (멀면 더 빨리) */
@@ -64,7 +64,8 @@ export function createLife() {
     if (p) leaving.set(key, p);
     steered.delete(key);
   };
-  let mine: { key: string; from: Vec; at: number; phase: "come" | "hover" | "bite"; hover: number; told: boolean } | null = null;
+  /** 내 찌로 오는 물고기. last: 마지막으로 본 모습, gone: 생이 끝난 때 (그 뒤로는 last 로 BITE_KEEP 초까지 남는다) */
+  let mine: { key: string; from: Vec; at: number; phase: "come" | "hover" | "bite"; hover: number; told: boolean; last?: Shadow; gone?: number } | null = null;
   let prevMe: Vec | null = null;
   /** 조용한 입질 물고기 (자리마다) · 내 찌를 놓은 때와 마지막으로 본 칸 (찌가 바뀌면 처음부터) */
   const quiet = new Map<number, QuietFish>();
@@ -168,7 +169,9 @@ export function createLife() {
       for (const [s, q] of quiet) {
         const qb = s === me ? bob : (players[s]?.bob ?? null);
         const age = t - q.at;
-        if (!sameBob(qb, q.bob) || age > QUIET_LIFE || caught.has(q.key) || resting(rests, q.zone, q.sp, q.at)) {
+        // 문 물고기는 낚시가 끝날 때까지 남는다
+        const life = mine?.key === q.key ? QUIET_LIFE + BITE_KEEP : QUIET_LIFE;
+        if (!sameBob(qb, q.bob) || age > life || caught.has(q.key) || resting(rests, q.zone, q.sp, q.at)) {
           quiet.delete(s);
           if (mine?.key === q.key) mine = null;
           continue;
@@ -191,14 +194,20 @@ export function createLife() {
         else if (!sameBob(bobs.get(s) ?? null, b)) bobs.set(s, { x: b.x, y: b.y, since: t });
       });
       const present = fishesAt(seed, t, [...bobs.values()]).filter((f) => !restingFish(seed, rests, f));
-      if (mine && !mine.key.startsWith("q:") && !present.some((f) => f.key === mine?.key && !caught.has(f.key))) {
-        release(mine.key);
-        mine = null;
+      if (mine && !mine.key.startsWith("q:") && !present.some((f) => f.key === mine?.key)) {
+        // 생이 끝난 내 물고기: 낚시가 끝날 때까지 마지막 모습으로 남는다
+        mine.gone ??= t;
+        if (bob && mine.last && !caught.has(mine.key) && t - mine.gone < BITE_KEEP) present.push(mine.last);
+        else {
+          release(mine.key);
+          mine = null;
+        }
       }
       for (const f of present) {
         if (caught.has(f.key)) continue;
         if (mine?.key === f.key && bob) {
           const m = mine;
+          m.last = f;
           let p: Vec;
           // 몸 가운데는 입 끝보다 몸길이 절반 뒤: 물면 입 끝이 찌에 닿고, 망설일 땐 입 끝이 찌에서 HOVER_R
           const half = shadowLen(f.size) / 2;
