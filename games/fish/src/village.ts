@@ -1,7 +1,7 @@
 import { claimLoot, LOOT_SOURCES, nearLoot } from "./personalLoot";
 import { addRest, bugByKey, dayPart, BITE_KEEP, dayTime, fishByKey, heldByKey, HOLD, LEGEND_REST, noRests, restKey, resting, restingFish } from "./ambient";
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
-import { fishShine, fishVariant, isNightOnly, SPECIES, type Zone } from "./fishes";
+import { fishShine, fishVariant, SPECIES, type Zone } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
 import { noteStats } from "./stats";
 import { rankCatch, skillOf } from "./rank";
@@ -201,7 +201,6 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     if (!f && bob) f = heldByKey(data.seed, key, (at = t), bob) ?? heldByKey(data.seed, key, (at = t - 6), bob);
     if (!f || caught.has(key)) return no(seat, "gone", key);
     if (restingFish(data.seed, restsNow(), f)) return no(seat, "gone", key);
-    if (isNightOnly(f.sp) && dayPart(dayTime(at)) !== 3) return no(seat, "gone", key);
     // 살아 있던 마지막 때까지 FISH_LOOK 초 안에 곁에 왔어야 한다
     let near = dist(f, m.p);
     for (let k = 0; k <= FISH_LOOK; k++) {

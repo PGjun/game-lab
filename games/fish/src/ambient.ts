@@ -1,5 +1,5 @@
 import { BUGS, rollBug, rollBugSize, type BugKind, type Habitat } from "./bugs";
-import { isNightOnly, rollSize, rollSpecies, SPECIES, type DayPart, type Zone } from "./fishes";
+import { rollSize, rollSpecies, SPECIES, type DayPart, type Zone } from "./fishes";
 import { CLOCK_OFFSET, DAY_LEN, FISH_COUNT, NOTICE_R, PART_START, type Bug, type Shadow, type Vec } from "./types";
 import { bugSpot, fishStart, fishStep, seeded } from "./world";
 
@@ -129,16 +129,9 @@ function fishAt(seed: number, zi: number, k: number, t: number, bobs = NO_BOBS):
   const end = L - FISH_GAP[ZONES[zi]];
   if (u > end) return null;
   const life = fishLife(seed, zi, k, c);
-  let left = end - u;
-  let cut = false;
-  if (isNightOnly(life.sp)) {
-    const time = dayTime(t);
-    if (dayPart(time) !== 3) return null;
-    cut = DAY_LEN - time < left;
-    left = Math.min(left, DAY_LEN - time);
-  }
+  const left = end - u;
   const { b, x, y } = lifePos(life, u);
-  const stays = !cut && left < FISH_FADE && holdsAt(bobs, lifePos(life, end), t + left);
+  const stays = left < FISH_FADE && holdsAt(bobs, lifePos(life, end), t + left);
   return {
     key: `f:${zi}:${k}:${c}`,
     n: k * 7 + zi,
@@ -166,7 +159,6 @@ function heldAt(seed: number, zi: number, k: number, t: number, bobs: Bob[]): Sh
   const age = u0 > end ? u0 - end : u0 + FISH_GAP[ZONES[zi]];
   if (age >= HOLD) return null;
   const life = fishLife(seed, zi, k, c);
-  if (isNightOnly(life.sp) && dayPart(dayTime(t)) !== 3) return null;
   const { a, b, x, y } = lifePos(life, end);
   if (!holdsAt(bobs, { x, y }, t - age)) return null;
   const left = HOLD - age;

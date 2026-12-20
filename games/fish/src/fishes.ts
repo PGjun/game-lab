@@ -93,7 +93,6 @@ export const SPECIES: Species[] = [
   { name: { ko: "기름치", ja: "アブラソコムツ" }, zone: "open", rarity: 1, min: 100, max: 200, color: "#6f716b", fin: "#80837d" },
 ];
 
-export const isNightOnly = (sp: number) => SPECIES[sp].when?.length === 1 && SPECIES[sp].when[0] === 3;
 
 /** 등급별: 값, 나오는 비율 (곤충·줍는 것이 쓴다, 물고기는 FISH_TIER_SHARE), 원이 안 나올 확률, 원 횟수 범위, 칸 크기(도), 바늘 빠르기(도/초), 봐주는 횟수 */
 export const RARITY = [
