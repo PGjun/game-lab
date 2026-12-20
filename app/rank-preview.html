@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>숙련도·업적 시안</title>
+  <style>
+    body { margin: 0; min-height: 100dvh; background: #bfe6f2; }
+    .rank-back {
+      position: fixed; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); z-index: 40;
+      display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px;
+      background: var(--cream); box-shadow: 0 0 0 3px var(--line) inset; color: var(--text); font-size: 15px; text-decoration: none;
+    }
+    .rank-notices { position: fixed; top: max(66px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; z-index: 60; width: min(92vw, 260px); }
+    .rank-tools {
+      position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 50; translate: -50% 0;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px);
+      padding: 8px 10px; border-radius: 22px; background: rgba(255, 248, 230, 0.94); box-shadow: 0 0 0 2px var(--line) inset;
+    }
+    .rank-tools .btn { padding: 8px 14px; font-size: 15px; }
+    .g-fish .overlay.panel-overlay { padding-bottom: 130px; }
+  </style>
+</head>
+<body>
+  <div class="g-fish">
+    <a class="rank-back" href="/tests.html" data-t="back"></a>
+    <div class="corner">
+      <button type="button" class="icon-btn menu-btn"><i data-icon="menu"></i></button>
+      <div class="panel menu-pop" hidden>
+        <button type="button" class="menu-item" data-open="me"><i data-icon="user"></i><span data-t="me"></span></button>
+        <button type="button" class="menu-item" data-open="dex"><i data-icon="book-open"></i><span data-t="dex"></span></button>
+        <button type="button" class="menu-item" data-open="feats"><i data-icon="trophy"></i><span data-t="feats"></span></button>
+        <button type="button" class="menu-item"><i data-icon="circle-question-mark"></i><span data-t="help"></span></button>
+        <button type="button" class="menu-item"><i data-icon="settings"></i><span data-t="settings"></span></button>
+      </div>
+    </div>
+    <div class="rank-notices discovery-notices"></div>
+    <div class="rank-tools">
+      <button type="button" class="btn small ghost" id="one" data-t="one"></button>
+      <button type="button" class="btn small ghost" id="up" data-t="tierUp"></button>
+      <button type="button" class="btn small ghost" id="feat" data-t="featDone"></button>
+      <button type="button" class="btn small mint" id="next" data-t="nextRank"></button>
+      <button type="button" class="btn small ghost" id="reset" data-t="reset"></button>
+    </div>
+  </div>
+  <script type="module" src="/src/rank-preview.ts"></script>
+</body>
+</html>
