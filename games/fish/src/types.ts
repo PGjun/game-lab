@@ -87,8 +87,11 @@ export type Bug = {
   life: number;
 };
 
-/** 크기(cm) → 물고기 그림자 길이 (그림과 찌 무는 자리가 같이 쓴다). 2m쯤부터 62로 멈춘다: 고래상어처럼 아주 큰 것도 따로 크게 하지 않는다 (그림자만 보고 골라 노리지 않게) */
-export const shadowLen = (size: number) => Math.min(62, 14 + Math.sqrt(size) * 3.4);
+/**
+ * 크기(cm) → 물고기 그림자 길이 (그림과 찌 무는 자리가 같이 쓴다). 가장 작은 물고기(송사리 3cm)가 20, 가장 큰 것이 50:
+ * 크기 차이를 좁혀 그림자만 보고 큰 것·전설을 골라 노리기 어렵게. 2m쯤부터 50으로 멈춘다: 고래상어처럼 아주 큰 것도 따로 크게 하지 않는다
+ */
+export const shadowLen = (size: number) => Math.min(50, 15.7 + Math.sqrt(size) * 2.43);
 
 /** 가방에 든 것: 물고기 · 곤충 (bug) · 주운 것 (find: 사과·조개) */
 /** 잡은 것. v: 물고기 변종 번호 (없으면 보통, fishes.ts 의 VARIANT_KIND), shine: 빛나는 물고기 (색과 따로) */
