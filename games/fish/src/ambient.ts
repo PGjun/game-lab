@@ -225,17 +225,20 @@ export function heldByKey(seed: number, key: string, t: number, bob: Bob): Shado
 }
 
 /**
- * 전설 쉼: 전설을 잡으면 그 곳은 LEGEND_REST 초 동안 전설이 안 나온다 (떠 있던 전설도 같이 사라진다).
+ * 전설 쉼: 전설을 잡으면 그 곳은 LEGEND_REST 초 동안 새 전설이 안 생긴다 (이미 떠 있던 전설은 그대로).
  * 서버가 잡힌 것 목록에 `r:곳 번호:끝나는 때(마을 시계 초)` 이름표로 적어 두고, 모든 기기와 서버가 같은 셈으로 가린다
  */
 export const LEGEND_REST = 240;
 export const restKey = (zone: Zone, until: number) => `r:${ZONES.indexOf(zone)}:${Math.ceil(until)}`;
-/** 쉼 이름표 하나를 곳마다 끝나는 때에 더한다 (쉼 이름표가 아니면 그대로) */
-export function addRest(rests: number[], key: string) {
+/** 곳마다 쉼이 끝나는 때들 (쉼마다 끝나는 때 - LEGEND_REST 부터 끝나는 때까지 생긴 전설을 가린다) */
+export type Rests = number[][];
+/** 쉼 이름표 하나를 곳마다 쉼 목록에 더한다 (쉼 이름표가 아니면 그대로) */
+export function addRest(rests: Rests, key: string) {
   const m = /^r:(\d):(\d{1,9})$/.exec(key);
-  if (m && Number(m[1]) < ZONES.length) rests[Number(m[1])] = Math.max(rests[Number(m[1])], Number(m[2]));
+  const list = m ? rests[Number(m[1])] : undefined;
+  if (m && list && !list.includes(Number(m[2]))) list.push(Number(m[2]));
 }
-export const noRests = () => ZONES.map(() => -Infinity);
+export const noRests = (): Rests => ZONES.map(() => []);
 /** 물고기가 생겨난 때 (마을 시계 초, 자리 물고기 이름표만. 아니면 null) */
 export function fishBorn(seed: number, key: string): number | null {
   const s = fishSlotOf(key);
@@ -243,11 +246,16 @@ export function fishBorn(seed: number, key: string): number | null {
   const { L, off } = fishSlot(seed, s[0], s[1]);
   return Number(key.split(":")[3]) * L - off;
 }
-/** 쉼 때문에 안 보이는 물고기인가: 전설이고, 그 곳 쉼이 끝나기 전에 생겨난 것 (born: 생겨난 때) */
-export const resting = (rests: number[], zone: Zone, sp: number, born: number) => SPECIES[sp].rarity === 4 && born < rests[ZONES.indexOf(zone)];
+/** 그 곳 쉼 동안(잡은 뒤 ~ 끝나는 때) 생겨난 때인가 */
+const inRest = (rests: Rests, zone: Zone, born: number) => rests[ZONES.indexOf(zone)].some((until) => born < until && born >= until - LEGEND_REST);
+/** 쉼 때문에 안 보이는 물고기인가: 전설이고, 그 곳 쉼 동안 생겨난 것 (born: 생겨난 때) */
+export const resting = (rests: Rests, zone: Zone, sp: number, born: number) => SPECIES[sp].rarity === 4 && inRest(rests, zone, born);
 /** 자리 물고기(f: 이름표)가 쉼 때문에 안 보이나 (전설일 때만 생겨난 때를 셈한다) */
-export const restingFish = (seed: number, rests: number[], f: { key: string; sp: number; zone: Zone }) =>
-  SPECIES[f.sp].rarity === 4 && (fishBorn(seed, f.key) ?? Infinity) < rests[ZONES.indexOf(f.zone)];
+export const restingFish = (seed: number, rests: Rests, f: { key: string; sp: number; zone: Zone }) => {
+  if (SPECIES[f.sp].rarity !== 4) return false;
+  const born = fishBorn(seed, f.key);
+  return born !== null && inRest(rests, f.zone, born);
+};
 
 // ---------- 곤충 ----------
 const HOMES: Habitat[] = ["field", "water", "light", "forest"];

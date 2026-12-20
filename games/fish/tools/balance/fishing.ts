@@ -141,7 +141,7 @@ export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: 
     if (skill.tierUp > 0 && rnd() < skill.tierUp) [sp, size] = tierUpTo(sp, size, dayPart(dayTime(t)), rnd()) ?? [sp, size];
     if (skill.sizeUp > 0 && rnd() < skill.sizeUp) size = sizeUp(sp, size);
     caught.add(key);
-    if (SPECIES[sp].rarity === 4) rests[ZONES.indexOf(zone)] = t + LEGEND_REST;
+    if (SPECIES[sp].rarity === 4) rests[ZONES.indexOf(zone)].push(t + LEGEND_REST);
     run.fish++;
     run.tiers[SPECIES[sp].rarity]++;
     run.coins += priceOf(sp, size) + variantBonus(sp, fishVariant(seed, key));
