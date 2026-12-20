@@ -1,7 +1,7 @@
 import { drawParcel, treeDecorations } from "./christmasArt";
 import { CHRISTMAS } from "./personalLoot";
 import { lap } from "@party/core";
-import { Bone, Fish, Heart } from "lucide";
+import { Bone, Ellipsis, Fish, Hand, Heart, Shuffle } from "lucide";
 import { applyView, BLOB_R, fillOutside, type Fx } from "@party/art";
 import { iconImage } from "@party/ui";
 import { dayPart } from "./ambient";
@@ -37,7 +37,8 @@ import { BOULDERS, LIGHTHOUSE, OLD_TREE, WRECK } from "./island";
 import type { Food, ShownPet } from "./petctl";
 import { drawKept, type KeptDrop } from "./dropback";
 import { drawNight, LIGHT_SPREAD, type LightSpot, type Tint } from "./lights";
-import { drawPet, petTop } from "./petart";
+import { drawPet, petLen, petTop } from "./petart";
+import { drawBowl } from "./petfoodart";
 import { PET_KINDS } from "./pets";
 import { DAY_LEN, HOUR, PART_START, type Bug, type Shadow, type Vec } from "./types";
 import { BENCHES, BOATSHOP, CAMPFIRE, COLLECTOR, COLLECTOR_BAG, COSTUME, HALL, LANTERNS, PETSHOP, SHOP, STASH, SUPPLY, TREES } from "./world";
@@ -114,29 +115,51 @@ export type Scene = {
   lift: number;
 };
 
-let petIcons: { heart: HTMLImageElement; bone: HTMLImageElement; fish: HTMLImageElement } | null = null;
+let petIcons: { heart: HTMLImageElement; bone: HTMLImageElement; fish: HTMLImageElement; wait: HTMLImageElement; free: HTMLImageElement; sulk: HTMLImageElement } | null = null;
 
-/** 펫 머리 위 작은 동그라미 (하트 · 배고픔) */
+/** 펫 머리 위에 표시가 있나 (하트 · 배고픔 · 알아들은 지시 · 안 들음) */
+const petMarked = (p: ShownPet) => p.happy || p.hungry || p.mark > 0 || p.refuse > 0 || p.sulk > 0;
+
+/**
+ * 펫 머리 위 작은 동그라미: 배고파 안 들음 (배고픔 표시가 크게 튀어나와 흔들린다) > 친밀도가 낮아 안 따름 (…) > 알아들은 지시 (기다려 · 산책해) > 하트 > 배고픔
+ */
 function drawPetMark(ctx: CanvasRenderingContext2D, p: ShownPet, t: number) {
   petIcons ??= {
     heart: iconImage(Heart, "#ff6b8a", "#ff6b8a", 2.4),
     bone: iconImage(Bone, "#d9822e", "none", 2.4),
     fish: iconImage(Fish, "#d9822e", "none", 2.4),
+    wait: iconImage(Hand, "#4f93c4", "none", 2.4),
+    free: iconImage(Shuffle, "#4f93c4", "none", 2.4),
+    sulk: iconImage(Ellipsis, "#7d7264", "none", 3),
   };
-  const img = p.happy ? petIcons.heart : PET_KINDS[p.kind]?.dog ? petIcons.bone : petIcons.fish;
+  const hunger = PET_KINDS[p.kind]?.dog ? petIcons.bone : petIcons.fish;
+  const k = p.refuse;
+  const sulk = k === 0 ? p.sulk : 0;
+  const img = k > 0 ? hunger : sulk > 0 ? petIcons.sulk : p.mark === 1 ? petIcons.wait : p.mark === 2 ? petIcons.free : p.happy ? petIcons.heart : hunger;
   if (!img.complete) return;
-  const y = p.y - petTop(p.kind) - 14 - (p.happy ? Math.sin(t * 6) * 2 : 0);
+  const bob = k === 0 && sulk === 0 && (p.mark > 0 || p.happy);
+  const y = p.y - petTop(p.kind) - 14 - (bob ? Math.sin(t * 6) * 2 : 0);
+  // 안 들음: 크게 튀어나왔다 조금 줄며 좌우로 흔들린다
+  const scale = k > 0 ? 1 + 0.45 * Math.sin(Math.min(1, k * 4) * Math.PI / 2) - 0.15 * Math.min(1, Math.max(0, k * 4 - 1)) : 1;
+  // 안 따름 (…): 크기는 그대로 좌우로만 흔들린다
+  const dx = k > 0 ? Math.sin(k * Math.PI * 8) * 3 * (1 - k) : sulk > 0 ? Math.sin(sulk * Math.PI * 6) * 3 * (1 - sulk) : 0;
+  ctx.save();
+  // 꼬리 끝(펫 머리 쪽)을 기준으로 키운다
+  ctx.translate(p.x + dx, y + 16);
+  ctx.scale(scale, scale);
+  ctx.translate(0, -16);
   ctx.fillStyle = "#fff8e6";
-  ctx.strokeStyle = p.happy ? "#ff6b8a" : "#e0a060";
+  ctx.strokeStyle = k > 0 ? "#e5604f" : sulk > 0 ? "#9a8f80" : p.mark > 0 ? "#6fb7e0" : p.happy ? "#ff6b8a" : "#e0a060";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(p.x, y, 12, 0, Math.PI * 2);
-  ctx.moveTo(p.x - 4, y + 10.5);
-  ctx.lineTo(p.x, y + 16);
-  ctx.lineTo(p.x + 4, y + 10.5);
+  ctx.arc(0, 0, 12, 0, Math.PI * 2);
+  ctx.moveTo(-4, 10.5);
+  ctx.lineTo(0, 16);
+  ctx.lineTo(4, 10.5);
   ctx.fill();
   ctx.stroke();
-  ctx.drawImage(img, p.x - 8, y - 8, 16, 16);
+  ctx.drawImage(img, -8, -8, 16, 16);
+  ctx.restore();
 }
 
 /** 마을 가로등 불빛 자리 */
@@ -324,8 +347,13 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     } });
   }
   if (seen(cam, STASH)) items.push({ y: STASH.y, draw: () => drawStash(ctx, STASH.x, STASH.y, 1) });
+  // 펫 (주인 배에 탔으면 배 덩어리 안에서), 먹는 중이면 입 앞 밥그릇 (머리가 그릇에 들어가게 펫 위에)
   for (const p of sc.pets) {
-    if (seen(cam, p)) items.push({ y: p.y, draw: () => drawPet(ctx, p.kind, p.x, p.y, p.f, t, p) });
+    if (!seen(cam, p)) continue;
+    (p.aboard ? (aboard.get(p.seat) ?? items) : items).push({ y: p.y, draw: () => {
+      drawPet(ctx, p.kind, p.x, p.y, p.f, t, p);
+      if (p.eat) drawBowl(ctx, p.x + p.f * (petLen(p.kind) / 2 - 14), p.y + 1);
+    } });
   }
   const stage: CharStage = { t, font: fx.font, reducedMotion: sc.reducedMotion, me: sc.me, pick: sc.pick, seedInHand: sc.seedInHand, watering: sc.watering, dip: sc.dip, cast: sc.cast };
   for (const c of sc.chars) {
@@ -419,8 +447,8 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   drawNames(ctx, sc.chars, sc.bubbles, sc.names, fx.font);
   for (const p of sc.pets) {
     if (!seen(cam, p)) continue;
-    if (p.happy || p.hungry) drawPetMark(ctx, p, t);
-    if (p.seat === sc.patPick && p.name) drawNameTag(ctx, p.name, p.x, p.y - petTop(p.kind) - (p.happy || p.hungry ? 34 : 6), fx.font);
+    if (petMarked(p)) drawPetMark(ctx, p, t);
+    if (p.seat === sc.patPick && p.name) drawNameTag(ctx, p.name, p.x, p.y - petTop(p.kind) - (petMarked(p) ? 34 : 6), fx.font);
   }
   if (sc.greet) drawBubble(ctx, { x: SHOP.x + SHOP.w / 2, y: SHOP.y - 80 }, sc.greet, "#ffb27d", fx.font, 1);
   if (sc.boatman) drawBubble(ctx, headOf(BOATMAN), sc.boatman, "#6fb7e0", fx.font, 1);

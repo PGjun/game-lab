@@ -16,7 +16,8 @@ import { freshStats, noteStats } from "../src/stats";
 import { FEAT_HATS, FEATS, featShown, featsReady, givesTitle } from "../src/feats";
 import { PALETTE_COUNT } from "../src/fishart";
 import { BUGS } from "../src/bugs";
-import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, freshSave, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE, takeFeat, wearTitle } from "../src/economy";
+import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, feedPet, shiftFed, freshSave, goodsPrice, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE, takeFeat, wearTitle } from "../src/economy";
+import { addBond, BOND_FEED, BOND_MAX, BOND_NEED, BOND_PAT_GAP, bondLevel, FOOD_PRICE, FOOD_SACK, HUNGRY_AFTER } from "../src/pets";
 import { HATS, OUTFITS } from "../src/shop";
 import { canPlace, FURN_DECO } from "../src/decos";
 import { BOAT_WAIT, boatFits, boatsTouch, canBoard, freeBerth, hullBox, launchSpot, LIFEBOAT, lifeboatSpot, RETIRED_BOATS, RETIRED_BOAT_TO } from "../src/boats";
@@ -747,6 +748,50 @@ if (CHRISTMAS.enabled) {
   // 떼 크기는 성김(물고기 한 마리당 넓이) ÷ SCHOOL_AREA 를 버림한 것 (아주 성긴 곳만 뭉친다)
   const want = (z: Zone) => schoolFor(zoneAreas()[z] / FISH_COUNT[z]);
   check("떼 크기: 아주 성긴 곳만 뭉친다 (FISH_SCHOOL)", (Object.keys(FISH_COUNT) as Zone[]).every((z) => FISH_SCHOOL[z] === want(z)));
+}
+
+{
+  // 사료: 펫샵에서 한 봉투 (FOOD_SACK 번), 가방 한 칸, 배고픈 데리고 다니는 펫에게만 한 번씩 (서버가 먹은 때를 정한다)
+  const s = { ...freshSave(), coins: FOOD_PRICE * 3 };
+  buy(s, { kind: "pet", pet: 5 }, 0);
+  s.coins = FOOD_PRICE * 2;
+  const bought = buy(s, { kind: "food" }) && s.food[0] === FOOD_SACK && bagUsed(s) === 1 && s.coins === FOOD_PRICE;
+  check("사료: 한 봉투가 가방 한 칸", bought && buy(s, { kind: "food" }) && bagUsed(s) === 2);
+  const full = !feedPet(s, HUNGRY_AFTER - 1);
+  const ate = feedPet(s, HUNGRY_AFTER + 1) && s.food[0] === FOOD_SACK * 2 - 1 && s.pets[0].fed === HUNGRY_AFTER + 1 && bagUsed(s) === 2;
+  check("사료: 배고플 때만 한 번 먹고 그때를 적는다", full && ate && !feedPet(s, HUNGRY_AFTER + 2));
+  s.food[0] = 0;
+  check("사료: 없으면 못 준다", !feedPet(s, HUNGRY_AFTER * 3));
+  const packed = { ...freshSave(), coins: FOOD_PRICE, bagMax: 0 };
+  check("사료: 가방이 꽉 차면 못 산다", goodsPrice(packed, { kind: "food" }) === null && !buy(packed, { kind: "food" }));
+  check("사료: 저장에서 돌아오고 이상한 값은 버린다", loadedSave({ ...freshSave(), food: [30] }).food[0] === 30 && loadedSave({ ...freshSave(), food: [-1] }).food[0] === 0);
+  // 접속해 있는 동안만 배고파진다: 나간 때부터 다시 들어온 때까지는 안 센다
+  const away = { ...freshSave(), pets: [{ kind: 0, name: "", fed: 1000 }, { kind: 1, name: "", fed: 0 }], away: 5000 };
+  const moved = shiftFed(away, 9000) && away.pets[0].fed === 5000 && away.pets[1].fed === 0 && away.away === 0;
+  check("펫: 꺼져 있던 동안은 배고파지지 않는다", moved && !shiftFed(away, 20000) && away.pets[0].fed === 5000 &&
+    loadedSave({ ...freshSave(), away: "x" }).away === 0 && loadedSave({ ...freshSave(), away: 7 }).away === 7);
+  check("친밀도: 먹이를 먹으면 쌓인다", s.pets[0].bond === BOND_FEED && bondLevel(s.pets[0]) === 1);
+  const top = { kind: 0, name: "", fed: 0, bond: BOND_NEED[3] - 1 };
+  check("친밀도: 단계가 오르면 알리고 끝 점수에서 멈춘다", addBond(top, 1) && bondLevel(top) === 4 && !addBond(top, 1) &&
+    (addBond(top, 9999), top.bond === BOND_MAX && bondLevel(top) === BOND_NEED.length));
+  const kept = loadedSave({ ...freshSave(), pets: [{ kind: 0, name: "", fed: 0, bond: 50 }, { kind: 1, name: "", fed: 0, bond: 99999 }, { kind: 2, name: "", fed: 0 }], pet: 0 });
+  check("친밀도: 저장에서 돌아오고 이상한 값은 버린다", kept.pets[0].bond === 50 && kept.pets[1].bond === 0 && kept.pets[2].bond === 0);
+  // 서버: 지시 없이 데리고 다닌 시간 1분마다, 쓰다듬기는 간격마다 (메시지가 올 때 센다)
+  const v = createVillage({ seed: 1, born: 0 }, new Map());
+  v.join(0, loadedSave({ ...freshSave(), pets: [{ kind: 0, name: "", fed: 0, bond: 0 }], pet: 0 }), false, 0);
+  const me = (x: number, po?: { m: 1 | 2; x: number; y: number; t: number }) => ({ k: "me" as const, p: { ...SPAWN[0], x, on: null, bob: null, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfit: -1, color: 0, fk: null, pet: null, po } });
+  v.take(0, me(SPAWN[0].x), 125_000);
+  const walked = v.saveOf(0)!.pets[0].bond;
+  v.take(0, me(SPAWN[0].x, { m: 1, x: SPAWN[0].x, y: SPAWN[0].y, t: 1 }), 126_000);
+  const ordered = v.saveOf(0)!.pets[0].bond;
+  v.take(0, me(SPAWN[0].x, { m: 1, x: SPAWN[0].x, y: SPAWN[0].y, t: 1 }), 500_000);
+  const waited = v.saveOf(0)!.pets[0].bond;
+  check("친밀도: 데리고 다닌 1분마다 · 따른 지시 · 기다리게 한 동안은 안 센다", walked === 2 && ordered === 3 && waited === 3);
+  v.take(0, { k: "pet-pat" }, 600_000);
+  v.take(0, { k: "pet-pat" }, 601_000);
+  v.take(0, { k: "pet-pat" }, 600_000 + BOND_PAT_GAP);
+  check("친밀도: 쓰다듬기는 간격마다 한 번", v.saveOf(0)!.pets[0].bond === 5);
+  check("사료: 팔 수 없다", !sellItems({ ...freshSave(), food: [12] }, { catches: [], stock: [{ kind: "food" as never, id: 0, count: 12 }] }));
 }
 
 console.log(failed ? `\n실패 ${failed}개` : "\n모두 통과");

@@ -396,6 +396,7 @@ export class Room extends DurableObject<Env> {
       if (!v && tag.ride) await this.noteAway(tag.pid, seat, tag.ride, tag.x !== undefined && tag.y !== undefined ? { x: tag.x, y: tag.y } : null);
       return;
     }
+    v.goingOut(seat, Date.now());
     await this.storeSave(seat);
     this.leases.delete(seat);
     const ride = v.rideOf(seat);

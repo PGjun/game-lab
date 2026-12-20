@@ -10,7 +10,7 @@ import { PICK_R, type Catch, type Vec } from "./types";
  */
 export type KeptDrop = Vec & { id: number; left: number; art: HTMLCanvasElement | null };
 
-const KIND: Record<StockSlot["key"], StockKind> = { decos: "structure", seeds: "seed", produce: "produce" };
+const KIND: Record<StockSlot["key"], StockKind> = { decos: "structure", seeds: "seed", produce: "produce", food: "food" };
 /** 바닥 그림 크기 (마을 px, 높이 기준: 너비는 그림 비율대로) */
 const ART_W = 30;
 const ART_H = 22;

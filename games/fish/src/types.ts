@@ -3,7 +3,7 @@ import type { Deco } from "./decos";
 import type { DexRec } from "./dex";
 import type { Goods, Sale, Save, StockSlot } from "./economy";
 import type { Zone } from "./fishes";
-import type { Pet } from "./pets";
+import type { Pet, PetOrder } from "./pets";
 import type { QuestMessage } from "./quests";
 import type { Furn, Look } from "./ships";
 
@@ -117,6 +117,8 @@ export const SHAPE_COUNT = 4;
 export const COLOR_COUNT = 16;
 /** 캐릭터: 위치, 찌, 머리 장식(-1 없음), 머리 모양, 눈·볼·얼굴형, 옷(-1 기본), 색 (서버가 정한다), 찌에 오는 물고기 이름표, 배에 탔으면 갑판 자리 (배 기준), 데리고 다니는 펫·닉네임 (서버가 저장에서 넣는다, 닉네임은 정한 뒤에만) */
 export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair: number; eye: number; blush: number; shape: number; outfit: number; color: number; fk: string | null; pet: Pet | null; nick?: string; tent?: number; cabin?: true;
+  /** 펫에게 한 지시 (없으면 따라온다) */
+  po?: PetOrder;
   /** 단 칭호 (칭호를 준 업적 번호, feats.ts): 곁에 오면 이름 위에 작게 */
   title?: number };
 
@@ -146,6 +148,9 @@ export type WorldIn =
   | { k: "pet"; kind: number }
   | { k: "petname"; kind: number; name: string }
   | { k: "pet-leave"; kind: number }
+  /** 배고픈 펫에게 사료 주기 */
+  | { k: "pet-feed" }
+  | { k: "pet-pat" }
   /** 옷가게: 머리 장식 쓰기 · 머리 모양 바꾸기 · 눈·볼·얼굴형 바꾸기 (바꿀 때마다 STYLE_PRICE) · 옷 입기 (-1 = 벗기) */
   | { k: "wear"; hat: number }
   | { k: "hair"; hair: number }
@@ -213,7 +218,7 @@ export type WorldOut =
   | { k: "loot-result"; id: string; reward: number | null }
   | { k: "quest-paid"; amount: number }
   /** 물고기를 버림 (그 사람 발밑에): 펫이 먹었나 */
-  | { k: "dropped"; who: number; sp: number; size: number; v?: number; shine?: true; x: number; y: number; ate: boolean }
+  | { k: "dropped"; who: number; sp: number; size: number; v?: number; shine?: true; x: number; y: number }
   /** 내 자리 쪽지 (방 서버가 도장 찍음): 끊겼다 다시 들어올 때 보여 주면 그 자리로 */
   | { k: "spot"; t: string }
   /** 내가 버린 것: 잠깐 나만 다시 주울 수 있다 (버린 자리) */
@@ -239,5 +244,7 @@ export type NetMsg =
   | { k: "cheer" }
   | { k: "emote"; e: number }
   | { k: "pat"; s: number }
+  /** 내 펫에게 지시 (머리 위 말풍선, 펫의 답 표시): o 0 이리 와 · 1 기다려 · 2 산책해, r 0 따름 · 1 배고파서 안 들음 · 2 친밀도가 낮아 안 따름 */
+  | { k: "order"; o: 0 | 1 | 2; r: 0 | 1 | 2 }
   | { k: "say"; phrase: number }
   | { k: "say"; words: number[] };

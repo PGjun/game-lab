@@ -1,4 +1,4 @@
-import { Anchor, Backpack, House, BookOpen, ChevronDown, ChevronLeft, Coins, Grid2x2Plus, LifeBuoy, LogOut, MessageCircle, Sailboat, ShipWheel, Smile, Sun, Trophy, User, Worm, X } from "lucide";
+import { Anchor, Backpack, Bone, House, BookOpen, ChevronDown, ChevronLeft, Coins, Fish, Grid2x2Plus, Hand, LifeBuoy, LogOut, MessageCircle, PawPrint, Sailboat, ShipWheel, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
 import { iconEl, mountIcons } from "@party/ui";
 import "./style.css";
 
@@ -58,6 +58,10 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <button class="btn small ghost place-cancel"><i data-icon="x"></i><span data-t="cancel"></span></button>
     </div>
     <div class="boat-bar" hidden>
+      <button class="btn small pet-btn pet-feed" data-t-label="petFeed" hidden><i data-icon="bone" class="pet-feed-dog"></i><i data-icon="fish" class="pet-feed-cat"></i></button>
+      <button class="btn small pet-btn pet-wait" data-t-label="petWait" hidden><i data-icon="hand"></i></button>
+      <button class="btn small pet-btn pet-free" data-t-label="petFree" hidden><i data-icon="shuffle"></i></button>
+      <button class="btn small mint pet-btn pet-call" data-t-label="petCall" hidden><i data-icon="paw-print"></i></button>
       <button class="btn small boat-helm"><i data-icon="ship-wheel"></i><span class="boat-helm-label"></span></button>
       <button class="btn small boat-cabin" hidden><i data-icon="house"></i><span data-t="cabin"></span></button>
       <button class="btn small mint boat-off"><i data-icon="log-out"></i><span data-t="getOff"></span></button>
@@ -161,7 +165,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <div class="panel-content"><div class="dex-grid"></div></div>`)}
     ${sheet("me-panel", `<span class="me-head" data-t="me"></span><span class="me-head" data-t="titles" hidden></span>`, `<div class="panel-content me-box"></div>`, false)}
     ${sheet("feat-panel", `<span data-t="feats"></span>`, `<div class="panel-content feat-list"></div>`)}`;
-  mountIcons(root, { Anchor, Backpack, House, ChevronDown, Coins, LifeBuoy, LogOut, MessageCircle, Placement: Grid2x2Plus, Sailboat, ShipWheel, Smile, Sun, Worm, X });
+  mountIcons(root, { Anchor, Backpack, Bone, House, ChevronDown, Coins, Fish, Hand, LifeBuoy, LogOut, MessageCircle, PawPrint, Placement: Grid2x2Plus, Sailboat, ShipWheel, Shuffle, Smile, Sun, Worm, X });
   const meBtn = document.createElement("button");
   meBtn.className = "menu-item";
   meBtn.innerHTML = `<i data-icon="user"></i><span data-t="me"></span>`;
@@ -225,6 +229,10 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     boatLaunch: q<HTMLButtonElement>(".boat-launch"),
     boatRecall: q<HTMLButtonElement>(".boat-recall"),
     boatLife: q<HTMLButtonElement>(".boat-life"),
+    petFeed: q<HTMLButtonElement>(".pet-feed"),
+    petWait: q<HTMLButtonElement>(".pet-wait"),
+    petFree: q<HTMLButtonElement>(".pet-free"),
+    petCall: q<HTMLButtonElement>(".pet-call"),
     bagPanel: q(".bag-panel"),
     bagTitleCount: q(".bag-title-count"),
     bagGrid: q(".bag-grid"),

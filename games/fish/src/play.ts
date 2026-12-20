@@ -17,7 +17,8 @@ import { createShipDress } from "./shipdressui";
 import type { Furn } from "./ships";
 import { createTank } from "./tankui";
 import { canBoard, canRecall, isLifeboat, launchSpot, nearCabinDoor, shipIndex, waitLeft, type Boat } from "./boats";
-import { createPets, dropSpot } from "./petctl";
+import { createPets, dropSpot, PET_NEAR } from "./petctl";
+import { BOND_PAT_GAP, bondLevel, isHungry, OBEY, PET_KINDS, type PetOrder } from "./pets";
 import { createPetShop } from "./petshopui";
 import { createCollector } from "./collectorui";
 import { createStash } from "./stashui";
@@ -173,6 +174,12 @@ export function startFish(gc: GameContext): () => void {
   });
   let patSeat = -1;
   let patWait = 0;
+  /** 내 펫에게 한 지시 (캐릭터 정보에 실어 보낸다, null: 따라온다) · 그 지시를 받은 펫 · 지시 연달아 막기 */
+  let myPo: PetOrder | null = null;
+  let poKind = -1;
+  let orderWait = 0;
+  /** 기다려 · 산책해 다음 지시까지 (초) */
+  const ORDER_GAP = 1.5;
 
   const posOf = (seat: number) => crowd.pos(seat) ?? myPos;
   const colorOf = (seat: number) => (seat === me ? myColor : (players[seat]?.color ?? seat));
@@ -395,6 +402,10 @@ export function startFish(gc: GameContext): () => void {
   const setSave = (s: Save) => {
     // 고른 색이 바뀜 = 옷가게에서 바꾼 게 받아들여짐
     if (s.color >= 0 && s.color !== save.color) myColor = s.color;
+    // 데리고 다니는 펫의 친밀도 단계가 올랐으면 하트
+    const was = heldPet();
+    const now = s.pets.find((p) => p.kind === s.pet);
+    if (was && now && was.kind === now.kind && bondLevel(now) > bondLevel(was)) pets.pat(me, null);
     Object.assign(save, s);
     nickPop.saved(save.nick);
     mySkill = skillOf(save.stats);
@@ -464,12 +475,63 @@ export function startFish(gc: GameContext): () => void {
     return best;
   };
 
-  /** 곁의 펫 쓰다듬기 (모두에게 하트) */
+  /** 곁의 펫 쓰다듬기 (모두에게 하트). 내 펫이면 친밀도 (서버도 같은 간격으로 센다) */
+  let patBondAt = -Infinity;
   const pat = () => {
     if (patSeat < 0 || patWait > 0) return;
     patWait = 0.8;
     pets.pat(patSeat, myPos);
     gc.send({ k: "pat", s: patSeat } satisfies NetMsg);
+    if (patSeat === me && performance.now() - patBondAt >= BOND_PAT_GAP) {
+      patBondAt = performance.now();
+      toWorld({ k: "pet-pat" });
+    }
+  };
+
+  /** 데리고 다니는 내 펫 */
+  const heldPet = () => save.pets.find((p) => p.kind === save.pet) ?? null;
+  /**
+   * 내 펫에게 지시 (o: 0 이리 와 · 1 기다려 · 2 산책해): 내 머리 위 말풍선과 펫의 답을 방 사람에게도.
+   * 배고프면 기다려 · 산책해는 안 듣고, 친밀도가 낮으면 잘 안 따른다 (OBEY). 호출은 늘 듣는다: 멀리서 못 찾게 되지 않게
+   */
+  const orderPet = (o: 0 | 1 | 2) => {
+    const pet = heldPet();
+    const shown = pets.get(me);
+    if (!pet || !shown || orderWait > 0) return;
+    // 기다려 · 산책해는 연타 못 하게 조금 길게
+    orderWait = o === 0 ? 0.5 : ORDER_GAP;
+    const r: 0 | 1 | 2 = o === 0 ? 0 : isHungry(pet, life.now()) ? 1 : Math.random() < OBEY[bondLevel(pet) - 1] ? 0 : 2;
+    if (!r) {
+      myPo = o === 0 ? null : { m: o, x: Math.round(shown.x), y: Math.round(shown.y), t: Math.round(life.clock() * 10) / 10 };
+      poKind = pet.kind;
+    }
+    const tx = t();
+    bubble(me, o === 0 ? tx.petSayCall : o === 1 ? tx.petSayWait : tx.petSayFree);
+    pets.order(me, o, r, myPos);
+    gc.send({ k: "order", o, r } satisfies NetMsg);
+  };
+  v.petFeed.onclick = () => toWorld({ k: "pet-feed" });
+  v.petWait.onclick = () => orderPet(1);
+  v.petFree.onclick = () => orderPet(2);
+  v.petCall.onclick = () => orderPet(0);
+  /**
+   * 펫 버튼 (배 버튼 줄에 같이, 글자 없이 아이콘만): 내 펫 곁에서 배고프면 먹이 주기 (사료가 없으면 꺼짐),
+   * 따라올 때 기다려, 기다릴 때도 산책해, 지시한 동안은 어디서나 펫 호출. 배 위에서는 먹이 주기 · 호출만
+   */
+  const petButtons = () => {
+    const pet = heldPet();
+    const p = pets.get(me);
+    if (!pet || !p || !ready || indoors || editing) return null;
+    const near = Math.hypot(p.x - myPos.x, p.y - myPos.y) < PET_NEAR;
+    const ashore = !boats.mine();
+    return {
+      feed: near && isHungry(pet, life.now()) && !p.eat,
+      food: (save.food[0] ?? 0) > 0,
+      dog: !!PET_KINDS[pet.kind]?.dog,
+      wait: near && ashore && !myPo,
+      free: near && ashore && myPo?.m !== 2,
+      call: !!myPo,
+    };
   };
 
   const askBoat = (m: WorldIn) => {
@@ -626,10 +688,20 @@ export function startFish(gc: GameContext): () => void {
     const launch = idle && !(mineOut && !mineOut.moving && canBoard(mineOut, myPos)) && canLaunch(mineOut);
     const myOn = boats.myOn();
     const cabinBtn = !!b && !raft && rideShip() >= 0 && !!myOn && nearCabinDoor(b, myOn);
-    const key = b ? `${helm},${helmBtn},${lifeBtn},${off},${cabinBtn}` : `${launch},${recall}`;
+    const pet = petButtons();
+    const petKey = pet ? `${pet.feed},${pet.food},${pet.dog},${pet.wait},${pet.free},${pet.call}` : "";
+    const key = (b ? `${helm},${helmBtn},${lifeBtn},${off},${cabinBtn}` : `${launch},${recall}`) + `|${petKey}`;
     if (key === boatBar) return;
     boatBar = key;
-    v.boatBar.hidden = !(helmBtn || lifeBtn || off || cabinBtn || launch || recall);
+    v.petFeed.hidden = !pet?.feed;
+    v.petFeed.disabled = !pet?.food;
+    v.petFeed.querySelector<SVGElement>(".pet-feed-dog")!.style.display = pet?.dog ? "" : "none";
+    v.petFeed.querySelector<SVGElement>(".pet-feed-cat")!.style.display = pet?.dog ? "none" : "";
+    v.petWait.hidden = !pet?.wait;
+    v.petFree.hidden = !pet?.free;
+    v.petCall.hidden = !pet?.call;
+    const petAny = !!pet && (pet.feed || pet.wait || pet.free || pet.call);
+    v.boatBar.hidden = !(helmBtn || lifeBtn || off || cabinBtn || launch || recall || petAny);
     v.boatHelm.hidden = !helmBtn;
     v.boatOff.hidden = !(b && off);
     v.boatCabin.hidden = !cabinBtn;
@@ -1013,6 +1085,11 @@ export function startFish(gc: GameContext): () => void {
     }
     if (m.k === "emote") crowd.emote(from, m.e);
     if (m.k === "pat" && Number.isInteger(m.s)) pets.pat(m.s, crowd.pos(from));
+    if (m.k === "order" && (m.o === 0 || m.o === 1 || m.o === 2)) {
+      const tx = t();
+      bubble(from, m.o === 0 ? tx.petSayCall : m.o === 1 ? tx.petSayWait : tx.petSayFree);
+      pets.order(from, m.o, m.r === 1 || m.r === 2 ? m.r : 0, crowd.pos(from));
+    }
     if (m.k === "say") {
       const p = cleanSay(m);
       if (p) bubble(from, sayText(p));
@@ -1026,6 +1103,7 @@ export function startFish(gc: GameContext): () => void {
     bragWait = Math.max(0, bragWait - dt);
     netWait = Math.max(0, netWait - dt);
     patWait = Math.max(0, patWait - dt);
+    orderWait = Math.max(0, orderWait - dt);
     pickWait = Math.max(0, pickWait - dt);
     thanksT = Math.max(0, thanksT - dt);
 
@@ -1133,7 +1211,9 @@ export function startFish(gc: GameContext): () => void {
     // 내 캐릭터: 바뀌었을 때만, 초당 SEND_HZ 번까지
     // 배에 타 있으면 갑판 자리를 보낸다 (배가 움직여도 다시 보내지 않게 마을 자리는 서버가 아는 배 자리로)
     const on = boats.myOn();
-    const mine: Player = { ...(boats.sentPos() ?? roundWalkable(myPos)), on: on && { x: Math.round(on.x), y: Math.round(on.y) }, bob, hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor, fk: life.target(), pet: null };
+    // 지시를 받은 펫을 바꾸거나 맡겼으면 지시는 없던 일로
+    if (myPo && save.pet !== poKind) myPo = null;
+    const mine: Player = { ...(boats.sentPos() ?? roundWalkable(myPos)), on: on && { x: Math.round(on.x), y: Math.round(on.y) }, bob, hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor, fk: life.target(), pet: null, po: myPo ?? undefined };
     sendIn -= dt;
     if (ready && !indoors && !inCabin && sendIn <= 0) {
       const key = JSON.stringify(mine);
@@ -1172,7 +1252,12 @@ export function startFish(gc: GameContext): () => void {
     // 펫: 내 펫은 내 저장에서, 다른 사람 펫은 서버가 넣어 준 것 (선실에는 안 따라온다: 섬에 그대로)
     const myPet = save.pets.find((p) => p.kind === save.pet) ?? null;
     dropBack.update(dt);
-    if (!inCabin) pets.update(dt, chars.map((c) => ({ seat: c.seat, pos: c.pos, pet: c.seat === me ? myPet : (players[c.seat]?.pet ?? null) })), life.now(), clock);
+    if (!inCabin) {
+      pets.update(dt, chars.map((c) => ({
+        seat: c.seat, pos: c.pos, pet: c.seat === me ? myPet : (players[c.seat]?.pet ?? null),
+        po: c.seat === me ? myPo : (players[c.seat]?.po ?? null), boat: shownBoats.find((b) => b.riders.includes(c.seat)) ?? null,
+      })), life.now(), clock);
+    }
     for (const b of bubbles) b.t -= dt;
     bubbles = bubbles.filter((b) => b.t > 0);
 

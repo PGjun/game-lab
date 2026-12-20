@@ -6,7 +6,7 @@ import { HATS } from "./shop";
 import { BOAT_KINDS, RETIRED_BOATS, RETIRED_BOAT_TO, shipIndex } from "./boats";
 import { DECO_HOLD, DECO_KINDS, GARDEN_DECO } from "./decos";
 import { CROPS, CROP_HOLD } from "./crops";
-import { cleanName, PET_KINDS, type Pet } from "./pets";
+import { addBond, BOND_FEED, BOND_MAX, cleanName, FOOD_HOLD, FOOD_PRICE, FOOD_SACK, isHungry, PET_KINDS, type Pet } from "./pets";
 import { cleanNick } from "./nick";
 import { BUGS, bugPrice } from "./bugs";
 import { FINDS, findPrice } from "./finds";
@@ -20,8 +20,8 @@ import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, HAIR_COUNT, SHAPE_COUNT, type Catc
  * 화면(DOM) 없이 돈다.
  */
 
-/** 장식품·씨앗·작물 수 (종류마다): 가방과 창고가 같은 모양 */
-export type Stock = { decos: number[]; seeds: number[]; produce: number[] };
+/** 장식품·씨앗·작물 수 (종류마다), 사료 남은 횟수 (food[0]): 가방과 창고가 같은 모양 */
+export type Stock = { decos: number[]; seeds: number[]; produce: number[]; food: number[] };
 /** 개인 창고: 물고기·곤충·주운 것 + 장식품·씨앗·작물 */
 export type Stash = { items: Catch[] } & Stock;
 
@@ -55,23 +55,27 @@ export type Save = Stock & {
   /** 받은 업적 번호 · 단 칭호 (칭호를 준 업적 번호, -1 = 없음): feats.ts */
   feats: number[];
   title: number;
+  /** 마지막으로 마을에서 나간 때 (서버 시각 ms, 0 = 없음): 꺼져 있던 동안은 펫이 배고파지지 않게 (pets.ts) */
+  away: number;
 };
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [] }, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1 });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0 });
 
-const STOCK_KEYS = ["decos", "seeds", "produce"] as const;
+const STOCK_KEYS = ["decos", "seeds", "produce", "food"] as const;
 export type StockKey = (typeof STOCK_KEYS)[number];
-const STOCK_HOLD: Record<StockKey, number> = { decos: DECO_HOLD, seeds: CROP_HOLD, produce: CROP_HOLD };
+const STOCK_HOLD: Record<StockKey, number> = { decos: DECO_HOLD, seeds: CROP_HOLD, produce: CROP_HOLD, food: FOOD_HOLD };
 /** 씨앗은 한 칸에 12개까지 겹쳐 들고, 4개 묶음으로만 판다 */
 export const SEED_STACK = 12;
 export const SEED_PACK = 4;
-/** 한 종류 n 개가 차지하는 칸들의 개수 (씨앗만 겹친다): 앞 칸부터 가득 */
+/** 한 칸에 겹치는 수: 씨앗은 SEED_STACK 개, 사료는 한 봉투 (FOOD_SACK 번) */
+const perSlot = (key: StockKey) => (key === "seeds" ? SEED_STACK : key === "food" ? FOOD_SACK : 1);
+/** 한 종류 n 개가 차지하는 칸들의 개수 (씨앗·사료만 겹친다): 앞 칸부터 가득 */
 export const stacksOf = (key: StockKey, n: number): number[] => {
-  const per = key === "seeds" ? SEED_STACK : 1;
+  const per = perSlot(key);
   return Array.from({ length: Math.ceil(n / per) }, (_, j) => Math.min(per, n - j * per));
 };
-const slotsOf = (key: StockKey, n: number) => (key === "seeds" ? Math.ceil(n / SEED_STACK) : n);
+const slotsOf = (key: StockKey, n: number) => Math.ceil(n / perSlot(key));
 const stockSlots = (st: Stock) => STOCK_KEYS.reduce((n, k) => n + st[k].reduce((a, c) => a + slotsOf(k, c), 0), 0);
 
 export const bagUsed = (s: Save): number => s.bag.length + stockSlots(s);
@@ -82,7 +86,7 @@ export const seedFits = (s: Save, crop: number, k: number): boolean => {
   return n + k <= CROP_HOLD && bagUsed(s) - slotsOf("seeds", n) + slotsOf("seeds", n + k) <= s.bagMax;
 };
 
-/** 가방·창고 칸 i 가 무엇인지: 물고기·곤충·주운 것 다음 장식품 → 씨앗 → 작물 (창에 그리는 순서와 같다). n: 그 칸에 든 개수 */
+/** 가방·창고 칸 i 가 무엇인지: 물고기·곤충·주운 것 다음 장식품 → 씨앗 → 작물 → 사료 (창에 그리는 순서와 같다). n: 그 칸에 든 개수 */
 function slotOf(items: Catch[], st: Stock, i: unknown): { item: number } | StockSlot | null {
   if (typeof i !== "number" || !Number.isInteger(i) || i < 0) return null;
   if (i < items.length) return { item: i };
@@ -123,12 +127,13 @@ const BAG_MAX = BAG_START + BAG_STEP * BAG_PRICE.length;
 const BAIT_MAX = 99;
 export const COINS_MAX = 9_999_999;
 
-export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "bait" } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number } | { kind: "boat"; boat: number } | { kind: "pet"; pet: number } | { kind: "deco"; deco: number } | { kind: "seed"; crop: number };
+export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "bait" } | { kind: "food" } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number } | { kind: "boat"; boat: number } | { kind: "pet"; pet: number } | { kind: "deco"; deco: number } | { kind: "seed"; crop: number };
 
 /** 값 (null = 더 살 수 없음, 머리 장식·옷·배·펫은 이미 있으면 0) */
 export function goodsPrice(s: Save, g: Goods): number | null {
   if (g.kind === "seed") return CROPS[g.crop] && seedFits(s, g.crop, SEED_PACK) ? CROPS[g.crop].seed * SEED_PACK : null;
   if (g.kind === "rod") return ROD_PRICE[s.rod] ?? null;
+  if (g.kind === "food") return stockFits(s, { key: "food", id: 0, n: FOOD_SACK }, bagUsed(s), s.bagMax, FOOD_HOLD) ? FOOD_PRICE : null;
   if (g.kind === "bag") return BAG_PRICE[(s.bagMax - BAG_START) / BAG_STEP] ?? null;
   if (g.kind === "bait") return s.bait + BAIT_PACK > BAIT_MAX ? null : BAIT_PRICE;
   if (g.kind === "outfit") return s.outfits.includes(g.outfit) ? 0 : (OUTFIT_PRICE[g.outfit] ?? null);
@@ -146,6 +151,7 @@ export function buy(s: Save, g: Goods, now = 0, rand: () => number = Math.random
   if (g.kind === "rod") s.rod++;
   else if (g.kind === "bag") s.bagMax += BAG_STEP;
   else if (g.kind === "bait") s.bait += BAIT_PACK;
+  else if (g.kind === "food") s.food[0] += FOOD_SACK;
   else if (g.kind === "boat") {
     s.boats.push(g.boat);
     s.boat = g.boat;
@@ -162,7 +168,7 @@ export function buy(s: Save, g: Goods, now = 0, rand: () => number = Math.random
   else if (g.kind === "deco") s.decos[g.deco] = (s.decos[g.deco] ?? 0) + 1;
   else if (g.kind === "seed") s.seeds[g.crop] = (s.seeds[g.crop] ?? 0) + SEED_PACK;
   else if (g.kind === "pet") {
-    s.pets.push({ kind: g.pet, name: "", fed: now });
+    s.pets.push({ kind: g.pet, name: "", fed: now, bond: 0 });
     s.pet = g.pet;
   }
   else if (g.kind === "outfit") {
@@ -172,6 +178,25 @@ export function buy(s: Save, g: Goods, now = 0, rand: () => number = Math.random
     s.hats.push(g.hat);
     s.hat = g.hat;
   }
+  return true;
+}
+
+/** 다시 들어옴: 꺼져 있던 동안 (나간 때 ~ now) 만큼 펫들의 먹은 때를 뒤로 민다 (접속해 있는 동안만 배고파지게). 바뀌었으면 true */
+export function shiftFed(s: Save, now: number): boolean {
+  const off = s.away > 0 ? now - s.away : 0;
+  s.away = 0;
+  if (off <= 0) return false;
+  for (const p of s.pets) if (p.fed > 0) p.fed = Math.min(now, p.fed + off);
+  return true;
+}
+
+/** 데리고 다니는 배고픈 펫에게 사료 한 번 (사료가 없거나 배부르면 false). now: 먹은 때 (서버 시각) */
+export function feedPet(s: Save, now: number): boolean {
+  const pet = s.pets.find((p) => p.kind === s.pet);
+  if (!pet || !isHungry(pet, now) || (s.food[0] ?? 0) <= 0) return false;
+  s.food[0]--;
+  pet.fed = now;
+  addBond(pet, BOND_FEED);
   return true;
 }
 
@@ -282,7 +307,7 @@ function isShopHat(id: unknown): id is number {
 export function parseGoods(v: unknown): Goods | null {
   const g = v as Goods | null;
   if (!g || typeof g !== "object") return null;
-  if (g.kind === "rod" || g.kind === "bag" || g.kind === "bait") return { kind: g.kind };
+  if (g.kind === "rod" || g.kind === "bag" || g.kind === "bait" || g.kind === "food") return { kind: g.kind };
   if (g.kind === "seed" && int(g.crop, 0, CROPS.length - 1) !== null) return { kind: "seed", crop: g.crop };
   if (g.kind === "hat" && isShopHat(g.hat)) return { kind: "hat", hat: g.hat };
   if (g.kind === "outfit" && int(g.outfit, 0, OUTFIT_PRICE.length - 1) !== null) return { kind: "outfit", outfit: g.outfit };
@@ -343,7 +368,7 @@ export function importSave(v: unknown): Save {
     for (const v of r.pets as Partial<Pet>[]) {
       const kind = int(v?.kind, 0, PET_KINDS.length - 1);
       if (kind === null || s.pets.some((p) => p.kind === kind)) continue;
-      s.pets.push({ kind, name: cleanName(v.name) ?? "", fed: typeof v.fed === "number" && Number.isFinite(v.fed) ? v.fed : 0 });
+      s.pets.push({ kind, name: cleanName(v.name) ?? "", fed: typeof v.fed === "number" && Number.isFinite(v.fed) ? v.fed : 0, bond: int(v.bond, 0, BOND_MAX) ?? 0 });
     }
   }
   if (Array.isArray(r.decos)) s.decos = DECO_KINDS.slice(0, GARDEN_DECO).map((_, i) => int((r.decos as unknown[])[i], 0, DECO_HOLD) ?? 0);
@@ -362,6 +387,7 @@ export function loadedSave(v: unknown): Save {
   save.decos = counts(stored?.decos, DECO_KINDS.length, DECO_HOLD);
   save.seeds = counts(stored?.seeds, CROPS.length, CROP_HOLD);
   save.produce = counts(stored?.produce, CROPS.length, CROP_HOLD);
+  save.food = counts(stored?.food, 1, FOOD_HOLD);
   // 이벤트 장식과 재수령 시각은 서버 저장에서만 복원한다. 옛 기기 저장 가져오기는 판매품만 허용.
   save.lootTimes = loadLootTimes(stored?.lootTimes);
   const owned = stored?.hats;
@@ -379,19 +405,22 @@ export function loadedSave(v: unknown): Save {
   // 업적은 서버 저장에서만 (받을 때 서버가 조건을 다시 센다)
   save.feats = loadFeats(stored?.feats);
   save.title = loadTitle(stored?.title, save.feats);
+  // 나간 때는 서버 저장에서만 (서버가 나갈 때 적는다)
+  save.away = typeof stored?.away === "number" && Number.isFinite(stored.away) && stored.away > 0 ? stored.away : 0;
   const stash = stored?.stash as Partial<Stash> | undefined;
   save.stash = {
     items: Array.isArray(stash?.items) ? stash.items.slice(0, STASH_MAX).map(parseCatch).filter((c): c is Catch => !!c) : [],
     decos: counts(stash?.decos, DECO_KINDS.length, STASH_MAX),
     seeds: counts(stash?.seeds, CROPS.length, STASH_MAX * SEED_STACK),
     produce: counts(stash?.produce, CROPS.length, STASH_MAX),
+    food: counts(stash?.food, 1, STASH_MAX * FOOD_SACK),
   };
   return save;
 }
 
-export type StockKind = "structure" | "seed" | "produce";
-/** 팔기 종류 → 저장 칸 이름 */
-export const STOCK_KEY: Record<StockKind, StockKey> = { structure: "decos", seed: "seeds", produce: "produce" };
+export type StockKind = "structure" | "seed" | "produce" | "food";
+/** 칸 종류 → 저장 칸 이름 (사료는 팔지 않는다: saleStock 에 없다) */
+export const STOCK_KEY: Record<StockKind, StockKey> = { structure: "decos", seed: "seeds", produce: "produce", food: "food" };
 /** 팔기 (냥이 상점·잡화점 같음): 가방의 물고기·곤충·주운 것 번호 + 장식품·씨앗·작물 종류마다 개수 */
 export type Sale = { catches: number[]; stock: { kind: StockKind; id: number; count: number }[] };
 /** 장식품·씨앗·작물 파는 값 */
