@@ -55,6 +55,9 @@ export const FISH_COUNT: Record<Zone, number> = { river: 13, pond: 10, sea: 83, 
  * 강 1.9 · 연못 2.0 · 바닷가 3.8 · 깊은 바다 8.9 · 먼바다 13.6. 곳 모양·물고기 수를 바꾸면 tools/check-map.ts 가 다시 맞는지 본다
  */
 export const FISH_SCHOOL: Record<Zone, number> = { river: 1, pond: 1, sea: 1, deep: 1, open: 2 };
+/** 떼 크기 규칙: 한 마리당 넓이(100×100 칸)를 이만큼으로 나눠 버림 (표·검사가 쓴다) */
+export const SCHOOL_AREA = 5;
+export const schoolFor = (perFish: number) => Math.max(1, Math.floor(perFish / SCHOOL_AREA));
 /** 떼가 머무는 곳은 이만큼(초)마다 바뀐다 · 떼 안 물고기는 떼 자리에서 이만큼(px) 안에서 생긴다 */
 export const SCHOOL_MOVE = 300;
 export const SCHOOL_R = 50;

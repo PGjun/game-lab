@@ -26,7 +26,8 @@ import {
   type DayPart,
   type Zone,
 } from "../../src/fishes";
-import { DAY_LEN, DAY_START_HOUR, FISH_COUNT, HOUR, PART_START, shadowLen } from "../../src/types";
+import { DAY_LEN, DAY_START_HOUR, FISH_COUNT, FISH_SCHOOL, HOUR, PART_START, SCHOOL_AREA, SCHOOL_MOVE, SCHOOL_R, shadowLen } from "../../src/types";
+import { zoneAreas } from "../../src/world";
 
 /** 칸: 글자 · 등급 표시 · 물고기 (그림 칸, 이름 글자) · 문제 칸 (빈 등급 등, 페이지는 빨갛게) */
 export type Cell = string | number | { tier: number } | { fish: number } | { bad: string };
@@ -128,13 +129,16 @@ export function fishTables(): Table[] {
 
   out.push({
     title: "곳",
-    note: `값은 곳과 상관없이 물고기 배율 ×${FISH_PRICE}. 물고기 하나는 ${FISH_LIFE[0]}~${FISH_LIFE[1]}초 살다 사라지고 리스폰 틈만큼 비었다가 새로 나온다 (잡으면 남은 삶 + 틈 동안 빈다). 한 마리 기대값: 그 때 나올 확률 × 크기 평균 값 + 변종 기대 보너스. 시간당 수입은 pnpm balance.`,
-    head: ["곳", "물고기 수", "리스폰 틈", "종류", ...PART_NAMES.map((n) => `한 마리 · ${n}`), "한 마리 · 하루"],
+    note: `값은 곳과 상관없이 물고기 배율 ×${FISH_PRICE}. 물고기 하나는 ${FISH_LIFE[0]}~${FISH_LIFE[1]}초 살다 사라지고 리스폰 틈만큼 비었다가 새로 나온다 (잡으면 남은 삶 + 틈 동안 빈다). 넓이는 100×100 칸 수, 한 마리당 넓이 = 넓이 ÷ 물고기 수. 떼: 한 마리당 넓이 ÷ ${SCHOOL_AREA} 를 버림한 수만큼 한 무리로 생긴다 (1 이면 안 뭉침, 무리 자리는 ${SCHOOL_MOVE / 60}분마다 바뀌고 반경 ${SCHOOL_R} 안에서 생긴다). 한 마리 기대값: 그 때 나올 확률 × 크기 평균 값 + 변종 기대 보너스. 시간당 수입은 pnpm balance.`,
+    head: ["곳", "물고기 수", "넓이", "한 마리당 넓이", "떼", "리스폰 틈", "종류", ...PART_NAMES.map((n) => `한 마리 · ${n}`), "한 마리 · 하루"],
     rows: ZONES.map(({ zone, name }) => {
       const per = sharesOf(zone).map((s) => [...s].reduce((a, [sp, w]) => a + w * fishMean(sp), 0));
       return [
         name,
         FISH_COUNT[zone],
+        Math.round(zoneAreas()[zone]),
+        (Math.round((zoneAreas()[zone] / FISH_COUNT[zone]) * 10) / 10).toString(),
+        FISH_SCHOOL[zone],
         `${FISH_GAP[zone]}초`,
         SPECIES.filter((s) => s.zone === zone).length,
         ...per.map(won),

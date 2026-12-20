@@ -808,3 +808,15 @@ export function seatNear(p: Vec, taken: number[]): number {
   });
   return best;
 }
+
+/** 곳마다 물 넓이 (100×100 칸 수, 40px 간격으로 센다). 떼 크기 규칙을 표·검사에서 셈할 때만 (게임은 안 쓴다) */
+let areaMemo: Record<Zone, number> | null = null;
+export function zoneAreas(): Record<Zone, number> {
+  if (areaMemo) return areaMemo;
+  const a: Record<Zone, number> = { river: 0, pond: 0, sea: 0, deep: 0, open: 0 };
+  for (let x = MAP.x0; x <= MAP.x1; x += 40) for (let y = MAP.y0; y <= H; y += 40) {
+    const z = zoneAt({ x, y });
+    if (z) a[z] += 1600 / 10000;
+  }
+  return (areaMemo = a);
+}

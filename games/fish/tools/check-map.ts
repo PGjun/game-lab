@@ -4,10 +4,10 @@
  * 새로 지킬 것이 생기면 아래에 check(...) 한 줄을 늘린다.
  */
 import {
-  BOULDERS, BREAKWATER, HEADLAND, inPoly, LAWN, MAP, NORTH_PIER, OLD_TREE, onIsland, polyDist, SAFE, WRECK,
+  BOULDERS, BREAKWATER, HEADLAND, inPoly, LAWN, NORTH_PIER, OLD_TREE, onIsland, polyDist, SAFE, WRECK,
 } from "../src/island";
 import { CHRISTMAS, claimLoot, lootReady } from "../src/personalLoot";
-import { CLOCK_OFFSET, DAY_LEN, DAY_START_HOUR, FISH_COUNT, FISH_SCHOOL, H, HOUR, WALK_SPEED } from "../src/types";
+import { CLOCK_OFFSET, DAY_LEN, DAY_START_HOUR, FISH_COUNT, FISH_SCHOOL, HOUR, schoolFor, WALK_SPEED } from "../src/types";
 import { DEX_MOVES, freshDex, noteDex } from "../src/dex";
 import { findsAt } from "../src/finds";
 import { COLOR_PALETTES, fishShine, fishVariant, SIZE_BANDS, sizeRatio, SPECIES, speciesShares, type Zone } from "../src/fishes";
@@ -27,7 +27,7 @@ import { cabinDesigns } from "../src/shipcabin";
 import { furnLift, furnPlace, tankPut, tankTake } from "../src/cabin";
 import { dressShip, FLOOR2_PRICE, FLOOR_DY, FURN, loadShips, lookCost, lookPrice, ROOM_CELL, ROOM_STEPS, shipRoom, SPEED_STEPS, upgradeRoom, upgradeSpeed, type Furn } from "../src/ships";
 import type { Vec } from "../src/types";
-import { nearWalkable, onPier, SPAWN, TREES, walk, walkable, zoneAt } from "../src/world";
+import { nearWalkable, onPier, SPAWN, TREES, walk, walkable, zoneAreas } from "../src/world";
 import { cleanNick, NICK_MAX, NICK_WORDS, nickKey, nickProblem } from "../src/nick";
 import { isBanned } from "../src/nickban";
 import { findWords } from "../src/saysearch";
@@ -744,13 +744,8 @@ if (CHRISTMAS.enabled) {
 }
 
 {
-  // 떼 크기는 성김(물고기 한 마리당 넓이) ÷ 5 를 버림한 것 (아주 성긴 곳만 뭉친다)
-  const cells: Partial<Record<Zone, number>> = {};
-  for (let x = MAP.x0; x <= MAP.x1; x += 40) for (let y = MAP.y0; y <= H; y += 40) {
-    const z = zoneAt({ x, y });
-    if (z) cells[z] = (cells[z] ?? 0) + 1;
-  }
-  const want = (z: Zone) => Math.max(1, Math.floor(((cells[z] ?? 0) * 1600) / 10000 / FISH_COUNT[z] / 5));
+  // 떼 크기는 성김(물고기 한 마리당 넓이) ÷ SCHOOL_AREA 를 버림한 것 (아주 성긴 곳만 뭉친다)
+  const want = (z: Zone) => schoolFor(zoneAreas()[z] / FISH_COUNT[z]);
   check("떼 크기: 아주 성긴 곳만 뭉친다 (FISH_SCHOOL)", (Object.keys(FISH_COUNT) as Zone[]).every((z) => FISH_SCHOOL[z] === want(z)));
 }
 
