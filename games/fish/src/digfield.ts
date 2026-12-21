@@ -17,7 +17,7 @@ import { inWinterForest, onPath, onPier, PLAZA, walkable } from "./world";
 export type Buried = [number, number, number];
 
 /** 곳마다 하루에 묻는 수 (모래사장 · 잔디) */
-export const ZONE_N: readonly [number, number] = [14, 16];
+export const ZONE_N: readonly [number, number] = [19, 21];
 export const DIG_SPOTS = ZONE_N[0] + ZONE_N[1];
 /** 묻을 자리를 고르는 네모: 섬 전체 */
 const BOX = { x0: Math.min(...COAST.map((p) => p.x)), x1: Math.max(...COAST.map((p) => p.x)), y0: Math.min(...COAST.map((p) => p.y)), y1: Math.max(...COAST.map((p) => p.y)) };
