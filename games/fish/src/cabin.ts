@@ -1,6 +1,7 @@
 import { bagFull, type Save } from "./economy";
 import { DECO_HOLD, FURN_DECO } from "./decos";
 import { FURN, FURN_MAX, FURN_STASH, furnFits, type TankFish } from "./ships";
+import { isFish } from "./types";
 
 /**
  * 선실 가구 규칙 (서버와 기기가 같이 쓴다: DOM 넣지 않는다). i 는 꾸밀 수 있는 배 자리 (shipIndex).
@@ -35,7 +36,7 @@ export function tankPut(s: Save, i: number, cx: unknown, cy: unknown, bagAt: unk
   const f = s.ships[i]?.furn.find((o) => o.cx === cx && o.cy === cy);
   if (!f || !idx(bagAt, s.bag.length - 1) || f.fish.length >= FURN[f.kind].fish) return false;
   const c = s.bag[bagAt];
-  if (c.bug || c.find) return false;
+  if (!isFish(c)) return false;
   const fish: TankFish = { sp: c.sp, size: c.size };
   if (c.v) fish.v = c.v;
   if (c.shine) fish.shine = true;

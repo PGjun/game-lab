@@ -9,8 +9,8 @@ import { bagFull, buy, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, i
 import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
-import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, WALK_SPEED, type Catch, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
-import { nearBoatShop, nearCollector, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
+import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, WALK_SPEED, isFish, type Catch, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
+import { nearBoatShop, nearCollector, nearDigShop, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { addBond, BOND_MINUTE, BOND_ORDER, BOND_ORDER_GAP, BOND_PAT, BOND_PAT_GAP, cleanName, type Pet, type PetOrder } from "./pets";
 import { cleanNick, nickKey } from "./nick";
@@ -18,6 +18,7 @@ import { BOAT_LANDING, shipIndex, type Boat } from "./boats";
 import { hasCabinStash } from "./cabin";
 import { MAP } from "./island";
 import { createBoatJudge } from "./villageboat";
+import { createDigJudge } from "./villagedig";
 import { dist, gait, ME_GAP, NEAR_SLACK, num, stride, type Gait } from "./villagemove";
 
 declare const LOCAL_DEV_GRANT: boolean;
@@ -63,7 +64,9 @@ const NICK_GAP = 800;
 
 export type Mate = Gait & { p: Player; cabinAt?: Vec; cabinTick?: number; save: Save; fresh: boolean; fishAt: number; bugAt: number; pickAt: number; questAt: number; nickAt: number; drops?: Kept[];
   /** 친밀도: 아직 점수로 안 센 데리고 다닌 시간의 시작 · 마지막으로 점수를 준 쓰다듬기 · 지시 (서버 시각 ms, 방 메모리만) */
-  bondAt?: number; patAt?: number; orderAt?: number };
+  bondAt?: number; patAt?: number; orderAt?: number;
+  /** 금속탐지기: 마지막으로 다 팠다고 한 때 (서버 시각 ms, 방 메모리만) */
+  digAt?: number };
 /** 방금 버린 것: 버린 사람만 DROP_BACK 초 안에 다시 주울 수 있다 (방 메모리만, 저장 안 함) */
 type Kept = { id: number; at: number; x: number; y: number; item: Catch | StockSlot };
 /** 다시 줍기: 늦게 온 메시지를 봐주는 시간 (ms), 버린 자리에서 닿는 거리 (화면은 발 앞에 놓는다) */
@@ -103,6 +106,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
   /** 배 (villageboat.ts) */
   const boats = createBoatJudge({ mates, no, changed });
   const boatOf = boats.boatOf;
+  /** 금속탐지기 (villagedig.ts) */
+  const digs = createDigJudge({ no, changed, boatOf });
   function questMsg(seat: number, m: Mate, msg: QuestMessage, now: number): Out[] {
     if (m.p.on || !nearCollector(m.p, NEAR_SLACK)) return no(seat, "far", "quest");
     if (now - m.questAt < QUEST_GAP) return no(seat, "fast", "quest");
@@ -186,7 +191,9 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     const po: PetOrder | undefined = pet && o && typeof o === "object" && (o.m === 1 || o.m === 2) && num(o.x) && num(o.y) && num(o.t) && inMap(o)
       ? { m: o.m, x: Math.round(o.x), y: Math.round(o.y), t: Math.round(o.t * 10) / 10 } : undefined;
     // 색·닉네임·칭호는 서버가 정한 것 그대로 (기기가 보낸 값은 안 믿는다)
-    return { x: p.x, y: p.y, on, bob, hat, hair, eye, blush, shape, outfit, color: m.p.color, fk, pet, po, nick: m.p.nick, title: m.p.title, cabin: m.p.cabin };
+    // 금속탐지기를 든 모습 · 파는 모습 (가진 사람만)
+    const dg = m.save.detector && (p.dg === 1 || p.dg === 2) ? p.dg : undefined;
+    return { x: p.x, y: p.y, on, bob, hat, hair, eye, blush, shape, outfit, color: m.p.color, fk, pet, po, nick: m.p.nick, title: m.p.title, cabin: m.p.cabin, dg };
   }
 
   function claimFish(seat: number, m: Mate, key: unknown, now: number): Out[] {
@@ -372,7 +379,9 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         let up = settleBond(seat, m, now);
         if (p.po && (!was || was.m !== p.po.m || was.t !== p.po.t)) up = bondFor(seat, m, "orderAt", now) || up;
         if (up) p.pet = petOf(m.save);
-        const mine: Out[] = up ? [changed(seat, m)] : [];
+        // 탐지기를 든 채 날이 바뀌었으면 하루치를 새로 묻는다 (든 사람만, 숫자 하나 견주기)
+        const dayNew = !!p.dg && digs.fill(m.save, m.p, now);
+        const mine: Out[] = up || dayNew ? [changed(seat, m)] : [];
         if (boats.aboard(seat, m, p)) {
           m.at = now;
           quiet.watch(seat, m.p.bob, clock(now));
@@ -390,8 +399,12 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         return claimBug(seat, m, msg.key, now);
       case "pick":
         return claimFind(seat, m, msg.key, now);
+      case "dig":
+        return digs.dig(seat, m, msg, now);
+      case "appraise":
+        return digs.appraise(seat, m, msg);
       case "sell":
-        if (boatOf(seat) || !(nearShop(m.p) || nearSupply(m.p) || nearBoatShop(m.p))) return no(seat, "far", "sell");
+        if (boatOf(seat) || !(nearShop(m.p) || nearSupply(m.p) || nearBoatShop(m.p) || nearDigShop(m.p))) return no(seat, "far", "sell");
         return sellItems(m.save, msg) ? [changed(seat, m)] : no(seat, "bad", "sell");
       case "buy": {
         const g = parseGoods(msg.g);
@@ -402,7 +415,10 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         const supply = g.kind === "seed" || (g.kind === "deco" && !furn);
         if (supply && (boatOf(seat) || !nearSupply(m.p))) return no(seat, "far", "supply");
         if (furn && (boatOf(seat) || !nearBoatShop(m.p))) return no(seat, "far", "furn");
-        if (!buy(m.save, g, now)) return no(seat, "bad", supply ? "supply" : furn ? "furn" : undefined);
+        // 금속탐지기는 유물가게에서만. 사면 내 땅에 묻힌 것을 채운다
+        if (g.kind === "detector" && (boatOf(seat) || !nearDigShop(m.p))) return no(seat, "far", "dig");
+        if (!buy(m.save, g, now)) return no(seat, "bad", supply ? "supply" : furn ? "furn" : g.kind === "detector" ? "dig" : undefined);
+        if (g.kind === "detector") digs.fill(m.save, m.p, now);
         return g.kind === "pet" ? petChanged(seat, m) : [changed(seat, m)];
       }
       case "plant":
@@ -443,7 +459,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         if (!c) return no(seat, "bad");
         const x = Math.round(m.p.x);
         const y = Math.round(m.p.y);
-        const fish = !("key" in c) && !c.bug && !c.find;
+        const fish = !("key" in c) && isFish(c);
         const out: Out[] = [];
         // 뭍에서 버린 것만 남겨 둔다 (배·선실에서는 바로 없어진다)
         if (!boatOf(seat) && !m.p.cabin) {
@@ -587,7 +603,9 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       const start = near ?? (at && zoneAt(at) ? BOAT_LANDING : SPAWN[seat]);
       const p: Player = { ...start, on: null, bob: null, hat: save.hats.includes(save.hat) ? save.hat : -1, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfits.includes(save.outfit) ? save.outfit : -1, color: pickColor(save.color, seat), fk: null, pet: petOf(save), nick: save.nick || undefined, title: save.title >= 0 ? save.title : undefined };
       mates.set(seat, { p, ...gait(now, WALK_SPEED), save, fresh, fishAt: 0, bugAt: 0, pickAt: 0, questAt: -Infinity, nickAt: -Infinity, bondAt: now });
-      if (shifted) dirty.add(seat);
+      // 탐지기가 있고 날이 바뀌었으면 하루치를 새로 묻는다
+      const filled = digs.fill(save, p, now);
+      if (shifted || filled) dirty.add(seat);
       const boat = boats.join(seat, ride, from, now);
       if (cast) quiet.restore(seat, cast);
       const players = [...mates].filter(([s]) => s !== seat).map(([s, o]) => ({ s, p: o.p }));

@@ -1,4 +1,4 @@
-import { Anchor, Backpack, Bone, House, BookOpen, ChevronDown, ChevronLeft, Coins, Fish, Grid2x2Plus, Hand, LifeBuoy, LogOut, MessageCircle, PawPrint, Sailboat, ShipWheel, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
+import { Anchor, Backpack, Bone, House, BookOpen, ChevronDown, ChevronLeft, Coins, Fish, Hand, LifeBuoy, LogOut, MessageCircle, PawPrint, Sailboat, ShipWheel, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
 import { iconEl, mountIcons } from "@party/ui";
 import "./style.css";
 
@@ -51,7 +51,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <button class="icon-btn bag-btn" data-t-label="bag"><i data-icon="backpack"></i><span class="bag-count"></span></button>
       <div class="act-controls">
         <button class="act"><span class="act-icon"></span><span class="act-label"></span></button>
-        <button type="button" class="icon-btn edit-btn" aria-pressed="false" data-t-label="editMode"><i data-icon="placement"></i></button>
+        <button type="button" class="icon-btn edit-btn"></button>
       </div>
     </div>
     <div class="boat-bar place-bar" hidden>
@@ -156,6 +156,36 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <div class="panel-content shop-buy collector-list"></div>
       <div class="sheet-fixed collector-status" role="status"></div>
       <footer class="sheet-fixed collector-actions"></footer>`)}
+    ${sheet("digshop-panel", `<span data-t="digShop"></span>`, `
+      <div class="sheet-fixed shop-top">
+        <div class="seg digshop-tabs">
+          <button type="button" class="on" aria-pressed="true" data-tab="appraise" data-t="appraise"></button>
+          <button type="button" aria-pressed="false" data-tab="sell" data-t="sell"></button>
+          <button type="button" aria-pressed="false" data-tab="buy" data-t="buy"></button>
+        </div>
+        <div class="pill coins small"><i data-icon="coins"></i><span class="digshop-coins"></span></div>
+      </div>
+      <div class="shop-sell dig-appraise">
+        <div class="sheet-fixed dig-stage">
+          <canvas></canvas>
+          <b class="dig-result-name"></b>
+          <div class="tags dig-result-tags"></div>
+        </div>
+        <div class="panel-content"><div class="slots dig-relics"></div></div>
+        <footer class="sheet-fixed sell-bar">
+          <button type="button" class="btn ghost small dig-sell-one"></button>
+          <button type="button" class="btn mint small dig-go" data-t="appraise"></button>
+        </footer>
+      </div>
+      <div class="shop-sell dig-sell" hidden>
+        <div class="panel-content"><div class="slots dig-sell-grid"></div></div>
+        <footer class="sheet-fixed sell-bar">
+          <button type="button" class="btn ghost small dig-sell-all" data-t="all"></button>
+          <span class="sell-sum dig-sell-sum"></span>
+          <button type="button" class="btn mint small dig-sell-go" data-t="sell"></button>
+        </footer>
+      </div>
+      <div class="panel-content shop-buy dig-buy" hidden></div>`)}
     ${sheet("stash-panel", `<span data-t="stash"></span> <small class="stash-count"></small>`, `
       <div class="panel-content stash-box"><div class="slots stash-grid"></div></div>
       <h3 class="sheet-fixed stash-head"><span data-t="bag"></span> <small class="stash-bag-count"></small></h3>
@@ -165,7 +195,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <div class="panel-content"><div class="dex-grid"></div></div>`)}
     ${sheet("me-panel", `<span class="me-head" data-t="me"></span><span class="me-head" data-t="titles" hidden></span>`, `<div class="panel-content me-box"></div>`, false)}
     ${sheet("feat-panel", `<span data-t="feats"></span>`, `<div class="panel-content feat-list"></div>`)}`;
-  mountIcons(root, { Anchor, Backpack, Bone, House, ChevronDown, Coins, Fish, Hand, LifeBuoy, LogOut, MessageCircle, PawPrint, Placement: Grid2x2Plus, Sailboat, ShipWheel, Shuffle, Smile, Sun, Worm, X });
+  mountIcons(root, { Anchor, Backpack, Bone, House, ChevronDown, Coins, Fish, Hand, LifeBuoy, LogOut, MessageCircle, PawPrint, Sailboat, ShipWheel, Shuffle, Smile, Sun, Worm, X });
   const meBtn = document.createElement("button");
   meBtn.className = "menu-item";
   meBtn.innerHTML = `<i data-icon="user"></i><span data-t="me"></span>`;
@@ -286,6 +316,22 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     collectorStatus: q(".collector-status"),
     collectorActions: q(".collector-actions"),
     stashPanel: q(".stash-panel"),
+    digShopPanel: q(".digshop-panel"),
+    digTabs: q(".digshop-tabs"),
+    digCoins: q(".digshop-coins"),
+    digAppraise: q(".dig-appraise"),
+    digStage: q<HTMLCanvasElement>(".dig-stage canvas"),
+    digResultName: q(".dig-result-name"),
+    digResultTags: q(".dig-result-tags"),
+    digRelics: q(".dig-relics"),
+    digGo: q<HTMLButtonElement>(".dig-go"),
+    digSellOne: q<HTMLButtonElement>(".dig-sell-one"),
+    digSell: q(".dig-sell"),
+    digSellGrid: q(".dig-sell-grid"),
+    digSellAll: q<HTMLButtonElement>(".dig-sell-all"),
+    digSellSum: q(".dig-sell-sum"),
+    digSellGo: q<HTMLButtonElement>(".dig-sell-go"),
+    digBuy: q(".dig-buy"),
     stashCount: q(".stash-count"),
     stashGrid: q(".stash-grid"),
     stashBagCount: q(".stash-bag-count"),

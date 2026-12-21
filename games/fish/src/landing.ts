@@ -1,6 +1,8 @@
 import { PICK_TIME } from "./crowd";
 import type { DexRec } from "./dex";
-import { shadowLen, type Catch, type Vec } from "./types";
+import { isFish, shadowLen, type Catch, type Vec } from "./types";
+import { HINT_T } from "./detector";
+import { digRank } from "./digs";
 
 /**
  * 잡은 것이 손에 들리기까지 (화면에서만): 물고기는 찌에서 손으로 끌려 올라오고,
@@ -23,8 +25,9 @@ export function createLanding() {
   return {
     /** from: 물고기를 문 찌 (없으면 끌려 오는 모습 없이 잠깐 뒤에 든다) · rec: 잡은 사람 도감에 처음·최고 · up: 등급업 */
     add(who: number, c: Catch, rec: DexRec, from: Vec | null, up = false) {
-      const fish = !c.bug && !c.find;
-      const time = c.find ? PICK_DELAY : fish && from ? REEL_TIME : NET_DELAY;
+      const fish = isFish(c);
+      // 파낸 것: 판 사람이 예고를 보는 만큼 뒤에 든다 (detector.ts)
+      const time = c.dig ? HINT_T[digRank(c.sp)] : c.find ? PICK_DELAY : fish && from ? REEL_TIME : NET_DELAY;
       list.push({ who, c, rec, up, from: fish ? from : null, t: 0, time });
     },
     /** 그 사람이 손에 들 것이 아직 오는 중인가 */

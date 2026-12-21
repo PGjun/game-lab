@@ -123,7 +123,7 @@ export function questItemIndex(bag: readonly Catch[], quest: Quest): number {
   let pick = -1;
   for (let i = 0; i < bag.length; i++) {
     const c = bag[i];
-    if (c.sp === quest.item.sp && !!c.find === !!quest.item.find && !!c.bug === !!quest.item.bug &&
+    if (c.sp === quest.item.sp && !!c.find === !!quest.item.find && !!c.bug === !!quest.item.bug && !c.dig &&
       c.size >= (quest.min ?? 0) && (pick < 0 || c.size < bag[pick].size)) pick = i;
   }
   return pick;

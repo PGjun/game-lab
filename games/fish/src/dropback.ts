@@ -2,7 +2,7 @@ import { farmCanvas } from "./bag";
 import { itemCanvas } from "./cards";
 import { DROP_BACK, type StockKind, type StockSlot } from "./economy";
 import { dropSpot } from "./petctl";
-import { PICK_R, type Catch, type Vec } from "./types";
+import { isFish as fishOnly, PICK_R, type Catch, type Vec } from "./types";
 
 /**
  * 방금 버린 것: 버린 사람 화면에만 바닥에 놓여 있고, DROP_BACK 초 안에 다가가 다시 주울 수 있다 (주웠는지는 서버가).
@@ -17,7 +17,7 @@ const ART_H = 22;
 /** 주우러 보낸 뒤 답이 없으면 잊는다 (초) */
 const PENDING = 2;
 
-const isFish = (item: Catch | StockSlot) => !("key" in item) && !item.bug && !item.find;
+const isFish = (item: Catch | StockSlot) => !("key" in item) && fishOnly(item);
 
 export function createDropBack(color: () => number) {
   let list: KeptDrop[] = [];

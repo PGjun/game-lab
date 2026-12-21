@@ -1,8 +1,10 @@
 import { Coins, Heart } from "lucide";
-import { iconEl } from "@party/ui";
+import { getLang, iconEl } from "@party/ui";
 import { bugCanvas } from "./bugart";
+import { digCanvas } from "./digart";
+import { CONDITIONS, isDirty, SHINY } from "./digs";
 import { discoveryNotice } from "./discovery";
-import { itemColor, itemName, itemRarity } from "./catalog";
+import { itemColor, itemName, itemRarity, itemTitle } from "./catalog";
 import { itemPrice } from "./economy";
 import { findCanvas } from "./findart";
 import { fishCanvas } from "./fishart";
@@ -18,7 +20,13 @@ export function tag(text: string, color: string, cls = ""): HTMLElement {
   el.textContent = text;
   return el;
 }
-export const rarityTag = (c: Catch) => tag(t()[`r${itemRarity(c)}` as "r0"], itemColor(c));
+/** 감정한 유물의 상태 표 (낡음 · 보통 · 깨끗 · 빛남, 색은 등급 색) */
+export function condTag(cond: number): HTMLElement {
+  const name = CONDITIONS[cond].name[getLang()];
+  return cond === SHINY ? tag(name, "", "shine") : tag(name, CONDITIONS[cond].color);
+}
+/** 등급 표. 감정한 유물은 등급 대신 상태 (감정 전 유물에는 붙이지 않는다) */
+export const rarityTag = (c: Catch) => (c.dig && c.cond !== undefined ? condTag(c.cond) : tag(t()[`r${itemRarity(c)}` as "r0"], itemColor(c)));
 /** 변종 표 (보통 물고기면 없음) */
 /** 변종 표: 빛나는 것(금빛 .tag.shine)과 색 묶음 이름(그라데이션 .tag.variant), 보통 물고기면 없음 */
 export function variantTags(c: Catch): HTMLElement[] {
@@ -28,17 +36,22 @@ export function variantTags(c: Catch): HTMLElement[] {
   return out;
 }
 export function priceTag(c: Catch): HTMLElement {
-  const el = tag(String(itemPrice(c)), "", "price");
+  const el = tag(c.dig && isDirty(c) ? "?" : String(itemPrice(c)), "", "price");
   el.prepend(iconEl(Coins));
   return el;
 }
 
-/** 물고기·곤충·주운 것 그림 (dark: 아직 못 잡음) */
-export const itemCanvas = (c: Pick<Catch, "sp" | "bug" | "find" | "v" | "shine">, w: number, h: number, dark = false) =>
-  c.find ? findCanvas(c.sp, w, h, dark) : c.bug ? bugCanvas(c.sp, w, h, dark) : fishCanvas(c.sp, w, h, dark, c.v, c.shine);
+/** 물고기·곤충·주운 것·파낸 것 그림 (dark: 아직 못 잡음) */
+export const itemCanvas = (c: Pick<Catch, "sp" | "bug" | "find" | "dig" | "cond" | "v" | "shine">, w: number, h: number, dark = false) =>
+  c.dig ? digCanvas(c, w, h) : c.find ? findCanvas(c.sp, w, h, dark) : c.bug ? bugCanvas(c.sp, w, h, dark) : fishCanvas(c.sp, w, h, dark, c.v, c.shine);
 
 function itemNotice(box: HTMLElement, c: Catch, titleText: string, showSize: boolean): HTMLDivElement {
-  return discoveryNotice(box, itemCanvas(c, 36, 34), titleText, itemName(c), showSize ? c.size : undefined);
+  return discoveryNotice(box, itemCanvas(c, 36, 34), titleText, itemTitle(c), showSize && !c.dig ? c.size : undefined);
+}
+
+/** 금속탐지기로 파내 들었을 때 (잡템 · 유물 · 보물 · 대박) */
+export function digNotice(box: HTMLElement, c: Catch, title: string): void {
+  itemNotice(box, c, title, false);
 }
 
 /** 첫 포획과 최고 크기 갱신을 HUD 아래에 잠깐 보여 준다. */

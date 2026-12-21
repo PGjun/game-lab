@@ -13,6 +13,8 @@ import { FINDS, findPrice } from "./finds";
 import { priceOf, shineBonus, SPECIES, VARIANT_COUNT, variantBonus } from "./fishes";
 import { freshQuests, loadQuests, type QuestState } from "./quests";
 import { freshShip, loadShips, SHIP_COLORS, type ShipSave } from "./ships";
+import { CONDITIONS, DETECTOR_PRICE, digPrice, DIGS, isDirty, isRelic } from "./digs";
+import { loadBuried, type Buried } from "./digfield";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, HAIR_COUNT, SHAPE_COUNT, type Catch } from "./types";
 
 /**
@@ -57,10 +59,15 @@ export type Save = Stock & {
   title: number;
   /** 마지막으로 마을에서 나간 때 (서버 시각 ms, 0 = 없음): 꺼져 있던 동안은 펫이 배고파지지 않게 (pets.ts) */
   away: number;
+  /** 금속탐지기 (0 없음 · 1 가짐) · 내 땅에 묻힌 자리 (digfield.ts, 서버가 정한다) */
+  detector: number;
+  buried: Buried[];
+  /** 금속탐지 다음 하루치가 묻히는 때 (ms, 한국·일본 자정) */
+  digDay: number;
 };
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0 });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0 });
 
 const STOCK_KEYS = ["decos", "seeds", "produce", "food"] as const;
 export type StockKey = (typeof STOCK_KEYS)[number];
@@ -101,7 +108,7 @@ function slotOf(items: Catch[], st: Stock, i: unknown): { item: number } | Stock
   return null;
 }
 
-export const itemPrice = (c: Catch) => (c.find ? findPrice(c.sp, c.size) : c.bug ? bugPrice(c.sp, c.size) : priceOf(c.sp, c.size) + variantBonus(c.sp, c.v) + shineBonus(c.sp, c.shine));
+export const itemPrice = (c: Catch) => (c.dig ? digPrice(c) : c.find ? findPrice(c.sp, c.size) : c.bug ? bugPrice(c.sp, c.size) : priceOf(c.sp, c.size) + variantBonus(c.sp, c.v) + shineBonus(c.sp, c.shine));
 
 /** 낚싯대: 다음 단계 값, 단계마다 더 멀리 던짐 */
 const ROD_PRICE = [400, 1500, 5000];
@@ -127,7 +134,7 @@ const BAG_MAX = BAG_START + BAG_STEP * BAG_PRICE.length;
 const BAIT_MAX = 99;
 export const COINS_MAX = 9_999_999;
 
-export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "bait" } | { kind: "food" } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number } | { kind: "boat"; boat: number } | { kind: "pet"; pet: number } | { kind: "deco"; deco: number } | { kind: "seed"; crop: number };
+export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "bait" } | { kind: "food" } | { kind: "detector" } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number } | { kind: "boat"; boat: number } | { kind: "pet"; pet: number } | { kind: "deco"; deco: number } | { kind: "seed"; crop: number };
 
 /** 값 (null = 더 살 수 없음, 머리 장식·옷·배·펫은 이미 있으면 0) */
 export function goodsPrice(s: Save, g: Goods): number | null {
@@ -136,6 +143,7 @@ export function goodsPrice(s: Save, g: Goods): number | null {
   if (g.kind === "food") return stockFits(s, { key: "food", id: 0, n: FOOD_SACK }, bagUsed(s), s.bagMax, FOOD_HOLD) ? FOOD_PRICE : null;
   if (g.kind === "bag") return BAG_PRICE[(s.bagMax - BAG_START) / BAG_STEP] ?? null;
   if (g.kind === "bait") return s.bait + BAIT_PACK > BAIT_MAX ? null : BAIT_PRICE;
+  if (g.kind === "detector") return s.detector ? 0 : DETECTOR_PRICE;
   if (g.kind === "outfit") return s.outfits.includes(g.outfit) ? 0 : (OUTFIT_PRICE[g.outfit] ?? null);
   if (g.kind === "boat") return s.boats.includes(g.boat) ? 0 : RETIRED_BOATS.includes(g.boat) ? null : (BOAT_KINDS[g.boat]?.price ?? null);
   if (g.kind === "deco") return bagFull(s) || (s.decos[g.deco] ?? 0) >= DECO_HOLD ? null : (DECO_KINDS[g.deco]?.price ?? null);
@@ -152,6 +160,7 @@ export function buy(s: Save, g: Goods, now = 0, rand: () => number = Math.random
   else if (g.kind === "bag") s.bagMax += BAG_STEP;
   else if (g.kind === "bait") s.bait += BAIT_PACK;
   else if (g.kind === "food") s.food[0] += FOOD_SACK;
+  else if (g.kind === "detector") s.detector = 1;
   else if (g.kind === "boat") {
     s.boats.push(g.boat);
     s.boat = g.boat;
@@ -307,7 +316,7 @@ function isShopHat(id: unknown): id is number {
 export function parseGoods(v: unknown): Goods | null {
   const g = v as Goods | null;
   if (!g || typeof g !== "object") return null;
-  if (g.kind === "rod" || g.kind === "bag" || g.kind === "bait" || g.kind === "food") return { kind: g.kind };
+  if (g.kind === "rod" || g.kind === "bag" || g.kind === "bait" || g.kind === "food" || g.kind === "detector") return { kind: g.kind };
   if (g.kind === "seed" && int(g.crop, 0, CROPS.length - 1) !== null) return { kind: "seed", crop: g.crop };
   if (g.kind === "hat" && isShopHat(g.hat)) return { kind: "hat", hat: g.hat };
   if (g.kind === "outfit" && int(g.outfit, 0, OUTFIT_PRICE.length - 1) !== null) return { kind: "outfit", outfit: g.outfit };
@@ -321,6 +330,14 @@ export function parseGoods(v: unknown): Goods | null {
 function parseCatch(v: unknown): Catch | null {
   const c = v as Catch | null;
   if (!c || typeof c !== "object") return null;
+  if (c.dig) {
+    const sp = int(c.sp, 0, DIGS.length - 1);
+    if (sp === null) return null;
+    const out: Catch = { sp, size: 0, dig: true };
+    const cond = int(c.cond, 0, CONDITIONS.length - 1);
+    if (cond !== null && isRelic(out)) out.cond = cond;
+    return out;
+  }
   const list = c.find ? FINDS : c.bug ? BUGS : SPECIES;
   const sp = int(c.sp, 0, list.length - 1);
   if (sp === null) return null;
@@ -407,6 +424,11 @@ export function loadedSave(v: unknown): Save {
   save.title = loadTitle(stored?.title, save.feats);
   // 나간 때는 서버 저장에서만 (서버가 나갈 때 적는다)
   save.away = typeof stored?.away === "number" && Number.isFinite(stored.away) && stored.away > 0 ? stored.away : 0;
+  // 탐지기 · 묻힌 자리는 서버 저장에서만 (빈 자리는 서버가 들어올 때 채운다)
+  save.detector = stored?.detector === 1 ? 1 : 0;
+  save.buried = save.detector ? loadBuried(stored?.buried) : [];
+  const digDay = stored?.digDay;
+  save.digDay = save.detector && typeof digDay === "number" && Number.isFinite(digDay) && digDay > 0 ? Math.round(digDay) : 0;
   const stash = stored?.stash as Partial<Stash> | undefined;
   save.stash = {
     items: Array.isArray(stash?.items) ? stash.items.slice(0, STASH_MAX).map(parseCatch).filter((c): c is Catch => !!c) : [],
@@ -438,6 +460,8 @@ export function sellItems(s: Save, sale: Sale): boolean {
   let total = 0;
   for (const i of catches) {
     if (int(i, 0, s.bag.length - 1) === null) return false;
+    // 감정 전 유물은 못 판다
+    if (s.bag[i].dig && isDirty(s.bag[i])) return false;
     total += itemPrice(s.bag[i]);
   }
   const groups = saleStock(s);

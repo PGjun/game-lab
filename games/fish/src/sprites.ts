@@ -2,6 +2,8 @@ import { iconImage } from "@party/ui";
 import { Coins } from "lucide";
 import { bugLen, drawBug } from "./bugart";
 import { itemName } from "./catalog";
+import { drawDig } from "./digart";
+import { isDirty } from "./digs";
 import { drawFind } from "./findart";
 import { itemPrice } from "./economy";
 import { drawFish } from "./fishart";
@@ -234,18 +236,20 @@ export function drawBubble(ctx: CanvasRenderingContext2D, p: Vec, text: string, 
 export type Held = Catch & { duration: number; left: number; lengthText: string; priceText: string; name: string };
 
 export function holdItem(c: Catch, duration: number): Held {
-  return { ...c, duration, left: duration, lengthText: `${c.size} cm`, priceText: String(itemPrice(c)), name: itemName(c) };
+  // 파낸 것은 길이 없이 값만 (감정 전 유물은 "?")
+  const priceText = c.dig && isDirty(c) ? "?" : String(itemPrice(c));
+  return { ...c, duration, left: duration, lengthText: c.dig ? "" : `${c.size} cm`, priceText, name: itemName(c) };
 }
 
 let coinIcon: HTMLImageElement | undefined;
 
 function drawHeldStats(ctx: CanvasRenderingContext2D, x: number, y: number, c: Held, font: string) {
   ctx.font = `14px ${font}`;
-  const lengthWidth = ctx.measureText(c.lengthText).width;
+  const lengthWidth = c.lengthText ? ctx.measureText(c.lengthText).width + 12 : 0;
   const priceWidth = ctx.measureText(c.priceText).width;
   const iconSize = 14;
-  const left = x - (lengthWidth + 12 + iconSize + 4 + priceWidth) / 2;
-  const coinX = left + lengthWidth + 12;
+  const left = x - (lengthWidth + iconSize + 4 + priceWidth) / 2;
+  const coinX = left + lengthWidth;
   const priceX = coinX + iconSize + 4;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
@@ -273,23 +277,25 @@ function heldFishLength(cm: number): number {
 
 /** 기존 캐릭터 손과 포획물을 함께 올리고 내린다. */
 export function heldPose(ctx: CanvasRenderingContext2D, p: Vec, c: Held, font: string, reducedMotion: boolean): NonNullable<KidLook["heldItem"]> {
-  const length = c.find ? 26 : c.bug ? Math.min(54, Math.max(25, bugLen(c.sp, c.size))) : heldFishLength(c.size);
+  const small = c.find || c.dig;
+  const length = small ? 26 : c.bug ? Math.min(54, Math.max(25, bugLen(c.sp, c.size))) : heldFishLength(c.size);
   const rise = reducedMotion ? 1 : Math.max(0, Math.min(1, (c.duration - c.left) / 0.32, c.left / 0.24));
   const oneHand = usesOneHand(c.size);
   const handY = 6 - (oneHand ? 12 : 17) * rise;
   const gripSpread = oneHand ? 15 : Math.min(15, length * 0.24);
   const spread = 11 + rise * (gripSpread - 11);
   const x = p.x + (oneHand ? spread : 0);
-  const itemY = p.y + handY - length * (c.find ? 0.32 : c.bug ? 0.28 : 0.13);
+  const itemY = p.y + handY - length * (small ? 0.32 : c.bug ? 0.28 : 0.13);
   return {
     oneHand, handY: p.y + handY, spread,
     draw: (bob) => {
       const y = itemY - bob;
       ctx.save();
-      if (c.find) drawFind(ctx, c.sp, x, y, length);
+      if (c.dig) drawDig(ctx, c, x, y, length, performance.now() / 1000);
+      else if (c.find) drawFind(ctx, c.sp, x, y, length);
       else if (c.bug) drawBug(ctx, c.sp, x, y, length, -Math.PI / 2, 0);
       else drawFish(ctx, c.sp, x, y, length, c.v, c.shine);
-      drawHeldStats(ctx, x, y - length * (c.find || c.bug ? 0.52 : 0.26) - 9, c, font);
+      drawHeldStats(ctx, x, y - length * (small || c.bug ? 0.52 : 0.26) - 9, c, font);
       ctx.restore();
     },
   };

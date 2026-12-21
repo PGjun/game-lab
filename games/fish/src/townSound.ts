@@ -214,8 +214,43 @@ export function createTownSound(root: HTMLElement, view: FishView) {
     const pace = Math.max(0, Math.min(1, (distance/dt - 90)/(WALK_SPEED - 90)));
     play(floor, fast, mine ? undefined : c.pos, stepGain(floor === "deck", pace));
   }
+  /** 짧은 합성음 (금속탐지기 삐 · 감정 등, digsound.ts): 효과음 크기를 따른다. delay 초 뒤에 len 초 */
+  function tone(freq: number, delay: number, len: number, vol: number, type: OscillatorType = "triangle") {
+    if (!context || !volume.effects || document.hidden) return;
+    const at = context.currentTime + delay;
+    const o = context.createOscillator();
+    const g = context.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(vol, at + 0.005);
+    g.gain.setValueAtTime(vol, at + len - 0.015);
+    g.gain.linearRampToValueAtTime(0, at + len);
+    o.connect(g).connect(buses.effects);
+    o.start(at);
+    o.stop(at + len + 0.02);
+  }
+  /** 짧은 잡음 (len 초, 거르는 높이 cut, 크기 vol): 삽질 · 천으로 닦기 */
+  function noise(len: number, cut: number, vol: number, type: BiquadFilterType = "lowpass") {
+    if (!context || !volume.effects || document.hidden) return;
+    const key = `noise${len}`;
+    const sound = buffer(key, () => {
+      const d = new Float32Array(Math.floor(RATE * len));
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+      return d;
+    });
+    const src = context.createBufferSource();
+    const f = context.createBiquadFilter();
+    const g = context.createGain();
+    src.buffer = sound;
+    f.type = type;
+    f.frequency.value = cut;
+    g.gain.value = vol;
+    src.connect(f).connect(g).connect(buses.effects);
+    src.start();
+  }
   return {
-    play, nearby,
+    play, nearby, tone, noise,
     update(dt: number, me: number, world: Vec, cabinPos: Vec | null, tent: boolean, aboard: ShownBoat | null | undefined,
       chars: readonly Char[], deckOf: (seat: number) => Vec | null, boats: readonly ShownBoat[]) {
       if (!context || document.hidden || tent || inCabin !== !!cabinPos) walkers.clear();

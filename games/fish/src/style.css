@@ -169,7 +169,6 @@
   background: #fff;
   box-shadow: 0 0 0 3px #fff inset, 0 3px 0 rgba(120, 80, 40, 0.3);
 }
-.g-fish .edit-btn[aria-pressed="true"] { background: var(--place-color); }
 .g-fish .quick-tools { display: grid; justify-items: center; gap: 12px; }
 .g-fish .quick-tools[hidden] { display: none; }
 .g-fish .quick-tool { position: relative; }

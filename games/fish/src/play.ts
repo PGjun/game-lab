@@ -7,11 +7,15 @@ import { HATS } from "./shop";
 import { kidCanvas } from "./kid";
 import { BLOB_R, Fx, PETALS, PLAYER_COLORS } from "@party/art";
 import { startLoop } from "@party/core";
-import { applyTexts, onLangChange, type GameContext } from "@party/ui";
+import { applyTexts, iconEl, onLangChange, type GameContext } from "@party/ui";
+import { Grid2x2Plus, Hand, Radar } from "lucide";
 import { bugByKey, dayTime } from "./ambient";
 import { createBag } from "./bag";
 import { createBoats } from "./boatctl";
 import { createBoatShop } from "./boatshopui";
+import { createDetector } from "./detector";
+import { createDigShopUI } from "./digshopui";
+import { createDigSound } from "./digsound";
 import { createCabinRoom } from "./cabinroom";
 import { createShipDress } from "./shipdressui";
 import type { Furn } from "./ships";
@@ -27,7 +31,7 @@ import { createNameTags } from "./nametags";
 import { createCamera } from "./camera";
 import { createSnowTracks } from "./winter";
 import { BUGS } from "./bugs";
-import { bragNotice, catchNotice, tierUpNotice, variantNotice } from "./cards";
+import { bragNotice, catchNotice, digNotice, tierUpNotice, variantNotice } from "./cards";
 import { SKILLS, skillOf } from "./rank";
 import { createMe, titleName } from "./rankui";
 import { createFeats } from "./featsui";
@@ -60,18 +64,21 @@ import { createSay, sayText } from "./sayui";
 import { createShop } from "./shopui";
 import { t } from "./texts";
 import {
-  CAST_THROW, MAX_PLAYERS, SEND_HZ, SWING_TIME, WALK_SPEED,
+  CAST_THROW, isFish, MAX_PLAYERS, SEND_HZ, SWING_TIME, WALK_SPEED,
   type Bug, type Catch, type NetMsg, type NoWhy, type Player, type Shadow, type Vec, type WorldIn, type WorldOut,
 } from "./types";
 import { createDropBack } from "./dropback";
+import { CONDITIONS, DIGS, isDirty, isRelic } from "./digs";
 import { createSpot } from "./spot";
 import { buildView } from "./view";
-import { castTarget, nearBoatShop, nearCollector, nearCostume, nearHall, nearPetShop, nearShop, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
+import { castTarget, nearBoatShop, nearCollector, nearCostume, nearDigShop, nearHall, nearPetShop, nearShop, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
 
 const BUBBLE_TIME = 2.6;
 const BRAG_GAP = 4;
 const BRAG_TIME = 4.5;
 const CATCH_TIME = 2.8;
+/** 파낸 것을 들 때 알림 제목: 잡템 · 유물 · 해적주화 · 금괴 */
+const DIG_TITLE = { junk: "digFound", relic: "digRelic", coin: "digTreasure", gold: "digJackpot" } as const;
 /** 멈추고 이만큼(초) 뒤에 마지막 자리를 한 번 더 보낸다 */
 const RESEND_AFTER = 0.4;
 /** 로딩창: 최소 보이는 시간 (번쩍 지나가지 않게, 서버가 더 늦으면 오자마자, 선실은 짧게) · 걷히는 시간 (style.css 의 .loading transition 과 같게) (ms) */
@@ -199,11 +206,11 @@ export function startFish(gc: GameContext): () => void {
 
   const hud = createHud(v);
   const wake = createWakeLock();
-  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.featPanel, v.supplyPanel], (sheet, visible) => {
+  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.featPanel, v.supplyPanel, v.digShopPanel], (sheet, visible) => {
     if (!visible) return;
     if (sheet === v.bagPanel || sheet === v.stashPanel || sheet === v.collectorPanel ||
       sheet === v.shopPanel || sheet === v.costumePanel || sheet === v.boatShopPanel ||
-      sheet === v.petShopPanel || sheet === v.supplyPanel) sound.play("click");
+      sheet === v.petShopPanel || sheet === v.supplyPanel || sheet === v.digShopPanel) sound.play("click");
   });
   const farm = createFarmUI(v, save, panels, () => myColor, toWorld);
 
@@ -229,9 +236,7 @@ export function startFish(gc: GameContext): () => void {
   };
   const setEditing = (active: boolean) => {
     editing = active;
-    v.editBtn.setAttribute("aria-pressed", String(active));
-    v.editBtn.dataset.tLabel = active ? "doneEditing" : "editMode";
-    v.editBtn.setAttribute("aria-label", t()[active ? "doneEditing" : "editMode"]);
+    if (active) detector.set(false);
     fisher.reset();
     if (!active) decos.stop();
   };
@@ -261,18 +266,39 @@ export function startFish(gc: GameContext): () => void {
       return true;
     },
   });
+  // 금속탐지기 (detector.ts): 들면 메인 버튼은 늘 파기 (낚시 · 줍기 · 가게는 안 된다)
+  const digSound = createDigSound(sound);
+  const detector = createDetector({ save, send: toWorld, sound: digSound, fx, pulled: (c) => holdUp(me, c, null, false) });
+  const digShop = createDigShopUI(v, save, panels, () => myColor, toWorld, digSound, { buy: (g) => toWorld({ k: "buy", g }) });
+  /** 작은 버튼 모드: 일반 → 탐지기 (가졌으면) → 배치 → 일반 */
+  type Mode = "normal" | "detector" | "place";
+  const MODE_ICON = { normal: Hand, detector: Radar, place: Grid2x2Plus };
+  const MODE_LABEL = { normal: "modeNormal", detector: "modeDetector", place: "editMode" } as const;
+  const nextMode = (): Mode => (inCabin ? (cabinRoom.editing() ? "normal" : "place")
+    : editing ? "normal" : detector.on() ? "place" : save.detector ? "detector" : "place");
+  /** 작은 버튼은 다음 모드 아이콘을 보인다 (바뀔 때만 다시) */
+  let modeShown = "";
+  const showModeBtn = () => {
+    const next = nextMode();
+    const key = `${next}.${getLang()}`;
+    if (key === modeShown) return;
+    modeShown = key;
+    v.editBtn.replaceChildren(iconEl(MODE_ICON[next]));
+    v.editBtn.setAttribute("aria-label", t()[MODE_LABEL[next]]);
+  };
   v.placeCancel.onclick = () => decos.stop();
   /** 선실 배치 모드 켜고 끄기 (치우기·가방에서 고른 가구 놓기) */
-  const setCabinEdit = (on: boolean) => {
-    cabinRoom.setEditing(on);
-    v.editBtn.setAttribute("aria-pressed", String(on));
-    v.editBtn.dataset.tLabel = on ? "doneEditing" : "editMode";
-    v.editBtn.setAttribute("aria-label", t()[on ? "doneEditing" : "editMode"]);
-  };
+  const setCabinEdit = (on: boolean) => cabinRoom.setEditing(on);
   v.editBtn.onclick = () => {
-    if (inCabin && !panels.current()) {
+    if (panels.current()) return;
+    if (inCabin) {
       if (myShip() >= 0) setCabinEdit(!cabinRoom.editing());
-    } else if (canEdit() && !panels.current()) setEditing(!editing);
+      return;
+    }
+    if (!canEdit() || detector.busy()) return;
+    const next = nextMode();
+    setEditing(next === "place");
+    detector.set(next === "detector");
   };
   const shop = createShop(v, save, panels, () => myColor, toWorld, {
     buy: (g) => toWorld({ k: "buy", g }),
@@ -421,6 +447,7 @@ export function startFish(gc: GameContext): () => void {
     collector.refresh();
     stash.refresh();
     farm.refresh();
+    digShop.refresh();
     dex.refresh();
     meCard.refresh();
     feats.refresh();
@@ -577,6 +604,8 @@ export function startFish(gc: GameContext): () => void {
       }
       return;
     }
+    if (detector.on()) return detector.act();
+    if (kind === "digshop") return digShop.open();
     if (kind === "board") {
       const b = boats.boardable(myPos);
       return b && askBoat({ k: "board", id: b.id });
@@ -735,6 +764,7 @@ export function startFish(gc: GameContext): () => void {
   });
 
   const texts = () => {
+    modeShown = "";
     applyTexts(gc.root, t());
     applyTexts(gc.menu, t());
     fx.font = getComputedStyle(document.documentElement).getPropertyValue("--font");
@@ -759,7 +789,7 @@ export function startFish(gc: GameContext): () => void {
   function caughtBy(who: number, c: Catch, rec: DexRec, picked = false, up = false) {
     const from = picked ? null : who === me ? myReelFrom : (players[who]?.bob ?? null);
     if (who === me) {
-      if (!c.find && !c.bug && from) sound.play("reel");
+      if (isFish(c) && from) sound.play("reel");
       myReelFrom = null;
     }
     if (who !== me) {
@@ -774,12 +804,15 @@ export function startFish(gc: GameContext): () => void {
   /** 손에 들 때: 꽃잎, 들어 올림, 알림 하나 (랭크 업 › 변종 › 등급업 › 내 도감에 처음·최고. 도감·기록은 서버가 적는다) */
   function holdUp(who: number, c: Catch, rec: DexRec, up: boolean) {
     const p = posOf(who);
-    fx.burst(p.x, p.y - 30, [...PETALS, itemColor(c)], 14);
+    // 감정 전 유물은 등급 색을 안 섞는다
+    fx.burst(p.x, p.y - 30, c.dig && isDirty(c) ? PETALS : [...PETALS, itemColor(c)], 14);
     if (who === me) {
-      sound.play("catch");
+      // 파낸 것은 탐지기 소리 (detector.ts)
+      if (!c.dig) sound.play("catch");
       // 알림 칸은 하나라 가장 드문 랭크 업이 먼저, 다음 업적 달성
       if (!meCard.noticeRankUp() && !feats.noticeDone()) {
-        if (c.v || c.shine) variantNotice(v.discoveries, c);
+        if (c.dig) digNotice(v.discoveries, c, t()[DIG_TITLE[DIGS[c.sp].kind]]);
+        else if (c.v || c.shine) variantNotice(v.discoveries, c);
         else if (up) tierUpNotice(v.discoveries, c);
         else if (rec) catchNotice(v.discoveries, c, rec === "new" ? "isNew" : "isBest");
       }
@@ -992,8 +1025,18 @@ export function startFish(gc: GameContext): () => void {
       if (m.at) pets.undropped({ who: m.who, ...m.at });
       else life.caught(m.key);
       caughtBy(m.who, { sp: m.sp, size: m.size, v: m.v, shine: m.shine, bug: m.bug, find: m.find }, m.rec, true);
+    } else if (m.k === "dug") {
+      // 금속탐지기로 판 자리: 나는 예고 뒤에 꺼내 들고 (detector.ts), 남은 구멍 · 잠깐 뒤에 들어 보인다
+      if (m.who === me) return detector.dug(m.sp);
+      detector.holeAt({ x: m.x, y: m.y });
+      if (m.sp !== null && players[m.who]) landing.add(m.who, { sp: m.sp, size: 0, dig: true }, null, null);
     } else if (m.k === "no") {
       if (m.key === "nick") return nickPop.refused(m.why);
+      if (m.key === "dig") {
+        detector.refused(m.why === "full");
+        return digShop.rejected();
+      }
+      if (m.key === "appraise") return digShop.rejected();
       if (m.key === "feat") return feats.refresh();
       if (m.key === "sell") pendingSale = false;
       if (m.key === "garden") pendingCrop = null;
@@ -1019,6 +1062,7 @@ export function startFish(gc: GameContext): () => void {
       if (m.key === "sell") {
         shop.refresh();
         boatShop.refresh();
+        digShop.rejected();
         if (!farm.reject(m.key)) fx.float(myPos.x, myPos.y - 40, t().farmRejected, "#ffd1e3");
         return;
       }
@@ -1069,10 +1113,17 @@ export function startFish(gc: GameContext): () => void {
       const p = players[from];
       const c = m.c;
       if (!p || !c || typeof c !== "object" || from === me) return;
-      const species = c.find ? FINDS : c.bug ? BUGS : SPECIES;
-      if (!Number.isInteger(c.sp) || !species[c.sp] || !Number.isFinite(c.size) || c.size <= 0 || c.size > species[c.sp].max) return;
-      if (c.v !== undefined && (c.bug || c.find || !Number.isInteger(c.v) || c.v < 1 || c.v >= VARIANT_COUNT)) return;
-      if (c.shine !== undefined && (c.bug || c.find || c.shine !== true)) return;
+      if (c.dig) {
+        // 파낸 것: 번호 · 감정 상태만 (크기 없음)
+        if (!Number.isInteger(c.sp) || !DIGS[c.sp] || c.size !== 0 || c.v !== undefined || c.shine !== undefined) return;
+        if (c.cond !== undefined && (!isRelic(c) || !Number.isInteger(c.cond) || c.cond < 0 || c.cond >= CONDITIONS.length)) return;
+      } else {
+        const species = c.find ? FINDS : c.bug ? BUGS : SPECIES;
+        if (!Number.isInteger(c.sp) || !species[c.sp] || !Number.isFinite(c.size) || c.size <= 0 || c.size > species[c.sp].max) return;
+        if (c.v !== undefined && (!isFish(c) || !Number.isInteger(c.v) || c.v < 1 || c.v >= VARIANT_COUNT)) return;
+        if (c.shine !== undefined && (!isFish(c) || c.shine !== true)) return;
+        if (c.cond !== undefined) return;
+      }
       crowd.hold(from, holdItem(c, BRAG_TIME), p);
       const color = PLAYER_COLORS[colorOf(from) % PLAYER_COLORS.length][0];
       bragNotice(v.brags, c, color, () => gc.send({ k: "cheer" } satisfies NetMsg, from));
@@ -1120,8 +1171,11 @@ export function startFish(gc: GameContext): () => void {
     const wateringNow = watering.has(me);
     if (inCabin && rideShip() < 0) setCabin(false);
     if (inCabin && !open) cabinRoom.update(dt, input.readDir());
-    const dir = open || wateringNow || inCabin ? { x: 0, y: 0 } : input.readDir();
+    // 금속탐지기: 배 · 텐트 · 선실에서는 내려놓는다, 파는 동안은 서 있는다
+    if (detector.on() && (boats.mine() || indoors || inCabin || !save.detector)) detector.set(false);
+    const dir = open || wateringNow || inCabin || detector.busy() ? { x: 0, y: 0 } : input.readDir();
     const moving = Math.hypot(dir.x, dir.y) > 0.2;
+    detector.update(dt, myPos, dir, moving, ready && !open);
     if (moving) {
       const d = Math.hypot(dir.x, dir.y);
       lastDir = { x: dir.x / d, y: dir.y / d };
@@ -1157,8 +1211,10 @@ export function startFish(gc: GameContext): () => void {
     // 행동 버튼: 가게·게임장·옷가게 앞, 발밑에 떨어진 게 있으면 줍기, 곤충이 곁에 있으면 잡기, 사람 곁이면 파티 요청, 물가면 던지기 (보는 쪽 물)
     // 배 위에서는 배가 섰을 때 낚시만
     const ashore = !boat;
-    const supplyNear = ashore && !editing && nearSupply(myPos);
-    const canTend = ashore && ready && !editing && !open && !wateringNow && !fisher.busy();
+    // 금속탐지기를 들었으면 메인 버튼은 파기만 (가게 · 낚시 · 줍기 · 밭은 안 된다)
+    const digging = detector.on();
+    const supplyNear = ashore && !editing && !digging && nearSupply(myPos);
+    const canTend = ashore && ready && !editing && !digging && !open && !wateringNow && !fisher.busy();
     plot = canTend ? gardenTarget(decos.all(), myPos, lastDir) : null;
     structure = canTend ? decos.all().find((d) => d.kind === TENT_DECO && nearStructure(d, myPos)) : undefined;
     const plant = plot?.bed.plants?.[plot.slot];
@@ -1171,12 +1227,13 @@ export function startFish(gc: GameContext): () => void {
     const petShopNear = ashore && nearPetShop(myPos);
     const collectorNear = ashore && nearCollector(myPos);
     const stashNear = ashore && nearStash(myPos);
+    const digShopNear = ashore && nearDigShop(myPos);
     // 남의 배 타기: 땅에서, 또는 선 구명보트에서
     const boardNear = (ashore || (raft && !boat.moving)) && !!boats.boardable(myPos);
-    const free = ready && !editing && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !petShopNear && !collectorNear && !stashNear && !boardNear && (ashore || !boat.moving);
+    const free = ready && !editing && !digging && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !digShopNear && !petShopNear && !collectorNear && !stashNear && !boardNear && (ashore || !boat.moving);
     aim = free ? castTarget(myPos, lastDir, reach()) : null;
     mate = free && ashore ? mateNear() : -1;
-    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : boardNear ? "board" : null;
+    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : digShopNear ? "digshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : boardNear ? "board" : null;
     const findHere = free && (!!life.findNear(f.finds, myPos) || (ashore && !!dropBack.near(myPos)));
     // 쓰다듬기는 던질 수 없을 때만 (펫이 늘 곁에 있어서 물가에서는 낚시가 먼저)
     patSeat = free && ashore && !aim ? pets.near(myPos) : -1;
@@ -1205,15 +1262,17 @@ export function startFish(gc: GameContext): () => void {
       const target = cabinRoom.target();
       kind = !target ? "none" : target.kind === "door" ? "tentExit" : target.kind === "stairs" ? (cabinRoom.floor() ? "stairsDown" : "stairsUp") : target.kind;
     }
+    if (digging) kind = ready ? detector.actKind() : "busy";
     v.placeBar.hidden = decos.placing() === null;
     hud.setAct(kind);
+    showModeBtn();
 
     // 내 캐릭터: 바뀌었을 때만, 초당 SEND_HZ 번까지
     // 배에 타 있으면 갑판 자리를 보낸다 (배가 움직여도 다시 보내지 않게 마을 자리는 서버가 아는 배 자리로)
     const on = boats.myOn();
     // 지시를 받은 펫을 바꾸거나 맡겼으면 지시는 없던 일로
     if (myPo && save.pet !== poKind) myPo = null;
-    const mine: Player = { ...(boats.sentPos() ?? roundWalkable(myPos)), on: on && { x: Math.round(on.x), y: Math.round(on.y) }, bob, hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor, fk: life.target(), pet: null, po: myPo ?? undefined };
+    const mine: Player = { ...(boats.sentPos() ?? roundWalkable(myPos)), on: on && { x: Math.round(on.x), y: Math.round(on.y) }, bob, hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor, fk: life.target(), pet: null, po: myPo ?? undefined, dg: detector.dg() };
     sendIn -= dt;
     if (ready && !indoors && !inCabin && sendIn <= 0) {
       const key = JSON.stringify(mine);
@@ -1243,7 +1302,7 @@ export function startFish(gc: GameContext): () => void {
     // 선실 안이면 섬 대신 같은 선실 사람만 선실 자리로 (따라가기·걸음·든 것·감정은 섬과 같다)
     const chars = inCabin
       ? crowd.update(cabinRoom.view(players), me, { ...mine, ...cabinRoom.pos(), on: null, bob: null }, null, myHeld, () => null, dt)
-      : crowd.update(players, me, { ...mine, x: myPos.x, y: myPos.y }, fisher.shownBob(), myHeld, (s) => boats.rider(s, s === me ? boats.myOn() : (players[s]?.on ?? null)), dt);
+      : crowd.update(players, me, { ...mine, x: myPos.x, y: myPos.y }, fisher.shownBob(), myHeld, (s) => boats.rider(s, s === me ? boats.myOn() : (players[s]?.on ?? null)), dt, detector.tool());
     const visibleChars = inCabin ? chars : chars.filter(c => c.seat === me ? !indoors : players[c.seat]?.tent === undefined && !players[c.seat]?.cabin);
     const names = nameTags.step(dt, me, visibleChars, (s) => players[s]?.nick ?? "", (s) => titleName(players[s]?.title ?? -1));
     const shownBoats = boats.all();
@@ -1309,6 +1368,7 @@ export function startFish(gc: GameContext): () => void {
       decos: decos.all(),
       ghost,
       lift: liftId,
+      dig: { ground: detector.drawGround, top: detector.drawTop },
     });
     hud.update(day, save);
     collector.tick();

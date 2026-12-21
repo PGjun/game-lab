@@ -80,6 +80,8 @@ export const PETSHOP = { x: 470, y: 930, w: 180, h: 110, front: { x: 560, y: 108
 /** 옷가게 (광장 오른쪽 아래): 건물(막힘)과 문 앞 */
 export const COSTUME = { x: 1150, y: 1250, w: 190, h: 110, front: { x: 1245, y: 1405 } };
 export const SUPPLY = { x: 1394, y: 930, w: 144, h: 96, front: { x: 1466, y: 1060 } };
+/** 유물가게 (펫샵과 같은 서쪽 큰길가, 펫샵 서쪽으로 떨어져): 가판대(막힘)와 말 거는 자리. 나무 자리 고르기(BLOCKS)에는 안 넣는다: 씨앗 나무 배치가 바뀌지 않게 */
+export const DIGSHOP = { x: 170, y: 984, w: 130, h: 56, front: { x: 235, y: 1066 } };
 const NEAR_R = 72;
 const SHOP_FRONT_REACH = 42;
 const SHOP_SIDE_MARGIN = 10;
@@ -576,7 +578,7 @@ const roundObstacleAt = (p: Vec) =>
 const pondBankAt = (p: Vec) => POND_BANKS.find((pond) => inEllipse(p, pond));
 const blockedByThings = (p: Vec) =>
   !!roundObstacleAt(p) ||
-  [...BLOCKS, ...WALLS].some((r) => p.x > r.x - R * 0.6 && p.x < r.x + r.w + R * 0.6 && p.y > r.y - R && p.y < r.y + r.h + R * 0.4);
+  [...BLOCKS, ...WALLS, DIGSHOP].some((r) => p.x > r.x - R * 0.6 && p.x < r.x + r.w + R * 0.6 && p.y > r.y - R && p.y < r.y + r.h + R * 0.4);
 
 /** 걸어갈 수 있나 (물 밖, 섬 안, 나무·건물·모닥불·등불·바위 밖. 의자는 지나간다. 다리·선착장·잔교·방파제는 된다). extra: 더 막는 것 (놓인 장식품) */
 export function walkable(p: Vec, extra?: (p: Vec) => boolean): boolean {
@@ -787,6 +789,13 @@ export function nearBoatShop(p: Vec): boolean {
   const frontY = BOATSHOP.y + BOATSHOP.h;
   return p.y >= frontY && p.y <= frontY + SHOP_FRONT_REACH
     && p.x >= BOATSHOP.x - SHOP_SIDE_MARGIN && p.x <= BOATSHOP.x + BOATSHOP.w + SHOP_SIDE_MARGIN;
+}
+
+/** 유물가게 가판대 앞인가 */
+export function nearDigShop(p: Vec): boolean {
+  const frontY = DIGSHOP.y + DIGSHOP.h;
+  return p.y >= frontY && p.y <= frontY + SHOP_FRONT_REACH
+    && p.x >= DIGSHOP.x - SHOP_SIDE_MARGIN && p.x <= DIGSHOP.x + DIGSHOP.w + SHOP_SIDE_MARGIN;
 }
 
 /** 게임장 문 앞 · 펫샵 문 앞 · 옷가게 문 앞인가 */

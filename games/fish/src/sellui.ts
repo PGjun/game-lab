@@ -2,11 +2,12 @@ import { Coins } from "lucide";
 import { iconEl } from "@party/ui";
 import { farmName, farmSlotEl, slotEl } from "./bag";
 import { itemName } from "./catalog";
+import { isDirty } from "./digs";
 import { COINS_MAX, itemPrice, saleStock, stacksOf, STOCK_KEY, type Sale, type Save, type StockKind } from "./economy";
 import { t } from "./texts";
 import type { WorldIn } from "./types";
 
-/** 팔기 칸 (냥이 상점·잡화점이 같이 쓴다): 가방의 모든 물건을 골라서 판다. 셈은 서버가 한다 */
+/** 팔기 칸 (냥이 상점·잡화점·배 가게·유물가게가 같이 쓴다): 가방의 모든 물건을 골라서 판다. 셈은 서버가 한다 */
 export function createSell(
   el: { grid: HTMLElement; sum: HTMLElement; all: HTMLButtonElement; go: HTMLButtonElement },
   save: Save,
@@ -24,7 +25,8 @@ export function createSell(
   const render = () => {
     const tx = t();
     items = [
-      ...save.bag.map((c, id) => ({ kind: "catch" as const, id, price: itemPrice(c), n: 1 })),
+      // 감정 전 유물은 못 판다 (유물가게에서 감정부터)
+      ...save.bag.flatMap((c, id) => (c.dig && isDirty(c) ? [] : [{ kind: "catch" as const, id, price: itemPrice(c), n: 1 }])),
       ...saleStock(save).flatMap(({ kind, counts, prices }) => prices.flatMap((price, id) =>
         stacksOf(STOCK_KEY[kind], counts[id] ?? 0).map((n) => ({ kind, id, price: price * n, n })))),
     ];

@@ -1,0 +1,12 @@
+/* 유물가게 창 (digshopui.ts): 감정대 그림 · 결과 표 */
+/* 폰 키에서 아래 줄이 창 안에 남게: 감정대 그림이 먼저 줄고 (이름 · 결과 표는 남는다), 목록은 한 줄은 보인다 */
+.g-fish .dig-appraise .dig-stage { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: 6px; padding: 4px 0 8px; border-radius: 18px; background: var(--cream-dark); }
+.g-fish .dig-stage canvas { width: 100%; height: 124px; flex: 0 1 124px; min-height: 30px; }
+.g-fish .dig-result-name { flex: none; min-height: 22px; color: var(--wood-dark); font-size: 17px; }
+.g-fish .dig-result-tags { flex: none; min-height: 24px; margin-top: 0; }
+.g-fish .dig-result-tags.pop { animation: dig-pop 0.35s ease-out; }
+@keyframes dig-pop { from { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } }
+.g-fish .dig-appraise .panel-content { flex: 1 1 auto; min-height: 74px; }
+.g-fish .dig-appraise .sell-bar { justify-content: flex-end; }
+.g-fish .dig-sell-one span { display: inline-flex; align-items: center; gap: 3px; }
+@media (prefers-reduced-motion: reduce) { .g-fish .dig-result-tags.pop { animation: none; } }

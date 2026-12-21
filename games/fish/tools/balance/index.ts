@@ -7,7 +7,7 @@ import { bugValue, FIND_HOMES, FIND_HOME_NAMES, findValue, fishValue, HABITATS, 
 import { FISH_ZONES, fishJobs, fishRows, type FishAvg } from "./fishing";
 import { rankGroup, rankNum, SKILLS } from "../../src/rank";
 import { runJobs } from "./pool";
-import { baitEach, farmRows, gardenPrice, questRows, rerollPrice, shopRows } from "./extras";
+import { baitEach, detectorPrice, digDayInfo, digRows, farmRows, gardenPrice, questRows, rerollPrice, shopRows } from "./extras";
 
 /** 마을 씨앗 · 셈을 시작하는 마을 시계 (초) · 줍기·곤충을 흉내 내는 시간 (초, 귀한 것 운이 고르게 섞이게 길게) */
 const SEED = 1;
@@ -123,6 +123,18 @@ console.log(`## 농사 (텃밭 하나 ${n(gardenPrice())}냥, 다 자라면 바�
 table(
   ["작물", "다 자라기 (분)", "칸 하나 남는 돈", "텃밭 하나 시간당", "텃밭 값 뽑는 수확"],
   farmRows().map((r) => [r.name, d1(r.minutes), n(r.net), n(r.perHour), d1(r.payback)]),
+);
+
+const dig = digDayInfo();
+console.log(`## 금속탐지 (탐지기 ${n(detectorPrice)}냥, 하나 값은 유물을 감정한 평균)\n`);
+console.log(`메인 돈벌이가 아니라 하루 한 번 운을 보는 놀이: 사람마다 하루 ${dig.spots}개(모래사장 ${dig.zones[0]} · 잔디 ${dig.zones[1]})만 묻히고 자정에 새로 묻힌다. 평균보다 대박이 날 수 있는지를 본다 (다 못 찾아도 된다: 멀리 흩어진 나머지는 찾기 어렵다).\n`);
+table(
+  ["곳", "하나", "잡템 %", "유물 %", "해적주화 %", "금괴 %"],
+  digRows().map((r) => [r.name, n(r.ev), d1(r.share.junk), d1(r.share.relic), d1(r.share.coin), d1(r.share.gold)]),
+);
+table(
+  ["하루에 찾은 수", "기대 수입", "금괴 나오는 날 %", "금괴더미 나오는 날 %", "탐지기 값 뽑는 날"],
+  [10, 15, dig.spots].map((k) => [k, n(dig.ev * k), d1((1 - (1 - dig.gold) ** k) * 100), d1((1 - (1 - dig.pile) ** k) * 100), d1(detectorPrice / (dig.ev * k))]),
 );
 
 console.log(`## 수집가 의뢰 (보너스는 물건값 위에 더 준다, 다시 고르기 ${n(rerollPrice)}냥)\n`);

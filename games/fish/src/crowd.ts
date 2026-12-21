@@ -2,6 +2,8 @@ import { updateLook } from "@party/art";
 import { EMOTE_TIME } from "./emote";
 import { createTrail, type Trail } from "./follow";
 import type { Char } from "./chardraw";
+import { COIL } from "./digfield";
+import type { Tool } from "./detectorart";
 import type { Held } from "./sprites";
 import { SWING_TIME, type Player, type Vec } from "./types";
 
@@ -22,7 +24,12 @@ type Mate = {
   pick: { t: number; dir: Vec } | null;
   /** 배에 탔으면 보이는 갑판 자리 (마을 쪽 방향, 다른 사람은 받은 자리로 부드럽게) */
   deck: Vec | null;
+  /** 금속탐지기: 쥔 손 (1 오른손 · -1 왼손, 옆으로 걸을 때만 바뀐다), 삽으로 판 지 지난 초 (안 파면 null) */
+  f: 1 | -1;
+  digT: number | null;
 };
+/** 남의 탐지기 쥔 손을 바꾸는 걸음: 걸은 쪽이 이만큼 넘게 옆일 때 (내 쪽은 detector.ts 의 TURN 과 같다) */
+const TURN = 0.6;
 
 /** 남이 이만큼 넘게 옮겨지면 걸어오지 않고 바로 (순간이동·되돌리기) */
 const JUMP = 200;
@@ -43,10 +50,17 @@ function pickPose(t: number): { crouch: number; reach: number } {
   return { crouch: k, reach: k };
 }
 
+/** 남이 든 금속탐지기 (불빛은 그 사람만 본다) · 삽질 (파는 동안 앉아 있다) */
+function othersTool(m: Mate, dg: Player["dg"]): Tool | null {
+  if (!dg) return null;
+  const coil = { x: m.shown.x + COIL.dx * m.f, y: m.shown.y + COIL.dy };
+  return m.digT !== null ? { k: "dig", f: m.f, spot: coil, e: m.digT } : { k: "det", f: m.f, coil, light: null };
+}
+
 /** 내가 보는 곳(섬 또는 선실)에 있는 사람들 (자리 번호마다) */
 export function createCrowd() {
   const mates = new Map<number, Mate>();
-  const make = (p: Vec): Mate => ({ shown: { ...p }, trail: createTrail(p, JUMP), deckTrail: null, prev: { ...p }, look: { x: 0, y: 1 }, step: 0, stride: 0, held: null, swing: null, emote: null, deck: null, pick: null });
+  const make = (p: Vec): Mate => ({ shown: { ...p }, trail: createTrail(p, JUMP), deckTrail: null, prev: { ...p }, look: { x: 0, y: 1 }, step: 0, stride: 0, held: null, swing: null, emote: null, deck: null, pick: null, f: 1, digT: null });
 
   return {
     /** 그 자리 사람 (없으면 null) */
@@ -81,7 +95,7 @@ export function createCrowd() {
      */
     update(
       players: (Player | null)[], me: number, mine: Player, myBob: Vec | null, myHeld: Held | null,
-      seated: (seat: number) => { pos: Vec; deck: Vec } | null, dt: number,
+      seated: (seat: number) => { pos: Vec; deck: Vec } | null, dt: number, myTool: Tool | null = null,
     ): Char[] {
       const chars: Char[] = [];
       players.forEach((pl, seat) => {
@@ -120,6 +134,9 @@ export function createCrowd() {
         m.look = m.pick ? { x: m.pick.dir.x * 0.6, y: 0.9 } : m.swing ? m.swing.dir : bob ? updateLook(m.look, m.shown, bob) : updateLook(m.look, { x: 0, y: 0 }, step);
         const moved = Math.hypot(step.x, step.y);
         m.step += moved * STEP;
+        // 남의 금속탐지기: 옆으로 걸을 때 쥔 손을 바꾸고, 파는 동안 (dg 2) 시간을 잰다
+        if (p.dg && moved > 0.3 && Math.abs(step.x) > TURN * moved) m.f = step.x > 0 ? 1 : -1;
+        m.digT = p.dg === 2 ? (m.digT ?? 0) + dt : null;
         const go = moved > 20 * dt ? 1 : 0;
         m.stride += (go - m.stride) * (1 - Math.exp(-dt * STRIDE_EASE));
         m.prev = { ...m.shown };
@@ -147,6 +164,7 @@ export function createCrowd() {
           ...(m.pick ? pickPose(m.pick.t) : {}),
           swing: m.swing ? { k: m.swing.t / SWING_TIME, dir: m.swing.dir } : null,
           emote: m.emote ? { e: m.emote.e, age: m.emote.age, left: EMOTE_TIME - m.emote.age } : null,
+          tool: seat === me ? myTool : othersTool(m, p.dg),
         });
       });
       return chars;

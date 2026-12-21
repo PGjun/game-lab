@@ -104,9 +104,11 @@ export type Bug = {
  */
 export const shadowLen = (size: number) => Math.min(50, 15.7 + Math.sqrt(size) * 2.43);
 
-/** 가방에 든 것: 물고기 · 곤충 (bug) · 주운 것 (find: 사과·조개) */
-/** 잡은 것. v: 물고기 변종 번호 (없으면 보통, fishes.ts 의 VARIANT_KIND), shine: 빛나는 물고기 (색과 따로) */
-export type Catch = { sp: number; size: number; bug?: boolean; find?: boolean; v?: number; shine?: true };
+/** 가방에 든 것: 물고기 · 곤충 (bug) · 주운 것 (find: 사과·조개) · 탐지기로 파낸 것 (dig, digs.ts 번호. 크기 없음 0) */
+/** 잡은 것. v: 물고기 변종 번호 (없으면 보통, fishes.ts 의 VARIANT_KIND), shine: 빛나는 물고기 (색과 따로), cond: 감정한 유물 상태 (digs.ts CONDITIONS, 없으면 감정 전) */
+export type Catch = { sp: number; size: number; bug?: boolean; find?: boolean; dig?: true; cond?: number; v?: number; shine?: true };
+/** 물고기인가 (곤충 · 주운 것 · 파낸 것이 아님) */
+export const isFish = (c: Pick<Catch, "bug" | "find" | "dig">) => !c.bug && !c.find && !c.dig;
 /** 머리 모양 수 (이름은 "머리 1" 처럼 번호, 그림은 kidhair.ts) */
 export const HAIR_COUNT = 12;
 /** 눈 · 볼 · 얼굴형 수 (이름은 shop.ts, 그림은 kidface.ts) */
@@ -120,7 +122,9 @@ export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair:
   /** 펫에게 한 지시 (없으면 따라온다) */
   po?: PetOrder;
   /** 단 칭호 (칭호를 준 업적 번호, feats.ts): 곁에 오면 이름 위에 작게 */
-  title?: number };
+  title?: number;
+  /** 금속탐지기: 1 들고 있음 · 2 삽으로 파는 중 (남에게 보이는 모습만) */
+  dg?: 1 | 2 };
 
 /** 내 화면 → 방 서버의 마을 */
 export type WorldIn =
@@ -136,6 +140,9 @@ export type WorldIn =
   | { k: "net"; key: string }
   /** 주웠다 (사과·조개) */
   | { k: "pick"; key: string }
+  /** 금속탐지기: 탐지기 머리 아래(x, y)를 다 팠다 · 가방 칸 i 의 흙 묻은 유물 감정 (유물가게 앞) */
+  | { k: "dig"; x: number; y: number }
+  | { k: "appraise"; i: number }
   /** 팔기 (냥이 상점·잡화점 앞, 서버가 계산) · 사기 */
   | ({ k: "sell" } & Sale)
   | { k: "buy"; g: Goods }
@@ -215,6 +222,8 @@ export type WorldOut =
   /** 주움: 떨어진 것 (key "p:…") 또는 방금 버린 것을 버린 사람이 다시 (key "d:…", at: 버린 자리). 모두 같은 모습으로 손에 든다 */
   | { k: "found"; who: number; key: string; sp: number; size: number; v?: number; shine?: true; bug?: boolean; find?: boolean; at?: Vec; rec: DexRec }
   | { k: "save"; save: Save }
+  /** 다 팠다: 나온 것 (파낸 것 번호, null 꽝). 나온 것은 모두에게 (그 사람이 들어 보인다), 꽝은 판 사람에게만 */
+  | { k: "dug"; who: number; sp: number | null; x: number; y: number }
   | { k: "loot-result"; id: string; reward: number | null }
   | { k: "quest-paid"; amount: number }
   /** 물고기를 버림 (그 사람 발밑에): 펫이 먹었나 */

@@ -7,7 +7,7 @@ import { FURN } from "./ships";
 import { FURN_NAMES } from "./shop";
 import { getLang } from "@party/ui";
 import { t } from "./texts";
-import type { Catch, WorldIn } from "./types";
+import { isFish, type Catch, type WorldIn } from "./types";
 import type { FishView } from "./view";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] => {
@@ -63,7 +63,7 @@ export function createTank(v: FishView, save: Save, panels: Panels, ship: () => 
     if (!f) return panels.close();
     const max = FURN[f.kind].fish;
     v.tankTitle.textContent = `${FURN_NAMES[f.kind][getLang()]} ${f.fish.length}/${max}`;
-    const bagFish = save.bag.map((c, i) => ({ c, i })).filter(({ c }) => !c.bug && !c.find);
+    const bagFish = save.bag.map((c, i) => ({ c, i })).filter(({ c }) => isFish(c));
     v.tankBagHead.textContent = `${t().tankBag} ${bagFish.length}`;
     const cellEl = (c: Catch | undefined, from: "tank" | "bag", i: number) => {
       const s = slotEl(c);

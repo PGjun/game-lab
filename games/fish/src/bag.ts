@@ -1,7 +1,8 @@
 import { Coins, Megaphone } from "lucide";
 import { getLang, iconEl } from "@party/ui";
 import { itemCanvas, priceTag, rarityTag, variantTags } from "./cards";
-import { itemColor, itemName } from "./catalog";
+import { itemColor, itemName, itemTitle } from "./catalog";
+import { isDirty } from "./digs";
 import { decoCanvas } from "./decoart";
 import { CROPS } from "./crops";
 import { DECO_KINDS, FURN_DECO } from "./decos";
@@ -78,6 +79,12 @@ function metaEl(...parts: HTMLElement[]): HTMLElement {
   return fitLine(m);
 }
 
+function unknownEl(): HTMLElement {
+  const c = document.createElement("span");
+  c.textContent = "?";
+  return c;
+}
+
 function coinsEl(price: number): HTMLElement {
   const c = document.createElement("span");
   c.append(iconEl(Coins), String(price));
@@ -104,7 +111,7 @@ export function farmSlotEl(item: FarmSlot, color: number, price?: number): HTMLB
   return s;
 }
 
-/** 가방 칸 하나 (가방: 크기와 값, 상점 팔기: 값) */
+/** 가방 칸 하나 (가방: 크기와 값, 상점 팔기: 값. 파낸 것은 크기 없이 값만, 감정 전 유물은 "?") */
 export function slotEl(c: Catch | undefined, price?: number): HTMLButtonElement {
   const b = document.createElement("button");
   if (!c) {
@@ -113,12 +120,17 @@ export function slotEl(c: Catch | undefined, price?: number): HTMLButtonElement 
     return b;
   }
   b.className = "slot";
-  const dot = document.createElement("span");
-  dot.className = "dot-r";
-  dot.style.setProperty("--c", itemColor(c));
-  b.append(dot, itemCanvas(c, 58, 30), nameEl(itemName(c)));
-  const coins = coinsEl(price ?? itemPrice(c));
-  if (price === undefined) {
+  const dirty = c.dig && isDirty(c);
+  // 감정 전 유물은 등급 점이 없다 (등급 · 값은 감정해야 안다)
+  if (!dirty) {
+    const dot = document.createElement("span");
+    dot.className = "dot-r";
+    dot.style.setProperty("--c", itemColor(c));
+    b.append(dot);
+  }
+  b.append(itemCanvas(c, 58, 30), nameEl(itemName(c)));
+  const coins = dirty ? unknownEl() : coinsEl(price ?? itemPrice(c));
+  if (price === undefined && !c.dig) {
     const size = document.createElement("span");
     size.textContent = `${c.size}cm`;
     b.append(metaEl(size, coins));
@@ -211,14 +223,18 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
     info.className = "detail-info";
     const name = document.createElement("b");
     name.className = "card-name";
-    name.textContent = itemName(c);
-    const size = document.createElement("span");
-    size.className = "card-size";
-    size.textContent = `${c.size}cm`;
+    name.textContent = itemTitle(c);
     const tags = document.createElement("div");
     tags.className = "tags";
-    tags.append(rarityTag(c), ...variantTags(c), priceTag(c));
-    info.append(name, size, tags);
+    if (!(c.dig && isDirty(c))) tags.append(rarityTag(c));
+    tags.append(...variantTags(c), priceTag(c));
+    if (c.dig) info.append(name, tags);
+    else {
+      const size = document.createElement("span");
+      size.className = "card-size";
+      size.textContent = `${c.size}cm`;
+      info.append(name, size, tags);
+    }
     const btns = document.createElement("div");
     btns.className = "detail-btns";
     const brag = document.createElement("button");

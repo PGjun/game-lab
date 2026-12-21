@@ -14,6 +14,7 @@ import { drawFish } from "./fishart";
 import { FINDS, type Find } from "./finds";
 import { drawBoatBack, drawBoatFront } from "./boat";
 import { drawBoatShop } from "./boatshop";
+import { drawDigShop } from "./digshop";
 import { drawBriefcase, drawCollector } from "./collectorart";
 import { drawStash } from "./stashart";
 import type { ShownBoat } from "./boatctl";
@@ -41,7 +42,7 @@ import { drawPet, petLen, petTop } from "./petart";
 import { drawBowl } from "./petfoodart";
 import { PET_KINDS } from "./pets";
 import { DAY_LEN, HOUR, PART_START, type Bug, type Shadow, type Vec } from "./types";
-import { BENCHES, BOATSHOP, CAMPFIRE, COLLECTOR, COLLECTOR_BAG, COSTUME, HALL, LANTERNS, PETSHOP, SHOP, STASH, SUPPLY, TREES } from "./world";
+import { BENCHES, BOATSHOP, CAMPFIRE, DIGSHOP, COLLECTOR, COLLECTOR_BAG, COSTUME, HALL, LANTERNS, PETSHOP, SHOP, STASH, SUPPLY, TREES } from "./world";
 
 /** 하루 빛: 아침(살구) · 낮 · 저녁(주황) · 밤(남색). 각 부분 끝 25% 동안 다음 빛으로 (밤 → 아침도) */
 const TINTS: [number, number, number, number][] = [
@@ -113,6 +114,8 @@ export type Scene = {
   decos: Deco[];
   ghost: DecoGhost | null;
   lift: number;
+  /** 금속탐지기 (detector.ts): 판 구멍 (바닥) · 예고 반짝임 (사람 위) */
+  dig?: { ground(ctx: CanvasRenderingContext2D): void; top(ctx: CanvasRenderingContext2D): void } | null;
 };
 
 let petIcons: { heart: HTMLImageElement; bone: HTMLImageElement; fish: HTMLImageElement; wait: HTMLImageElement; free: HTMLImageElement; sulk: HTMLImageElement } | null = null;
@@ -247,6 +250,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
   ctx.globalAlpha = 1;
   for (const f of sc.finds) if (seen(cam, f)) drawDropped(ctx, f, t);
   for (const k of sc.kept) if (seen(cam, k)) drawKept(ctx, k, t);
+  sc.dig?.ground(ctx);
   // 버린 물고기 (바닥에 누워서)
   for (const f of sc.foods) {
     if (!seen(cam, f)) continue;
@@ -340,6 +344,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     } });
   }
   if (seen(cam, BOATSHOP, 160)) items.push({ y: BOATSHOP.y + BOATSHOP.h, draw: () => drawBoatShop(ctx, t) });
+  if (seen(cam, DIGSHOP, 160)) items.push({ y: DIGSHOP.y + DIGSHOP.h, draw: () => drawDigShop(ctx, t) });
   if (seen(cam, COLLECTOR)) {
     items.push({ y: COLLECTOR_BAG.y, draw: () => {
       drawCollector(ctx, COLLECTOR.x, COLLECTOR.y, 1);
@@ -360,6 +365,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     if (seen(cam, c.pos)) (aboard.get(c.seat) ?? items).push({ y: c.pos.y + BLOB_R, draw: () => drawChar(ctx, c, stage) });
   }
   items.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
+  sc.dig?.top(ctx);
 
   lap("효과");
   // 끌려 오는 물고기 (사람 위로)
@@ -407,6 +413,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     sc.chars.forEach((c) => glow(c.pos, 90, 0.22 * night));
     glow({ x: SHOP.x + SHOP.w / 2, y: SHOP.y }, 150, 0.22 * night);
     glow({ x: BOATSHOP.x + BOATSHOP.w / 2, y: BOATSHOP.y }, 150, 0.22 * night);
+    glow({ x: DIGSHOP.x + DIGSHOP.w / 2, y: DIGSHOP.y }, 150, 0.22 * night);
     glow(LIGHTHOUSE_LAMP, 120, 0.4 * night);
     if (CHRISTMAS.enabled) {
       // 트리 별과 전구, 눈밭에 번지는 빛

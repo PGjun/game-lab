@@ -22,6 +22,7 @@ import { HATS, OUTFITS } from "../src/shop";
 import { canPlace, FURN_DECO } from "../src/decos";
 import { BOAT_WAIT, boatFits, boatsTouch, canBoard, freeBerth, hullBox, launchSpot, LIFEBOAT, lifeboatSpot, RETIRED_BOATS, RETIRED_BOAT_TO } from "../src/boats";
 import { createVillage } from "../src/village";
+import { checkDig } from "./check-dig";
 import { hullDesigns } from "../src/shiphull";
 import { DOOR_X, WHALE_HULL } from "../src/shipgeom";
 import { cabinDesigns } from "../src/shipcabin";
@@ -793,6 +794,8 @@ if (CHRISTMAS.enabled) {
   check("친밀도: 쓰다듬기는 간격마다 한 번", v.saveOf(0)!.pets[0].bond === 5);
   check("사료: 팔 수 없다", !sellItems({ ...freshSave(), food: [12] }, { catches: [], stock: [{ kind: "food" as never, id: 0, count: 12 }] }));
 }
+
+checkDig(check);
 
 console.log(failed ? `\n실패 ${failed}개` : "\n모두 통과");
 process.exit(failed ? 1 : 0);

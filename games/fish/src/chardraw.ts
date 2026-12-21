@@ -1,4 +1,5 @@
 import { BLOB_R } from "@party/art";
+import { toolPose, type Tool } from "./detectorart";
 import { drawSeedPacket, drawWatering, type Watering } from "./gardenart";
 import { drawKid } from "./kid";
 import { drawMeMark } from "./props";
@@ -33,6 +34,8 @@ export type Char = {
   /** 앉아서 줍는 자세 (쪼그려 앉은 정도 · 손 뻗은 정도, 0~1) */
   crouch?: number;
   reach?: number;
+  /** 금속탐지기를 들었거나 삽으로 파는 중 (detectorart.ts) */
+  tool?: Tool | null;
 };
 
 /** 사람 그리기에 쓰는 장면 값: 시각, 글꼴, 움직임 줄이기, 내 자리, 파티 요청할 사람 (발밑 고리), 내 손의 씨앗, 물 주는 사람들, 내 찌가 잠긴 정도, 내가 던지기 버튼을 누르는 중 */
@@ -91,7 +94,10 @@ export function drawChar(ctx: CanvasRenderingContext2D, c: Char, s: CharStage): 
     draw: (_bob: number, x: number, y: number) => drawSeedPacket(ctx, seed, x, y),
   };
   const pour = s.watering.get(c.seat);
-  const head = drawKid(ctx, c.pos, c.color, t, pour !== undefined ? {
+  const tool = c.tool && !heldItem && pour === undefined ? toolPose(ctx, c.pos, c.tool) : null;
+  const head = drawKid(ctx, c.pos, c.color, t, tool ? {
+    ...c, crouch: tool.crouch ?? c.crouch, look: tool.look ?? c.look, heldItem: tool.heldItem,
+  } : pour !== undefined ? {
     ...c,
     heldItem: {
       oneHand: true, left: pour.left, spread: 12, handY: c.pos.y - 2,
@@ -100,6 +106,7 @@ export function drawChar(ctx: CanvasRenderingContext2D, c: Char, s: CharStage): 
   } : heldItem ? {
     ...c, look: { x: heldItem.oneHand ? 0.8 : 0, y: -0.8 }, heldItem,
   } : net ? { ...c, heldItem: net } : rod ? { ...c, heldItem: rod } : packet ? { ...c, heldItem: packet } : c);
+  tool?.after();
   if (bobber) drawBobber(ctx, bobber, t, mine ? s.dip : 0);
   if (hold && hold.gauge !== null && rod) drawCastGauge(ctx, head, hold.gauge, c.hat >= 0);
   else if (mine && !c.held) drawMeMark(ctx, head, c.hat >= 0, t);
