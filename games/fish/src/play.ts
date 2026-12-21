@@ -457,6 +457,8 @@ export function startFish(gc: GameContext): () => void {
     const was = heldPet();
     const now = s.pets.find((p) => p.kind === s.pet);
     if (was && now && was.kind === now.kind && bondLevel(now) > bondLevel(was)) pets.pat(me, null);
+    // 서버가 지운 칸(끝난 블랙잭 판 bj 같은)은 JSON 에 안 오니 여기서도 지운다: 안 그러면 예전 값이 남는다
+    for (const k of Object.keys(save) as (keyof Save)[]) if (!(k in s)) delete save[k];
     Object.assign(save, s);
     nickPop.saved(save.nick);
     mySkill = skillOf(save.stats);
