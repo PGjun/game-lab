@@ -70,19 +70,17 @@ function makeFishLife(seed: number, zi: number, k: number, c: number): FishLife 
   const sp = rollSpecies(zone, dayPart(dayTime(c * L - off)), rnd);
   const count = FISH_COUNT[zone];
   const school = FISH_SCHOOL[zone];
-  // 새 떼 아래 물고기는 크기를 두 번 굴려 큰 쪽
-  const inFlock = zone === "open" && Math.floor(k / school) % FLOCK_EVERY === 0;
-  const size = inFlock ? Math.max(rollSize(sp, rnd), rollSize(sp, rnd)) : rollSize(sp, rnd);
+  // 먼바다 떼 몇은 생겨난 때의 새 떼(어군) 아래에서 생기고 (새 떼가 쉬는 때면 여느 떼), 크기를 두 번 굴려 큰 쪽
+  const g = Math.floor(k / school);
+  const flock = zone === "open" && school > 1 && g % FLOCK_EVERY === 0 ? flockHome(seed, (g / FLOCK_EVERY) % FLOCK_N, c * L - off) : null;
+  const size = flock ? Math.max(rollSize(sp, rnd), rollSize(sp, rnd)) : rollSize(sp, rnd);
   let start: Vec;
   if (school <= 1) {
     const lane = () => ((((k + 0.5 + (rnd() - 0.5) * LANE_SPREAD) / count) % 1) + 1) % 1;
     start = fishStart(zone, lane, rnd);
   } else {
     // 떼: 자리 school 개가 한 떼. 떼 자리는 SCHOOL_MOVE 초마다 (생겨난 때로) 정하고, 물고기는 그 둘레에서 생긴다.
-    // 먼바다 떼 몇은 생겨난 때의 새 떼(어군) 아래에서 생긴다
-    const g = Math.floor(k / school);
     const groups = Math.ceil(count / school);
-    const flock = zone === "open" && g % FLOCK_EVERY === 0 ? flockHome(seed, (g / FLOCK_EVERY) % FLOCK_N, c * L - off) : null;
     const rg = seeded(mix(seed, 5, zi, g, Math.floor((c * L - off) / SCHOOL_MOVE)));
     const lane = () => ((((g + 0.5 + (rg() - 0.5) * LANE_SPREAD) / groups) % 1) + 1) % 1;
     const home = flock ?? fishStart(zone, lane, rg);
@@ -287,9 +285,14 @@ export const restingFish = (seed: number, rests: Rests, f: { key: string; sp: nu
 };
 
 // ---------- 어군 (먼바다 새 떼) ----------
-/** 먼바다 새 떼 수 · 한 자리에 머무는 시간 (초, 떼마다 엇갈려 옮긴다) · 물고기가 생기는 둘레 · 새 떼 아래서 생기는 먼바다 떼 (떼 번호가 이 수의 배수) */
-export const FLOCK_N = 2;
-export const FLOCK_MOVE = 240;
+/**
+ * 먼바다 새 떼: 많아야 FLOCK_N 마리, 떼마다 따로 나타났다 쉰다 (보이는 수가 0 ~ FLOCK_N 으로 들쑥날쑥).
+ * 떼마다 FLOCK_CYCLE 초를 한 마디로, 마디마다 FLOCK_ON 초 사이 길이로 아무 때나 한 번 떠 있다 (마디는 떼마다 엇갈린다).
+ * 나타날 때마다 먼바다 아무 데나 새 자리. 물고기가 생기는 둘레 FLOCK_R.
+ */
+export const FLOCK_N = 3;
+const FLOCK_CYCLE = 480;
+const FLOCK_ON: [number, number] = [180, 300];
 export const FLOCK_R = 100;
 const FLOCK_EVERY = 5;
 /** 새 떼 하나: 자리 · 그 자리에 온 지 · 떠나기까지 (초) */
@@ -310,25 +313,32 @@ const flockSpot = memo((key) => {
   }
   return { x: Math.round(p.x), y: Math.round(p.y) };
 }, 16);
-/** j 번 새 떼가 마을 시계 t 에 몇 번째 자리인가 · 그 자리에 온 지 */
-function flockWindow(j: number, t: number) {
-  const s = t + (j * FLOCK_MOVE) / FLOCK_N;
-  const w = Math.floor(s / FLOCK_MOVE);
-  return { w, age: s - w * FLOCK_MOVE };
+/** j 번 새 떼가 마을 시계 t 에 떠 있으면 몇 번째 마디인가 · 떠 있은 지 · 떠나기까지 (쉬는 중이면 null) */
+function flockWindow(seed: number, j: number, t: number): { w: number; age: number; left: number } | null {
+  const s = t + (j * FLOCK_CYCLE) / FLOCK_N;
+  const w = Math.floor(s / FLOCK_CYCLE);
+  const on = FLOCK_ON[0] + unit(seed, 22, j, w) * (FLOCK_ON[1] - FLOCK_ON[0]);
+  const age = s - w * FLOCK_CYCLE - unit(seed, 23, j, w) * (FLOCK_CYCLE - on);
+  return age >= 0 && age < on ? { w, age, left: on - age } : null;
 }
-/** t 때 j 번 새 떼 자리 (물고기가 생겨날 곳) */
-function flockHome(seed: number, j: number, t: number): Vec {
-  return flockSpot(`k:${seed}:${j}:${flockWindow(j, t).w}`);
+/** t 때 j 번 새 떼 자리 (물고기가 생겨날 곳, 쉬는 때면 null) */
+function flockHome(seed: number, j: number, t: number): Vec | null {
+  const f = flockWindow(seed, j, t);
+  return f ? flockSpot(`k:${seed}:${j}:${f.w}`) : null;
 }
-/** 지금 먼바다의 새 떼들 */
+/** 지금 먼바다의 새 떼들 (쉬는 떼는 빠진다) */
 export function flocksAt(seed: number, t: number): Flock[] {
   const out: Flock[] = [];
   for (let j = 0; j < FLOCK_N; j++) {
-    const { w, age } = flockWindow(j, t);
-    out.push({ ...flockSpot(`k:${seed}:${j}:${w}`), key: `k:${j}:${w}`, age, left: FLOCK_MOVE - age });
+    const f = flockWindow(seed, j, t);
+    if (f) out.push({ ...flockSpot(`k:${seed}:${j}:${f.w}`), key: `k:${j}:${f.w}`, age: f.age, left: f.left });
   }
   return out;
 }
+/** 새 떼 아래 찌에는 입질이 이만큼 잦다 (먼바다 물고기만 오니 먼바다 찌만) */
+export const FLOCK_BITE = 1.5;
+/** 새 떼 둘레인가 (물고기가 생기는 둘레 + 헤엄쳐 나간 만큼) */
+export const underFlock = (seed: number, p: Vec, t: number) => flocksAt(seed, t).some((k) => Math.hypot(p.x - k.x, p.y - k.y) < FLOCK_R * 2);
 
 // ---------- 곤충 ----------
 const HOMES: Habitat[] = ["field", "water", "light", "forest"];

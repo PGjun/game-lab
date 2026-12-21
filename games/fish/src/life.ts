@@ -1,4 +1,4 @@
-import { addRest, BITE_KEEP, bugsAt, FISH_FADE, fishesAt, noRests, resting, restingFish, type Bob } from "./ambient";
+import { addRest, BITE_KEEP, bugsAt, FISH_FADE, fishesAt, FLOCK_BITE, noRests, resting, restingFish, underFlock, type Bob } from "./ambient";
 import { QUIET_GAP, QUIET_LIFE, QUIET_WAIT, quietFish, quietSlot, sameBob, slotOfKey, type QuietFish } from "./quietbite";
 import { findsAt, type Find } from "./finds";
 import { BUGS } from "./bugs";
@@ -275,8 +275,9 @@ export function createLife() {
       // 물에서 사라진 것(수명 끝·잡힘)은 기억에서도
       for (const k of leaving.keys()) if (!fish.some((f) => f.key === k)) leaving.delete(k);
 
-      // 내 찌: 근처 물고기가 가끔 알아챈다 (미끼·입질 효과면 자주, 미끼·끌림 효과면 귀한 것·큰 것이 먼저. 밸런스 표 tools/balance 와 같은 셈)
-      if (bob && waiting && cast && t - cast.at >= NOTICE_DELAY && !mine && Math.random() < NOTICE_RATE * (bait ? BAIT_NOTICE : 1) * (1 + skill.bite) * dt) {
+      // 내 찌: 근처 물고기가 가끔 알아챈다 (미끼·입질 효과 · 먼바다 새 떼 아래면 자주, 미끼·끌림 효과면 귀한 것·큰 것이 먼저. 밸런스 표 tools/balance 와 같은 셈)
+      const flock = bob && zoneAt(bob) === "open" && underFlock(seed, bob, t) ? FLOCK_BITE : 1;
+      if (bob && waiting && cast && t - cast.at >= NOTICE_DELAY && !mine && Math.random() < NOTICE_RATE * (bait ? BAIT_NOTICE : 1) * (1 + skill.bite) * flock * dt) {
         const z = zoneAt(bob);
         const near = fish.filter(
           (f) => f.zone === z && f.alpha >= 1 && f.left > MIN_LEFT && !others.has(f.key) && (shy.get(f.key) ?? 0) < t && dist(f, bob) < NOTICE_R,
