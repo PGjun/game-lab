@@ -66,11 +66,11 @@ export const COLLECTOR = { x: 795, y: 1304 };
 export const COLLECTOR_BAG = { x: COLLECTOR.x + 43, y: COLLECTOR.y + BLOB_R };
 export const nearCollector = (p: Vec, slack = 0) => Math.hypot(p.x - COLLECTOR.x, p.y - COLLECTOR.y) <= 60 + slack;
 export const CAMPFIRE = { x: 1000, y: 1150, r: 24 };
-/** 개인 창고 상자 (모닥불 11시 쪽, 광장 돌바닥 밖 풀밭) */
-export const STASH = { x: 897, y: 972 };
+/** 개인 창고 상자 (모닥불 12시 쪽, 광장 북쪽 길이 들어오는 돌바닥) */
+export const STASH = { x: 1000, y: 1054 };
 export const nearStash = (p: Vec, slack = 0) => Math.hypot(p.x - STASH.x, p.y - STASH.y) <= 48 + slack;
-/** 빙고 슬롯 기계 (광장 동쪽 돌바닥 바로 밖 풀밭, 발밑 가운데). 곁 자리가 게임장 문 앞과 안 겹치게 (겹치면 게임장 버튼이 먼저 뜬다) */
-export const SLOT = { x: 1190, y: 1090 };
+/** 빙고 슬롯 기계 (블랙잭 탁자 왼편 풀밭, 광장 길 바로 위, 발밑 가운데). 곁 자리가 블랙잭 손님 자리·게임장 문 앞과 안 겹치게 (겹치면 그 버튼이 먼저 뜬다) */
+export const SLOT = { x: 1135, y: 915 };
 export const nearSlot = (p: Vec, slack = 0) => Math.hypot(p.x - SLOT.x, p.y - (SLOT.y - 10)) <= 52 + slack;
 /** 고양이 상점 (모래사장 위쪽 경계): 가판대(막힘)와 말 거는 자리 */
 export const SHOP = { x: 700, y: BEACH_Y - 65, w: 160, h: 65, front: { x: 780, y: BEACH_Y + 28 } };

@@ -5,15 +5,18 @@ import { BLOB_R } from "@party/art";
 import { iconEl } from "@party/ui";
 import { CircleQuestionMark, X } from "lucide";
 import { freshSave } from "../../games/fish/src/economy";
+import { drawWorldTable, WORLD_TABLE } from "../../games/fish/src/blackjackart";
+import { drawHall } from "../../games/fish/src/buildings";
+import { drawDealer } from "../../games/fish/src/dealerart";
 import { drawKid } from "../../games/fish/src/kid";
-import { drawBench, drawCampfire } from "../../games/fish/src/plaza";
+import { drawLantern } from "../../games/fish/src/plaza";
 import { evaluate, spinStops, theory } from "../../games/fish/src/slot";
 import { drawWorldMachine } from "../../games/fish/src/slotart";
 import { createSlotSound } from "../../games/fish/src/slotsound";
 import { createSlot } from "../../games/fish/src/slotui";
 import { drawGround } from "../../games/fish/src/terrain";
 import { t } from "../../games/fish/src/texts";
-import { BENCHES, CAMPFIRE, SLOT } from "../../games/fish/src/world";
+import { BLACKJACK, HALL, LANTERNS, SLOT } from "../../games/fish/src/world";
 
 /**
  * 빙고 슬롯 시안: 게임 창(slotui.ts) 그대로 + 광장에 놓인 모습.
@@ -89,13 +92,17 @@ function drawPlaza(now: number) {
   }
   const ctx = scene.getContext("2d")!;
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  const x0 = CAMPFIRE.x - 200, y0 = CAMPFIRE.y - 190;
+  const x0 = SLOT.x - 170, y0 = SLOT.y - 200;
   ctx.translate(-x0, -y0);
   const time = now / 1000;
   drawGround(ctx, { x0, y0, w: width, h: height, scale: scene.clientWidth / width, ox: 0, oy: 0 }, time);
   const items: { y: number; draw: () => void }[] = [];
-  for (const b of BENCHES.slice(0, 4)) items.push({ y: b.y - 4, draw: () => drawBench(ctx, b) });
-  items.push({ y: CAMPFIRE.y + 14, draw: () => drawCampfire(ctx, time) });
+  for (const l of LANTERNS) if (Math.abs(l.x - SLOT.x) < 400 && Math.abs(l.y - SLOT.y) < 300) items.push({ y: l.y, draw: () => drawLantern(ctx, l, 0) });
+  items.push({ y: HALL.y + HALL.h, draw: () => drawHall(ctx, time, 0) });
+  // 오른편 블랙잭 탁자와 딜러
+  const feet = { x: BLACKJACK.x, y: BLACKJACK.y - WORLD_TABLE.d + 8 };
+  items.push({ y: feet.y, draw: () => drawDealer(ctx, feet, time, { x: 0, y: 0.6 }) });
+  items.push({ y: BLACKJACK.y + WORLD_TABLE.h, draw: () => drawWorldTable(ctx, BLACKJACK.x, BLACKJACK.y, null) });
   const look = slot.look();
   items.push({ y: SLOT.y, draw: () => drawWorldMachine(ctx, SLOT.x, SLOT.y, time, look.grid, look.spinning, look.hot) });
   // 기계 왼쪽 옆에서 돌리는 사람 (기계가 가려지지 않게)
