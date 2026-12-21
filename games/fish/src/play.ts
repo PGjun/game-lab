@@ -206,7 +206,7 @@ export function startFish(gc: GameContext): () => void {
 
   const hud = createHud(v);
   const wake = createWakeLock();
-  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.featPanel, v.supplyPanel, v.digShopPanel], (sheet, visible) => {
+  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.featPanel, v.supplyPanel, v.digShopPanel, v.detGuidePanel], (sheet, visible) => {
     if (!visible) return;
     if (sheet === v.bagPanel || sheet === v.stashPanel || sheet === v.collectorPanel ||
       sheet === v.shopPanel || sheet === v.costumePanel || sheet === v.boatShopPanel ||
@@ -1175,7 +1175,7 @@ export function startFish(gc: GameContext): () => void {
     if (detector.on() && (boats.mine() || indoors || inCabin || !save.detector)) detector.set(false);
     const dir = open || wateringNow || inCabin || detector.busy() ? { x: 0, y: 0 } : input.readDir();
     const moving = Math.hypot(dir.x, dir.y) > 0.2;
-    detector.update(dt, myPos, dir, moving, ready && !open);
+    detector.update(dt, myPos, dir, ready && !open);
     if (moving) {
       const d = Math.hypot(dir.x, dir.y);
       lastDir = { x: dir.x / d, y: dir.y / d };

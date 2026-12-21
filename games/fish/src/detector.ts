@@ -9,15 +9,13 @@ import { t } from "./texts";
 import type { Catch, Vec, WorldIn } from "./types";
 
 /**
- * 금속탐지기 (내 화면): 들고 서 있으면 탐지기 머리 아래 묻힌 것에 가까울수록 빠르고 높게 삐 (걷는 동안은 안 운다:
- * 늘 들고 다니는 게 이득이 되지 않게). 메인 버튼(파기)으로 머리 아래를 삽으로 푹푹 판 뒤 서버에 묻는다 (villagedig.ts).
+ * 금속탐지기 (내 화면): 들고 다니면 탐지기 머리 아래 묻힌 것에 가까울수록 빠르고 높게 삐 (걸을 때도 운다:
+ * 묻힌 것이 사람마다 하루치라 늘 들고 다녀도 더 벌지 않는다). 메인 버튼(파기)으로 머리 아래를 삽으로 푹푹 판 뒤 서버에 묻는다 (villagedig.ts).
  * 걸렸으면 "툭" 소리와 반짝임으로 먼저 알리고(예고) 꺼내 든다. 묻힌 자리는 내 저장(Save.buried), 나온 것은 서버가 정한다.
  */
 
 /** 옆으로 간다고 볼 방향 크기 (조이스틱을 이보다 살살 밀면 쥔 손을 안 바꾼다) */
 const TURN = 0.6;
-/** 서고 나서 울리기 시작하는 초 */
-const STILL_WAIT = 0.15;
 /** 삐 간격: 가장 멀 때 · 가장 가까울 때 (초), 세기 흔들림, 불빛이 켜져 있는 초 */
 const BEEP_SLOW = 1.05;
 const BEEP_FAST = 0.14;
@@ -45,9 +43,8 @@ export function createDetector(o: {
 }) {
   let on = false;
   let clock = 0;
-  /** 쥔 손 (1 오른손 · -1 왼손), 서 있은 시간 (걸으면 0) */
+  /** 쥔 손 (1 오른손 · -1 왼손) */
   let f: 1 | -1 = 1;
-  let stillFor = 0;
   let nextBeep = 0;
   let lightUntil = 0;
   let lightColor = signalColor(0);
@@ -98,18 +95,16 @@ export function createDetector(o: {
       on = v;
       dig = null;
       hint = null;
-      stillFor = 0;
     },
     /** 파는 중 · 예고 중 (걷지 않는다) */
     busy,
-    /** 한 프레임: 내 자리, 조이스틱, 걷는 중인가, 들을 수 있나 (창이 열려 있으면 안 운다) */
-    update(dt: number, me: Vec, dir: Vec, moving: boolean, listen: boolean) {
+    /** 한 프레임: 내 자리, 조이스틱, 들을 수 있나 (창이 열려 있으면 안 운다) */
+    update(dt: number, me: Vec, dir: Vec, listen: boolean) {
       clock += dt;
       pos = me;
       holes = holes.filter((h) => clock - h.at < HOLE_FADE);
       if (!on) return;
       if (!busy() && Math.abs(dir.x) > TURN) f = dir.x > 0 ? 1 : -1;
-      stillFor = moving ? 0 : stillFor + dt;
       if (dig) {
         // 삽이 가장 깊이 박힐 때마다 푹 + 흙 튐, 다 파면 서버에 묻고 답을 기다린다
         const e = clock - dig.at;
@@ -134,8 +129,8 @@ export function createDetector(o: {
           o.pulled({ sp, size: 0, dig: true });
         }
       }
-      // 삐: 서 있어야 운다. 세기에 맞춰 간격을 줄이고, 울릴 때 소리 · 불빛
-      const s = listen && !busy() && stillFor > STILL_WAIT ? signalAt(coilAt()) : 0;
+      // 삐: 세기에 맞춰 간격을 줄이고, 울릴 때 소리 · 불빛
+      const s = listen && !busy() ? signalAt(coilAt()) : 0;
       if (s <= 0) {
         nextBeep = 0.05;
         return;

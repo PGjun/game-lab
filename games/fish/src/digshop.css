@@ -10,3 +10,8 @@
 .g-fish .dig-appraise .sell-bar { justify-content: flex-end; }
 .g-fish .dig-sell-one span { display: inline-flex; align-items: center; gap: 3px; }
 @media (prefers-reduced-motion: reduce) { .g-fish .dig-result-tags.pop { animation: none; } }
+/* 탐지기를 산 순간 한 번 뜨는 쓰는 법 (digshopui.ts) */
+.g-fish .det-steps { margin: 0; padding: 2px 4px 2px 0; list-style: none; counter-reset: det; display: flex; flex-direction: column; gap: 8px; }
+.g-fish .det-steps li { counter-increment: det; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 14px; background: var(--cream-dark); color: var(--wood-dark); font-size: 14px; line-height: 1.35; }
+.g-fish .det-steps li::before { content: counter(det); flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--mint-dark); color: #fff; font-weight: 700; font-size: 13px; }
+.g-fish .det-guide-bar { justify-content: flex-end; }

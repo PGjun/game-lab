@@ -186,6 +186,11 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
         </footer>
       </div>
       <div class="panel-content shop-buy dig-buy" hidden></div>`)}
+    ${sheet("detguide-panel", `<span data-t="detector"></span>`, `
+      <ol class="panel-content det-steps">
+        <li data-t="detStep1"></li><li data-t="detStep2"></li><li data-t="detStep3"></li><li data-t="detStep4"></li><li data-t="detStep5"></li>
+      </ol>
+      <footer class="sheet-fixed sell-bar det-guide-bar"><button type="button" class="btn mint small det-ok" data-t="ok"></button></footer>`, false)}
     ${sheet("stash-panel", `<span data-t="stash"></span> <small class="stash-count"></small>`, `
       <div class="panel-content stash-box"><div class="slots stash-grid"></div></div>
       <h3 class="sheet-fixed stash-head"><span data-t="bag"></span> <small class="stash-bag-count"></small></h3>
@@ -332,6 +337,8 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     digSellSum: q(".dig-sell-sum"),
     digSellGo: q<HTMLButtonElement>(".dig-sell-go"),
     digBuy: q(".dig-buy"),
+    detGuidePanel: q(".detguide-panel"),
+    detGuideOk: q<HTMLButtonElement>(".det-ok"),
     stashCount: q(".stash-count"),
     stashGrid: q(".stash-grid"),
     stashBagCount: q(".stash-bag-count"),
