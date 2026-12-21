@@ -104,8 +104,11 @@ export function createBlackjack(panel: HTMLElement, getSave: () => Save, show: (
   let shown: { r: number | null; big: number; side: number; end: [SeatView | null, SeatView | null] | null; landing: number } = { r: null, big: -1, side: -1, end: null, landing: 0 };
   /** 내 판: 걸기 전 내 돈 · 건 돈 (결과가 다 보일 때까지 받은 돈을 안 보인다) */
   let mine: { before: number; bet: number } | null = null;
-  /** 서버 답 기다리기 (타이머) */
+  /** 서버 답 기다리기 (타이머) · 물을 때 내 판 모습 (남이 누른 소식은 내 답이 아니다) */
   let asking = 0;
+  let askedFrom = "";
+  /** 내 카드가 날아오는 중 (타이머): 그동안만 내 버튼을 잠근다 (옆자리 카드가 올 때는 누를 수 있다) */
+  let hold = 0;
   /** 때가 지났다고 알린 탁자 (같은 탁자면 TICK_AGAIN 뒤에만 다시) */
   let ticked = { key: "", at: 0 };
   /** 그릴 때 시작 버튼이 막혔었나 (매 프레임 다시 그리지 않게) */
@@ -117,6 +120,7 @@ export function createBlackjack(panel: HTMLElement, getSave: () => Save, show: (
   const myView = () => (seated() ? tbl.h[tbl.s.indexOf(me())] : null);
   /** 내 판이 돌고 있다 (끝난 판은 결과가 담긴 모습이 다음 소식까지 남아 있으니 뺀다) */
   const inRound = () => live(myView());
+  const myKey = () => { const v = myView(); return v ? `${v.r},${v.p.length},${v.s},${v.o}` : ""; };
   /** 크게 보일 자리: 나 (앉았으면), 아니면 첫 자리부터 */
   const bigSeat = () => (seated() ? me() : tbl.s.find((s) => s >= 0) ?? -1);
   const viewOf = (seat: number) => (seat >= 0 ? tbl.h[tbl.s.indexOf(seat)] ?? null : null);
@@ -158,7 +162,7 @@ export function createBlackjack(panel: HTMLElement, getSave: () => Save, show: (
     play.hidden = helpOn || !playing || seeing;
     watchBar.hidden = helpOn || !seeing;
     watchName.textContent = seeing ? nameOf(bigSeat()) : t().watch;
-    hitBtn.disabled = standBtn.disabled = !!asking || !v || !v.p.length || v.s || !!shown.landing;
+    hitBtn.disabled = standBtn.disabled = !!asking || !v || !v.p.length || v.s || !!hold;
     time.hidden = helpOn;
     busyShown = tableBusy();
   }
@@ -174,6 +178,7 @@ export function createBlackjack(panel: HTMLElement, getSave: () => Save, show: (
   /** 서버에 묻고 답을 기다린다 (안 오면 그만 기다린다: 돈은 서버가 이미 셈) */
   function ask(m: BjMsg) {
     window.clearTimeout(asking);
+    askedFrom = myKey();
     asking = window.setTimeout(() => { asking = 0; if (!inRound()) mine = null; render(); }, REPLY_WAIT);
     send(m);
     render();
@@ -254,6 +259,8 @@ export function createBlackjack(panel: HTMLElement, getSave: () => Save, show: (
     const d = (a ?? c)!.d;
     if (!d.length) return render();
     let end = performance.now();
+    /** 내 카드가 다 놓일 때 (새 카드가 없으면 0) */
+    let mineAt = 0;
     if (!table.count(0)) {
       // 돌리기: 나 · 옆 · 딜러 · 나 · 옆 · 딜러(엎어서)
       if (a) end = table.put(1, a.p[0]);
@@ -261,15 +268,19 @@ export function createBlackjack(panel: HTMLElement, getSave: () => Save, show: (
       end = table.put(0, d[0]);
       if (a) end = table.put(1, a.p[1]);
       if (c) end = table.put(2, c.p[1]);
-      end = table.put(0, -1);
+      mineAt = end = table.put(0, -1);
     }
-    if (a) for (let i = table.count(1); i < a.p.length; i++) end = table.put(1, a.p[i]);
+    if (a) for (let i = table.count(1); i < a.p.length; i++) mineAt = end = table.put(1, a.p[i]);
     if (c) for (let i = table.count(2); i < c.p.length; i++) end = table.put(2, c.p[i]);
     if ((a ?? c)!.o && !shown.end) {
       // 끝: 엎은 카드를 뒤집고 딜러가 받은 카드를 하나씩 (조금씩 쉬며)
       if (table.hasHole() && d.length > 1) end = table.reveal(d[1], 0.25);
       for (let i = table.count(0); i < d.length; i++) end = table.put(0, d[i], 0.3);
       shown.end = [a?.o ? a : null, c?.o ? c : null];
+    }
+    if (mineAt) {
+      window.clearTimeout(hold);
+      hold = window.setTimeout(() => { hold = 0; render(); }, Math.max(0, mineAt - performance.now()) + 120);
     }
     window.clearTimeout(shown.landing);
     shown.landing = window.setTimeout(landed, Math.max(0, end - performance.now()) + 120);
@@ -315,14 +326,16 @@ export function createBlackjack(panel: HTMLElement, getSave: () => Save, show: (
     table(m: BjTable) {
       tbl = m;
       gotAt = performance.now();
-      window.clearTimeout(asking);
-      asking = 0;
+      if (myKey() !== askedFrom) {
+        window.clearTimeout(asking);
+        asking = 0;
+      }
       // 내 판이 이어지는 중인데 걸기 전 돈을 모르면 (다시 열었을 때): 지금 돈 + 건 돈
       const v = myView();
       if (v && inRound() && !mine) mine = { before: getSave().coins + v.b, bet: v.b };
       apply();
       // 내 판이 자리를 비운 사이 끝났으면 (창을 닫음) 가려 둔 돈을 푼다
-      if (mine && !inRound() && !(shown.end && shown.big === me())) {
+      if (mine && !asking && !inRound() && !(shown.end && shown.big === me())) {
         mine = null;
         render();
       }
