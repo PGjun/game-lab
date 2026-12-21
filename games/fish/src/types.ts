@@ -1,4 +1,4 @@
-import type { RoundView } from "./blackjack";
+import type { SeatView } from "./blackjack";
 import type { TableGame } from "./villagetable";
 import type { Boat } from "./boats";
 import type { OpenCrate } from "./crates";
@@ -158,10 +158,11 @@ export type WorldIn =
   | { k: "undrop"; id: number }
   /** 빙고 슬롯 돌리기 (기계 곁에서, bet 은 slot.ts SLOT_BETS 중 하나. 멈출 칸·돈은 서버가) */
   | { k: "slot"; bet: number }
-  /** 블랙잭: 새 판 (탁자 앞에서, bet 은 blackjack.ts BJ_BETS 중 하나. 판 중이면 그 판을 다시 보낸다) · 한 장 더 · 그만. 카드·돈은 서버가 */
+  /** 블랙잭: 걸기 (탁자 앞에서, bet 은 blackjack.ts BJ_BETS 중 하나. 다른 자리가 막 걸었으면 그 판에 같이) · 한 장 더 · 그만 ·
+   *  때가 됨 (기기가 돌릴 때·정할 때가 지나면 한 번: 서버가 지났는지 보고 돌리거나 저절로 그만). 카드·돈은 서버가 */
   | { k: "bj"; bet: number }
-  | { k: "bj-hit" | "bj-stand" }
-  /** 슬롯 기계·블랙잭 탁자에 앉기 (창을 열 때, 남이 앉아 있으면 구경) · 일어나기 (창을 닫을 때) (villagetable.ts) */
+  | { k: "bj-hit" | "bj-stand" | "bj-tick" }
+  /** 슬롯 기계·블랙잭 탁자에 앉기 (창을 열 때, 자리가 차 있으면 구경) · 일어나기 (창을 닫을 때) (villagetable.ts) */
   | { k: "sit" | "unsit"; g: TableGame }
   /** 개인 창고: 가방 i번째를 맡기기 · 창고 i번째를 꺼내기 (창고 곁에서만) */
   | { k: "stash" | "unstash"; i: number }
@@ -247,12 +248,11 @@ export type WorldOut =
   | { k: "loot-result"; id: string; reward: number | null }
   /** 빙고 슬롯: 멈출 칸 (릴마다 띠 번호, 돈은 같이 오는 save 에) */
   | { k: "slot"; stops: number[] }
-  /** 블랙잭: 판 모습 (o 가 있으면 끝, 돈은 같이 오는 save 에) */
-  | { k: "bj"; v: RoundView }
-  /** 슬롯·블랙잭에 앉은 사람 (s, 비면 -1). 블랙잭이면 그 사람 판 중인 모습 v. 남이 돌린 슬롯 · 남의 블랙잭 판 모습 (구경) */
-  | { k: "seat"; g: TableGame; s: number; v?: RoundView }
+  /** 슬롯 기계에 앉은 사람 (s, 비면 -1) · 남이 돌린 슬롯 (구경) */
+  | { k: "seat"; g: "slot"; s: number }
   | { k: "slot-see"; s: number; stops: number[] }
-  | { k: "bj-see"; s: number; v: RoundView }
+  /** 블랙잭 탁자 (바뀔 때 모두에게): 두 자리에 앉은 사람 s (비면 -1) · 그 자리 모습 h (판이 없으면 null, 끝난 판은 결과까지). 돈은 같이 오는 save 에 */
+  | { k: "bjt"; s: number[]; h: (SeatView | null)[] }
   | { k: "quest-paid"; amount: number }
   /** 물고기를 버림 (그 사람 발밑에): 펫이 먹었나 */
   | { k: "dropped"; who: number; sp: number; size: number; v?: number; shine?: true; x: number; y: number }

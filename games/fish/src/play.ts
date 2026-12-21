@@ -395,10 +395,11 @@ export function startFish(gc: GameContext): () => void {
   const crates = createCrates();
   const crateWin = createCrateWindow(v, save, panels, () => myColor, () => life.seedOf(), toWorld);
   const slot = createSlot(v.slotPanel, () => save, () => panels.open(v.slotPanel), createSlotSound(sound), toWorld);
-  const bj = createBlackjack(v.bjPanel, () => save, () => panels.open(v.bjPanel), createBlackjackSound(sound), toWorld);
-  /** 슬롯 기계·블랙잭 탁자에 앉은 사람 자리 번호 (비면 -1, 서버 seat) */
-  const seats = { slot: -1, bj: -1 };
-  const seatedOther = (g: "slot" | "bj") => seats[g] >= 0 && seats[g] !== me;
+  const bj = createBlackjack(v.bjPanel, () => save, () => panels.open(v.bjPanel), createBlackjackSound(sound), toWorld, () => me, (s) => players[s]?.nick ?? "");
+  /** 슬롯 기계·블랙잭 탁자 자리마다 앉은 사람 자리 번호 (비면 -1, 서버 seat · bjt) */
+  const seats = { slot: [-1], bj: [-1, -1] };
+  /** 자리가 다 남으로 차 있다 (구경만) */
+  const seatedOther = (g: "slot" | "bj") => seats[g].every((s) => s >= 0 && s !== me);
   /** 보일 돈: 슬롯·블랙잭이 결과를 다 보이기 전에는 받은 돈을 아직 안 보인다 */
   const shownCoins = () => slot.shownCoins() ?? bj.shownCoins() ?? save.coins;
   let seaCrates: SeaCrate[] = [];
@@ -904,6 +905,7 @@ export function startFish(gc: GameContext): () => void {
       myPos.y = m.p.y;
       if (!ready || far) camera = createCamera(myPos);
       if (!ready) hideLoading();
+      else bj.rejoined();
       pendingSale = false;
       pendingCrop = null;
       ready = true;
@@ -1064,15 +1066,16 @@ export function startFish(gc: GameContext): () => void {
       else life.caught(m.key);
       caughtBy(m.who, { sp: m.sp, size: m.size, v: m.v, shine: m.shine, bug: m.bug, find: m.find }, m.rec, true);
     } else if (m.k === "slot") slot.got(m.stops);
-    else if (m.k === "bj") bj.got(m.v);
     else if (m.k === "seat") {
-      // 슬롯 기계·블랙잭 탁자에 앉은 사람: 남이면 구경 (이름은 창 아래 줄에)
-      seats[m.g] = m.s;
-      const name = m.s >= 0 && m.s !== me ? players[m.s]?.nick ?? "" : null;
-      if (m.g === "slot") slot.seat(name);
-      else bj.seat(name, m.v);
+      // 슬롯 기계에 앉은 사람: 남이면 구경 (이름은 창 아래 줄에)
+      seats.slot = [m.s];
+      slot.seat(m.s >= 0 && m.s !== me ? players[m.s]?.nick ?? "" : null);
     } else if (m.k === "slot-see") slot.see(m.stops);
-    else if (m.k === "bj-see") bj.see(m.v);
+    else if (m.k === "bjt") {
+      // 블랙잭 탁자: 두 자리에 앉은 사람과 판 모습 (다 남이면 구경)
+      seats.bj = m.s;
+      bj.table(m);
+    }
     else if (m.k === "crate") {
       crates.set(m);
       if (m.who === me) crateWin.open(m);

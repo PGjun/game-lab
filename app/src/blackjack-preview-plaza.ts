@@ -1,6 +1,5 @@
 import { BLOB_R } from "@party/art";
-import { WORLD_TABLE, drawWorldTable } from "../../games/fish/src/blackjackart";
-import type { Card } from "../../games/fish/src/blackjack";
+import { WORLD_TABLE, drawWorldTable, type WorldHands } from "../../games/fish/src/blackjackart";
 import { drawHall, drawSupply } from "../../games/fish/src/buildings";
 import { drawDealer } from "../../games/fish/src/dealerart";
 import { drawKid } from "../../games/fish/src/kid";
@@ -16,7 +15,7 @@ import { BENCHES, BJ_GUEST, BLACKJACK, CAMPFIRE, HALL, LANTERNS, SLOT, SUPPLY, T
 const VIEW = { x0: 880, y0: 520, w: 740, h: 560 };
 const DEALER_FEET = { x: BLACKJACK.x, y: BLACKJACK.y - WORLD_TABLE.d + 8 };
 
-export function drawPlazaScene(scene: HTMLCanvasElement, now: number, hands: { dealer: Card[]; player: Card[] } | null) {
+export function drawPlazaScene(scene: HTMLCanvasElement, now: number, hands: WorldHands | null) {
   const ratio = (scene.clientWidth * Math.min(2, devicePixelRatio || 1)) / VIEW.w;
   if (scene.width !== Math.round(VIEW.w * ratio)) {
     scene.width = Math.round(VIEW.w * ratio);

@@ -35,12 +35,22 @@ export const SHOE = { x: 328, y: 30 };
 const HAND_W = 230;
 /** 카드끼리 겹치는 간격 (카드가 많으면 더 좁힌다) */
 const STEP = 40;
+/** 두 명이 앉으면 내 손패가 왼쪽으로 비키는 만큼 */
+export const DUO_DX = -36;
+/** 옆자리 (두 명일 때 남의 손패): 작은 카드 · 손패 가운데 x · 카드 윗변 · 합·이름표 배율 · 쓸 수 있는 폭 */
+export const SIDE = { card: { w: 34, h: 48 }, x: 302, top: 188, k: 0.75, w: 92 };
 
-/** n장 손패에서 i번째 카드 왼쪽 위 */
-export function cardSpot(i: number, n: number, top: number): { x: number; y: number } {
+/** n장 손패에서 i번째 카드 왼쪽 위 (dx: 손패를 옆으로) */
+export function cardSpot(i: number, n: number, top: number, dx = 0): { x: number; y: number } {
   const step = n <= 1 ? 0 : Math.min(STEP, (HAND_W - CARD.w) / (n - 1));
   const width = CARD.w + step * (n - 1);
-  return { x: HAND_X - width / 2 + step * i, y: top };
+  return { x: HAND_X + dx - width / 2 + step * i, y: top };
+}
+/** 옆자리 n장 손패에서 i번째 카드 왼쪽 위 */
+export function sideSpot(i: number, n: number): { x: number; y: number } {
+  const w = SIDE.card.w;
+  const step = n <= 1 ? 0 : Math.min(w * 0.52, (SIDE.w - w) / (n - 1));
+  return { x: SIDE.x - (w + step * (n - 1)) / 2 + step * i, y: SIDE.top };
 }
 
 /** 안 움직이는 탁자 (한 번 구워 붙인다) */
@@ -206,10 +216,38 @@ export function drawBadge(ctx: CanvasRenderingContext2D, text: string, x: number
 }
 
 
+/** 탁자 가운데 안내 글자 (가운데 x,y): 크림 알약 */
+export function drawHint(ctx: CanvasRenderingContext2D, text: string, x: number, y: number): void {
+  ctx.font = `24px ${FONT}`;
+  const w = ctx.measureText(text).width + 40;
+  rr(ctx, x - w / 2, y - 19, w, 38, 19, C.line);
+  rr(ctx, x - w / 2 + 3, y - 16, w - 6, 32, 16, C.cream);
+  ctx.fillStyle = C.text;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x, y + 1);
+}
+
+/** 옆자리 이름표 (가운데 x,y): 크림 알약, 길면 … */
+export function drawNameTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, max = 110): void {
+  ctx.font = `15px ${FONT}`;
+  const w = Math.min(max, ctx.measureText(text).width + 22);
+  rr(ctx, x - w / 2, y - 11, w, 25, 12.5, C.line);
+  rr(ctx, x - w / 2, y - 13, w, 25, 12.5, C.cream);
+  ctx.fillStyle = C.text;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  let t = text;
+  while (ctx.measureText(t).width > w - 18 && t.length > 1) t = t.slice(0, -1);
+  ctx.fillText(t === text ? t : t + "…", x, y);
+}
+
 // ---------- 광장에 놓인 탁자 ----------
 
 /** 광장 탁자 크기 (마을 px): 폭 · 깊이 · 앞판 높이. 딜러는 평평한 뒤쪽에, 손님은 둥근 앞쪽에 선다 */
 export const WORLD_TABLE = { w: 86, d: 34, h: 13 };
+/** 광장 탁자에 올릴 카드 (앞면이 안 보이면 -1): 딜러 · 손님 · 옆자리 손님 */
+export type WorldHands = { dealer: Card[]; player: Card[]; side: Card[] };
 
 /** 안 움직이는 탁자 몸 (앞 가장자리 가운데 x,y) */
 function worldTableBody(ctx: CanvasRenderingContext2D, x: number, y: number): void {
@@ -252,18 +290,21 @@ function worldTableBody(ctx: CanvasRenderingContext2D, x: number, y: number): vo
 }
 
 /** 광장 탁자 (앞 가장자리 가운데 x,y): 몸은 구워 두고, 내가 하는 판의 카드만 작게 올린다 (dealer·player: 놓인 카드, -1 엎음) */
-export function drawWorldTable(ctx: CanvasRenderingContext2D, x: number, y: number, hands: { dealer: Card[]; player: Card[] } | null): void {
+export function drawWorldTable(ctx: CanvasRenderingContext2D, x: number, y: number, hands: WorldHands | null): void {
   const { w, d, h } = WORLD_TABLE;
   drawBaked(ctx, "bj-table", { x: x - w / 2 - 6, y: y - d - 10, w: w + 12, h: d + h + 18 }, (c) => worldTableBody(c, x, y));
   if (!hands) return;
   const cw = 8, ch = 11.2;
   const m = ctx.getTransform();
   const px = Math.max(16, Math.round(cw * Math.hypot(m.a, m.b) * 2));
-  const row = (cards: Card[], cy: number) => {
+  const row = (cards: Card[], cx: number, cy: number) => {
     const step = 5.5;
-    const left = x - (cw + step * (cards.length - 1)) / 2;
+    const left = cx - (cw + step * (cards.length - 1)) / 2;
     cards.forEach((card, i) => ctx.drawImage(cardImage(card, px), left + step * i, cy, cw, ch));
   };
-  row(hands.dealer, y - d + 6);
-  row(hands.player, y - 14);
+  row(hands.dealer, x, y - d + 6);
+  // 두 명이면 손님 손패를 양옆으로
+  const two = hands.side.length > 0;
+  row(hands.player, two ? x - 20 : x, y - 14);
+  if (two) row(hands.side, x + 20, y - 14);
 }

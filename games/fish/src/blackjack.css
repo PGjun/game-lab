@@ -21,3 +21,8 @@
 .g-fish .bj-help { color: var(--text); font-size: 17px; line-height: 1.5; text-align: center; }
 .g-fish .bj-help-cards { display: flex; justify-content: center; gap: 6px; margin: 10px 0 2px; }
 .g-fish .bj-help-small { margin-top: 0; font-size: 15px; color: var(--wood-dark); }
+/* 같이 걸 때·정할 때 남은 시간: 줄어드는 막대 (3초 남으면 붉게) */
+.g-fish .bj-time { height: 6px; margin: -2px calc(var(--sheet-inset) + 10px) 8px; border-radius: 3px; background: rgba(0, 0, 0, .12); overflow: hidden; }
+.g-fish .bj-time[hidden] { display: none; }
+.g-fish .bj-time i { display: block; height: 100%; background: var(--mint-dark); transform-origin: left; transform: scaleX(0); }
+.g-fish .bj-time.low i { background: var(--apricot-dark); }

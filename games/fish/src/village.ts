@@ -661,7 +661,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       mates.delete(seat);
       quiet.watch(seat, null, 0);
       board.leave(seat);
-      return [...late, { to: "others", m: { k: "out", s: seat } }, ...off, ...tables.leave(seat)];
+      return [...late, { to: "others", m: { k: "out", s: seat } }, ...off, ...tables.leave(seat, now)];
     },
     /** 들어와 있는 사람이 보낸 것 */
     take(seat: number, msg: WorldIn, now: number): Out[] {

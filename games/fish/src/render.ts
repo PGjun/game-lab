@@ -21,9 +21,8 @@ import { drawDigShop } from "./digshop";
 import { drawBriefcase, drawCollector } from "./collectorart";
 import { drawStash } from "./stashart";
 import { drawWorldMachine } from "./slotart";
-import { drawWorldTable, WORLD_TABLE } from "./blackjackart";
+import { drawWorldTable, WORLD_TABLE, type WorldHands } from "./blackjackart";
 import { drawDealer } from "./dealerart";
-import type { Card } from "./blackjack";
 import type { ShownBoat } from "./boatctl";
 import { BOAT_BLINK, BOATMAN, kindOf, waitLeft } from "./boats";
 import { costumeWindows, drawCostumeShop, drawHall, drawPetShop, drawSupply, hallWindows, petWindows, supplyWindows } from "./buildings";
@@ -130,7 +129,7 @@ export type Scene = {
   /** 광장 빙고 슬롯 기계의 지금 모습 (내 창의 릴, slotui.ts look) */
   slot?: { grid: number[][]; spinning: boolean[]; hot: boolean };
   /** 블랙잭 탁자에 놓인 내 카드 (내 창의 탁자, blackjackui.ts look, 없으면 null) */
-  bj?: { dealer: Card[]; player: Card[] } | null;
+  bj?: WorldHands | null;
 };
 
 let petIcons: { heart: HTMLImageElement; bone: HTMLImageElement; fish: HTMLImageElement; wait: HTMLImageElement; free: HTMLImageElement; sulk: HTMLImageElement } | null = null;
