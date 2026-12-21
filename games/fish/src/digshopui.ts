@@ -19,7 +19,7 @@ import "./digshop.css";
  * 유물가게 창 (금속탐지기 시안에서 옮김): 감정 · 팔기 · 사기 세 탭. 셈은 서버가 한다 (villagedig.ts appraise, economy.ts sellItems · buy).
  * 감정: 흙 묻은 유물을 고르고 "감정" → 감정대에서 천으로 닦으면 왼쪽부터 드러나고, 다 닦이면 상태(낡음~빛남)와 값이 나온다.
  * 결과는 누르자마자 서버에 묻고, 닦는 동안 새 저장이 오면 다 닦을 때 보인다 (늦으면 끝에서 기다린다).
- * 팔기: 가방의 모든 물건 (sellui.ts, 감정 전 유물은 못 판다). 사기: 금속탐지기 (산 순간 한 번 쓰는 법 안내 창).
+ * 팔기: 가방의 모든 물건 (sellui.ts, 감정 전 유물은 못 판다). 사기: 금속탐지기 (산 순간 · 제목 옆 ? 로 쓰는 법 안내 창).
  */
 
 /** 닦기 시작 전 멈춤 · 닦는 시간 · 값이 올라가는 시간 (초) */
@@ -52,12 +52,24 @@ export function createDigShopUI(
   color: () => number,
   send: (m: WorldIn) => void,
   sound: DigSound,
-  on: { buy(g: Goods): void },
+  on: { buy(g: Goods): void; use(on: boolean): void },
 ) {
   let tab: "appraise" | "sell" | "buy" = "appraise";
   /** 사기를 눌렀다: 산 저장이 오면 쓰는 법 안내 창을 한 번 띄운다 */
   let buying = false;
-  v.detGuideOk.onclick = () => panels.close();
+  /** ? 로 연 안내 창이면 확인을 누를 때 가게로 돌아온다 */
+  let back = false;
+  v.detGuideOk.onclick = () => {
+    if (!back) return panels.close();
+    back = false;
+    panels.open(v.digShopPanel);
+    render();
+  };
+  v.digHelp.onclick = () => {
+    if (busy()) return;
+    back = true;
+    panels.open(v.detGuidePanel);
+  };
   const sell = createSell({ grid: v.digSellGrid, sum: v.digSellSum, all: v.digSellAll, go: v.digSellGo }, save, color, send);
   const tabs = [...v.digTabs.querySelectorAll<HTMLButtonElement>("button")];
   const sctx = v.digStage.getContext("2d")!;
@@ -326,9 +338,14 @@ export function createDigShopUI(
     text.append(b);
     const btn = document.createElement("button");
     if (save.detector) {
-      btn.className = "btn ghost";
-      btn.textContent = tx.dressOwned;
-      btn.disabled = true;
+      // 배처럼 적용 · 해제 (해제하면 작은 버튼에 탐지기 모드가 안 나온다)
+      const used = save.detector === 1;
+      btn.className = used ? "btn ghost" : "btn";
+      btn.textContent = used ? tx.boatUnuse : tx.boatUse;
+      btn.onclick = () => {
+        btn.disabled = true;
+        on.use(!used);
+      };
     } else {
       btn.className = "btn mint";
       btn.append(iconEl(Coins), String(DETECTOR_PRICE));
@@ -387,6 +404,7 @@ export function createDigShopUI(
       sell.reset();
       if (buying && save.detector) {
         buying = false;
+        back = false;
         panels.open(v.detGuidePanel);
         return;
       }

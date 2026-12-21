@@ -37,7 +37,7 @@ export function createDigJudge(o: {
     fill,
     /** 다 팠다: 탐지기 머리 아래(x, y) */
     dig(seat: number, m: Mate, msg: Extract<WorldIn, { k: "dig" }>, now: number): Out[] {
-      if (!m.save.detector || o.boatOf(seat) || m.p.on || m.p.cabin || m.p.bob) return no(seat, "bad", "dig");
+      if (m.save.detector !== 1 || o.boatOf(seat) || m.p.on || m.p.cabin || m.p.bob) return no(seat, "bad", "dig");
       if (!num(msg.x) || !num(msg.y)) return no(seat, "bad", "dig");
       if (now - (m.digAt ?? 0) < DIG_GAP * 1000) return no(seat, "fast", "dig");
       const spot = { x: Math.round(msg.x), y: Math.round(msg.y) };

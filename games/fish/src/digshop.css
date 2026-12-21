@@ -15,3 +15,4 @@
 .g-fish .det-steps li { counter-increment: det; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 14px; background: var(--cream-dark); color: var(--wood-dark); font-size: 14px; line-height: 1.35; }
 .g-fish .det-steps li::before { content: counter(det); flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--mint-dark); color: #fff; font-weight: 700; font-size: 13px; }
 .g-fish .det-guide-bar { justify-content: flex-end; }
+.g-fish .dig-help { display: inline-flex; vertical-align: -3px; margin-left: 6px; padding: 2px; border: 0; background: none; color: var(--wood); font-size: 20px; cursor: pointer; }

@@ -1,4 +1,4 @@
-import { Anchor, Backpack, Bone, House, BookOpen, ChevronDown, ChevronLeft, Coins, Fish, Hand, LifeBuoy, LogOut, MessageCircle, PawPrint, Sailboat, ShipWheel, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
+import { Anchor, Backpack, Bone, House, BookOpen, ChevronDown, ChevronLeft, CircleQuestionMark, Coins, Fish, Hand, LifeBuoy, LogOut, MessageCircle, PawPrint, Sailboat, ShipWheel, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
 import { iconEl, mountIcons } from "@party/ui";
 import "./style.css";
 
@@ -156,7 +156,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <div class="panel-content shop-buy collector-list"></div>
       <div class="sheet-fixed collector-status" role="status"></div>
       <footer class="sheet-fixed collector-actions"></footer>`)}
-    ${sheet("digshop-panel", `<span data-t="digShop"></span>`, `
+    ${sheet("digshop-panel", `<span data-t="digShop"></span><button type="button" class="dig-help" data-t-label="detHelp"><i data-icon="circle-question-mark"></i></button>`, `
       <div class="sheet-fixed shop-top">
         <div class="seg digshop-tabs">
           <button type="button" class="on" aria-pressed="true" data-tab="appraise" data-t="appraise"></button>
@@ -200,7 +200,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <div class="panel-content"><div class="dex-grid"></div></div>`)}
     ${sheet("me-panel", `<span class="me-head" data-t="me"></span><span class="me-head" data-t="titles" hidden></span>`, `<div class="panel-content me-box"></div>`, false)}
     ${sheet("feat-panel", `<span data-t="feats"></span>`, `<div class="panel-content feat-list"></div>`)}`;
-  mountIcons(root, { Anchor, Backpack, Bone, House, ChevronDown, Coins, Fish, Hand, LifeBuoy, LogOut, MessageCircle, PawPrint, Sailboat, ShipWheel, Shuffle, Smile, Sun, Worm, X });
+  mountIcons(root, { Anchor, Backpack, Bone, House, ChevronDown, CircleQuestionMark, Coins, Fish, Hand, LifeBuoy, LogOut, MessageCircle, PawPrint, Sailboat, ShipWheel, Shuffle, Smile, Sun, Worm, X });
   const meBtn = document.createElement("button");
   meBtn.className = "menu-item";
   meBtn.innerHTML = `<i data-icon="user"></i><span data-t="me"></span>`;
@@ -339,6 +339,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     digBuy: q(".dig-buy"),
     detGuidePanel: q(".detguide-panel"),
     detGuideOk: q<HTMLButtonElement>(".det-ok"),
+    digHelp: q<HTMLButtonElement>(".dig-help"),
     stashCount: q(".stash-count"),
     stashGrid: q(".stash-grid"),
     stashBagCount: q(".stash-bag-count"),

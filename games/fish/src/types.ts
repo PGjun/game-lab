@@ -160,6 +160,8 @@ export type WorldIn =
   | { k: "pet-pat" }
   /** 옷가게: 머리 장식 쓰기 · 머리 모양 바꾸기 · 눈·볼·얼굴형 바꾸기 (바꿀 때마다 STYLE_PRICE) · 옷 입기 (-1 = 벗기) */
   | { k: "wear"; hat: number }
+  /** 금속탐지기 적용 · 해제 (가진 사람만) */
+  | { k: "det-use"; on: boolean }
   | { k: "hair"; hair: number }
   | { k: "face"; eye: number; blush: number; shape: number }
   | { k: "dress"; outfit: number }

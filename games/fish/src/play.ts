@@ -269,13 +269,13 @@ export function startFish(gc: GameContext): () => void {
   // 금속탐지기 (detector.ts): 들면 메인 버튼은 늘 파기 (낚시 · 줍기 · 가게는 안 된다)
   const digSound = createDigSound(sound);
   const detector = createDetector({ save, send: toWorld, sound: digSound, fx, pulled: (c) => holdUp(me, c, null, false) });
-  const digShop = createDigShopUI(v, save, panels, () => myColor, toWorld, digSound, { buy: (g) => toWorld({ k: "buy", g }) });
+  const digShop = createDigShopUI(v, save, panels, () => myColor, toWorld, digSound, { buy: (g) => toWorld({ k: "buy", g }), use: (on) => toWorld({ k: "det-use", on }) });
   /** 작은 버튼 모드: 일반 → 탐지기 (가졌으면) → 배치 → 일반 */
   type Mode = "normal" | "detector" | "place";
   const MODE_ICON = { normal: Hand, detector: Radar, place: Grid2x2Plus };
   const MODE_LABEL = { normal: "modeNormal", detector: "modeDetector", place: "editMode" } as const;
   const nextMode = (): Mode => (inCabin ? (cabinRoom.editing() ? "normal" : "place")
-    : editing ? "normal" : detector.on() ? "place" : save.detector ? "detector" : "place");
+    : editing ? "normal" : detector.on() ? "place" : save.detector === 1 ? "detector" : "place");
   /** 작은 버튼은 다음 모드 아이콘을 보인다 (바뀔 때만 다시) */
   let modeShown = "";
   const showModeBtn = () => {
@@ -1172,7 +1172,7 @@ export function startFish(gc: GameContext): () => void {
     if (inCabin && rideShip() < 0) setCabin(false);
     if (inCabin && !open) cabinRoom.update(dt, input.readDir());
     // 금속탐지기: 배 · 텐트 · 선실에서는 내려놓는다, 파는 동안은 서 있는다
-    if (detector.on() && (boats.mine() || indoors || inCabin || !save.detector)) detector.set(false);
+    if (detector.on() && (boats.mine() || indoors || inCabin || save.detector !== 1)) detector.set(false);
     const dir = open || wateringNow || inCabin || detector.busy() ? { x: 0, y: 0 } : input.readDir();
     const moving = Math.hypot(dir.x, dir.y) > 0.2;
     detector.update(dt, myPos, dir, ready && !open);

@@ -192,7 +192,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       ? { m: o.m, x: Math.round(o.x), y: Math.round(o.y), t: Math.round(o.t * 10) / 10 } : undefined;
     // 색·닉네임·칭호는 서버가 정한 것 그대로 (기기가 보낸 값은 안 믿는다)
     // 금속탐지기를 든 모습 · 파는 모습 (가진 사람만)
-    const dg = m.save.detector && (p.dg === 1 || p.dg === 2) ? p.dg : undefined;
+    const dg = m.save.detector === 1 && (p.dg === 1 || p.dg === 2) ? p.dg : undefined;
     return { x: p.x, y: p.y, on, bob, hat, hair, eye, blush, shape, outfit, color: m.p.color, fk, pet, po, nick: m.p.nick, title: m.p.title, cabin: m.p.cabin, dg };
   }
 
@@ -486,6 +486,10 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         const c = d.item;
         return [{ to: "all", m: { k: "found", who: seat, key, sp: c.sp, size: c.size, v: c.v, shine: c.shine, bug: c.bug, find: c.find, at: { x: d.x, y: d.y }, rec: null } }, changed(seat, m)];
       }
+      case "det-use":
+        if (!m.save.detector || typeof msg.on !== "boolean") return no(seat, "bad");
+        m.save.detector = msg.on ? 1 : 2;
+        return [changed(seat, m)];
       case "wear": {
         if (msg.hat !== -1 && !m.save.hats.includes(msg.hat)) return no(seat, "bad");
         m.save.hat = msg.hat;

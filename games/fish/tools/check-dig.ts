@@ -34,6 +34,11 @@ export function checkDig(check: (name: string, ok: boolean, detail?: string) => 
   const s = v.saveOf(0)!;
   check("금속탐지기: 가게 앞에서 사면 하루치가 묻힌다", s.detector === 1 && s.coins === DETECTOR_PRICE && s.buried.length === DIG_SPOTS && s.digDay > 1000);
   check("금속탐지기: 한 번 사면 다시 안 산다", goodsPrice(s, { kind: "detector" }) === 0 && !buy(s, { kind: "detector" }));
+  v.take(0, { k: "det-use", on: false }, 1100);
+  const offState = v.saveOf(0)!.detector;
+  const offDig = v.take(0, { k: "dig", x: s.buried[0][0], y: s.buried[0][1] }, 1200).some((o) => o.m.k === "no");
+  v.take(0, { k: "det-use", on: true }, 1300);
+  check("금속탐지기: 배처럼 해제 · 적용, 해제하면 못 판다", offState === 2 && offDig && v.saveOf(0)!.detector === 1 && loadedSave({ ...freshSave(), detector: 2 }).detector === 2);
   const far = createVillage({ seed: 1, born: 0 }, new Map());
   far.join(0, { ...freshSave(), coins: DETECTOR_PRICE }, false, 0);
   far.take(0, { k: "buy", g: { kind: "detector" } }, 1000);

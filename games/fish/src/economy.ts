@@ -59,7 +59,7 @@ export type Save = Stock & {
   title: number;
   /** 마지막으로 마을에서 나간 때 (서버 시각 ms, 0 = 없음): 꺼져 있던 동안은 펫이 배고파지지 않게 (pets.ts) */
   away: number;
-  /** 금속탐지기 (0 없음 · 1 가짐) · 내 땅에 묻힌 자리 (digfield.ts, 서버가 정한다) */
+  /** 금속탐지기 (0 없음 · 1 가짐 · 2 가졌지만 해제: 작은 버튼에 탐지기 모드가 안 나온다) · 내 땅에 묻힌 자리 (digfield.ts, 서버가 정한다) */
   detector: number;
   buried: Buried[];
   /** 금속탐지 다음 하루치가 묻히는 때 (ms, 한국·일본 자정) */
@@ -425,7 +425,7 @@ export function loadedSave(v: unknown): Save {
   // 나간 때는 서버 저장에서만 (서버가 나갈 때 적는다)
   save.away = typeof stored?.away === "number" && Number.isFinite(stored.away) && stored.away > 0 ? stored.away : 0;
   // 탐지기 · 묻힌 자리는 서버 저장에서만 (빈 자리는 서버가 들어올 때 채운다)
-  save.detector = stored?.detector === 1 ? 1 : 0;
+  save.detector = stored?.detector === 1 || stored?.detector === 2 ? stored.detector : 0;
   save.buried = save.detector ? loadBuried(stored?.buried) : [];
   const digDay = stored?.digDay;
   save.digDay = save.detector && typeof digDay === "number" && Number.isFinite(digDay) && digDay > 0 ? Math.round(digDay) : 0;
