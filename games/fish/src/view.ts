@@ -134,6 +134,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <div class="panel-content dress-content"></div>
       <div class="sheet-fixed sell-bar dress-bar">
         <button class="btn ghost small dress-undo" data-t="dressUndo"></button>
+        <span class="dress-sum"></span>
         <button class="btn mint small dress-apply" data-t="dressApply"></button>
       </div>`, false)}
     ${sheet("tank-panel", `<span class="tank-title"></span>`, `

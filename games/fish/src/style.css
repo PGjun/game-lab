@@ -604,6 +604,9 @@
 .g-fish .shop-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .g-fish .shop-top.end { justify-content: flex-end; }
 .g-fish .sell-bar { display: flex; align-items: center; gap: 8px; }
+/* 배 꾸미기 아래 줄 가운데 합계 (되돌리기 · 합계 · 적용) */
+.g-fish .dress-sum { display: flex; flex: 1; align-items: center; justify-content: center; gap: 4px; font-size: 18px; color: var(--muted); }
+.g-fish .dress-sum svg { color: var(--gold); }
 .g-fish .sell-bar button { flex: none; white-space: nowrap; }
 /* 팔기 버튼 안 합계: 버튼은 오른쪽 끝, 동전은 금색 */
 .g-fish .sell-bar .sell-go, .g-fish .sell-bar .supply-sell-go, .g-fish .sell-bar .boatshop-sell-go, .g-fish .sell-bar .dig-sell-go { margin-left: auto; gap: 4px; }
@@ -758,6 +761,7 @@
 
   .g-fish .shop-top, .g-fish .sell-bar { flex-wrap: wrap; }
   .g-fish .sheet-body { --sheet-inset: 10px; }
+  .g-fish .dress-sum { font-size: 14px; }
   .g-fish .shop-top .seg { flex-wrap: wrap; max-width: 100%; }
   .g-fish .sheet .seg button { min-height: 44px; padding-inline: 10px; font-size: 15px; }
   .g-fish .sheet .btn.small { min-height: 44px; padding-inline: 12px; font-size: 15px; }
@@ -772,6 +776,8 @@
 @media (max-width: 360px) {
   .g-fish .buy-row { grid-template-columns: 46px minmax(0, 1fr); }
   .g-fish .buy-row .btn, .g-fish .buy-row .buy-btns { grid-column: 2; justify-self: end; }
+  .g-fish .dress-bar { justify-content: space-between; }
+  .g-fish .dress-sum { flex-basis: 100%; order: -1; }
 }
 
 /* 배 꾸미기 창 (중형·대형 선박) */
