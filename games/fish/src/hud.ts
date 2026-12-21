@@ -1,4 +1,4 @@
-import { Archive, Backpack, BookOpen, Bug, CircleDot, Dices, Fish, FishingRod, Hammer, Hand, Shovel, HandHeart, LogOut, Moon, PackageOpen, PawPrint, Sailboat, Ship, Shirt, StairsArrowDownLeft, StairsArrowUpRight, Store, Sun, Sunrise, Sunset, Undo2, UserPlus, Zap, type IconNode } from "lucide";
+import { Archive, Backpack, BookOpen, Bug, Cherry, CircleDot, Dices, Fish, FishingRod, Hammer, Hand, Shovel, HandHeart, LogOut, Moon, PackageOpen, PawPrint, Sailboat, Ship, Shirt, StairsArrowDownLeft, StairsArrowUpRight, Store, Sun, Sunrise, Sunset, Undo2, UserPlus, Zap, type IconNode } from "lucide";
 import { bump, iconEl } from "@party/ui";
 import { dayPart } from "./ambient";
 import { bagFull, bagUsed, type Save } from "./economy";
@@ -10,7 +10,7 @@ import type { FishView } from "./view";
 export const DAY_ICONS: IconNode[] = [Sunrise, Sun, Sunset, Moon];
 
 /** 행동 버튼 모양: 던지기 · 걷기 · 챔질 · 멈추기 · 가게 · 게임장 · 옷가게 · 배 가게 · 유물가게 · 배 타기 · 펫샵 · 창고 · 펫 쓰다듬기 · 가방 꽉 · 곤충 잡기 · 줍기 · 파티 요청 · 장식 놓기(못 놓는 칸이면 못 누름) · 치우기 · 금속탐지기 파기(못 파는 곳이면 못 누름) · 할 것 없음 · 잠깐 */
-export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "supply" | "plant" | "water" | "watering" | "harvest" | "tent" | "tentExit" | "stairsUp" | "stairsDown" | "hall" | "costume" | "boatshop" | "digshop" | "board" | "petshop" | "collector" | "stash" | "tank" | "pat" | "full" | "net" | "loot" | "crate" | "pick" | "party" | "place" | "placeNo" | "lift" | "edit" | "dig" | "digNo" | "none" | "busy";
+export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "supply" | "plant" | "water" | "watering" | "harvest" | "tent" | "tentExit" | "stairsUp" | "stairsDown" | "hall" | "costume" | "boatshop" | "digshop" | "board" | "petshop" | "collector" | "stash" | "slot" | "tank" | "pat" | "full" | "net" | "loot" | "crate" | "pick" | "party" | "place" | "placeNo" | "lift" | "edit" | "dig" | "digNo" | "none" | "busy";
 const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: boolean }> = {
   cast: { icon: FishingRod, label: "act_cast" },
   reel: { icon: Undo2, label: "act_reel" },
@@ -34,6 +34,7 @@ const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: 
   petshop: { icon: PawPrint, label: "act_petshop", cls: "pet" },
   collector: { icon: BookOpen, label: "act_collector", cls: "shop" },
   stash: { icon: Archive, label: "stash", cls: "shop" },
+  slot: { icon: Cherry, label: "slot", cls: "hall" },
   tank: { icon: Fish, label: "act_tank", cls: "shop" },
   pat: { icon: HandHeart, label: "act_pat", cls: "pet" },
   full: { icon: Backpack, label: "act_full" },
@@ -98,7 +99,8 @@ export function createHud(v: FishView) {
       act = "";
       if (k) this.setAct(k);
     },
-    update(time: number, save: Save) {
+    /** shown: 보일 돈 (빙고 슬롯이 다 멈추기 전에는 받은 돈을 아직 안 보인다) */
+    update(time: number, save: Save, shown = save.coins) {
       const p = dayPart(time);
       if (p !== part) {
         part = p;
@@ -106,9 +108,9 @@ export function createHud(v: FishView) {
       }
       const c = clockText(time);
       if (c !== clock) v.clockText.textContent = clock = c;
-      if (save.coins !== coins) {
+      if (shown !== coins) {
         if (coins >= 0) bump(v.coinsPill, "bump");
-        v.coins.textContent = String((coins = save.coins));
+        v.coins.textContent = String((coins = shown));
       }
       if (save.bait !== bait) {
         bait = save.bait;

@@ -1,0 +1,21 @@
+/* 빙고 슬롯 창 (slotui.ts): 큰 기계 · 배당 칩 한 줄 · 베팅 줄 · 같은 창 안 규칙 화면 */
+.g-fish .slot-panel .sheet-body { padding-bottom: 10px; }
+.g-fish .slot-machine { display: block; width: calc(100% - 2 * var(--sheet-inset)); margin-inline: var(--sheet-inset); aspect-ratio: 372 / 356; touch-action: manipulation; }
+.g-fish .slot-pays { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 4px var(--sheet-inset) 8px; }
+.g-fish .slot-pay { display: flex; align-items: center; justify-content: center; gap: 1px; padding: 4px 2px; border-radius: 12px; background: var(--cream); box-shadow: 0 0 0 2px var(--line) inset; color: var(--text); font-size: 14px; white-space: nowrap; }
+.g-fish .slot-pay b { font-weight: normal; }
+.g-fish .slot-bar { flex-wrap: nowrap; }
+.g-fish .slot-stepper { gap: 2px; padding: 2px; }
+.g-fish .slot-stepper > span { min-width: 3ch; text-align: center; }
+.g-fish .slot-stepper button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--wood-dark); cursor: pointer; }
+.g-fish .slot-stepper button svg { width: 18px; height: 18px; color: inherit; }
+.g-fish .slot-stepper button:disabled { opacity: .3; cursor: default; }
+.g-fish .slot-go { margin-left: auto; flex-direction: column; gap: 0; padding: 6px 22px 7px; font-size: 20px; line-height: 1.15; }
+.g-fish .slot-go-money { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; }
+.g-fish .slot-go-money svg { width: 14px; height: 14px; color: #fff3b0; }
+.g-fish .slot-go:disabled { filter: grayscale(.6); opacity: .7; }
+.g-fish .slot-help { color: var(--text); font-size: 17px; line-height: 1.5; text-align: center; }
+.g-fish .slot-help-lines { display: grid; grid-template-columns: repeat(4, 44px); justify-content: center; gap: 10px; margin: 12px 0; }
+.g-fish .slot-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.g-fish .slot-mini i { aspect-ratio: 1; border-radius: 3px; background: var(--cream-dark); }
+.g-fish .slot-mini i.on { background: var(--mint); }

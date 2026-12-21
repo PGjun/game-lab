@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>빙고 슬롯 시안</title>
+  <link rel="stylesheet" href="/src/preview.css">
+  <style>
+    main { max-width: 900px; }
+    .slot-grid { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 760px) { .slot-grid { grid-template-columns: 1fr; } }
+    .slot-grid h2 { margin: 12px 0 6px; font-size: 16px; }
+    #odds { font-size: 13px; margin: 8px 2px; }
+    .slot-ui .panel.panel-window { position: static; width: 100%; max-height: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="/tests.html">← 테스트 목록</a>
+    <h1>빙고 슬롯</h1>
+    <p>같은 그림 3개가 한 줄로 이어지면 빙고 (가로·세로·대각선). 게임 창 그대로, 서버 대신 이 페이지가 멈출 칸을 뽑는다. 돈은 시안 안에서만 (닫기를 누르면 처음 돈으로).</p>
+    <div class="slot-grid">
+      <section class="g-fish slot-ui" id="slot"></section>
+      <section>
+        <h2>광장 동쪽 풀밭</h2>
+        <canvas id="plaza" aria-label="광장의 빙고 슬롯"></canvas>
+        <p id="odds"></p>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/src/slot-preview.ts"></script>
+</body>
+</html>

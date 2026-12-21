@@ -42,6 +42,7 @@
 - 기록 (숙련도·업적 바탕, 사람 저장 `Save.stats`): 종류마다 잡은 수·색변종(모두·변종 번호마다 `variant`)·빛남·초대물 수·판 돈·끝낸 의뢰 수 `stats.ts`. 서버만 센다(잡기 `village.ts`의 `noteStats`, 팔기 `economy.ts`의 `sellItems`, 의뢰 `questMsg`). 기록이 없던 저장은 도감에 있는 종류를 1마리로 쳐 준다(`loadStats`)
 - 숙련도 (랭크 15개, 저장 없이 기록에서 늘 다시 셈): 점수·랭크·효과 표·등급업·크기 업 `rank.ts`(`RANK_NEED`·`SKILLS`, 서버도 씀). 효과는 이름마다 하나씩 열린다(견습 입질 → 숙련 큰 물고기 → 전문 귀한 물고기 → 명인 강화). 입질·끌림은 내 찌에 물고기가 올 때 `life.ts`, 등급업·크기 업은 서버가 잡을 때 `village.ts`의 `awardFish`(`rankCatch`, 물고기 이름표마다 정해진 운, 등급업이면 `caught`에 `up`). 내 정보 창(오른쪽 위 메뉴, 카드·칭호·랭크 보너스, 이름 바꾸기 연필, 칭호 고르기는 같은 창 안쪽 화면)·랭크 업 알림 `rankui.ts`·`rank.css`, 등급업 알림 `cards.ts`(`tierUpNotice`). 효과 수치를 바꾸면 `pnpm balance`의 숙련 표를 본다
 - 업적 (37개, 보상은 냥·칭호·머리 장식 하나): 표·진행 셈 `feats.ts`(서버도 씀, 진행은 기록·도감·배·펫·선실에서 늘 다시 세고 받은 번호만 저장 `Save.feats`, 단 칭호 `Save.title`=칭호를 준 업적 번호, 새 업적은 맨 뒤에만, 종류가 늘어도 뜻이 같게 "전부 모으기" 없이 정한 수로, 같은 셈의 단계 업적 `chain`은 앞 단계를 받아야 다음이 보이고 받는다 `featShown`), 받기·칭호 달기 `economy.ts`(`takeFeat`·`wearTitle`), 심판 `village.ts`(`feat`·`title`), 창·빨간 점·"업적 달성!" 알림 `featsui.ts`·`feats.css`(잡은 것은 손에 들 때 `play.ts`의 `holdUp`, 나머지는 저장이 올 때), 메뉴 버튼 점은 `GameContext.menuDot`
+- 빙고 슬롯 (광장 동쪽 돌바닥 바로 밖 풀밭 기계, 곁 자리가 게임장 문 앞과 안 겹치게, 같은 그림 3개가 가로·세로·대각선으로 이어지면 빙고): 규칙·띠·배당·건 돈 `slot.ts`(`SLOT_BETS`·`PAY`·`REEL_PLAN`, 서버도 씀, 환수율 약 94%), 자리 `world.ts`(`SLOT`·`nearSlot`), 서버 심판 `village.ts`(`slot`: 곁에서만·`SLOT_GAP`·정한 돈만, 멈출 칸을 `Math.random`으로 뽑아 돈을 셈하고 `slot`으로 멈출 칸을 준다), 창 `slotui.ts`·`slot.css`(누르면 바로 돌고 서버 답에 멈춘다, 다 멈추기 전에는 받은 돈을 안 보인다: HUD도 `shownCoins`), 큰 기계 릴 `slotmachine.ts`, 그림(창 기계·광장 기계·그림 칸은 마을 그림을 그대로) `slotart.ts`, 소리 `slotsound.ts`, 검사 `tools/check-slot.ts`
 - 수집가 의뢰: 표·하루 횟수 `quests.ts`, 심판 `village.ts`(`questMsg`), 창 `collectorui.ts`
 - 서버 심판 (방 서버가 가져다 씀): `village.ts`, 배 `villageboat.ts`, 금속탐지기 `villagedig.ts`, 걸음 빠르기 셈 `villagemove.ts`, 돈·가방 셈 `economy.ts`
 - 캐릭터 그림: `kid.ts`(흐린 몸 그림자는 모습마다 구워 두고 붙인다 `bodyShadow`), `kidface.ts`, `kidhair.ts` / 사람 한 명 그리기 (몸 + 든 것 + 찌 + 내 표시, 섬·선실 같이 씀): `chardraw.ts` / 보이는 사람 따라가기 (섬 또는 선실, 보는 곳이 바뀌면 `clear`): `crowd.ts`
@@ -79,6 +80,7 @@
 - 닉네임 시안 (첫 입장 자동 이름·설정 창 맨 위 내 이름과 연필로 바꾸기·곁에 가면 남의 머리 위 이름, 돌아다니는 사람 이름과 겹치면 거절): `nickname-preview.ts`. 창·이름표·규칙은 게임 `nickui.ts`·`nametags.ts`·`nick.ts`를 그대로, 마을·사람은 게임 `render.ts`·첫 화면 `title-cast.ts`, 설정 창은 공용 `mountSettings`. 저장하지 않는다.
 - 말풍선 시안 (게임 말풍선 창 그대로, 마을 사람들도 조합한 말을 하고, 만든 문장이 다른 언어로 어떻게 보이는지 아래 줄에): `say-preview.ts`. 창·단어·찾기는 게임 `sayui.ts`·`saywords.ts`·`saysearch.ts`.
 - 데이터 페이지 (시안 아님, `tests.html` 맨 위 "데이터" 칸): 물고기 데이터 `fish-data.ts` (그리기만, 표는 `pnpm fish-data`와 같은 `games/fish/tools/data/tables.ts`)
+- 빙고 슬롯 시안 (게임 창 `slotui.ts` 그대로, 서버 대신 페이지가 멈출 칸을 뽑는다, 광장 모습·이론값): `slot-preview.ts`
 - 섬 전체 보기: `island-view.ts` / 배 꾸미기·어항 창 UI 시안: `boat-ui-preview.ts`·`boat-tank-ui.ts`
 
 ## 공용 UI (새로 만들지 말고 이걸 쓴다)

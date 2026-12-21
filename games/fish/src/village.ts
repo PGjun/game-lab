@@ -10,12 +10,13 @@ import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, WALK_SPEED, isFish, type Catch, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
-import { nearBoatShop, nearCollector, nearDigShop, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
+import { nearBoatShop, nearCollector, nearDigShop, nearShop, nearSlot, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { addBond, BOND_MINUTE, BOND_ORDER, BOND_ORDER_GAP, BOND_PAT, BOND_PAT_GAP, cleanName, type Pet, type PetOrder } from "./pets";
 import { cleanNick, nickKey } from "./nick";
 import { BOAT_LANDING, shipIndex, type Boat } from "./boats";
 import { hasCabinStash } from "./cabin";
+import { evaluate, SLOT_BETS, SLOT_GAP, spinStops } from "./slot";
 import { MAP } from "./island";
 import { createBoatJudge } from "./villageboat";
 import { createDigJudge } from "./villagedig";
@@ -67,7 +68,9 @@ export type Mate = Gait & { p: Player; cabinAt?: Vec; cabinTick?: number; save: 
   /** 친밀도: 아직 점수로 안 센 데리고 다닌 시간의 시작 · 마지막으로 점수를 준 쓰다듬기 · 지시 (서버 시각 ms, 방 메모리만) */
   bondAt?: number; patAt?: number; orderAt?: number;
   /** 금속탐지기: 마지막으로 다 팠다고 한 때 (서버 시각 ms, 방 메모리만) */
-  digAt?: number };
+  digAt?: number;
+  /** 빙고 슬롯: 마지막으로 돌린 때 (서버 시각 ms, 방 메모리만) */
+  slotAt?: number };
 /** 방금 버린 것: 버린 사람만 DROP_BACK 초 안에 다시 주울 수 있다 (방 메모리만, 저장 안 함) */
 type Kept = { id: number; at: number; x: number; y: number; item: Catch | StockSlot };
 /** 다시 줍기: 늦게 온 메시지를 봐주는 시간 (ms), 버린 자리에서 닿는 거리 (화면은 발 앞에 놓는다) */
@@ -417,6 +420,15 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         return digs.dig(seat, m, msg, now);
       case "appraise":
         return digs.appraise(seat, m, msg);
+      case "slot": {
+        if (boatOf(seat) || m.p.cabin || !nearSlot(m.p, NEAR_SLACK)) return no(seat, "far", "slot");
+        if (now - (m.slotAt ?? -Infinity) < SLOT_GAP) return no(seat, "fast", "slot");
+        if (!SLOT_BETS.includes(msg.bet) || m.save.coins < msg.bet) return no(seat, "bad", "slot");
+        m.slotAt = now;
+        const stops = spinStops(Math.random);
+        m.save.coins = Math.min(COINS_MAX, m.save.coins - msg.bet + evaluate(stops).pay * msg.bet);
+        return [{ to: seat, m: { k: "slot", stops } }, changed(seat, m)];
+      }
       case "sell":
         if (boatOf(seat) || !(nearShop(m.p) || nearSupply(m.p) || nearBoatShop(m.p) || nearDigShop(m.p))) return no(seat, "far", "sell");
         return sellItems(m.save, msg) ? [changed(seat, m)] : no(seat, "bad", "sell");

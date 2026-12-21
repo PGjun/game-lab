@@ -154,6 +154,8 @@ export type WorldIn =
   /** 가방 칸 i 버리기 (물고기는 발밑에 떨어진다: 데리고 다니는 펫이 먹는다) · 방금 버린 것 다시 줍기 (버린 사람만) */
   | { k: "drop"; i: number }
   | { k: "undrop"; id: number }
+  /** 빙고 슬롯 돌리기 (기계 곁에서, bet 은 slot.ts SLOT_BETS 중 하나. 멈출 칸·돈은 서버가) */
+  | { k: "slot"; bet: number }
   /** 개인 창고: 가방 i번째를 맡기기 · 창고 i번째를 꺼내기 (창고 곁에서만) */
   | { k: "stash" | "unstash"; i: number }
   /** 가방 칸 i 잠그기·풀기 (잠근 것은 못 팔고 못 버린다) */
@@ -236,6 +238,8 @@ export type WorldOut =
   /** 다 팠다: 나온 것 (파낸 것 번호, null 꽝). 나온 것은 모두에게 (그 사람이 들어 보인다), 꽝은 판 사람에게만 */
   | { k: "dug"; who: number; sp: number | null; x: number; y: number }
   | { k: "loot-result"; id: string; reward: number | null }
+  /** 빙고 슬롯: 멈출 칸 (릴마다 띠 번호, 돈은 같이 오는 save 에) */
+  | { k: "slot"; stops: number[] }
   | { k: "quest-paid"; amount: number }
   /** 물고기를 버림 (그 사람 발밑에): 펫이 먹었나 */
   | { k: "dropped"; who: number; sp: number; size: number; v?: number; shine?: true; x: number; y: number }

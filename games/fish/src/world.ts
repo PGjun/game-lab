@@ -69,6 +69,9 @@ export const CAMPFIRE = { x: 1000, y: 1150, r: 24 };
 /** 개인 창고 상자 (모닥불 11시 쪽, 광장 돌바닥 밖 풀밭) */
 export const STASH = { x: 897, y: 972 };
 export const nearStash = (p: Vec, slack = 0) => Math.hypot(p.x - STASH.x, p.y - STASH.y) <= 48 + slack;
+/** 빙고 슬롯 기계 (광장 동쪽 돌바닥 바로 밖 풀밭, 발밑 가운데). 곁 자리가 게임장 문 앞과 안 겹치게 (겹치면 게임장 버튼이 먼저 뜬다) */
+export const SLOT = { x: 1190, y: 1090 };
+export const nearSlot = (p: Vec, slack = 0) => Math.hypot(p.x - SLOT.x, p.y - (SLOT.y - 10)) <= 52 + slack;
 /** 고양이 상점 (모래사장 위쪽 경계): 가판대(막힘)와 말 거는 자리 */
 export const SHOP = { x: 700, y: BEACH_Y - 65, w: 160, h: 65, front: { x: 780, y: BEACH_Y + 28 } };
 /** 배 가게 (동쪽 모래사장, 뱃사공): 가판대(막힘)와 말 거는 자리. 빌리거나 띄운 배는 그 앞바다에 나온다 (boats.ts) */
@@ -556,6 +559,7 @@ const ROUND_OBSTACLES: Round[] = [
   { ...COLLECTOR, r: 20 },
   { x: COLLECTOR_BAG.x, y: COLLECTOR_BAG.y - 6, r: 22 },
   { x: STASH.x, y: STASH.y - 8, r: 24 },
+  { x: SLOT.x, y: SLOT.y - 8, r: 22 },
   ...TREES.map((t) => ({ x: t.x, y: t.y + 14, r: (t.kind === 3 ? 9 : 14) * t.s + R * 0.7 })),
   { x: CAMPFIRE.x, y: CAMPFIRE.y, r: CAMPFIRE.r + R * 0.6 },
   ...BOULDERS.map((b) => ({ x: b.x, y: b.y + 6, r: b.r + R * 0.6 })),

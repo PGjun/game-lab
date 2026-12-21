@@ -60,9 +60,9 @@ export function createFisher(o: {
 
   return {
     /**
-     * 지금 행동 버튼 모양. spot: 가게·게임장·옷가게·배 가게 앞 · 창고 곁 · 탈 배 곁, find: 발밑에 주울 것, bug: 둘레에 잡을 곤충, mate: 곁에 파티 요청할 사람
+     * 지금 행동 버튼 모양. spot: 가게·게임장·옷가게·배 가게 앞 · 창고·슬롯 곁 · 탈 배 곁, find: 발밑에 주울 것, bug: 둘레에 잡을 곤충, mate: 곁에 파티 요청할 사람
      */
-    act(aim: Vec | null, spot: "shop" | "hall" | "costume" | "boatshop" | "digshop" | "petshop" | "collector" | "stash" | "board" | null, find: boolean, bug: boolean, pat: boolean, mate: boolean): ActKind {
+    act(aim: Vec | null, spot: "shop" | "hall" | "costume" | "boatshop" | "digshop" | "petshop" | "collector" | "stash" | "slot" | "board" | null, find: boolean, bug: boolean, pat: boolean, mate: boolean): ActKind {
       if (held !== null && aim) return "cast";
       if (f.k === "wait" || f.k === "nibble") return "reel";
       if (f.k === "bite") return "hook";
