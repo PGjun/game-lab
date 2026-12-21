@@ -16,7 +16,7 @@ import { freshStats, noteStats } from "../src/stats";
 import { FEAT_HATS, FEATS, featShown, featsReady, givesTitle } from "../src/feats";
 import { PALETTE_COUNT } from "../src/fishart";
 import { BUGS } from "../src/bugs";
-import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, feedPet, shiftFed, freshSave, goodsPrice, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE, takeFeat, wearTitle, STASH_BUY_MAX, STASH_PRICE, STASH_START, STASH_STEP, stashPut } from "../src/economy";
+import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, feedPet, shiftFed, freshSave, goodsPrice, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE, takeFeat, wearTitle, STASH_BUY_MAX, STASH_PRICE, STASH_START, STASH_STEP, stashPut, stashTake, useUsed, USE_MAX, seedFits, toggleLock, dropItem, SEED_STACK } from "../src/economy";
 import { addBond, BOND_FEED, BOND_MAX, BOND_NEED, BOND_PAT_GAP, bondLevel, FOOD_PRICE, FOOD_SACK, HUNGRY_AFTER } from "../src/pets";
 import { HATS, OUTFITS } from "../src/shop";
 import { canPlace, FURN_DECO } from "../src/decos";
@@ -186,6 +186,33 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
   check("창고: 칸 수는 서버 저장에서 5칸 단위로", loadedSave({ ...freshSave(), stashMax: 150 }).stashMax === 150 && loadedSave({ ...freshSave(), stashMax: 33 }).stashMax === STASH_START && loadedSave({ ...freshSave(), stashMax: 999 }).stashMax === STASH_START);
   check("창고: 모자라면 못 산다", (() => { const x = freshSave(); x.coins = STASH_PRICE - 1; return !buy(x, { kind: "stash" }) && x.stashMax === STASH_START; })());
   check("창고: 늘리기 메시지", parseGoods({ kind: "stash" })?.kind === "stash");
+}
+
+// 가방 소모품 칸 (씨앗·사료): 가방 칸을 안 쓰고 따로 USE_MAX 칸
+{
+  const s = freshSave();
+  s.seeds[0] = SEED_STACK * 3;
+  s.food[0] = 1;
+  check("소모품: 씨앗·사료는 가방 칸을 안 쓴다", bagUsed(s) === 0 && useUsed(s) === 4);
+  s.seeds[0] = SEED_STACK * (USE_MAX - 1);
+  check("소모품: 소모품 칸이 차면 씨앗을 더 못 든다", !seedFits(s, 1, 4) && seedFits({ ...s, food: [0] }, 1, 4));
+  const st = freshSave();
+  st.bagMax = 0;
+  st.stash.seeds[0] = 4;
+  check("소모품: 가방이 꽉 차도 창고에서 씨앗은 꺼낸다", stashTake(st, 0) && st.seeds[0] === 4);
+}
+
+// 잠금: 잠근 것은 못 팔고 못 버린다, 창고에 갔다 와도 남는다
+{
+  const s = freshSave();
+  s.bag = [{ sp: 0, size: 20 }, { sp: 0, size: 20 }];
+  s.decos[0] = 1;
+  check("잠금: 물고기 잠그면 못 팔고 못 버린다", toggleLock(s, 0) && s.bag[0].lock === true && !sellItems(s, { catches: [0], stock: [] }) && dropItem(s, 0) === null && s.bag.length === 2);
+  check("잠금: 장식품은 종류째 잠근다", toggleLock(s, 2) && !sellItems(s, { catches: [], stock: [{ kind: "structure", id: 0, count: 1 }] }) && dropItem(s, 2) === null);
+  check("잠금: 다시 누르면 풀린다", toggleLock(s, 2) && s.locks.length === 0 && dropItem(s, 2) !== null);
+  check("잠금: 창고에 갔다 와도 남는다", stashPut(s, 0) && stashTake(s, 0) && s.bag.some((c) => c.lock));
+  const kept = loadedSave({ ...freshSave(), bag: [{ sp: 0, size: SPECIES[0].min, lock: true }], locks: ["decos:0", "nope:1", 5] });
+  check("잠금: 저장에서 돌아오고 이상한 값은 버린다", kept.bag[0].lock === true && kept.locks.length === 1 && kept.locks[0] === "decos:0");
 }
 
 // 배 띄우기 (boats.ts): 크기와 상관없이 해안선에 붙어야 뜬다
@@ -770,15 +797,15 @@ if (CHRISTMAS.enabled) {
   const s = { ...freshSave(), coins: FOOD_PRICE * 3 };
   buy(s, { kind: "pet", pet: 5 }, 0);
   s.coins = FOOD_PRICE * 2;
-  const bought = buy(s, { kind: "food" }) && s.food[0] === FOOD_SACK && bagUsed(s) === 1 && s.coins === FOOD_PRICE;
-  check("사료: 한 봉투가 가방 한 칸", bought && buy(s, { kind: "food" }) && bagUsed(s) === 2);
+  const bought = buy(s, { kind: "food" }) && s.food[0] === FOOD_SACK && useUsed(s) === 1 && s.coins === FOOD_PRICE;
+  check("사료: 한 봉투가 소모품 한 칸", bought && buy(s, { kind: "food" }) && useUsed(s) === 2 && bagUsed(s) === 0);
   const full = !feedPet(s, HUNGRY_AFTER - 1);
-  const ate = feedPet(s, HUNGRY_AFTER + 1) && s.food[0] === FOOD_SACK * 2 - 1 && s.pets[0].fed === HUNGRY_AFTER + 1 && bagUsed(s) === 2;
+  const ate = feedPet(s, HUNGRY_AFTER + 1) && s.food[0] === FOOD_SACK * 2 - 1 && s.pets[0].fed === HUNGRY_AFTER + 1 && useUsed(s) === 2;
   check("사료: 배고플 때만 한 번 먹고 그때를 적는다", full && ate && !feedPet(s, HUNGRY_AFTER + 2));
   s.food[0] = 0;
   check("사료: 없으면 못 준다", !feedPet(s, HUNGRY_AFTER * 3));
-  const packed = { ...freshSave(), coins: FOOD_PRICE, bagMax: 0 };
-  check("사료: 가방이 꽉 차면 못 산다", goodsPrice(packed, { kind: "food" }) === null && !buy(packed, { kind: "food" }));
+  const packed = { ...freshSave(), coins: FOOD_PRICE, seeds: [SEED_STACK * USE_MAX] };
+  check("사료: 소모품 칸이 꽉 차면 못 산다", goodsPrice(packed, { kind: "food" }) === null && !buy(packed, { kind: "food" }));
   check("사료: 저장에서 돌아오고 이상한 값은 버린다", loadedSave({ ...freshSave(), food: [30] }).food[0] === 30 && loadedSave({ ...freshSave(), food: [-1] }).food[0] === 0);
   // 접속해 있는 동안만 배고파진다: 나간 때부터 다시 들어온 때까지는 안 센다
   const away = { ...freshSave(), pets: [{ kind: 0, name: "", fed: 1000 }, { kind: 1, name: "", fed: 0 }], away: 5000 };

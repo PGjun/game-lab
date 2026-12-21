@@ -1,4 +1,4 @@
-import { Coins, Megaphone } from "lucide";
+import { Coins, Lock, LockOpen, Megaphone } from "lucide";
 import { getLang, iconEl } from "@party/ui";
 import { itemCanvas, priceTag, rarityTag, variantTags } from "./cards";
 import { itemColor, itemName, itemTitle } from "./catalog";
@@ -8,7 +8,7 @@ import { CROPS } from "./crops";
 import { DECO_KINDS, FURN_DECO } from "./decos";
 import { fitLine } from "./fit";
 import { DECOS } from "./shop";
-import { bagUsed, itemPrice, stacksOf, type Save, type Stock, type StockKey, type StockKind } from "./economy";
+import { bagUsed, itemPrice, lockKey, stacksOf, STOCK_KEY, USE_MAX, useUsed, type Save, type Stock, type StockKey, type StockKind } from "./economy";
 import { cropArt, drawPlant, drawSeedPacket } from "./gardenart";
 import type { Panels } from "./panels";
 import { drawSack } from "./petfoodart";
@@ -61,6 +61,19 @@ export function farmSlotsOf(st: Stock): FarmSlot[] {
     ...CROPS.flatMap((_, id) => stacks("produce", "produce", id)),
     ...stacks("food", "food", 0),
   ];
+}
+
+/** 소모품 (씨앗·사료): 가방 창의 소모품 탭, 따로 USE_MAX 칸 */
+export const isUse = (kind: StockKind) => kind === "seed" || kind === "food";
+/** 잠근 장식품·씨앗·작물·사료 종류인가 */
+export const farmLocked = (save: Save, item: FarmSlot) => save.locks.includes(lockKey(STOCK_KEY[item.kind], item.id));
+
+/** 잠근 칸: 왼쪽 위 작은 자물쇠 */
+export function lockMark(slot: HTMLElement) {
+  const m = document.createElement("span");
+  m.className = "slot-lock";
+  m.append(iconEl(Lock));
+  slot.append(m);
 }
 
 /** 칸 1행: 이름 (넘치면 글자를 줄인다) */
@@ -142,23 +155,38 @@ export function slotEl(c: Catch | undefined, price?: number): HTMLButtonElement 
 
 /** 가방 칸을 고르면 물건에 맞는 행동을 아래에 보여 준다. */
 export function createBag(v: FishView, save: Save, panels: Panels, on: {
-  brag(c: Catch): void; drop(i: number): void; place(kind: number): boolean;
+  brag(c: Catch): void; drop(i: number): void; lock(i: number): void; place(kind: number): boolean;
   /** 선실 가구(어항·창고) 놓기: 선실 안이 아니면 false */
   furn(f: number): boolean; inCabin(): boolean;
   color(): number; seed(): number | null; holdSeed(crop: number | null): void;
 }) {
+  /** 탭: 일반 (물고기·곤충·주운 것·장식품·작물) · 소모품 (씨앗·사료). 고른 칸은 서버 칸 번호 (두 탭이 같은 번호를 쓴다) */
+  let tab: "main" | "use" = "main";
   let pick = -1;
   let farmSlots: FarmSlot[] = [];
 
-  /** 버리기 (모든 물건, 버튼 줄 맨 왼쪽, 글자만): 누르면 이 줄 버튼을 다 막고 새 저장을 기다린다 */
-  const dropBtn = (btns: HTMLElement) => {
+  /** 버리기 (모든 물건, 버튼 줄 맨 왼쪽, 글자만, 잠그면 막힌다): 누르면 이 줄 버튼을 다 막고 새 저장을 기다린다 */
+  const dropBtn = (btns: HTMLElement, locked: boolean) => {
     const b = document.createElement("button");
     b.className = "btn ghost small";
     b.textContent = t().drop;
+    b.disabled = locked;
     b.onclick = () => {
       on.drop(pick);
-      pick = -1;
       btns.querySelectorAll("button").forEach((x) => (x.disabled = true));
+    };
+    return b;
+  };
+
+  /** 잠금: 이름 줄 오른쪽 끝 자물쇠 아이콘 (열림·닫힘) */
+  const lockBtn = (locked: boolean) => {
+    const b = document.createElement("button");
+    b.className = "icon-btn lock-btn";
+    b.setAttribute("aria-label", locked ? t().unlock : t().lock);
+    b.append(iconEl(locked ? Lock : LockOpen));
+    b.onclick = () => {
+      on.lock(pick);
+      b.disabled = true;
     };
     return b;
   };
@@ -166,9 +194,11 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
   const detail = () => {
     const c = save.bag[pick];
     const item = farmSlots[pick - save.bag.length];
-    // 안 골랐으면 빈 칸 (칸은 늘 같은 크기로 보인다)
+    // 이 탭에 물건이 없으면 아래 칸을 숨긴다 (있으면 늘 첫 칸을 골라 둔다)
+    v.bagDetail.hidden = !c && !item;
     if (!c && !item) v.bagDetail.replaceChildren();
     if (item) {
+      const locked = farmLocked(save, item);
       const art = document.createElement("div");
       art.className = "detail-art";
       art.append(farmCanvas(item, on.color()));
@@ -186,14 +216,13 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
       }
       const actions = document.createElement("div");
       actions.className = "detail-btns";
-      actions.append(dropBtn(actions));
+      actions.append(dropBtn(actions, locked));
       if (item.kind === "produce") {
         const price = document.createElement("span");
         price.className = "card-size";
         price.append(iconEl(Coins), String(CROPS[item.id].sale));
         info.append(price);
-      } else if (item.kind !== "food") {
-        // 사료는 배고픈 펫 곁의 버튼으로 준다 (여기서는 버리기만)
+      } else if (item.kind !== "food") {        // 사료는 배고픈 펫 곁의 버튼으로 준다 (여기서는 버리기만)
         const action = document.createElement("button");
         action.className = "btn small";
         const holding = on.seed() === item.id;
@@ -210,6 +239,7 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
         };
         actions.append(action);
       }
+      info.append(lockBtn(locked));
       v.bagDetail.replaceChildren(art, info, actions);
       return;
     }
@@ -228,12 +258,12 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
     tags.className = "tags";
     if (!(c.dig && isDirty(c))) tags.append(rarityTag(c));
     tags.append(...variantTags(c), priceTag(c));
-    if (c.dig) info.append(name, tags);
+    if (c.dig) info.append(name, lockBtn(!!c.lock), tags);
     else {
       const size = document.createElement("span");
       size.className = "card-size";
       size.textContent = `${c.size}cm`;
-      info.append(name, size, tags);
+      info.append(name, size, lockBtn(!!c.lock), tags);
     }
     const btns = document.createElement("div");
     btns.className = "detail-btns";
@@ -244,34 +274,57 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
       on.brag(c);
       panels.close();
     };
-    btns.append(dropBtn(btns), brag);
+    btns.append(dropBtn(btns, !!c.lock), brag);
     v.bagDetail.replaceChildren(art, info, btns);
   };
 
   const render = () => {
     farmSlots = farmSlotsOf(save);
-    const used = bagUsed(save);
-    v.bagTitleCount.textContent = `${used}/${save.bagMax}`;
-    const cells: HTMLElement[] = [];
-    for (let i = 0; i < Math.max(save.bagMax, used); i++) {
-      const item = farmSlots[i - save.bag.length];
-      const s = item ? farmSlotEl(item, on.color()) : slotEl(save.bag[i]);
-      if (item || save.bag[i]) {
-        if (i === pick) s.classList.add("on");
-        s.onclick = () => {
-          pick = pick === i ? -1 : i;
-          render();
-        };
-      }
-      cells.push(s);
-    }
+    const tx = t();
+    // 이 탭의 칸들 (서버 칸 번호 · 칸)
+    const shown: { i: number; el: HTMLButtonElement; locked: boolean }[] = [];
+    if (tab === "main") save.bag.forEach((c, i) => shown.push({ i, el: slotEl(c), locked: !!c.lock }));
+    farmSlots.forEach((item, j) => {
+      if (isUse(item.kind) === (tab === "use")) shown.push({ i: save.bag.length + j, el: farmSlotEl(item, on.color()), locked: farmLocked(save, item) });
+    });
+    // 고른 칸이 이 탭에 없으면 첫 칸 (아래 줄이 비지 않게)
+    if (!shown.some((x) => x.i === pick)) pick = shown[0]?.i ?? -1;
+    const used = tab === "main" ? bagUsed(save) : useUsed(save);
+    const max = tab === "main" ? save.bagMax : USE_MAX;
+    v.bagTitleCount.textContent = `${used}/${max}`;
+    const tabBtn = (key: typeof tab, label: string) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = tab === key ? "on" : "";
+      b.setAttribute("aria-pressed", String(tab === key));
+      b.textContent = label;
+      b.onclick = () => {
+        if (tab === key) return;
+        tab = key;
+        pick = -1;
+        render();
+      };
+      return b;
+    };
+    v.bagTabs.replaceChildren(tabBtn("main", tx.bagMain), tabBtn("use", tx.bagUse));
+    const cells: HTMLElement[] = shown.map(({ i, el, locked }) => {
+      if (locked) lockMark(el);
+      if (i === pick) el.classList.add("on");
+      el.onclick = () => {
+        pick = i;
+        render();
+      };
+      return el;
+    });
+    for (let k = cells.length; k < max; k++) cells.push(slotEl(undefined));
     v.bagGrid.replaceChildren(...cells);
     detail();
   };
 
   return {
     open() {
-      pick = save.bag.length ? save.bag.length - 1 : -1;
+      tab = "main";
+      pick = -1;
       render();
       panels.open(v.bagPanel);
     },

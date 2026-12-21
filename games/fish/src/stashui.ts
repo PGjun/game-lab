@@ -1,7 +1,7 @@
 import { Coins, Plus } from "lucide";
 import { iconEl } from "@party/ui";
-import { bagFull, bagUsed, goodsPrice, STASH_STEP, stashFull, stashUsed, type Save, type Stock } from "./economy";
-import { farmSlotEl, farmSlotsOf, slotEl } from "./bag";
+import { bagFull, bagUsed, goodsPrice, STASH_STEP, stashFull, stashUsed, useFull, type Save, type Stock } from "./economy";
+import { farmSlotEl, farmSlotsOf, isUse, slotEl, type FarmSlot } from "./bag";
 import { tag } from "./cards";
 import type { Panels } from "./panels";
 import { t } from "./texts";
@@ -19,13 +19,15 @@ export function createStash(v: FishView, save: Save, panels: Panels, color: () =
   let growing = false;
 
   /** 한쪽 칸들: 물고기·곤충·주운 것 → 장식품·씨앗·작물 → 빈 칸. 누르면 k 로 보낸다 (칸 번호 = 서버 칸 번호) */
-  const cells = (items: Catch[], stock: Stock, max: number, k: "stash" | "unstash", blocked: boolean) => {
+  /** blocked: 받는 쪽이 꽉 찼나 (물고기·곤충·주운 것은 null, 소모품은 받는 쪽 소모품 칸으로 본다) */
+  const cells = (items: Catch[], stock: Stock, max: number, k: "stash" | "unstash", blocked: (item: FarmSlot | null) => boolean) => {
+    const farm = farmSlotsOf(stock);
     const full = [
       ...items.map((c) => slotEl(c)),
-      ...farmSlotsOf(stock).map((item) => farmSlotEl(item, color())),
+      ...farm.map((item) => farmSlotEl(item, color())),
     ];
     full.forEach((s, i) => {
-      s.disabled = busy || blocked;
+      s.disabled = busy || blocked(farm[i - items.length] ?? null);
       s.onclick = () => {
         busy = true;
         send({ k, i });
@@ -90,10 +92,11 @@ export function createStash(v: FishView, save: Save, panels: Panels, color: () =
     v.stashCount.textContent = `${stashUsed(save)}/${save.stashMax}`;
     v.stashCoins.textContent = String(save.coins);
     v.stashBagCount.textContent = `${bagUsed(save)}/${save.bagMax}`;
-    const grid = cells(save.stash.items, save.stash, save.stashMax, "unstash", bagFull(save));
+    // 꺼낼 때: 씨앗·사료는 소모품 칸, 나머지는 가방 칸이 차 있으면 못 꺼낸다
+    const grid = cells(save.stash.items, save.stash, save.stashMax, "unstash", (item) => (item && isUse(item.kind) ? useFull(save) : bagFull(save)));
     if (price !== null) grid.push(plusSlot());
     v.stashGrid.replaceChildren(...grid);
-    v.stashBag.replaceChildren(...cells(save.bag, save, save.bagMax, "stash", stashFull(save)));
+    v.stashBag.replaceChildren(...cells(save.bag, save, save.bagMax, "stash", () => stashFull(save)));
     renderDetail(price);
   };
 

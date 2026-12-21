@@ -28,7 +28,7 @@ export function createShop(
   on: { buy(g: Goods): void; thanks(): void },
 ) {
   let tab: "sell" | "buy" = "sell";
-  const sell = createSell({ grid: v.sellGrid, sum: v.sellSum, all: v.sellAll, go: v.sellGo }, save, color, send, on.thanks);
+  const sell = createSell({ grid: v.sellGrid, all: v.sellAll, go: v.sellGo }, save, color, send, on.thanks);
 
   const row = (icon: IconNode | HTMLElement, name: string, fx: string, btn: HTMLButtonElement) => {
     const r = document.createElement("div");

@@ -70,7 +70,7 @@ export function createDigShopUI(
     back = true;
     panels.open(v.detGuidePanel);
   };
-  const sell = createSell({ grid: v.digSellGrid, sum: v.digSellSum, all: v.digSellAll, go: v.digSellGo }, save, color, send);
+  const sell = createSell({ grid: v.digSellGrid, all: v.digSellAll, go: v.digSellGo }, save, color, send);
   const tabs = [...v.digTabs.querySelectorAll<HTMLButtonElement>("button")];
   const sctx = v.digStage.getContext("2d")!;
   /** 고른 가방 칸 (유물), 감정 중: 그 칸 · 시작한 때 · 쓱 소리 낸 수 · 결과 */

@@ -70,6 +70,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <button class="btn small ghost boat-recall" hidden><i data-icon="anchor"></i><span data-t="recallBoat"></span></button>
     </div>
     ${sheet("bag-panel", `<span data-t="bag"></span> <small class="bag-title-count"></small>`, `
+      <div class="sheet-fixed seg bag-tabs"></div>
       <div class="panel-content"><div class="slots bag-grid"></div></div>
       <footer class="sheet-fixed bag-detail"></footer>`)}
     ${sheet("shop-panel", `<span data-t="shop"></span>`, `
@@ -83,8 +84,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
         </div>
         <footer class="sheet-fixed sell-bar">
           <button class="btn ghost small sell-all" data-t="all"></button>
-          <span class="sell-sum"></span>
-          <button class="btn mint small sell-go" data-t="sell"></button>
+          <button class="btn mint small sell-go"></button>
         </footer>
       </div>
       <div class="panel-content shop-buy" hidden></div>`)}
@@ -101,8 +101,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
         <div class="panel-content"><div class="slots supply-sell-grid"></div></div>
         <footer class="sheet-fixed sell-bar">
           <button type="button" class="btn ghost small supply-sell-all" data-t="all"></button>
-          <span class="sell-sum supply-sell-sum"></span>
-          <button type="button" class="btn mint small supply-sell-go" data-t="sell"></button>
+          <button type="button" class="btn mint small supply-sell-go"></button>
         </footer>
       </div>
       <div class="sheet-fixed supply-status" role="status"></div>`)}
@@ -126,8 +125,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
         <div class="panel-content"><div class="slots boatshop-sell-grid"></div></div>
         <footer class="sheet-fixed sell-bar">
           <button type="button" class="btn ghost small boatshop-sell-all" data-t="all"></button>
-          <span class="sell-sum boatshop-sell-sum"></span>
-          <button type="button" class="btn mint small boatshop-sell-go" data-t="sell"></button>
+          <button type="button" class="btn mint small boatshop-sell-go"></button>
         </footer>
       </div>`)}
     ${sheet("dress-panel", `<span class="dress-title"></span>`, `
@@ -136,7 +134,6 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <div class="panel-content dress-content"></div>
       <div class="sheet-fixed sell-bar dress-bar">
         <button class="btn ghost small dress-undo" data-t="dressUndo"></button>
-        <span class="sell-sum dress-sum"></span>
         <button class="btn mint small dress-apply" data-t="dressApply"></button>
       </div>`, false)}
     ${sheet("tank-panel", `<span class="tank-title"></span>`, `
@@ -181,8 +178,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
         <div class="panel-content"><div class="slots dig-sell-grid"></div></div>
         <footer class="sheet-fixed sell-bar">
           <button type="button" class="btn ghost small dig-sell-all" data-t="all"></button>
-          <span class="sell-sum dig-sell-sum"></span>
-          <button type="button" class="btn mint small dig-sell-go" data-t="sell"></button>
+          <button type="button" class="btn mint small dig-sell-go"></button>
         </footer>
       </div>
       <div class="panel-content shop-buy dig-buy" hidden></div>`)}
@@ -232,7 +228,6 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     supplySellGrid: q(".supply-sell-grid"),
     supplySellAll: q<HTMLButtonElement>(".supply-sell-all"),
     supplySellGo: q<HTMLButtonElement>(".supply-sell-go"),
-    supplySellSum: q(".supply-sell-sum"),
     supplyCoins: q(".supply-coins"),
     supplyStatus: q(".supply-status"),
     clock: q<HTMLButtonElement>(".hud .clock"),
@@ -271,6 +266,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     petCall: q<HTMLButtonElement>(".pet-call"),
     bagPanel: q(".bag-panel"),
     bagTitleCount: q(".bag-title-count"),
+    bagTabs: q(".bag-tabs"),
     bagGrid: q(".bag-grid"),
     bagDetail: q(".bag-detail"),
     placeBar: q(".place-bar"),
@@ -281,7 +277,6 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     shopSell: q(".shop-sell"),
     sellGrid: q(".sell-grid"),
     sellAll: q<HTMLButtonElement>(".sell-all"),
-    sellSum: q(".sell-sum"),
     sellGo: q<HTMLButtonElement>(".sell-go"),
     shopBuy: q(".shop-panel .shop-buy"),
     costumePanel: q(".costume-panel"),
@@ -296,7 +291,6 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     boatShopSellGrid: q(".boatshop-sell-grid"),
     boatShopSellAll: q<HTMLButtonElement>(".boatshop-sell-all"),
     boatShopSellGo: q<HTMLButtonElement>(".boatshop-sell-go"),
-    boatShopSellSum: q(".boatshop-sell-sum"),
     boatCabin: q<HTMLButtonElement>(".boat-cabin"),
     tankPanel: q(".tank-panel"),
     tankTitle: q(".tank-title"),
@@ -335,7 +329,6 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     digSell: q(".dig-sell"),
     digSellGrid: q(".dig-sell-grid"),
     digSellAll: q<HTMLButtonElement>(".dig-sell-all"),
-    digSellSum: q(".dig-sell-sum"),
     digSellGo: q<HTMLButtonElement>(".dig-sell-go"),
     digBuy: q(".dig-buy"),
     detGuidePanel: q(".detguide-panel"),

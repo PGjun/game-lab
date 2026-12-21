@@ -53,7 +53,7 @@ export function createBoatShop(
   on: { rent(): void; use(kind: number): void; buy(g: Goods): void; out(): boolean; dress(kind: number): void },
 ) {
   let tab: "boat" | "furn" | "sell" = "boat";
-  const sell = createSell({ grid: v.boatShopSellGrid, sum: v.boatShopSellSum, all: v.boatShopSellAll, go: v.boatShopSellGo }, save, color, send);
+  const sell = createSell({ grid: v.boatShopSellGrid, all: v.boatShopSellAll, go: v.boatShopSellGo }, save, color, send);
   const tabs = [...v.boatShopTabs.querySelectorAll<HTMLButtonElement>("button")];
   const row = (icon: HTMLCanvasElement, name: string, fx: string, btn: HTMLButtonElement) => {
     const r = document.createElement("div");

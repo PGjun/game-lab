@@ -552,7 +552,7 @@
 .g-fish .slots-empty { grid-column: 1 / -1; padding: 24px; color: var(--muted); text-align: center; }
 
 .g-fish .bag-detail {
-  /* 늘 같은 크기 (안 골라도 흰 칸으로 보인다): 가장 큰 설명(곤충·물고기: 이름·크기 + 표 두 줄 + 버튼)에 맞춘 높이 */
+  /* 늘 같은 크기 (빈 탭이면 숨긴다): 가장 큰 설명(곤충·물고기: 이름·크기 + 표 두 줄 + 버튼)에 맞춘 높이 */
   height: 74px;
   overflow: hidden;
   box-sizing: border-box;
@@ -574,6 +574,12 @@
 .g-fish .detail-info .tags { flex-basis: 100%; justify-content: flex-start; gap: 6px; margin: 0; }
 .g-fish .bag-detail .tag { padding: 2px 7px; font-size: 12px; white-space: nowrap; }
 .g-fish .detail-btns { display: flex; gap: 8px; }
+/* 가방 탭 (일반 · 소모품): 글자 폭만큼 */
+.g-fish .bag-tabs { align-self: flex-start; width: fit-content; margin-bottom: 8px; }
+/* 상세 자물쇠: 이름 줄 오른쪽 끝, 틀 없는 아이콘 (창 닫기 X와 같은 모양). 이름 줄이 높아지지 않게 작게 */
+.g-fish .icon-btn.lock-btn { align-self: center; width: 28px; height: 20px; min-height: 0; padding: 0; margin-left: auto; background: transparent; box-shadow: none; border-radius: 8px; }
+.g-fish .icon-btn.lock-btn:active { transform: none; opacity: 0.65; }
+.g-fish .icon-btn.lock-btn svg { width: 20px; height: 20px; }
 .g-fish .brag-notice .btn.small, .g-fish .sheet .bag-detail .btn.small {
   gap: 6px;
   min-height: 44px;
@@ -599,8 +605,20 @@
 .g-fish .shop-top.end { justify-content: flex-end; }
 .g-fish .sell-bar { display: flex; align-items: center; gap: 8px; }
 .g-fish .sell-bar button { flex: none; white-space: nowrap; }
-.g-fish .sell-sum { display: flex; flex: 1; align-items: center; justify-content: center; gap: 4px; font-size: 18px; color: var(--muted); }
-.g-fish .sell-sum svg { color: var(--gold); }
+/* 팔기 버튼 안 합계: 버튼은 오른쪽 끝, 동전은 금색 */
+.g-fish .sell-bar .sell-go, .g-fish .sell-bar .supply-sell-go, .g-fish .sell-bar .boatshop-sell-go, .g-fish .sell-bar .dig-sell-go { margin-left: auto; gap: 4px; }
+.g-fish .sell-bar .btn.mint svg { width: 16px; height: 16px; color: var(--gold); }
+/* 빠른 선택: 오른쪽 위 메뉴(panel menu-pop · menu-item)를 버튼 위로, 가로 한 줄 등급 색 점. 고른 칸은 메뉴 줄 눌린 바탕 */
+.g-fish .sell-quick { position: relative; }
+.g-fish .sell-quick-pop { top: auto; right: auto; bottom: calc(100% + 10px); left: 0; z-index: 5; grid-auto-flow: column; gap: 8px; padding: 4px; border-radius: 14px; box-shadow: 0 4px 0 var(--line); transform-origin: bottom left; }
+.g-fish .sell-quick-pop .menu-item { justify-content: center; width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 10px; }
+.g-fish .sell-quick-pop .menu-item.on { background: var(--cream-dark); }
+.g-fish .sell-quick-pop .menu-item:disabled { opacity: 0.4; }
+.g-fish .quick-dot { flex: none; width: 16px; height: 16px; border-radius: 50%; }
+/* 잠금: 칸 왼쪽 위 작은 자물쇠, 팔기 창에서 잠긴 칸은 흐리게 (못 고른다) */
+.g-fish .slot-lock { position: absolute; top: 4px; left: 5px; display: grid; color: var(--wood-dark); }
+.g-fish .slot-lock svg { width: 13px; height: 13px; }
+.g-fish .slot.locked { opacity: 0.5; cursor: default; }
 .g-fish .shop-buy { display: flex; flex-direction: column; gap: 8px; }
 .g-fish .collector-card {
   display: grid;
@@ -740,7 +758,6 @@
 
   .g-fish .shop-top, .g-fish .sell-bar { flex-wrap: wrap; }
   .g-fish .sheet-body { --sheet-inset: 10px; }
-  .g-fish .sell-bar .sell-sum { font-size: 14px; text-align: center; }
   .g-fish .shop-top .seg { flex-wrap: wrap; max-width: 100%; }
   .g-fish .sheet .seg button { min-height: 44px; padding-inline: 10px; font-size: 15px; }
   .g-fish .sheet .btn.small { min-height: 44px; padding-inline: 12px; font-size: 15px; }
@@ -755,8 +772,6 @@
 @media (max-width: 360px) {
   .g-fish .buy-row { grid-template-columns: 46px minmax(0, 1fr); }
   .g-fish .buy-row .btn, .g-fish .buy-row .buy-btns { grid-column: 2; justify-self: end; }
-  .g-fish .sell-bar { justify-content: space-between; }
-  .g-fish .sell-sum { flex-basis: 100%; order: -1; }
 }
 
 /* 배 꾸미기 창 (중형·대형 선박) */

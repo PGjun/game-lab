@@ -5,7 +5,7 @@ import { fishShine, fishVariant, SPECIES, type Zone } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
 import { noteStats } from "./stats";
 import { rankCatch, skillOf } from "./rank";
-import { bagFull, buy, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, importSave, shiftFed, itemPrice, parseGoods, payStyle, sellItems, stashFull, stashPut, stashTake, takeFeat, undropItem, wearTitle, type Save, type StockSlot } from "./economy";
+import { bagFull, buy, toggleLock, useFull, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, importSave, shiftFed, itemPrice, parseGoods, payStyle, sellItems, stashFull, stashPut, stashTake, takeFeat, undropItem, wearTitle, type Save, type StockSlot } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
@@ -456,9 +456,11 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         if (!atStash(seat, m)) return no(seat, "far", "stash");
         const ok = msg.k === "stash" ? stashPut(m.save, msg.i) : stashTake(m.save, msg.i);
         if (ok) return [changed(seat, m)];
-        const full = msg.k === "stash" ? stashFull(m.save) : bagFull(m.save);
+        const full = msg.k === "stash" ? stashFull(m.save) : bagFull(m.save) || useFull(m.save);
         return no(seat, full ? "full" : "bad", "stash");
       }
+      case "lock":
+        return toggleLock(m.save, msg.i) ? [changed(seat, m)] : no(seat, "bad");
       case "drop": {
         const c = dropItem(m.save, msg.i);
         if (!c) return no(seat, "bad");

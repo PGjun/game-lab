@@ -251,6 +251,7 @@ export function startFish(gc: GameContext): () => void {
       fisher.reset();
     },
     drop: (i) => toWorld({ k: "drop", i }),
+    lock: (i) => toWorld({ k: "lock", i }),
     inCabin: () => inCabin && myShip() >= 0,
     furn: (f) => {
       if (!inCabin || myShip() < 0) return false;

@@ -106,7 +106,8 @@ export const shadowLen = (size: number) => Math.min(50, 15.7 + Math.sqrt(size) *
 
 /** 가방에 든 것: 물고기 · 곤충 (bug) · 주운 것 (find: 사과·조개) · 탐지기로 파낸 것 (dig, digs.ts 번호. 크기 없음 0) */
 /** 잡은 것. v: 물고기 변종 번호 (없으면 보통, fishes.ts 의 VARIANT_KIND), shine: 빛나는 물고기 (색과 따로), cond: 감정한 유물 상태 (digs.ts CONDITIONS, 없으면 감정 전) */
-export type Catch = { sp: number; size: number; bug?: boolean; find?: boolean; dig?: true; cond?: number; v?: number; shine?: true };
+/** lock: 가방에서 잠갔다 (못 팔고 못 버린다, 창고로 옮겨도 남는다) */
+export type Catch = { sp: number; size: number; bug?: boolean; find?: boolean; dig?: true; cond?: number; v?: number; shine?: true; lock?: true };
 /** 물고기인가 (곤충 · 주운 것 · 파낸 것이 아님) */
 export const isFish = (c: Pick<Catch, "bug" | "find" | "dig">) => !c.bug && !c.find && !c.dig;
 /** 머리 모양 수 (이름은 "머리 1" 처럼 번호, 그림은 kidhair.ts) */
@@ -151,6 +152,8 @@ export type WorldIn =
   | { k: "undrop"; id: number }
   /** 개인 창고: 가방 i번째를 맡기기 · 창고 i번째를 꺼내기 (창고 곁에서만) */
   | { k: "stash" | "unstash"; i: number }
+  /** 가방 칸 i 잠그기·풀기 (잠근 것은 못 팔고 못 버린다) */
+  | { k: "lock"; i: number }
   /** 펫샵: 가진 펫 데리고 다니기 · 이름 짓기 ("" = 종류 이름) */
   | { k: "pet"; kind: number }
   | { k: "petname"; kind: number; name: string }

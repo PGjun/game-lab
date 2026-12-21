@@ -14,7 +14,7 @@ import type { FishView } from "./view";
 export function createFarmUI(v: FishView, save: Save, panels: Panels, color: () => number, send: (msg: WorldIn) => void) {
   let tab: "buy" | "sell" = "buy";
   const tabs = [...v.supplyTabs.querySelectorAll<HTMLButtonElement>("button")];
-  const sell = createSell({ grid: v.supplySellGrid, sum: v.supplySellSum, all: v.supplySellAll, go: v.supplySellGo }, save, color, (m) => {
+  const sell = createSell({ grid: v.supplySellGrid, all: v.supplySellAll, go: v.supplySellGo }, save, color, (m) => {
     v.supplyStatus.textContent = "";
     send(m);
   });
