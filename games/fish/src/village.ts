@@ -5,7 +5,7 @@ import { fishShine, fishVariant, SPECIES, type Zone } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
 import { noteStats } from "./stats";
 import { rankCatch, skillOf } from "./rank";
-import { bagFull, buy, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, importSave, shiftFed, itemPrice, parseGoods, payStyle, sellItems, STASH_MAX, stashPut, stashTake, stashUsed, takeFeat, undropItem, wearTitle, type Save, type StockSlot } from "./economy";
+import { bagFull, buy, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, importSave, shiftFed, itemPrice, parseGoods, payStyle, sellItems, stashFull, stashPut, stashTake, takeFeat, undropItem, wearTitle, type Save, type StockSlot } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
@@ -106,6 +106,12 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
   /** 배 (villageboat.ts) */
   const boats = createBoatJudge({ mates, no, changed });
   const boatOf = boats.boatOf;
+  /** 창고를 쓸 수 있나: 마을 창고 곁이거나, 내 배 선실에 개인 창고가 놓여 있을 때 (배 창고는 마을 창고와 같은 보관함) */
+  const atStash = (seat: number, m: Mate): boolean => {
+    const ride = boatOf(seat);
+    if (m.p.cabin && ride && ride.owner === seat && shipIndex(ride.kind) >= 0 && hasCabinStash(m.save, shipIndex(ride.kind))) return true;
+    return !ride && nearStash(m.p, NEAR_SLACK);
+  };
   /** 금속탐지기 (villagedig.ts) */
   const digs = createDigJudge({ no, changed, boatOf });
   function questMsg(seat: number, m: Mate, msg: QuestMessage, now: number): Out[] {
@@ -417,7 +423,9 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         if (furn && (boatOf(seat) || !nearBoatShop(m.p))) return no(seat, "far", "furn");
         // 금속탐지기는 유물가게에서만. 사면 내 땅에 묻힌 것을 채운다
         if (g.kind === "detector" && (boatOf(seat) || !nearDigShop(m.p))) return no(seat, "far", "dig");
-        if (!buy(m.save, g, now)) return no(seat, "bad", supply ? "supply" : furn ? "furn" : g.kind === "detector" ? "dig" : undefined);
+        // 창고 늘리기는 창고 곁에서 (창고 창)
+        if (g.kind === "stash" && !atStash(seat, m)) return no(seat, "far", "stash");
+        if (!buy(m.save, g, now)) return no(seat, "bad", supply ? "supply" : furn ? "furn" : g.kind === "detector" ? "dig" : g.kind === "stash" ? "stash" : undefined);
         if (g.kind === "detector") digs.fill(m.save, m.p, now);
         return g.kind === "pet" ? petChanged(seat, m) : [changed(seat, m)];
       }
@@ -445,13 +453,10 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         return [{ to: seat, m: { k: "tent", id: null } }, { to: "others", m: { k: "me", s: seat, p: m.p } }];
       case "stash":
       case "unstash": {
-        // 마을 창고 곁이거나, 내 배 선실에 개인 창고가 놓여 있을 때 (배 창고는 마을 창고와 같은 보관함)
-        const ride = boatOf(seat);
-        const wormhole = !!m.p.cabin && !!ride && ride.owner === seat && shipIndex(ride.kind) >= 0 && hasCabinStash(m.save, shipIndex(ride.kind));
-        if (!wormhole && (ride || !nearStash(m.p, NEAR_SLACK))) return no(seat, "far", "stash");
+        if (!atStash(seat, m)) return no(seat, "far", "stash");
         const ok = msg.k === "stash" ? stashPut(m.save, msg.i) : stashTake(m.save, msg.i);
         if (ok) return [changed(seat, m)];
-        const full = msg.k === "stash" ? stashUsed(m.save) >= STASH_MAX : bagFull(m.save);
+        const full = msg.k === "stash" ? stashFull(m.save) : bagFull(m.save);
         return no(seat, full ? "full" : "bad", "stash");
       }
       case "drop": {

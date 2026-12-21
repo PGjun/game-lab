@@ -191,10 +191,11 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
         <li data-t="detStep1"></li><li data-t="detStep2"></li><li data-t="detStep3"></li><li data-t="detStep4"></li><li data-t="detStep5"></li>
       </ol>
       <footer class="sheet-fixed sell-bar det-guide-bar"><button type="button" class="btn mint small det-ok" data-t="ok"></button></footer>`, false)}
-    ${sheet("stash-panel", `<span data-t="stash"></span> <small class="stash-count"></small>`, `
+    ${sheet("stash-panel", `<span data-t="stash"></span> <small class="stash-count"></small> <span class="pill coins small stash-coins"><i data-icon="coins"></i><span class="stash-coins-num"></span></span>`, `
       <div class="panel-content stash-box"><div class="slots stash-grid"></div></div>
       <h3 class="sheet-fixed stash-head"><span data-t="bag"></span> <small class="stash-bag-count"></small></h3>
-      <div class="panel-content stash-box"><div class="slots stash-bag"></div></div>`, false)}
+      <div class="panel-content stash-box"><div class="slots stash-bag"></div></div>
+      <footer class="sheet-fixed bag-detail stash-detail" hidden></footer>`, false)}
     ${sheet("dex-panel", `<span data-t="dex"></span> <small class="dex-count"></small>`, `
       <div class="sheet-fixed seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button><button data-tab="find" data-t="finds"></button></div>
       <div class="panel-content"><div class="dex-grid"></div></div>`)}
@@ -341,6 +342,8 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     detGuideOk: q<HTMLButtonElement>(".det-ok"),
     digHelp: q<HTMLButtonElement>(".dig-help"),
     stashCount: q(".stash-count"),
+    stashCoins: q(".stash-coins-num"),
+    stashDetail: q(".stash-detail"),
     stashGrid: q(".stash-grid"),
     stashBagCount: q(".stash-bag-count"),
     stashBag: q(".stash-bag"),

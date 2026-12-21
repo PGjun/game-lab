@@ -249,6 +249,8 @@ const ko = {
   // 상점 물건
   rod_fx: "원 칸 넓게 · 더 멀리",
   bagUp: "가방 +10칸",
+  stashUp: "창고 +5칸",
+  grow: "늘리기",
   bag_fx: "더 많이 담기",
   bait: "미끼 5개",
   bait_fx: "빨리 물고, 귀한 물고기가 잘 와요",
@@ -566,6 +568,8 @@ const ja: Texts = {
   tooFar: "もっと近くで",
   rod_fx: "円が広く・遠くまで",
   bagUp: "かばん +10マス",
+  stashUp: "倉庫 +5マス",
+  grow: "ふやす",
   bag_fx: "たくさん入る",
   bait: "えさ 5こ",
   bait_fx: "早くかかり、めずらしい魚が来やすい",

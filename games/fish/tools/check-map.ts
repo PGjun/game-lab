@@ -16,7 +16,7 @@ import { freshStats, noteStats } from "../src/stats";
 import { FEAT_HATS, FEATS, featShown, featsReady, givesTitle } from "../src/feats";
 import { PALETTE_COUNT } from "../src/fishart";
 import { BUGS } from "../src/bugs";
-import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, feedPet, shiftFed, freshSave, goodsPrice, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE, takeFeat, wearTitle } from "../src/economy";
+import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, feedPet, shiftFed, freshSave, goodsPrice, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE, takeFeat, wearTitle, STASH_BUY_MAX, STASH_PRICE, STASH_START, STASH_STEP, stashPut } from "../src/economy";
 import { addBond, BOND_FEED, BOND_MAX, BOND_NEED, BOND_PAT_GAP, bondLevel, FOOD_PRICE, FOOD_SACK, HUNGRY_AFTER } from "../src/pets";
 import { HATS, OUTFITS } from "../src/shop";
 import { canPlace, FURN_DECO } from "../src/decos";
@@ -172,6 +172,20 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
   const c = freshSave();
   c.coins = 999999;
   check(`없앤 배 ${RETIRED_BOAT}는 더 팔지 않는다`, !buy(c, { kind: "boat", boat: RETIRED_BOAT }) && buy(c, { kind: "boat", boat: RETIRED_BOAT_TO }) && c.coins === 899999);
+}
+
+// 창고 늘리기 (economy.ts): 처음 30칸, 돈으로 5칸씩 100칸까지, 저장은 그 위(과금 자리)도 받는다
+{
+  const s = freshSave();
+  s.coins = 999999;
+  check("창고: 처음 칸 수", s.stashMax === STASH_START);
+  check("창고: 사면 칸이 늘고 값이 나간다", buy(s, { kind: "stash" }) && s.stashMax === STASH_START + STASH_STEP && s.coins === 999999 - STASH_PRICE);
+  while (buy(s, { kind: "stash" }));
+  check("창고: 돈으로는 상한까지만", s.stashMax === STASH_BUY_MAX && goodsPrice(s, { kind: "stash" }) === null);
+  check("창고: 늘린 칸만큼 넣는다", (() => { const x = freshSave(); x.stashMax = 35; x.bag = Array.from({ length: 36 }, () => ({ sp: 0, size: 20 })); x.bagMax = 50; let n = 0; while (stashPut(x, 0)) n++; return n === 35; })());
+  check("창고: 칸 수는 서버 저장에서 5칸 단위로", loadedSave({ ...freshSave(), stashMax: 150 }).stashMax === 150 && loadedSave({ ...freshSave(), stashMax: 33 }).stashMax === STASH_START && loadedSave({ ...freshSave(), stashMax: 999 }).stashMax === STASH_START);
+  check("창고: 모자라면 못 산다", (() => { const x = freshSave(); x.coins = STASH_PRICE - 1; return !buy(x, { kind: "stash" }) && x.stashMax === STASH_START; })());
+  check("창고: 늘리기 메시지", parseGoods({ kind: "stash" })?.kind === "stash");
 }
 
 // 배 띄우기 (boats.ts): 크기와 상관없이 해안선에 붙어야 뜬다

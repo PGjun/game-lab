@@ -543,6 +543,12 @@
 .g-fish .stash-box .slot { aspect-ratio: auto; }
 .g-fish .stash-head { margin-block: 12px 6px; font-size: 16px; color: var(--wood-dark); }
 .g-fish .stash-head small { color: var(--muted); font-size: 14px; }
+.g-fish .stash-panel .panel-title .pill { margin-left: 6px; vertical-align: 2px; }
+/* 창고 칸 끝 + 칸 (누르면 아래 줄에 늘리기) */
+.g-fish .slot.stash-plus { display: grid; place-items: center; color: var(--wood-dark); border: 2px dashed var(--line); background: none; box-shadow: none; }
+.g-fish .slot.stash-plus.on { border-color: var(--gold); }
+.g-fish .stash-plus svg { width: 26px; height: 26px; }
+.g-fish .stash-detail .detail-art svg { width: 24px; height: 24px; color: var(--wood-dark); }
 .g-fish .slots-empty { grid-column: 1 / -1; padding: 24px; color: var(--muted); text-align: center; }
 
 .g-fish .bag-detail {

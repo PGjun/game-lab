@@ -33,6 +33,8 @@ export type Save = Stock & {
   bag: Catch[];
   bagMax: number;
   stash: Stash;
+  /** 창고 칸 수 (STASH_START 부터 STASH_STEP 칸씩) */
+  stashMax: number;
   rod: number;
   bait: number;
   hats: number[];
@@ -67,7 +69,7 @@ export type Save = Stock & {
 };
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0 });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, stashMax: STASH_START, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0 });
 
 const STOCK_KEYS = ["decos", "seeds", "produce", "food"] as const;
 export type StockKey = (typeof STOCK_KEYS)[number];
@@ -134,7 +136,7 @@ const BAG_MAX = BAG_START + BAG_STEP * BAG_PRICE.length;
 const BAIT_MAX = 99;
 export const COINS_MAX = 9_999_999;
 
-export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "bait" } | { kind: "food" } | { kind: "detector" } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number } | { kind: "boat"; boat: number } | { kind: "pet"; pet: number } | { kind: "deco"; deco: number } | { kind: "seed"; crop: number };
+export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "stash" } | { kind: "bait" } | { kind: "food" } | { kind: "detector" } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number } | { kind: "boat"; boat: number } | { kind: "pet"; pet: number } | { kind: "deco"; deco: number } | { kind: "seed"; crop: number };
 
 /** 값 (null = 더 살 수 없음, 머리 장식·옷·배·펫은 이미 있으면 0) */
 export function goodsPrice(s: Save, g: Goods): number | null {
@@ -142,6 +144,7 @@ export function goodsPrice(s: Save, g: Goods): number | null {
   if (g.kind === "rod") return ROD_PRICE[s.rod] ?? null;
   if (g.kind === "food") return stockFits(s, { key: "food", id: 0, n: FOOD_SACK }, bagUsed(s), s.bagMax, FOOD_HOLD) ? FOOD_PRICE : null;
   if (g.kind === "bag") return BAG_PRICE[(s.bagMax - BAG_START) / BAG_STEP] ?? null;
+  if (g.kind === "stash") return s.stashMax + STASH_STEP <= STASH_BUY_MAX ? STASH_PRICE : null;
   if (g.kind === "bait") return s.bait + BAIT_PACK > BAIT_MAX ? null : BAIT_PRICE;
   if (g.kind === "detector") return s.detector ? 0 : DETECTOR_PRICE;
   if (g.kind === "outfit") return s.outfits.includes(g.outfit) ? 0 : (OUTFIT_PRICE[g.outfit] ?? null);
@@ -158,6 +161,7 @@ export function buy(s: Save, g: Goods, now = 0, rand: () => number = Math.random
   s.coins -= price;
   if (g.kind === "rod") s.rod++;
   else if (g.kind === "bag") s.bagMax += BAG_STEP;
+  else if (g.kind === "stash") s.stashMax += STASH_STEP;
   else if (g.kind === "bait") s.bait += BAIT_PACK;
   else if (g.kind === "food") s.food[0] += FOOD_SACK;
   else if (g.kind === "detector") s.detector = 1;
@@ -216,9 +220,15 @@ export function payStyle(s: Save): boolean {
   return true;
 }
 
-/** 개인 창고 칸 수: 팔지 않고 모아 두는 곳 (나만 보고 나만 꺼낸다) */
-export const STASH_MAX = 30;
+/** 개인 창고 (팔지 않고 모아 두는 곳, 나만 보고 나만 꺼낸다) 칸 수: 처음 STASH_START, 돈으로 STASH_STEP 칸에 STASH_PRICE 씩 STASH_BUY_MAX 까지.
+ * 그 위 STASH_CAP 까지는 나중에 과금으로 열 자리 (저장은 받아 둔다) */
+export const STASH_START = 30;
+export const STASH_STEP = 5;
+export const STASH_PRICE = 5000;
+export const STASH_BUY_MAX = 100;
+const STASH_CAP = 200;
 export const stashUsed = (s: Save): number => s.stash.items.length + stockSlots(s.stash);
+export const stashFull = (s: Save): boolean => stashUsed(s) >= s.stashMax;
 
 /** 칸 하나 (씨앗은 겹친 개수 다) 를 from → to 로. 받는 쪽 칸 수가 max 를 넘거나 그 종류를 더 못 들면 false */
 /** 장식품·씨앗·작물 한 칸 (씨앗은 그 칸에 겹친 n 개) */
@@ -242,11 +252,11 @@ export function stashPut(s: Save, i: unknown): boolean {
   const slot = slotOf(s.bag, s, i);
   if (!slot) return false;
   if ("item" in slot) {
-    if (stashUsed(s) >= STASH_MAX) return false;
+    if (stashFull(s)) return false;
     s.stash.items.push(...s.bag.splice(slot.item, 1));
     return true;
   }
-  return moveStock(s, s.stash, slot, stashUsed(s), STASH_MAX, Infinity);
+  return moveStock(s, s.stash, slot, stashUsed(s), s.stashMax, Infinity);
 }
 
 /** 창고 칸 i → 가방 (가방이 꽉 차거나 그 종류를 더 못 들면 false) */
@@ -316,7 +326,7 @@ function isShopHat(id: unknown): id is number {
 export function parseGoods(v: unknown): Goods | null {
   const g = v as Goods | null;
   if (!g || typeof g !== "object") return null;
-  if (g.kind === "rod" || g.kind === "bag" || g.kind === "bait" || g.kind === "food" || g.kind === "detector") return { kind: g.kind };
+  if (g.kind === "rod" || g.kind === "bag" || g.kind === "stash" || g.kind === "bait" || g.kind === "food" || g.kind === "detector") return { kind: g.kind };
   if (g.kind === "seed" && int(g.crop, 0, CROPS.length - 1) !== null) return { kind: "seed", crop: g.crop };
   if (g.kind === "hat" && isShopHat(g.hat)) return { kind: "hat", hat: g.hat };
   if (g.kind === "outfit" && int(g.outfit, 0, OUTFIT_PRICE.length - 1) !== null) return { kind: "outfit", outfit: g.outfit };
@@ -429,13 +439,17 @@ export function loadedSave(v: unknown): Save {
   save.buried = save.detector ? loadBuried(stored?.buried) : [];
   const digDay = stored?.digDay;
   save.digDay = save.detector && typeof digDay === "number" && Number.isFinite(digDay) && digDay > 0 ? Math.round(digDay) : 0;
+  // 창고 칸 수는 서버 저장에서만
+  const stashMax = int(stored?.stashMax, STASH_START, STASH_CAP);
+  save.stashMax = stashMax !== null && (stashMax - STASH_START) % STASH_STEP === 0 ? stashMax : STASH_START;
+  const cap = save.stashMax;
   const stash = stored?.stash as Partial<Stash> | undefined;
   save.stash = {
-    items: Array.isArray(stash?.items) ? stash.items.slice(0, STASH_MAX).map(parseCatch).filter((c): c is Catch => !!c) : [],
-    decos: counts(stash?.decos, DECO_KINDS.length, STASH_MAX),
-    seeds: counts(stash?.seeds, CROPS.length, STASH_MAX * SEED_STACK),
-    produce: counts(stash?.produce, CROPS.length, STASH_MAX),
-    food: counts(stash?.food, 1, STASH_MAX * FOOD_SACK),
+    items: Array.isArray(stash?.items) ? stash.items.slice(0, cap).map(parseCatch).filter((c): c is Catch => !!c) : [],
+    decos: counts(stash?.decos, DECO_KINDS.length, cap),
+    seeds: counts(stash?.seeds, CROPS.length, cap * SEED_STACK),
+    produce: counts(stash?.produce, CROPS.length, cap),
+    food: counts(stash?.food, 1, cap * FOOD_SACK),
   };
   return save;
 }
