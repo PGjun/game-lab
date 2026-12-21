@@ -19,6 +19,7 @@ import { hasCabinStash } from "./cabin";
 import { MAP } from "./island";
 import { createBoatJudge } from "./villageboat";
 import { createDigJudge } from "./villagedig";
+import { createCrateJudge } from "./villagecrate";
 import { dist, gait, ME_GAP, NEAR_SLACK, num, stride, type Gait } from "./villagemove";
 
 declare const LOCAL_DEV_GRANT: boolean;
@@ -167,6 +168,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     caught.set(key, now + keep);
     caughtChanged = true;
   };
+  const crates = createCrateJudge({ seed: data.seed, clock, caught, remember, mates, no, changed, boatOf });
   /** 곳마다 전설 쉼이 끝나는 때 (잡힌 것 목록의 쉼 이름표, ambient.ts) */
   const restsNow = () => {
     const r = noRests();
@@ -405,6 +407,12 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         return claimBug(seat, m, msg.key, now);
       case "pick":
         return claimFind(seat, m, msg.key, now);
+      case "crate":
+        return crates.open(seat, m, msg.key, now);
+      case "crate-take":
+        return crates.take(seat, m, msg.key, msg.i, now);
+      case "crate-close":
+        return crates.close(seat, msg.key, now);
       case "dig":
         return digs.dig(seat, m, msg, now);
       case "appraise":
@@ -623,7 +631,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       const bob = cast ? { x: cast.x, y: cast.y } : null;
       return [
         ...late,
-        { to: seat, m: { k: "hello", seed: data.seed, born: data.born, now, save, fresh, p: { x: p.x, y: p.y }, color: p.color, players, caught: [...caught.keys()], boats: boats.list(), decos: board.list(), bob } },
+        { to: seat, m: { k: "hello", seed: data.seed, born: data.born, now, save, fresh, p: { x: p.x, y: p.y }, color: p.color, players, caught: [...caught.keys()], crates: crates.list(now), boats: boats.list(), decos: board.list(), bob } },
         { to: "others", m: { k: "me", s: seat, p } },
         ...(boat ? [{ to: "others" as const, m: { k: "boats" as const, boats: boats.list() } }] : []),
       ];

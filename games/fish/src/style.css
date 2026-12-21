@@ -795,3 +795,17 @@
 .g-fish .speed-pips i.on { background: var(--mint-dark, #5fb98c); }
 .g-fish .buy-row.on { box-shadow: 0 0 0 2px var(--apricot) inset; }
 .g-fish .coins-tag { display: inline-flex; align-items: center; gap: 3px; }
+
+/* 먼바다 나무 상자 창 (crateui.ts): 가려진 칸은 고리가 돌다가 하나씩 드러나고, 귀할수록 테두리가 빛난다 */
+.g-fish .crate-hidden { position: relative; display: grid; place-items: center; background: #5d4838; border-color: #43342a; }
+.g-fish .crate-hidden .crate-ring { width: 26px; height: 26px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.15); }
+.g-fish .crate-hidden.searching .crate-ring { border-color: rgba(255,255,255,0.18); border-top-color: #fff2cf; animation: crate-spin 0.7s linear infinite; }
+@keyframes crate-spin { to { transform: rotate(360deg); } }
+.g-fish .crate-junk { --rc: #a3865f; }
+.g-fish .crate-copper { --rc: #d48b55; box-shadow: 0 0 0 2px #c98250; }
+.g-fish .crate-silver { --rc: #cfd7de; box-shadow: 0 0 0 2px #b9c3cc, 0 0 10px rgba(207,215,222,0.8); }
+.g-fish .crate-coin { --rc: #ffd34d; box-shadow: 0 0 0 2px #ffd34d, 0 0 18px rgba(255,211,77,0.95); animation: crate-glow 1.2s ease-in-out infinite alternate; }
+.g-fish .crate-pop { animation: crate-pop 0.35s ease-out; }
+.g-fish .crate-coin.crate-pop { animation: crate-pop 0.35s ease-out, crate-glow 1.2s ease-in-out 0.35s infinite alternate; }
+@keyframes crate-pop { 0% { transform: scale(0.7); background: var(--rc); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@keyframes crate-glow { from { box-shadow: 0 0 0 2px #ffd34d, 0 0 8px rgba(255,211,77,0.6); } to { box-shadow: 0 0 0 2px #ffd34d, 0 0 22px rgba(255,211,77,1); } }

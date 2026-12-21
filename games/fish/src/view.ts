@@ -192,6 +192,10 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <h3 class="sheet-fixed stash-head"><span data-t="bag"></span> <small class="stash-bag-count"></small></h3>
       <div class="panel-content stash-box"><div class="slots stash-bag"></div></div>
       <footer class="sheet-fixed bag-detail stash-detail" hidden></footer>`, false)}
+    ${sheet("crate-panel", `<span data-t="crate"></span>`, `
+      <div class="panel-content stash-box"><div class="slots crate-grid"></div></div>
+      <h3 class="sheet-fixed stash-head"><span data-t="bag"></span> <small class="crate-bag-count"></small></h3>
+      <div class="panel-content stash-box"><div class="slots crate-bag"></div></div>`, false)}
     ${sheet("dex-panel", `<span data-t="dex"></span> <small class="dex-count"></small>`, `
       <div class="sheet-fixed seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button><button data-tab="find" data-t="finds"></button></div>
       <div class="panel-content"><div class="dex-grid"></div></div>`)}
@@ -340,6 +344,10 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     stashGrid: q(".stash-grid"),
     stashBagCount: q(".stash-bag-count"),
     stashBag: q(".stash-bag"),
+    cratePanel: q(".crate-panel"),
+    crateGrid: q(".crate-grid"),
+    crateBag: q(".crate-bag"),
+    crateBagCount: q(".crate-bag-count"),
     dexPanel: q(".dex-panel"),
     dexCount: q(".dex-count"),
     dexTabs: q(".dex-tabs"),

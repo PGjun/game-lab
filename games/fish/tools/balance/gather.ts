@@ -4,6 +4,9 @@
  */
 import { bugsAt } from "../../src/ambient";
 import { bugPrice, BUGS } from "../../src/bugs";
+import { BOAT_KINDS, hullBox } from "../../src/boats";
+import { CRATE_REACH, crateLoot, cratesAt } from "../../src/crates";
+import { DIGS } from "../../src/digs";
 import { findPrice, findsAt } from "../../src/finds";
 import { ALERT_R, SNEAK } from "../../src/life";
 import { NET_R, PICK_R, WALK_SPEED, type Vec } from "../../src/types";
@@ -15,9 +18,9 @@ const IDLE = 1;
 
 type Target = Vec & { key: string; sp: number; size: number; left: number };
 
-function chase(t0: number, dur: number, list: (t: number) => Target[], reach: number, cost: (o: Target, d: number) => number, price: (o: Target) => number) {
+function chase(t0: number, dur: number, list: (t: number) => Target[], reach: number, cost: (o: Target, d: number) => number, price: (o: Target) => number, start: Vec = SPAWN[0]) {
   let t = t0;
-  let p: Vec = { ...SPAWN[0] };
+  let p: Vec = { ...start };
   const got = new Set<string>();
   const run = { n: 0, coins: 0 };
   while (t < t0 + dur) {
@@ -47,6 +50,20 @@ function chase(t0: number, dur: number, list: (t: number) => Target[], reach: nu
 /** 시간당 줍기 */
 export const findRun = (seed: number, t0: number, dur: number) =>
   chase(t0, dur, (t) => findsAt(seed, t), PICK_R, (_, d) => d / WALK_SPEED, (o) => findPrice(o.sp, o.size));
+
+/** 나무 상자를 쫓는 배 (중형 선박): 빠르기 · 뱃전까지 (네모 가로 반) + 여는 거리 · 열고 칸이 다 드러나 담기까지 (초, 어림) */
+const CRATE_BOAT = BOAT_KINDS[3];
+const crateReach = (() => {
+  const b = hullBox(3, { x: 0, y: 0 });
+  return (b.x1 - b.x0) / 2 + CRATE_REACH;
+})();
+const CRATE_OPEN = 4;
+/** 시간당 나무 상자 (배로 먼바다 상자만 쫓을 때, 처음 자리는 먼바다 첫 상자). 값은 상자 속 것 모두 */
+export function crateRun(seed: number, t0: number, dur: number) {
+  const list = (t: number) => cratesAt(seed, t).map((c) => ({ ...c, sp: 0, size: 0 }));
+  const price = (o: Target) => crateLoot(seed, o.key).reduce((s, sp) => s + DIGS[sp].price, 0);
+  return chase(t0, dur, list, crateReach, (_, d) => d / CRATE_BOAT.speed + CRATE_OPEN, price, list(t0)[0] ?? SPAWN[0]);
+}
 
 /** 시간당 곤충 (놀라는 거리 안은 SNEAK 보다 조금 느리게) */
 export const bugRun = (seed: number, t0: number, dur: number) =>

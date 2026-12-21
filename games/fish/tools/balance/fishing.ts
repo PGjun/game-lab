@@ -8,9 +8,11 @@
  * 물고기가 찌를 알아채고 다가오고 망설이고 가 버리는 것, 조용한 입질은 게임(life.ts·quietbite.ts) 값을 그대로 쓴다.
  * 사람은 실수 없음: 쑥 하면 바로 걸고, 원은 늘 맞힌다 (그래서 최대치). 가방 팔러 가는 시간은 뺀다.
  */
-import { dayPart, dayTime, fishBorn, fishesAt, fishHome, LEGEND_REST, noRests, resting, restingFish, ZONES } from "../../src/ambient";
+import { dayPart, dayTime, fishBorn, fishesAt, fishHome, FLOCK_R, flocksAt, LEGEND_REST, noRests, resting, restingFish, ZONES } from "../../src/ambient";
 import { BOAT_KINDS, boatFits } from "../../src/boats";
 import { CAST_TIME, REEL_PAUSE } from "../../src/fishing";
+import { CRATE_REACH, crateLoot, cratesAt } from "../../src/crates";
+import { DIGS } from "../../src/digs";
 import { fishVariant, priceOf, RARITY, rollSize, sizeRatio, SPECIES, speciesShares, variantBonus, type DayPart, type Zone } from "../../src/fishes";
 import { BIG_FROM, RARE_FROM, sizeUp, SKILLS, tierUpTo, type Skill } from "../../src/rank";
 import { MAP } from "../../src/island";
@@ -31,6 +33,9 @@ const ROAM_WAIT = 3;
 const ROAM_MAX = 500;
 const ROAM_MAX_BOAT = 900;
 const BOAT_SPEED = BOAT_KINDS[3].speed;
+/** 낚다가 나무 상자 들르기: 배에서 이만큼 안에 보이면 (px, 화면 반쯤) 다녀온다 · 열고 칸이 다 드러나 담기까지 (초, 어림) */
+const CRATE_SEE = 400;
+const CRATE_OPEN = 4;
 
 export type Spot = { stand: Vec; bob: Vec };
 const DIRS: Vec[] = Array.from({ length: 8 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 4), y: Math.sin((i * Math.PI) / 4) }));
@@ -114,7 +119,8 @@ export function bucketsOf(spots: Spot[]) {
 }
 
 /** 낚은 수 · 번 돈 · 등급마다 낚은 수 */
-export type FishRun = { fish: number; coins: number; tiers: number[] };
+/** crates · crateCoins: 들른 나무 상자 수 · 그 값 (coins 에 들어 있다) */
+export type FishRun = { fish: number; coins: number; tiers: number[]; crates: number; crateCoins: number };
 
 /** start 에서 t0 부터 dur 초 동안. roam: 옮겨 다닐 자리들 (null 이면 한 자리) */
 /** 큰 것 위주의 기준: 그 곳에 하루 동안 생기는 물고기 그림자 길이의 가운데값 (등급 몫·크기 굴림을 그대로 훑는다) */
@@ -137,7 +143,8 @@ export function bigCut(zone: Zone): number {
 /** 숙련 효과 (rank.ts): 초보 3 은 없음 */
 const NO_SKILL: Skill = SKILLS[0];
 
-export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: number, bait: boolean, roam: ((p: Vec) => Spot[]) | null, minShadow = 0, skill = NO_SKILL, quiet = true, boat = zone === "open"): FishRun {
+/** flock: 먼바다 새 떼(어군) 둘레 물고기만 쫓는다 · crates: 곁에 나무 상자가 보이면 다녀온다 */
+export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: number, bait: boolean, roam: ((p: Vec) => Spot[]) | null, minShadow = 0, skill = NO_SKILL, quiet = true, boat = zone === "open", flock = false, crates = false): FishRun {
   const rnd = seeded((Math.imul(start.bob.x, 73856093) ^ Math.imul(start.bob.y, 19349663) ^ (bait ? 7 : 3) ^ (roam ? 11 : 0)) | 0);
   const shy = new Map<string, number>();
   const caught = new Set<string>();
@@ -148,7 +155,8 @@ export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: 
   let castAt = t0;
   let lastSlot = Math.floor(t0 / QUIET_GAP);
   let lonely = 0;
-  const run: FishRun = { fish: 0, coins: 0, tiers: RARITY.map(() => 0) };
+  const run: FishRun = { fish: 0, coins: 0, tiers: RARITY.map(() => 0), crates: 0, crateCoins: 0 };
+  const opened = new Set<string>();
   const recast = () => {
     castAt = t;
     lastSlot = Math.floor(t / QUIET_GAP);
@@ -180,13 +188,29 @@ export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: 
     recast();
   };
   while (t < t0 + dur) {
-    const fish = fishNow(seed, t).filter((f) => f.zone === zone && f.alpha >= 1 && f.left > MIN_LEFT && !caught.has(f.key) && (shy.get(f.key) ?? 0) < t && seen(f) >= minShadow && !restingFish(seed, rests, f) && (TRY.rest !== "area" || !areaRest(f)));
+    // 나무 상자: 곁에 보이고 닿기 전에 안 사라지면 다녀와 연다 (속 물건 모두 담는다고 친다), 돌아와 다시 던진다
+    if (crates) {
+      const c = cratesAt(seed, t).find((k) => !opened.has(k.key) && Math.hypot(k.x - stand.x, k.y - stand.y) < CRATE_SEE && Math.max(0, Math.hypot(k.x - stand.x, k.y - stand.y) - CRATE_REACH) / BOAT_SPEED < k.left - 0.3);
+      if (c) {
+        const go = Math.max(0, Math.hypot(c.x - stand.x, c.y - stand.y) - CRATE_REACH) / BOAT_SPEED;
+        t += go * 2 + CRATE_OPEN + CAST_TIME;
+        opened.add(c.key);
+        const v = crateLoot(seed, c.key).reduce((s, sp) => s + DIGS[sp].price, 0);
+        run.crates++;
+        run.crateCoins += v;
+        run.coins += v;
+        recast();
+        continue;
+      }
+    }
+    const fish = fishNow(seed, t).filter((f) => f.zone === zone && f.alpha >= 1 && f.left > MIN_LEFT && !caught.has(f.key) && (shy.get(f.key) ?? 0) < t && seen(f) >= minShadow && !restingFish(seed, rests, f) && (TRY.rest !== "area" || !areaRest(f)) && (!flock || inFlock(seed, f, t)));
     const near = fish.filter((f) => Math.hypot(f.x - bob.x, f.y - bob.y) < NOTICE_R);
     lonely = near.length ? 0 : lonely + DT;
     if (roam && lonely >= ROAM_WAIT) {
       // 가장 빨리 닿는 물고기 곁 자리로 옮겨 다시 던진다
       let best: Spot | null = null;
-      let bd = boat ? ROAM_MAX_BOAT : ROAM_MAX;
+      // 새 떼만 쫓을 때는 멀어도 새 떼로 몰고 간다 (갈매기는 멀리서도 보인다고 친다)
+      let bd = flock ? Infinity : boat ? ROAM_MAX_BOAT : ROAM_MAX;
       for (const f of fish) {
         for (const s of roam(f)) {
           const d = Math.hypot(s.stand.x - stand.x, s.stand.y - stand.y);
@@ -234,8 +258,10 @@ export function fishRun(seed: number, zone: Zone, start: Spot, t0: number, dur: 
 
 /** 낚시 표 한 칸: 곳 · 미끼 · 옮겨 다님 · 큰 것 위주 · 숙련 효과 (일꾼 하나가 하나씩 셈한다, pool.ts) */
 /** boat: 배 위에서 (먼바다는 늘 배) */
-export type FishJob = { zone: Zone; bait: boolean; moving: boolean; big: boolean; skill?: Skill; quiet?: boolean; boat?: boolean };
-export type FishAvg = { fish: number; coins: number; tiers: number[] };
+export type FishJob = { zone: Zone; bait: boolean; moving: boolean; big: boolean; skill?: Skill; quiet?: boolean; boat?: boolean; flock?: boolean; crates?: boolean };
+/** 새 떼 둘레 (물고기가 생기는 둘레 + 헤엄쳐 나간 만큼) */
+const inFlock = (seed: number, f: Vec, t: number) => flocksAt(seed, t).some((k) => Math.hypot(f.x - k.x, f.y - k.y) < FLOCK_R * 2);
+export type FishAvg = { fish: number; coins: number; tiers: number[]; crates?: number; crateCoins?: number };
 
 const roamMemo = new Map<string, (p: Vec) => Spot[]>();
 const cutMemo = new Map<Zone, number>();
@@ -250,15 +276,17 @@ export function fishJob(seed: number, t0: number, job: FishJob): FishAvg {
   let cut = cutMemo.get(zone);
   if (cut === undefined) cutMemo.set(zone, (cut = bigCut(zone)));
   const starts = spread(spots, SPOTS);
-  const s = { fish: 0, coins: 0, tiers: RARITY.map(() => 0) };
+  const s = { fish: 0, coins: 0, tiers: RARITY.map(() => 0), crates: 0, crateCoins: 0 };
   for (const st of starts) {
-    const r = fishRun(seed, zone, st, t0, DAY_LEN, job.bait, job.moving ? roam : null, job.big ? cut : 0, job.skill, job.quiet ?? true, onBoat);
+    const r = fishRun(seed, zone, st, t0, DAY_LEN, job.bait, job.moving ? roam : null, job.big ? cut : 0, job.skill, job.quiet ?? true, onBoat, job.flock, job.crates);
     s.fish += r.fish;
     s.coins += r.coins;
+    s.crates += r.crates;
+    s.crateCoins += r.crateCoins;
     r.tiers.forEach((v, k) => (s.tiers[k] += v));
   }
   const hours = (Math.max(1, starts.length) * DAY_LEN) / 3600;
-  return { fish: s.fish / hours, coins: s.coins / hours, tiers: s.tiers.map((v) => v / hours) };
+  return { fish: s.fish / hours, coins: s.coins / hours, tiers: s.tiers.map((v) => v / hours), crates: s.crates / hours, crateCoins: s.crateCoins / hours };
 }
 
 /** 표에 쓰는 방법들: 한 자리 · 따라다님 · 따라다님 + 미끼 · 큰 것 위주 (한 자리·따라다님, 미끼 쓰고 따라다님·한 자리) */

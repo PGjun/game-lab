@@ -10,7 +10,7 @@ import { BOATSHOP } from "./world";
 /** 배 가게 가판대 앞에서 이만큼 */
 const TALK_R = 60;
 /** 구명보트에 탄 사람이 보낼 수 있는 것: 움직이기·땅에 내리기·남의 배 타기·낚시·잡기·줍기·버리기 (와 들어올 때 옛 저장 옮기기). 나머지는 모두 안 받는다 */
-const RAFT_OK = new Set<string>(["me", "sail", "off", "board", "lifeboat", "catch", "net", "pick", "drop", "import", "dex-import"]);
+const RAFT_OK = new Set<string>(["me", "sail", "off", "board", "lifeboat", "catch", "net", "pick", "crate", "crate-take", "crate-close", "drop", "import", "dex-import"]);
 
 type Deps = {
   mates: Map<number, Mate>;

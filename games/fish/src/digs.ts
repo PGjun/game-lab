@@ -2,7 +2,7 @@ import { RARITY, type Rarity } from "./fishes";
 import type { Catch } from "./types";
 
 /**
- * 금속탐지기로 파낸 것 (가방 Catch.dig, 번호 = 이 표 순서: 저장이 번호를 쓰니 새 것은 맨 뒤에만).
+ * 금속탐지기로 파낸 것 · 먼바다 나무 상자에서 나온 것 (가방 Catch.dig, 번호 = 이 표 순서: 저장이 번호를 쓰니 새 것은 맨 뒤에만).
  * 잡템 · 해적주화 · 금괴는 값이 정해져 있고, 유물은 "흙 묻은 ○○"으로 나와 유물가게에서 감정해야 상태(Catch.cond)와 값이 정해진다.
  * 무엇이 나올지 · 감정 결과는 서버가 그때 굴린다 (villagedig.ts). 화면(DOM) 없이 돈다: 서버도 쓴다.
  * 그림은 digart.ts, 묻힌 자리 · 곳은 digfield.ts.
@@ -31,6 +31,14 @@ export const DIGS: readonly DigItem[] = [
   { name: { ko: "해적주화", ja: "海賊の金貨" }, kind: "coin", price: 2000, rarity: 2 },
   { name: { ko: "금괴", ja: "金の延べ棒" }, kind: "gold", price: 20000, rarity: 3, shine: true },
   { name: { ko: "금괴더미", ja: "金の延べ棒の山" }, kind: "gold", price: 60000, rarity: 4, shine: true },
+  // 먼바다 나무 상자에서만 나오는 것 (crates.ts)
+  { name: { ko: "밧줄 뭉치", ja: "ロープの束" }, kind: "junk", price: 20, rarity: 0 },
+  { name: { ko: "낡은 장화", ja: "古い長靴" }, kind: "junk", price: 30, rarity: 0 },
+  { name: { ko: "깨진 랜턴", ja: "割れたランタン" }, kind: "junk", price: 50, rarity: 0 },
+  { name: { ko: "돛천 조각", ja: "帆布の切れはし" }, kind: "junk", price: 40, rarity: 0 },
+  { name: { ko: "녹슨 열쇠", ja: "さびた鍵" }, kind: "junk", price: 60, rarity: 0 },
+  { name: { ko: "낡은 동전", ja: "古い銅貨" }, kind: "coin", price: 500, rarity: 1 },
+  { name: { ko: "낡은 은화", ja: "古い銀貨" }, kind: "coin", price: 1000, rarity: 1 },
 ];
 
 /** 파는 곳: 0 모래사장 · 1 잔디 */

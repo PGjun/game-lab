@@ -30,7 +30,7 @@ export function digDayInfo() {
   const rows = digRows();
   const w = (z: DigZone) => ZONE_N[z] / DIG_SPOTS;
   const gold = (z: DigZone) => DIGS.reduce((s, d, sp) => s + (d.kind === "gold" ? digChance(z, sp) : 0), 0);
-  const pile = (z: DigZone) => digChance(z, DIGS.length - 1);
+  const pile = (z: DigZone) => digChance(z, DIGS.findIndex((d) => d.name.ko === "금괴더미"));
   return {
     spots: DIG_SPOTS,
     zones: ZONE_N,

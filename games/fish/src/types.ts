@@ -1,4 +1,5 @@
 import type { Boat } from "./boats";
+import type { OpenCrate } from "./crates";
 import type { Deco } from "./decos";
 import type { DexRec } from "./dex";
 import type { Goods, Sale, Save, StockSlot } from "./economy";
@@ -141,6 +142,9 @@ export type WorldIn =
   | { k: "net"; key: string }
   /** 주웠다 (사과·조개) */
   | { k: "pick"; key: string }
+  /** 먼바다 나무 상자: 열기 · 칸 i 담기 · 창 닫기 (crates.ts) */
+  | { k: "crate" | "crate-close"; key: string }
+  | { k: "crate-take"; key: string; i: number }
   /** 금속탐지기: 탐지기 머리 아래(x, y)를 다 팠다 · 가방 칸 i 의 흙 묻은 유물 감정 (유물가게 앞) */
   | { k: "dig"; x: number; y: number }
   | { k: "appraise"; i: number }
@@ -216,7 +220,7 @@ export type NoWhy = "gone" | "far" | "full" | "fast" | "bad" | "own" | "taken";
 /** 방 서버의 마을 → 내 화면 */
 export type WorldOut =
   /** 들어왔을 때: 마을 씨앗·태어난 때, 서버 시각, 내 저장, 내 자리, 내 색 (고른 색을 누가 쓰면 다른 색), 다른 사람들, 잡혀서 없는 것, 배들 */
-  | { k: "hello"; seed: number; born: number; now: number; save: Save; fresh: boolean; p: Vec; color: number; players: { s: number; p: Player }[]; caught: string[]; boats: Boat[]; decos: Deco[]; bob: Vec | null }
+  | { k: "hello"; seed: number; born: number; now: number; save: Save; fresh: boolean; p: Vec; color: number; players: { s: number; p: Player }[]; caught: string[]; crates: OpenCrate[]; boats: Boat[]; decos: Deco[]; bob: Vec | null }
   | { k: "me"; s: number; p: Player }
   | { k: "out"; s: number }
   /** 내가 보낸 위치가 말이 안 됨 → 여기로 */
@@ -227,6 +231,8 @@ export type WorldOut =
   /** 주움: 떨어진 것 (key "p:…") 또는 방금 버린 것을 버린 사람이 다시 (key "d:…", at: 버린 자리). 모두 같은 모습으로 손에 든다 */
   | { k: "found"; who: number; key: string; sp: number; size: number; v?: number; shine?: true; bug?: boolean; find?: boolean; at?: Vec; rec: DexRec }
   | { k: "save"; save: Save }
+  /** 열린 나무 상자가 바뀜 (열림 · 담김 · 닫힘). who: 방금 연 사람 */
+  | ({ k: "crate"; who?: number } & OpenCrate)
   /** 다 팠다: 나온 것 (파낸 것 번호, null 꽝). 나온 것은 모두에게 (그 사람이 들어 보인다), 꽝은 판 사람에게만 */
   | { k: "dug"; who: number; sp: number | null; x: number; y: number }
   | { k: "loot-result"; id: string; reward: number | null }

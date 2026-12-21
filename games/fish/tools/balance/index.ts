@@ -42,16 +42,25 @@ const plainJobs = fishJobs(SEED, T0);
 // 깊은 바다를 배(중형 선박)로 돌 때: 다 잡기 · 찾아서만 · 큰 것 · 큰 것 찾아서만
 const DEEP_BOAT = [{ big: false, quiet: true }, { big: false, quiet: false }, { big: true, quiet: true }, { big: true, quiet: false }];
 const deepBoatJobs = DEEP_BOAT.map((m) => ({ kind: "fish" as const, seed: SEED, t0: T0, job: { zone: "deep" as const, bait: false, moving: true, boat: true, ...m } }));
-const [finds, bugs, ...fishAvgs] = await runJobs([
+// 먼바다 새 떼(어군)만 쫓을 때: 큰 것 위주 · 찾아서만
+const flockJob = { kind: "fish" as const, seed: SEED, t0: T0, job: { zone: "open" as const, bait: false, moving: true, big: true, quiet: false, flock: true } };
+// 먼바다 낚시 (큰 것 · 찾아서만) + 곁에 보이는 나무 상자 들르기
+const openCrateJob = { kind: "fish" as const, seed: SEED, t0: T0, job: { zone: "open" as const, bait: false, moving: true, big: true, quiet: false, crates: true } };
+const [finds, bugs, crate, ...fishAvgs] = await runJobs([
   { kind: "finds", seed: SEED, t0: T0, dur: GATHER_TIME },
   { kind: "bugs", seed: SEED, t0: T0, dur: GATHER_TIME },
+  { kind: "crate", seed: SEED, t0: T0, dur: GATHER_TIME },
   ...plainJobs,
   ...rankJobs,
   ...deepBoatJobs,
+  openCrateJob,
+  flockJob,
 ]);
 const fishing = fishRows(fishAvgs.slice(0, plainJobs.length) as FishAvg[]);
 const rankAvgs = fishAvgs.slice(plainJobs.length, plainJobs.length + rankJobs.length) as FishAvg[];
-const deepBoat = fishAvgs.slice(plainJobs.length + rankJobs.length) as FishAvg[];
+const deepBoat = fishAvgs.slice(plainJobs.length + rankJobs.length, plainJobs.length + rankJobs.length + deepBoatJobs.length) as FishAvg[];
+const openCrate = fishAvgs[fishAvgs.length - 2] as FishAvg;
+const flockAvg = fishAvgs[fishAvgs.length - 1] as FishAvg;
 const bagMin = (perHour: number) => (perHour > 0 ? d1((BAG_START / perHour) * 60) : "-");
 console.log("낚시는 두 방법 중 더 버는 쪽: '따라다님'은 찌 곁에 물고기가 없으면 가까운 물고기 곁으로 옮겨 다시 던질 때, '한 자리'는 한 곳에서 기다릴 때 (조용한 입질). 줍기·곤충은 가장 빨리 닿는 것부터 쫓을 때 (장애물 없이 곧게 걷는다고 셈).\n");
 table(
@@ -64,6 +73,7 @@ table(
     }),
     ["줍기 (마을 전체)", n(finds.coins), n(finds.n), n(finds.coins / Math.max(1, finds.n)), bagMin(finds.n), "쫓기"],
     ["곤충 (마을 전체)", n(bugs.coins), n(bugs.n), n(bugs.coins / Math.max(1, bugs.n)), bagMin(bugs.n), "쫓기"],
+    ["나무 상자 (먼바다, 중형 선박)", n(crate.coins), n(crate.n), n(crate.coins / Math.max(1, crate.n)), bagMin(crate.n * 2.5), "배로 쫓기, 상자마다 1~4개"],
   ],
 );
 
@@ -90,6 +100,8 @@ table(
     return [ZONE_NAMES[f.zone], n(Math.max(f.roam.coins, f.stay.coins)), n(f.findRoam.coins), n(big), n(f.findBig.coins)];
   }).concat([["깊은 바다(배)", ...deepBoat.map((a) => n(a.coins))]]),
 );
+console.log(`먼바다 새 떼(어군)만 쫓기 (큰 것 · 찾아서만): ${n(flockAvg.coins)} 냥 · ${n(flockAvg.fish)} 마리\n`);
+console.log(`먼바다 낚시 + 곁에 보이는 나무 상자 들르기 (큰 것 · 찾아서만): ${n(openCrate.coins)} 냥 (물고기 ${n(openCrate.coins - (openCrate.crateCoins ?? 0))} · 상자 ${n(openCrate.crateCoins ?? 0)}, 상자 ${n(openCrate.crates ?? 0)}개) · ${n(openCrate.fish)} 마리\n`);
 
 const RANK_NAMES = ["초보", "견습", "숙련", "전문", "명인"];
 console.log("## 숙련 (랭크 효과, 큰 것 위주·미끼 없이)\n");

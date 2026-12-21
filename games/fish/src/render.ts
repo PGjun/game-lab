@@ -4,7 +4,7 @@ import { lap } from "@party/core";
 import { Bone, Ellipsis, Fish, Hand, Heart, Shuffle } from "lucide";
 import { applyView, BLOB_R, fillOutside, type Fx } from "@party/art";
 import { iconImage } from "@party/ui";
-import { dayPart } from "./ambient";
+import { dayPart, type Flock } from "./ambient";
 import type { Cam } from "./camera";
 import type { Ring } from "./fishing";
 import { bugLen, drawBug, drawGlow } from "./bugart";
@@ -12,6 +12,9 @@ import { BUGS } from "./bugs";
 import { drawFind, findLen } from "./findart";
 import { drawFish } from "./fishart";
 import { FINDS, type Find } from "./finds";
+import { drawFlockSky, drawFlockWater } from "./flockart";
+import { drawSeaCrate } from "./crateart";
+import type { SeaCrate } from "./cratectl";
 import { drawBoatBack, drawBoatFront } from "./boat";
 import { drawBoatShop } from "./boatshop";
 import { drawDigShop } from "./digshop";
@@ -83,6 +86,10 @@ export type Scene = {
   bugs: Bug[];
   /** 떨어진 사과·조개 · 내가 방금 버린 것 (나만 다시 주울 수 있다) */
   finds: Find[];
+  /** 먼바다 새 떼 (없으면 안 그린다) */
+  flocks?: readonly Flock[];
+  /** 먼바다 나무 상자 (없으면 안 그린다) */
+  crates?: readonly SeaCrate[];
   kept: readonly KeptDrop[];
   cam: Cam;
   chars: Char[];
@@ -237,6 +244,9 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     }
   }
   for (const f of sc.fish) if (seen(cam, f)) drawShadow(ctx, f, t);
+  const flockSeen = (p: Vec) => seen(cam, p, 140);
+  if (sc.flocks) drawFlockWater(ctx, sc.flocks, t, flockSeen);
+  if (sc.crates) for (const c of sc.crates) if (seen(cam, c)) drawSeaCrate(ctx, c, t);
   drawWaterStructures(ctx, cam, t);
   // 곤충 그림자 (땅)
   ctx.fillStyle = "rgba(60,40,20,0.16)";
@@ -385,6 +395,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     drawBug(ctx, b.sp, l.x, l.y, bugLen(b.sp, b.size), l.a, l.still ? 0.2 : t + b.n);
   }
   ctx.globalAlpha = 1;
+  if (sc.flocks) drawFlockSky(ctx, sc.flocks, t, flockSeen);
 
   const meChar = sc.chars.find((c) => c.seat === sc.me);
   if (sc.alert && meChar) {
