@@ -6,7 +6,8 @@ a { color: inherit; }
 .tests { display: grid; gap: 10px; padding: 0; list-style: none; }
 .tests a { display: block; padding: 14px; border-radius: 12px; background: #fff9ef; text-decoration: none; }
 .tests small { display: block; margin-top: 4px; }
-canvas { display: block; width: 100%; height: auto; border-radius: 16px; background: #d7e7a9; }
+/* 시안이 그린 그림만 (게임 화면 .g-fish 안의 칸·알림·창 그림은 게임 모양 그대로) */
+canvas:not(.g-fish canvas) { display: block; width: 100%; height: auto; border-radius: 16px; background: #d7e7a9; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 button, select { min-height: 44px; padding: 6px 10px; border: 1px solid #c8a992; border-radius: 10px; background: #fff9ef; font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -229,10 +230,8 @@ html:has(.outfit-page), .outfit-page { height: auto; overflow: auto; user-select
 /* 색변종 잡기·가방: 게임 창을 페이지 안에 (게임 테마가 막은 스크롤을 다시 연다) */
 .variant-catch-preview .vc-shine-box { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; }
 html:has(.variant-catch-preview), .variant-catch-preview { height: auto; overflow: auto; user-select: auto; }
-.variant-catch-preview .vc-stage { max-width: 420px; margin: 14px 0; }
+.variant-catch-preview .vc-stage { display: block; width: 100%; height: auto; max-width: 420px; margin: 14px 0; border-radius: 16px; background: #d7e7a9; }
 .variant-catch-preview .vc-fish { position: static; }
-/* 시안 공용 canvas 모양(초록 바탕·둥근 모서리·꽉 찬 폭)이 게임 칸·알림 그림에 먹지 않게 */
-.variant-catch-preview .g-fish canvas:not(.vc-stage) { width: auto; border-radius: 0; background: none; }
 .variant-catch-preview .vc-bag { position: static; max-width: 420px; height: auto; transform: none; }
 .variant-catch-preview .vc-bag .panel-content { max-height: 260px; }
 

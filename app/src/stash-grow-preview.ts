@@ -68,7 +68,8 @@ function plusSlot() {
 }
 
 function renderDetail() {
-  if (!picking || max >= MAX) return detail.replaceChildren();
+  detail.hidden = !picking || max >= MAX;
+  if (detail.hidden) return detail.replaceChildren();
   const art = el("div", "detail-art");
   art.append(iconEl(Plus));
   const info = el("div", "detail-info");
