@@ -14,6 +14,10 @@
 .g-fish .slot-go-money { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; }
 .g-fish .slot-go-money svg { width: 14px; height: 14px; color: #fff3b0; }
 .g-fish .slot-go:disabled { filter: grayscale(.6); opacity: .7; }
+/* 구경 중: 돌리는 사람 이름 (돌리기 버튼과 같은 높이라 줄이 안 흔들린다) */
+.g-fish .slot-watch { flex: 1; justify-content: center; min-height: 53px; min-width: 0; font-size: 20px; }
+.g-fish .slot-watch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-fish .slot-watch svg { flex: none; width: 20px; height: 20px; color: var(--wood-dark); }
 .g-fish .slot-help { color: var(--text); font-size: 17px; line-height: 1.5; text-align: center; }
 .g-fish .slot-help-lines { display: grid; grid-template-columns: repeat(4, 44px); justify-content: center; gap: 10px; margin: 12px 0; }
 .g-fish .slot-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }

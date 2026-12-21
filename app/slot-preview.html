@@ -11,6 +11,7 @@
     @media (max-width: 760px) { .slot-grid { grid-template-columns: 1fr; } }
     .slot-grid h2 { margin: 12px 0 6px; font-size: 16px; }
     #odds { font-size: 13px; margin: 8px 2px; }
+    #watch { font: inherit; font-size: 13px; padding: 4px 10px; }
     .slot-ui .panel.panel-window { position: static; width: 100%; max-height: none; }
   </style>
 </head>
@@ -25,6 +26,8 @@
         <h2>블랙잭 탁자 왼편</h2>
         <canvas id="plaza" aria-label="광장의 빙고 슬롯"></canvas>
         <p id="odds"></p>
+        <h2>구경 (시안만)</h2>
+        <button type="button" id="watch">남이 돌리는 것 보기</button>
       </section>
     </div>
   </main>

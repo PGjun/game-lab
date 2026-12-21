@@ -4,7 +4,7 @@ import "../../games/fish/src/digshop.css";
 import { iconEl } from "@party/ui";
 import { CircleQuestionMark, X } from "lucide";
 import { freshSave } from "../../games/fish/src/economy";
-import { bjDeal, bjHit, bjStand, theory, type BjStep } from "../../games/fish/src/blackjack";
+import { bjDeal, bjHit, bjStand, handTotal, theory, type BjStep } from "../../games/fish/src/blackjack";
 import { createBlackjackSound } from "../../games/fish/src/blackjacksound";
 import { t } from "../../games/fish/src/texts";
 import { createBlackjack } from "../../games/fish/src/blackjackui";
@@ -83,6 +83,7 @@ const rand = () => {
 
 const bj = createBlackjack(panel, () => save, () => {}, createBlackjackSound(synth), (m) => {
   // 조금 늦게 답한다 (게임처럼 돈은 서버가 먼저 셈)
+  if (m.k === "sit" || m.k === "unsit") return;
   window.setTimeout(() => {
     let r: BjStep;
     if (m.k === "bj") {
@@ -115,6 +116,18 @@ const RIGS: Record<string, number[]> = {
   dealer: [9, 5, 13, 24],
   push: [9, 22, 35, 48, 48],
   bust: [9, 18, 5, 7, 12],
+};
+// 구경 (시안 보기용): 남이 앉아 한 판 (한 장 더 · 그만) 하고 일어난다
+document.querySelector<HTMLButtonElement>("#watch")!.onclick = () => {
+  if (save.bj || bj.shownCoins() !== null) return;
+  let r = bjDeal(300);
+  while (!r.hand) r = bjDeal(300);
+  bj.seat("용감한수달4551");
+  const steps: (() => void)[] = [() => bj.see(r.view)];
+  if (handTotal(r.hand.p).total < 17) steps.push(() => { r = bjHit(r.hand!); bj.see(r.view); });
+  steps.push(() => { if (r.hand) { r = bjStand(r.hand); bj.see(r.view); } });
+  steps.forEach((f, i) => window.setTimeout(f, 300 + i * 1600));
+  window.setTimeout(() => bj.seat(null), 300 + steps.length * 1600 + 3000);
 };
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-rig]")) b.onclick = () => { rigged = [...RIGS[b.dataset.rig!]]; };
 

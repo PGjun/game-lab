@@ -14,6 +14,10 @@
 /* 판 중 두 버튼: 시작 버튼과 같은 높이라 줄이 안 흔들린다 */
 .g-fish .bj-bar .bj-act { flex: 1; min-height: 53px; font-size: 20px; }
 .g-fish .bj-bar .bj-act:disabled { filter: grayscale(.6); opacity: .7; }
+/* 구경 중: 하는 사람 이름 (시작 버튼과 같은 높이) */
+.g-fish .bj-watch { flex: 1; justify-content: center; min-height: 53px; min-width: 0; font-size: 20px; }
+.g-fish .bj-watch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-fish .bj-watch svg { flex: none; width: 20px; height: 20px; color: var(--wood-dark); }
 .g-fish .bj-help { color: var(--text); font-size: 17px; line-height: 1.5; text-align: center; }
 .g-fish .bj-help-cards { display: flex; justify-content: center; gap: 6px; margin: 10px 0 2px; }
 .g-fish .bj-help-small { margin-top: 0; font-size: 15px; color: var(--wood-dark); }

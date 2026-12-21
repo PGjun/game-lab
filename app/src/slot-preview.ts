@@ -73,6 +73,12 @@ const slot = createSlot(panel, () => save, () => {}, createSlotSound(synth), (m)
     slot.refresh();
   }, 120);
 });
+// 구경 (시안 보기용): 남이 앉아 한 번 돌리고 일어난다
+document.querySelector<HTMLButtonElement>("#watch")!.onclick = () => {
+  slot.seat("용감한수달4551");
+  window.setTimeout(() => slot.see(spinStops()), 400);
+  window.setTimeout(() => slot.seat(null), 6000);
+};
 // 시안이라 닫으면 처음 돈으로 다시
 panel.querySelector<HTMLButtonElement>(".panel-close")!.onclick = () => {
   if (slot.shownCoins() !== null) return;

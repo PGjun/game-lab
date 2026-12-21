@@ -1,5 +1,5 @@
 import { iconEl } from "@party/ui";
-import { Coins, Minus, Plus } from "lucide";
+import { Coins, Eye, Minus, Plus } from "lucide";
 import { board, evaluate, GOLD, LINES, PAY, SEVEN, SLOT_BETS, STRIPS, SYMBOL_N, type SpinResult } from "./slot";
 import { C, symbolCanvas } from "./slotart";
 import { createMachine } from "./slotmachine";
@@ -13,6 +13,8 @@ import "./slot.css";
  * 빙고 슬롯 창 (시안 slot-preview 에서 옮김): 큰 기계 · 배당 칩 한 줄 · 베팅 −/+ · 돌리기 버튼 (아래 줄에 내 돈).
  * 누르면 바로 돌고 서버에 묻는다 (village.ts slot). 서버가 멈출 칸을 주면 순서대로 멈추고, 받은 돈은 다 멈춘 뒤에 보인다
  * (그동안 내 돈은 건 돈만 뺀 값으로 멈춰 둔다: shownCoins, HUD 도 같이). 제목 옆 ? 는 같은 창 안 규칙 화면.
+ * 기계는 한 명만 (villagetable.ts): 창을 열면 앉고 닫으면 일어난다. 남이 앉아 있으면 아래 줄에 그 사람 이름만 두고 구경한다.
+ * 남이 돌린 것(see)도 같은 기계로 돌아 광장 기계에 보인다 (창이 닫혀 있으면 소리 없이 릴만 돈다).
  */
 
 /** 서버 답이 이만큼 안 오면 그냥 멈춘다 (ms) */
@@ -76,7 +78,11 @@ export function createSlot(panel: HTMLElement, getSave: () => Save, show: () => 
   const moneyN = el("span");
   money.append(iconEl(Coins), moneyN);
   go.append(goLabel, money);
-  bar.append(bet, go);
+  // 구경 중: 베팅·돌리기 대신 돌리는 사람 이름
+  const watch = el("span", "pill slot-watch");
+  const watchName = el("span");
+  watch.append(iconEl(Eye), watchName);
+  bar.append(bet, go, watch);
   const help = el("div", "panel-content slot-help");
   help.hidden = true;
   const helpTop = el("p");
@@ -105,11 +111,15 @@ export function createSlot(panel: HTMLElement, getSave: () => Save, show: () => 
   const machine = createMachine(canvas, onReelStop);
   new ResizeObserver(() => machine.resize()).observe(canvas);
   let betIx = 0;
-  /** 돌리는 중: 건 돈, 돌리기 전 내 돈(보여 줄 돈은 여기서 건 돈만 뺀 값), 멈출 칸·결과(서버), 기대 릴, 답 기다리는 타이머 */
-  let spin: { bet: number; before: number; stops: number[] | null; result: SpinResult | null; tease: number; timer: number } | null = null;
+  /** 돌리는 중: 건 돈, 돌리기 전 내 돈(보여 줄 돈은 여기서 건 돈만 뺀 값), 멈출 칸·결과(서버), 기대 릴, 답 기다리는 타이머, 남이 돌린 것 */
+  let spin: { bet: number; before: number; stops: number[] | null; result: SpinResult | null; tease: number; timer: number; see: boolean } | null = null;
   let hot = 0;
+  /** 기계에 앉은 남의 이름 (내가 앉았거나 비었으면 null) */
+  let watching: string | null = null;
+  /** 소리는 창이 열려 있을 때만 (광장에서 남의 슬롯이 돌 때는 조용히) */
+  const loud = () => !panel.hidden;
 
-  const coinsNow = () => spin ? spin.before - spin.bet : getSave().coins;
+  const coinsNow = () => (spin && !spin.see ? spin.before - spin.bet : getSave().coins);
 
   function render() {
     const b = SLOT_BETS[betIx];
@@ -119,12 +129,15 @@ export function createSlot(panel: HTMLElement, getSave: () => Save, show: () => 
     down.disabled = betIx === 0;
     up.disabled = betIx === SLOT_BETS.length - 1;
     go.disabled = !!spin || have < b;
+    bet.hidden = go.hidden = watching !== null;
+    watch.hidden = watching === null;
+    watchName.textContent = watching || t().watch;
   }
 
   function pull() {
     const b = SLOT_BETS[betIx];
-    if (spin || machine.spinning || getSave().coins < b) return;
-    spin = { bet: b, before: getSave().coins, stops: null, result: null, tease: -1, timer: window.setTimeout(() => land(blankStops(), null), REPLY_WAIT) };
+    if (spin || machine.spinning || watching !== null || getSave().coins < b) return;
+    spin = { bet: b, before: getSave().coins, stops: null, result: null, tease: -1, timer: window.setTimeout(() => land(blankStops(), null), REPLY_WAIT), see: false };
     toWorld({ k: "slot", bet: b });
     machine.start();
     sound.pull();
@@ -144,8 +157,8 @@ export function createSlot(panel: HTMLElement, getSave: () => Save, show: () => 
   }
 
   function onReelStop(r: number) {
-    sound.stop(r);
-    if (r === 1 && spin?.tease === 2) sound.tease();
+    if (loud()) sound.stop(r);
+    if (r === 1 && spin?.tease === 2 && loud()) sound.tease();
     if (!machine.spinning) finish();
   }
 
@@ -154,32 +167,35 @@ export function createSlot(panel: HTMLElement, getSave: () => Save, show: () => 
     const done = spin;
     spin = null;
     if (!done?.result) return render();
-    const { result, bet: b } = done;
+    const { result, bet: b, see } = done;
     machine.showResult(result);
+    const noisy = loud();
     const n = result.bingos.length;
     if (n > 0) {
-      const sub = `+${fmt(result.pay * b)}`;
+      const sub = see ? "" : `+${fmt(result.pay * b)}`;
       if (result.bingos.some((x) => x.sym === SEVEN)) {
         machine.showStamp({ text: t().slotJackpot, sub, color: "#ffd84a", dark: "#b8790f" });
         machine.burst(60);
-        sound.big();
+        if (noisy) sound.big();
       } else if (n >= 3) {
         machine.showStamp({ text: t().slotTriple, sub, color: C.sky, dark: C.skyDark });
         machine.burst(40);
-        sound.big();
+        if (noisy) sound.big();
       } else if (n === 2) {
         machine.showStamp({ text: t().slotDouble, sub, color: C.pink, dark: C.pinkDark });
         machine.burst(20);
-        sound.big();
+        if (noisy) sound.big();
       } else {
         machine.showStamp({ text: t().slotBingo, sub, color: "#ffffff", dark: C.apricotDark });
         if (result.pay >= 5) machine.burst(10);
-        sound.win();
+        if (noisy) sound.win();
       }
       hot = performance.now() + 2500;
-      money.classList.remove("bump");
-      void money.offsetWidth;
-      money.classList.add("bump");
+      if (!see) {
+        money.classList.remove("bump");
+        void money.offsetWidth;
+        money.classList.add("bump");
+      }
     }
     render();
   }
@@ -203,17 +219,39 @@ export function createSlot(panel: HTMLElement, getSave: () => Save, show: () => 
   texts();
 
   return {
+    /** 창 열기: 기계에 앉는다 (남이 앉아 있으면 서버가 그 사람을 알려 와 구경) */
     open() {
       showHelp(false);
+      toWorld({ k: "sit", g: "slot" });
       render();
       show();
     },
-    /** 창이 닫힘: 도는 중이면 바로 멈춘다 (돈은 서버가 이미 셈) */
+    /** 창이 닫힘: 일어난다. 내가 돌리던 것이면 바로 멈춘다 (돈은 서버가 이미 셈), 남이 돌린 것은 광장 기계로 이어 돈다 */
     closed() {
-      if (spin) window.clearTimeout(spin.timer);
-      machine.halt(spin?.stops ?? null);
+      toWorld({ k: "unsit", g: "slot" });
       sound.stopSpin();
+      if (!spin || spin.see) return;
+      window.clearTimeout(spin.timer);
+      machine.halt(spin.stops);
       spin = null;
+    },
+    /** 기계에 앉은 남의 이름 (내가 앉았거나 비었으면 null) */
+    seat(name: string | null) {
+      watching = name;
+      render();
+    },
+    /** 남이 돌림: 같은 기계로 돌다가 멈춘다 (돈은 상관없다) */
+    see(stops: number[]) {
+      if (spin && !spin.see) return;
+      if (spin) {
+        machine.halt(spin.stops);
+        spin = null;
+      }
+      spin = { bet: 0, before: 0, stops: null, result: null, tease: -1, timer: 0, see: true };
+      machine.start();
+      if (loud()) sound.startSpin();
+      land(stops, evaluate(stops));
+      render();
     },
     /** 서버가 멈출 칸을 줌 */
     got(stops: number[]) {
@@ -227,10 +265,11 @@ export function createSlot(panel: HTMLElement, getSave: () => Save, show: () => 
     refresh: render,
     refreshLang: texts,
     /** 다 멈추기 전에는 받은 돈을 안 보인다 (HUD 도 이 값을): 돌리는 중이 아니면 null */
-    shownCoins: () => spin ? spin.before - spin.bet : null,
-    /** 매 프레임 (창이 열려 있을 때만 그린다) */
+    shownCoins: () => (spin && !spin.see ? spin.before - spin.bet : null),
+    /** 매 프레임 (창이 열려 있으면 그리고, 닫혀 있으면 릴만 돌린다: 광장 기계) */
     frame(now: number) {
       if (!panel.hidden) machine.draw(now);
+      else if (machine.spinning) machine.tick(now);
     },
     /** 광장 기계 그림에 쓸 지금 모습 */
     look: () => ({ grid: machine.grid(), spinning: machine.spinningReels(), hot: performance.now() < hot }),

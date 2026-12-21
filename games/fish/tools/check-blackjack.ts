@@ -2,7 +2,9 @@ import { BLOB_R } from "@party/art";
 import { BJ_BETS, BJ_MAX_CARDS, bjDeal, bjHit, bjStand, handTotal, isBlackjack, loadBjHand, theory } from "../src/blackjack";
 import { freshSave, loadedSave } from "../src/economy";
 import { createVillage } from "../src/village";
-import { BENCHES, BJ_GUEST, onPath, BLACKJACK, HALL, LANTERNS, nearBlackjack, nearHall, nearSlot, nearSupply, SUPPLY, TREES, walkable } from "../src/world";
+import { SEAT_IDLE } from "../src/villagetable";
+import { SLOT_BETS } from "../src/slot";
+import { BENCHES, BJ_GUEST, SLOT, onPath, BLACKJACK, HALL, LANTERNS, nearBlackjack, nearHall, nearSlot, nearSupply, SUPPLY, TREES, walkable } from "../src/world";
 
 /** 블랙잭 검사 (check-map.ts 가 부른다): 탁자·게임장·잡화점 자리 · 규칙 · 서버 심판 (곁에서만 · 건 돈 · 너무 잦음 · 판 이어 하기 · 돈 셈) */
 export function checkBlackjack(check: (name: string, ok: boolean, detail?: string) => void): void {
@@ -83,4 +85,43 @@ export function checkBlackjack(check: (name: string, ok: boolean, detail?: strin
   const far = createVillage({ seed: 1, born: 0 }, new Map());
   far.join(0, { ...freshSave(), coins: 1000 }, false, 0);
   check("블랙잭: 탁자에서 먼 곳에서는 못 시작한다", no(far.take(0, { k: "bj", bet }, 1000)) && far.saveOf(0)!.coins === 1000);
+
+  // 한 명만 앉고 나머지는 구경 (villagetable.ts)
+  const two = createVillage({ seed: 1, born: 0 }, new Map());
+  const slotFront = { x: SLOT.x - 34, y: SLOT.y + 4 };
+  two.join(0, { ...freshSave(), coins: 5000 }, false, 0, slotFront);
+  two.join(1, { ...freshSave(), coins: 5000 }, false, 0, { x: slotFront.x, y: slotFront.y + 12 });
+  const sb = SLOT_BETS[0];
+  const a1 = two.take(0, { k: "slot", bet: sb }, 1000);
+  check("구경: 슬롯을 돌리면 앉고, 남에게 앉은 사람과 멈출 칸이 간다",
+    a1.some((o) => o.to === "all" && o.m.k === "seat" && o.m.g === "slot" && o.m.s === 0) && a1.some((o) => o.to === "others" && o.m.k === "slot-see" && o.m.s === 0));
+  const b1 = two.take(1, { k: "slot", bet: sb }, 1500);
+  check("구경: 남이 앉은 기계는 못 돌리고 앉은 사람을 알려 준다 (돈 그대로)",
+    b1.some((o) => o.m.k === "no" && o.m.why === "taken") && b1.some((o) => o.to === 1 && o.m.k === "seat" && o.m.s === 0) && two.saveOf(1)!.coins === 5000);
+  const s1 = two.take(1, { k: "sit", g: "slot" }, 1600);
+  check("구경: 남이 앉아 있을 때 창을 열면 구경 (거절 없이 앉은 사람만)", s1.length === 1 && s1[0].m.k === "seat" && s1[0].m.s === 0);
+  const u = two.take(0, { k: "unsit", g: "slot" }, 2000);
+  check("구경: 창을 닫으면 일어나고 남이 앉을 수 있다", u.some((o) => o.m.k === "seat" && o.m.s === -1) &&
+    two.take(1, { k: "slot", bet: sb }, 2600).some((o) => o.m.k === "slot"));
+  check("구경: 오래 가만히 있으면 다음 사람이 앉는다",
+    two.take(0, { k: "slot", bet: sb }, 3000).some((o) => o.m.k === "no") && two.take(0, { k: "slot", bet: sb }, 2600 + SEAT_IDLE + 10).some((o) => o.m.k === "slot"));
+  const left = two.leave(0, 70_000);
+  check("구경: 나가면 자리가 빈다", left.some((o) => o.m.k === "seat" && o.m.g === "slot" && o.m.s === -1));
+
+  const duo = createVillage({ seed: 1, born: 0 }, new Map());
+  duo.join(0, { ...freshSave(), coins: 5000 }, false, 0, BJ_GUEST);
+  duo.join(1, { ...freshSave(), coins: 5000 }, false, 0, { x: BJ_GUEST.x + 14, y: BJ_GUEST.y + 6 });
+  let t0 = 1000;
+  // 판 중인 것이 나올 때까지 (바로 끝나는 블랙잭이면 다시)
+  while (!duo.saveOf(0)!.bj && t0 < 60_000) { duo.take(0, { k: "bj", bet }, t0); t0 += 1000; }
+  const sat = duo.take(1, { k: "sit", g: "bj" }, t0);
+  const seatV = sat.find((o) => o.m.k === "seat");
+  check("구경: 블랙잭 판 중에 창을 열면 앉은 사람과 그 판 모습이 온다", seatV?.m.k === "seat" && seatV.m.s === 0 && !!seatV.m.v && seatV.m.v.p.length === 2);
+  check("구경: 남이 앉은 탁자에서는 새 판을 못 한다", duo.take(1, { k: "bj", bet }, t0 + 100).some((o) => o.m.k === "no" && o.m.why === "taken") && duo.saveOf(1)!.coins === 5000);
+  const st2 = duo.take(0, { k: "bj-stand" }, t0 + 200);
+  check("구경: 블랙잭 판 모습이 남에게도 간다", st2.some((o) => o.to === "others" && o.m.k === "bj-see" && !!o.m.v.o));
+  const late = createVillage({ seed: 1, born: 0 }, new Map());
+  late.join(0, { ...freshSave(), coins: 5000 }, false, 0, BJ_GUEST);
+  late.take(0, { k: "sit", g: "bj" }, 1000);
+  check("구경: 늦게 들어온 사람도 앉은 사람을 안다", late.join(1, freshSave(), false, 1100).some((o) => o.to === 1 && o.m.k === "seat" && o.m.s === 0));
 }

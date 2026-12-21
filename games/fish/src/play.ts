@@ -396,6 +396,9 @@ export function startFish(gc: GameContext): () => void {
   const crateWin = createCrateWindow(v, save, panels, () => myColor, () => life.seedOf(), toWorld);
   const slot = createSlot(v.slotPanel, () => save, () => panels.open(v.slotPanel), createSlotSound(sound), toWorld);
   const bj = createBlackjack(v.bjPanel, () => save, () => panels.open(v.bjPanel), createBlackjackSound(sound), toWorld);
+  /** 슬롯 기계·블랙잭 탁자에 앉은 사람 자리 번호 (비면 -1, 서버 seat) */
+  const seats = { slot: -1, bj: -1 };
+  const seatedOther = (g: "slot" | "bj") => seats[g] >= 0 && seats[g] !== me;
   /** 보일 돈: 슬롯·블랙잭이 결과를 다 보이기 전에는 받은 돈을 아직 안 보인다 */
   const shownCoins = () => slot.shownCoins() ?? bj.shownCoins() ?? save.coins;
   let seaCrates: SeaCrate[] = [];
@@ -664,8 +667,8 @@ export function startFish(gc: GameContext): () => void {
     else if (kind === "petshop") petShop.open();
     else if (kind === "collector") collector.open();
     else if (kind === "stash") stash.open();
-    else if (kind === "slot") slot.open();
-    else if (kind === "bj") bj.open();
+    else if (kind === "slot" || kind === "slotSee") slot.open();
+    else if (kind === "bj" || kind === "bjSee") bj.open();
     else if (kind === "full") bag.open();
   };
   // 던지기는 누르는 동안 재고 떼면 던진다 (톡이면 지금처럼 가장 멀리). 다른 행동은 클릭 때.
@@ -1060,6 +1063,14 @@ export function startFish(gc: GameContext): () => void {
       caughtBy(m.who, { sp: m.sp, size: m.size, v: m.v, shine: m.shine, bug: m.bug, find: m.find }, m.rec, true);
     } else if (m.k === "slot") slot.got(m.stops);
     else if (m.k === "bj") bj.got(m.v);
+    else if (m.k === "seat") {
+      // 슬롯 기계·블랙잭 탁자에 앉은 사람: 남이면 구경 (이름은 창 아래 줄에)
+      seats[m.g] = m.s;
+      const name = m.s >= 0 && m.s !== me ? players[m.s]?.nick ?? "" : null;
+      if (m.g === "slot") slot.seat(name);
+      else bj.seat(name, m.v);
+    } else if (m.k === "slot-see") slot.see(m.stops);
+    else if (m.k === "bj-see") bj.see(m.v);
     else if (m.k === "crate") {
       crates.set(m);
       if (m.who === me) crateWin.open(m);
@@ -1282,7 +1293,7 @@ export function startFish(gc: GameContext): () => void {
     const free = ready && !editing && !digging && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !digShopNear && !petShopNear && !collectorNear && !stashNear && !slotNear && !bjNear && !boardNear && (ashore || !boat.moving);
     aim = free ? castTarget(myPos, lastDir, reach()) : null;
     mate = free && ashore ? mateNear() : -1;
-    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : digShopNear ? "digshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : slotNear ? "slot" : bjNear ? "bj" : boardNear ? "board" : null;
+    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : digShopNear ? "digshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : slotNear ? (seatedOther("slot") ? "slotSee" : "slot") : bjNear ? (seatedOther("bj") ? "bjSee" : "bj") : boardNear ? "board" : null;
     const findHere = free && (!!life.findNear(f.finds, myPos) || (ashore && !!dropBack.near(myPos)));
     // 먼바다 나무 상자: 배를 세우고 뱃전 곁이면 열기. 열어 둔 상자에서 멀어지거나 가라앉으면 창을 닫는다
     seaCrates = crates.list(life.seedOf(), clock);

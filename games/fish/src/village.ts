@@ -3,21 +3,20 @@ import { addRest, bugByKey, dayPart, BITE_KEEP, dayTime, fishByKey, heldByKey, H
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { fishShine, fishVariant, SPECIES, type Zone } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
-import { noteBj, noteSlot, noteStats } from "./stats";
+import { noteStats } from "./stats";
 import { rankCatch, skillOf } from "./rank";
 import { bagFull, buy, toggleLock, useFull, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, importSave, shiftFed, itemPrice, parseGoods, payStyle, sellItems, stashFull, stashPut, stashTake, takeFeat, undropItem, wearTitle, type Save, type StockSlot } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, WALK_SPEED, isFish, type Catch, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
-import { nearBlackjack, nearBoatShop, nearCollector, nearDigShop, nearShop, nearSlot, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
+import { nearBoatShop, nearCollector, nearDigShop, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { addBond, BOND_MINUTE, BOND_ORDER, BOND_ORDER_GAP, BOND_PAT, BOND_PAT_GAP, cleanName, type Pet, type PetOrder } from "./pets";
 import { cleanNick, nickKey } from "./nick";
 import { BOAT_LANDING, shipIndex, type Boat } from "./boats";
 import { hasCabinStash } from "./cabin";
-import { evaluate, SLOT_BETS, SLOT_GAP, spinStops } from "./slot";
-import { BJ_BETS, BJ_GAP, bjDeal, bjHit, bjStand, handView, type BjStep } from "./blackjack";
+import { createTableJudge } from "./villagetable";
 import { MAP } from "./island";
 import { createBoatJudge } from "./villageboat";
 import { createDigJudge } from "./villagedig";
@@ -110,19 +109,11 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     dirty.add(seat);
     return { to: seat, m: { k: "save", save: m.save } };
   };
-  /** 블랙잭 한 번 한 결과: 판 중이면 저장에 두고, 끝났으면 받은 돈을 넣고 기록한다 (판 모습을 먼저, 저장은 그다음) */
-  const bjStep = (seat: number, m: Mate, bet: number, r: BjStep): Out[] => {
-    if (r.hand) m.save.bj = r.hand;
-    else {
-      delete m.save.bj;
-      m.save.coins = Math.min(COINS_MAX, m.save.coins + r.view.pay);
-      noteBj(m.save.stats, bet, r.view.pay);
-    }
-    return [{ to: seat, m: { k: "bj", v: r.view } }, changed(seat, m)];
-  };
   /** 배 (villageboat.ts) */
   const boats = createBoatJudge({ mates, no, changed });
   const boatOf = boats.boatOf;
+  /** 슬롯·블랙잭 (villagetable.ts): 하나에 한 명, 나머지는 구경 */
+  const tables = createTableJudge({ mates, no, changed, boatOf });
   /** 창고를 쓸 수 있나: 마을 창고 곁이거나, 내 배 선실에 개인 창고가 놓여 있을 때 (배 창고는 마을 창고와 같은 보관함) */
   const atStash = (seat: number, m: Mate): boolean => {
     const ride = boatOf(seat);
@@ -375,6 +366,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       m.save.coins = coins;
       return [changed(seat, m)];
     }
+    const played = tables.act(seat, m, msg, now);
+    if (played) return played;
     switch (msg.k) {
       case "loot": {
         if (typeof msg.id !== "string" || msg.id.length > 48) return [];
@@ -433,34 +426,6 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         return digs.dig(seat, m, msg, now);
       case "appraise":
         return digs.appraise(seat, m, msg);
-      case "slot": {
-        if (boatOf(seat) || m.p.cabin || !nearSlot(m.p, NEAR_SLACK)) return no(seat, "far", "slot");
-        if (now - (m.slotAt ?? -Infinity) < SLOT_GAP) return no(seat, "fast", "slot");
-        if (!SLOT_BETS.includes(msg.bet) || m.save.coins < msg.bet) return no(seat, "bad", "slot");
-        m.slotAt = now;
-        const stops = spinStops(Math.random);
-        const won = evaluate(stops).pay * msg.bet;
-        m.save.coins = Math.min(COINS_MAX, m.save.coins - msg.bet + won);
-        noteSlot(m.save.stats, msg.bet, won);
-        return [{ to: seat, m: { k: "slot", stops } }, changed(seat, m)];
-      }
-      case "bj": {
-        // 판 중이면 그 판을 다시 보낸다 (창을 다시 열었을 때·답을 못 받았을 때)
-        if (m.save.bj) return [{ to: seat, m: { k: "bj", v: handView(m.save.bj) } }];
-        if (boatOf(seat) || m.p.cabin || !nearBlackjack(m.p, NEAR_SLACK)) return no(seat, "far", "bj");
-        if (now - (m.bjAt ?? -Infinity) < BJ_GAP) return no(seat, "fast", "bj");
-        if (!BJ_BETS.includes(msg.bet) || m.save.coins < msg.bet) return no(seat, "bad", "bj");
-        m.bjAt = now;
-        m.save.coins -= msg.bet;
-        return bjStep(seat, m, msg.bet, bjDeal(msg.bet, Math.random));
-      }
-      case "bj-hit":
-      case "bj-stand": {
-        // 판은 저장에 있다 (탁자에서 멀어져도 끝낼 수 있다: 돈은 이미 걸었다)
-        const h = m.save.bj;
-        if (!h) return no(seat, "bad", "bj");
-        return bjStep(seat, m, h.b, msg.k === "bj-hit" ? bjHit(h, Math.random) : bjStand(h, Math.random));
-      }
       case "sell":
         if (boatOf(seat) || !(nearShop(m.p) || nearSupply(m.p) || nearBoatShop(m.p) || nearDigShop(m.p))) return no(seat, "far", "sell");
         return sellItems(m.save, msg) ? [changed(seat, m)] : no(seat, "bad", "sell");
@@ -678,6 +643,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         { to: seat, m: { k: "hello", seed: data.seed, born: data.born, now, save, fresh, p: { x: p.x, y: p.y }, color: p.color, players, caught: [...caught.keys()], crates: crates.list(now), boats: boats.list(), decos: board.list(), bob } },
         { to: "others", m: { k: "me", s: seat, p } },
         ...(boat ? [{ to: "others" as const, m: { k: "boats" as const, boats: boats.list() } }] : []),
+        ...tables.join(seat, now),
       ];
     },
     /** 나가기 직전 (방이 마지막 저장을 쓰기 전에): 나간 때를 적는다 (꺼져 있는 동안 펫이 배고파지지 않게) */
@@ -695,7 +661,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       mates.delete(seat);
       quiet.watch(seat, null, 0);
       board.leave(seat);
-      return [...late, { to: "others", m: { k: "out", s: seat } }, ...off];
+      return [...late, { to: "others", m: { k: "out", s: seat } }, ...off, ...tables.leave(seat)];
     },
     /** 들어와 있는 사람이 보낸 것 */
     take(seat: number, msg: WorldIn, now: number): Out[] {

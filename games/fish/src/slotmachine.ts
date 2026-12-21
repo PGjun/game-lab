@@ -172,6 +172,12 @@ export function createMachine(canvas: HTMLCanvasElement, onStop: (reel: number) 
 
   return {
     draw,
+    /** 창이 닫혀 있을 때: 그리지 않고 릴만 돌린다 (광장 기계로 남의 슬롯을 볼 때) */
+    tick(now: number) {
+      const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+      last = now;
+      step(now, dt);
+    },
     resize: () => { body = null; },
     /** 손잡이를 눌렀는지 (화면 좌표) */
     hitLever(clientX: number, clientY: number) {
