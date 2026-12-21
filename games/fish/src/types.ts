@@ -1,3 +1,4 @@
+import type { RoundView } from "./blackjack";
 import type { Boat } from "./boats";
 import type { OpenCrate } from "./crates";
 import type { Deco } from "./decos";
@@ -156,6 +157,9 @@ export type WorldIn =
   | { k: "undrop"; id: number }
   /** 빙고 슬롯 돌리기 (기계 곁에서, bet 은 slot.ts SLOT_BETS 중 하나. 멈출 칸·돈은 서버가) */
   | { k: "slot"; bet: number }
+  /** 블랙잭: 새 판 (탁자 앞에서, bet 은 blackjack.ts BJ_BETS 중 하나. 판 중이면 그 판을 다시 보낸다) · 한 장 더 · 그만. 카드·돈은 서버가 */
+  | { k: "bj"; bet: number }
+  | { k: "bj-hit" | "bj-stand" }
   /** 개인 창고: 가방 i번째를 맡기기 · 창고 i번째를 꺼내기 (창고 곁에서만) */
   | { k: "stash" | "unstash"; i: number }
   /** 가방 칸 i 잠그기·풀기 (잠근 것은 못 팔고 못 버린다) */
@@ -240,6 +244,8 @@ export type WorldOut =
   | { k: "loot-result"; id: string; reward: number | null }
   /** 빙고 슬롯: 멈출 칸 (릴마다 띠 번호, 돈은 같이 오는 save 에) */
   | { k: "slot"; stops: number[] }
+  /** 블랙잭: 판 모습 (o 가 있으면 끝, 돈은 같이 오는 save 에) */
+  | { k: "bj"; v: RoundView }
   | { k: "quest-paid"; amount: number }
   /** 물고기를 버림 (그 사람 발밑에): 펫이 먹었나 */
   | { k: "dropped"; who: number; sp: number; size: number; v?: number; shine?: true; x: number; y: number }

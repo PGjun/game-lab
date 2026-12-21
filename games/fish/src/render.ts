@@ -21,6 +21,9 @@ import { drawDigShop } from "./digshop";
 import { drawBriefcase, drawCollector } from "./collectorart";
 import { drawStash } from "./stashart";
 import { drawWorldMachine } from "./slotart";
+import { drawWorldTable, WORLD_TABLE } from "./blackjackart";
+import { drawDealer } from "./dealerart";
+import type { Card } from "./blackjack";
 import type { ShownBoat } from "./boatctl";
 import { BOAT_BLINK, BOATMAN, kindOf, waitLeft } from "./boats";
 import { costumeWindows, drawCostumeShop, drawHall, drawPetShop, drawSupply, hallWindows, petWindows, supplyWindows } from "./buildings";
@@ -46,7 +49,7 @@ import { drawPet, petLen, petTop } from "./petart";
 import { drawBowl } from "./petfoodart";
 import { PET_KINDS } from "./pets";
 import { DAY_LEN, HOUR, PART_START, type Bug, type Shadow, type Vec } from "./types";
-import { BENCHES, BOATSHOP, CAMPFIRE, DIGSHOP, COLLECTOR, COLLECTOR_BAG, COSTUME, HALL, LANTERNS, PETSHOP, SHOP, SLOT, STASH, SUPPLY, TREES } from "./world";
+import { BENCHES, BLACKJACK, BOATSHOP, CAMPFIRE, DIGSHOP, COLLECTOR, COLLECTOR_BAG, COSTUME, HALL, LANTERNS, PETSHOP, SHOP, SLOT, STASH, SUPPLY, TREES } from "./world";
 
 /** 하루 빛: 아침(살구) · 낮 · 저녁(주황) · 밤(남색). 각 부분 끝 25% 동안 다음 빛으로 (밤 → 아침도) */
 const TINTS: [number, number, number, number][] = [
@@ -126,6 +129,8 @@ export type Scene = {
   dig?: { ground(ctx: CanvasRenderingContext2D): void; top(ctx: CanvasRenderingContext2D): void } | null;
   /** 광장 빙고 슬롯 기계의 지금 모습 (내 창의 릴, slotui.ts look) */
   slot?: { grid: number[][]; spinning: boolean[]; hot: boolean };
+  /** 블랙잭 탁자에 놓인 내 카드 (내 창의 탁자, blackjackui.ts look, 없으면 null) */
+  bj?: { dealer: Card[]; player: Card[] } | null;
 };
 
 let petIcons: { heart: HTMLImageElement; bone: HTMLImageElement; fish: HTMLImageElement; wait: HTMLImageElement; free: HTMLImageElement; sulk: HTMLImageElement } | null = null;
@@ -365,6 +370,16 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     } });
   }
   if (seen(cam, STASH)) items.push({ y: STASH.y, draw: () => drawStash(ctx, STASH.x, STASH.y, 1) });
+  if (seen(cam, BLACKJACK, 120)) {
+    // 딜러는 탁자 뒤 (탁자가 다리를 가린다), 곁에 온 나를 본다
+    const feet = { x: BLACKJACK.x, y: BLACKJACK.y - WORLD_TABLE.d + 8 };
+    const mine = sc.chars.find((c) => c.seat === sc.me);
+    const dx = mine ? mine.pos.x - feet.x : 0, dy = mine ? mine.pos.y - feet.y : 0;
+    const look = mine && Math.hypot(dx, dy) < 160 ? { x: Math.max(-1, Math.min(1, dx / 60)), y: Math.max(-0.4, Math.min(1, dy / 60)) } : { x: 0, y: 0.6 };
+    items.push({ y: feet.y, draw: () => drawDealer(ctx, feet, t, look) });
+    const hands = sc.bj ?? null;
+    items.push({ y: BLACKJACK.y + WORLD_TABLE.h, draw: () => drawWorldTable(ctx, BLACKJACK.x, BLACKJACK.y, hands) });
+  }
   if (sc.slot && seen(cam, SLOT)) { const sl = sc.slot; items.push({ y: SLOT.y, draw: () => drawWorldMachine(ctx, SLOT.x, SLOT.y, t, sl.grid, sl.spinning, sl.hot) }); }
   // 펫 (주인 배에 탔으면 배 덩어리 안에서), 먹는 중이면 입 앞 밥그릇 (머리가 그릇에 들어가게 펫 위에)
   for (const p of sc.pets) {

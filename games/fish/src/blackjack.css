@@ -1,0 +1,19 @@
+/* 블랙잭 창 (blackjackui.ts): 탁자 · 아래 줄 (베팅 −/+ · 시작 / 한 장 더 · 그만) · 같은 창 안 규칙 화면 */
+.g-fish .bj-panel .sheet-body { padding-bottom: 10px; }
+.g-fish .bj-table { display: block; width: calc(100% - 2 * var(--sheet-inset)); margin: 0 var(--sheet-inset) 8px; aspect-ratio: 372 / 300; touch-action: manipulation; }
+.g-fish .bj-bar { flex-wrap: nowrap; }
+.g-fish .bj-stepper { gap: 2px; padding: 2px; }
+.g-fish .bj-stepper > span { min-width: 3ch; text-align: center; }
+.g-fish .bj-stepper button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--wood-dark); cursor: pointer; }
+.g-fish .bj-stepper button svg { width: 18px; height: 18px; color: inherit; }
+.g-fish .bj-stepper button:disabled { opacity: .3; cursor: default; }
+.g-fish .bj-go { margin-left: auto; flex-direction: column; gap: 0; padding: 6px 22px 7px; font-size: 20px; line-height: 1.15; }
+.g-fish .bj-go-money { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; }
+.g-fish .bj-go-money svg { width: 14px; height: 14px; color: #fff3b0; }
+.g-fish .bj-go:disabled { filter: grayscale(.6); opacity: .7; }
+/* 판 중 두 버튼: 시작 버튼과 같은 높이라 줄이 안 흔들린다 */
+.g-fish .bj-bar .bj-act { flex: 1; min-height: 53px; font-size: 20px; }
+.g-fish .bj-bar .bj-act:disabled { filter: grayscale(.6); opacity: .7; }
+.g-fish .bj-help { color: var(--text); font-size: 17px; line-height: 1.5; text-align: center; }
+.g-fish .bj-help-cards { display: flex; justify-content: center; gap: 6px; margin: 10px 0 2px; }
+.g-fish .bj-help-small { margin-top: 0; font-size: 15px; color: var(--wood-dark); }

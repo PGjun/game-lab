@@ -4,7 +4,7 @@ import { CROPS, GARDEN_SLOTS, type Planting } from "./crops";
 import { MAP } from "./island";
 import { FURN } from "./ships";
 import { COLOR_COUNT, H, type Vec } from "./types";
-import { BOATSHOP, COLLECTOR, COSTUME, HALL, onPier, PETSHOP, SEATS, SHOP, SPAWN, SUPPLY, walkable } from "./world";
+import { BJ_GUEST, BOATSHOP, COLLECTOR, COSTUME, HALL, onPier, PETSHOP, SEATS, SHOP, SPAWN, SUPPLY, walkable } from "./world";
 
 /**
  * 마을 꾸미기: 장식품을 칸에 맞춰 놓는다. 놓은 것은 방에 저장된다 (방이 지워지지 않으니 계속 남는다).
@@ -74,8 +74,10 @@ export function decoBlocks(list: readonly Deco[], p: Vec): boolean {
 }
 
 /** 못 놓는 곳: 가게·건물 앞, 처음 서는 자리, 의자 자리, 선착장 앞 (사람이 다녀야 하는 곳) */
-const KEEP_CLEAR: Vec[] = [SHOP.front, BOATSHOP.front, HALL.front, PETSHOP.front, COSTUME.front, SUPPLY.front, COLLECTOR, BOAT_LANDING, ...SPAWN, ...SEATS];
+const KEEP_CLEAR: Vec[] = [SHOP.front, BOATSHOP.front, HALL.front, PETSHOP.front, COSTUME.front, SUPPLY.front, BJ_GUEST, COLLECTOR, BOAT_LANDING, ...SPAWN, ...SEATS];
 const CLEAR_R = 56;
+const inKeepClear = (r: { x: number; y: number; w: number; h: number }) =>
+  KEEP_CLEAR.some((c) => c.x > r.x - CLEAR_R && c.x < r.x + r.w + CLEAR_R && c.y > r.y - CLEAR_R && c.y < r.y + r.h + CLEAR_R);
 
 const overlaps = (a: { kind: number; cx: number; cy: number }, b: { kind: number; cx: number; cy: number }) =>
   a.cy < b.cy + heightOf(b.kind) && b.cy < a.cy + heightOf(a.kind) &&
@@ -96,7 +98,7 @@ export function canPlace(list: readonly Deco[], kind: number, cx: number, cy: nu
       if (!walkable(q) || onPier(q)) return false;
     }
   }
-  if (KEEP_CLEAR.some((c) => c.x > r.x - CLEAR_R && c.x < r.x + r.w + CLEAR_R && c.y > r.y - CLEAR_R && c.y < r.y + r.h + CLEAR_R)) return false;
+  if (inKeepClear(r)) return false;
   return !list.some((d) => overlaps(d, { kind, cx, cy }));
 }
 

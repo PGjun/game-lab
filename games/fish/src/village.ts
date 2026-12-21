@@ -3,20 +3,21 @@ import { addRest, bugByKey, dayPart, BITE_KEEP, dayTime, fishByKey, heldByKey, H
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { fishShine, fishVariant, SPECIES, type Zone } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
-import { noteSlot, noteStats } from "./stats";
+import { noteBj, noteSlot, noteStats } from "./stats";
 import { rankCatch, skillOf } from "./rank";
 import { bagFull, buy, toggleLock, useFull, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, importSave, shiftFed, itemPrice, parseGoods, payStyle, sellItems, stashFull, stashPut, stashTake, takeFeat, undropItem, wearTitle, type Save, type StockSlot } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, WALK_SPEED, isFish, type Catch, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
-import { nearBoatShop, nearCollector, nearDigShop, nearShop, nearSlot, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
+import { nearBlackjack, nearBoatShop, nearCollector, nearDigShop, nearShop, nearSlot, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { addBond, BOND_MINUTE, BOND_ORDER, BOND_ORDER_GAP, BOND_PAT, BOND_PAT_GAP, cleanName, type Pet, type PetOrder } from "./pets";
 import { cleanNick, nickKey } from "./nick";
 import { BOAT_LANDING, shipIndex, type Boat } from "./boats";
 import { hasCabinStash } from "./cabin";
 import { evaluate, SLOT_BETS, SLOT_GAP, spinStops } from "./slot";
+import { BJ_BETS, BJ_GAP, bjDeal, bjHit, bjStand, handView, type BjStep } from "./blackjack";
 import { MAP } from "./island";
 import { createBoatJudge } from "./villageboat";
 import { createDigJudge } from "./villagedig";
@@ -70,7 +71,9 @@ export type Mate = Gait & { p: Player; cabinAt?: Vec; cabinTick?: number; save: 
   /** 금속탐지기: 마지막으로 다 팠다고 한 때 (서버 시각 ms, 방 메모리만) */
   digAt?: number;
   /** 빙고 슬롯: 마지막으로 돌린 때 (서버 시각 ms, 방 메모리만) */
-  slotAt?: number };
+  slotAt?: number;
+  /** 블랙잭: 마지막으로 새 판을 시작한 때 (서버 시각 ms, 방 메모리만) */
+  bjAt?: number };
 /** 방금 버린 것: 버린 사람만 DROP_BACK 초 안에 다시 주울 수 있다 (방 메모리만, 저장 안 함) */
 type Kept = { id: number; at: number; x: number; y: number; item: Catch | StockSlot };
 /** 다시 줍기: 늦게 온 메시지를 봐주는 시간 (ms), 버린 자리에서 닿는 거리 (화면은 발 앞에 놓는다) */
@@ -106,6 +109,16 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     m.fresh = false;
     dirty.add(seat);
     return { to: seat, m: { k: "save", save: m.save } };
+  };
+  /** 블랙잭 한 번 한 결과: 판 중이면 저장에 두고, 끝났으면 받은 돈을 넣고 기록한다 (판 모습을 먼저, 저장은 그다음) */
+  const bjStep = (seat: number, m: Mate, bet: number, r: BjStep): Out[] => {
+    if (r.hand) m.save.bj = r.hand;
+    else {
+      delete m.save.bj;
+      m.save.coins = Math.min(COINS_MAX, m.save.coins + r.view.pay);
+      noteBj(m.save.stats, bet, r.view.pay);
+    }
+    return [{ to: seat, m: { k: "bj", v: r.view } }, changed(seat, m)];
   };
   /** 배 (villageboat.ts) */
   const boats = createBoatJudge({ mates, no, changed });
@@ -430,6 +443,23 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         m.save.coins = Math.min(COINS_MAX, m.save.coins - msg.bet + won);
         noteSlot(m.save.stats, msg.bet, won);
         return [{ to: seat, m: { k: "slot", stops } }, changed(seat, m)];
+      }
+      case "bj": {
+        // 판 중이면 그 판을 다시 보낸다 (창을 다시 열었을 때·답을 못 받았을 때)
+        if (m.save.bj) return [{ to: seat, m: { k: "bj", v: handView(m.save.bj) } }];
+        if (boatOf(seat) || m.p.cabin || !nearBlackjack(m.p, NEAR_SLACK)) return no(seat, "far", "bj");
+        if (now - (m.bjAt ?? -Infinity) < BJ_GAP) return no(seat, "fast", "bj");
+        if (!BJ_BETS.includes(msg.bet) || m.save.coins < msg.bet) return no(seat, "bad", "bj");
+        m.bjAt = now;
+        m.save.coins -= msg.bet;
+        return bjStep(seat, m, msg.bet, bjDeal(msg.bet, Math.random));
+      }
+      case "bj-hit":
+      case "bj-stand": {
+        // 판은 저장에 있다 (탁자에서 멀어져도 끝낼 수 있다: 돈은 이미 걸었다)
+        const h = m.save.bj;
+        if (!h) return no(seat, "bad", "bj");
+        return bjStep(seat, m, h.b, msg.k === "bj-hit" ? bjHit(h, Math.random) : bjStand(h, Math.random));
       }
       case "sell":
         if (boatOf(seat) || !(nearShop(m.p) || nearSupply(m.p) || nearBoatShop(m.p) || nearDigShop(m.p))) return no(seat, "far", "sell");

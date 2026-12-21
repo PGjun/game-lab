@@ -30,6 +30,8 @@ import { createCrates, type SeaCrate } from "./cratectl";
 import { createCrateWindow } from "./crateui";
 import { createSlot } from "./slotui";
 import { createSlotSound } from "./slotsound";
+import { createBlackjack } from "./blackjackui";
+import { createBlackjackSound } from "./blackjacksound";
 import { CRATE_REACH } from "./crates";
 import { createNick } from "./nickui";
 import { createNameTags } from "./nametags";
@@ -76,7 +78,7 @@ import { createDropBack } from "./dropback";
 import { CONDITIONS, DIGS, isDirty, isRelic } from "./digs";
 import { createSpot } from "./spot";
 import { buildView } from "./view";
-import { castTarget, nearBoatShop, nearCollector, nearCostume, nearDigShop, nearHall, nearPetShop, nearShop, nearSlot, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
+import { castTarget, nearBlackjack, nearBoatShop, nearCollector, nearCostume, nearDigShop, nearHall, nearPetShop, nearShop, nearSlot, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
 
 const BUBBLE_TIME = 2.6;
 const BRAG_GAP = 4;
@@ -211,15 +213,16 @@ export function startFish(gc: GameContext): () => void {
 
   const hud = createHud(v);
   const wake = createWakeLock();
-  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.featPanel, v.supplyPanel, v.digShopPanel, v.detGuidePanel, v.cratePanel, v.slotPanel], (sheet, visible) => {
+  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.featPanel, v.supplyPanel, v.digShopPanel, v.detGuidePanel, v.cratePanel, v.slotPanel, v.bjPanel], (sheet, visible) => {
     if (!visible) {
       if (sheet === v.cratePanel) crateWin.closed();
       if (sheet === v.slotPanel) slot.closed();
+      if (sheet === v.bjPanel) bj.closed();
       return;
     }
     if (sheet === v.bagPanel || sheet === v.stashPanel || sheet === v.collectorPanel ||
       sheet === v.shopPanel || sheet === v.costumePanel || sheet === v.boatShopPanel ||
-      sheet === v.petShopPanel || sheet === v.supplyPanel || sheet === v.digShopPanel || sheet === v.cratePanel || sheet === v.slotPanel) sound.play("click");
+      sheet === v.petShopPanel || sheet === v.supplyPanel || sheet === v.digShopPanel || sheet === v.cratePanel || sheet === v.slotPanel || sheet === v.bjPanel) sound.play("click");
   });
   const farm = createFarmUI(v, save, panels, () => myColor, toWorld);
 
@@ -392,6 +395,9 @@ export function startFish(gc: GameContext): () => void {
   const crates = createCrates();
   const crateWin = createCrateWindow(v, save, panels, () => myColor, () => life.seedOf(), toWorld);
   const slot = createSlot(v.slotPanel, () => save, () => panels.open(v.slotPanel), createSlotSound(sound), toWorld);
+  const bj = createBlackjack(v.bjPanel, () => save, () => panels.open(v.bjPanel), createBlackjackSound(sound), toWorld);
+  /** 보일 돈: 슬롯·블랙잭이 결과를 다 보이기 전에는 받은 돈을 아직 안 보인다 */
+  const shownCoins = () => slot.shownCoins() ?? bj.shownCoins() ?? save.coins;
   let seaCrates: SeaCrate[] = [];
   let crateHere: SeaCrate | null = null;
   /** 닉네임: 없으면 자동 이름, 바꾸기 창 (내 정보 카드의 이름에서 연다) · 곁에 온 사람 머리 위 이름 */
@@ -452,7 +458,7 @@ export function startFish(gc: GameContext): () => void {
     nickPop.saved(save.nick);
     mySkill = skillOf(save.stats);
     if (seedInHand !== null && !(save.seeds[seedInHand] > 0)) seedInHand = null;
-    hud.update(dayTime(life.clock()), save, slot.shownCoins() ?? save.coins);
+    hud.update(dayTime(life.clock()), save, shownCoins());
     bag.refresh();
     shop.refresh();
     costume.refresh();
@@ -464,6 +470,7 @@ export function startFish(gc: GameContext): () => void {
     stash.refresh();
     crateWin.refresh();
     slot.refresh();
+    bj.refresh();
     farm.refresh();
     digShop.refresh();
     dex.refresh();
@@ -658,6 +665,7 @@ export function startFish(gc: GameContext): () => void {
     else if (kind === "collector") collector.open();
     else if (kind === "stash") stash.open();
     else if (kind === "slot") slot.open();
+    else if (kind === "bj") bj.open();
     else if (kind === "full") bag.open();
   };
   // 던지기는 누르는 동안 재고 떼면 던진다 (톡이면 지금처럼 가장 멀리). 다른 행동은 클릭 때.
@@ -798,6 +806,7 @@ export function startFish(gc: GameContext): () => void {
     stash.refresh();
     crateWin.refresh();
     slot.refreshLang();
+    bj.refreshLang();
     farm.refresh();
     nickPop.refresh();
     say.refresh();
@@ -982,7 +991,7 @@ export function startFish(gc: GameContext): () => void {
     else if (m.k === "save") {
       if (!importing) {
         // 빙고 슬롯은 건 돈·받은 돈을 기계 소리로 알린다
-        if (m.save.coins < save.coins && slot.shownCoins() === null) sound.play("buy");
+        if (m.save.coins < save.coins && slot.shownCoins() === null && bj.shownCoins() === null) sound.play("buy");
         if (pendingSale && m.save.coins > save.coins) {
           sound.play("sell");
           pendingSale = false;
@@ -1050,6 +1059,7 @@ export function startFish(gc: GameContext): () => void {
       else life.caught(m.key);
       caughtBy(m.who, { sp: m.sp, size: m.size, v: m.v, shine: m.shine, bug: m.bug, find: m.find }, m.rec, true);
     } else if (m.k === "slot") slot.got(m.stops);
+    else if (m.k === "bj") bj.got(m.v);
     else if (m.k === "crate") {
       crates.set(m);
       if (m.who === me) crateWin.open(m);
@@ -1067,6 +1077,7 @@ export function startFish(gc: GameContext): () => void {
       }
       if (m.key === "appraise") return digShop.rejected();
       if (m.key === "slot") return slot.rejected();
+      if (m.key === "bj") return bj.rejected();
       if (m.key === "feat") return feats.refresh();
       if (m.key === "sell") pendingSale = false;
       if (m.key === "garden") pendingCrop = null;
@@ -1264,13 +1275,14 @@ export function startFish(gc: GameContext): () => void {
     const collectorNear = ashore && nearCollector(myPos);
     const stashNear = ashore && nearStash(myPos);
     const slotNear = ashore && nearSlot(myPos);
+    const bjNear = ashore && nearBlackjack(myPos);
     const digShopNear = ashore && nearDigShop(myPos);
     // 남의 배 타기: 땅에서, 또는 선 구명보트에서
     const boardNear = (ashore || (raft && !boat.moving)) && !!boats.boardable(myPos);
-    const free = ready && !editing && !digging && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !digShopNear && !petShopNear && !collectorNear && !stashNear && !slotNear && !boardNear && (ashore || !boat.moving);
+    const free = ready && !editing && !digging && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !digShopNear && !petShopNear && !collectorNear && !stashNear && !slotNear && !bjNear && !boardNear && (ashore || !boat.moving);
     aim = free ? castTarget(myPos, lastDir, reach()) : null;
     mate = free && ashore ? mateNear() : -1;
-    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : digShopNear ? "digshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : slotNear ? "slot" : boardNear ? "board" : null;
+    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : digShopNear ? "digshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : slotNear ? "slot" : bjNear ? "bj" : boardNear ? "board" : null;
     const findHere = free && (!!life.findNear(f.finds, myPos) || (ashore && !!dropBack.near(myPos)));
     // 먼바다 나무 상자: 배를 세우고 뱃전 곁이면 열기. 열어 둔 상자에서 멀어지거나 가라앉으면 창을 닫는다
     seaCrates = crates.list(life.seedOf(), clock);
@@ -1283,6 +1295,7 @@ export function startFish(gc: GameContext): () => void {
     }
     crateWin.tick(dt);
     slot.frame(performance.now());
+    bj.frame(performance.now());
     // 쓰다듬기는 던질 수 없을 때만 (펫이 늘 곁에 있어서 물가에서는 낚시가 먼저)
     patSeat = free && ashore && !aim ? pets.near(myPos) : -1;
     kind = netWait > 0 || pickWait > 0 || !ready || boat?.moving ? "busy" : fisher.act(aim, spot, findHere, free && !!life.bugNear(f.bugs, myPos), patSeat >= 0, mate >= 0);
@@ -1421,8 +1434,9 @@ export function startFish(gc: GameContext): () => void {
       lift: liftId,
       dig: { ground: detector.drawGround, top: detector.drawTop },
       slot: slot.look(),
+      bj: bj.look(),
     });
-    hud.update(day, save, slot.shownCoins() ?? save.coins);
+    hud.update(day, save, shownCoins());
     collector.tick();
   });
 

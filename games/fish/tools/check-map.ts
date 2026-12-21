@@ -24,6 +24,7 @@ import { BOAT_WAIT, boatFits, boatsTouch, canBoard, freeBerth, hullBox, launchSp
 import { createVillage } from "../src/village";
 import { checkDig } from "./check-dig";
 import { checkSlot } from "./check-slot";
+import { checkBlackjack } from "./check-blackjack";
 import { hullDesigns } from "../src/shiphull";
 import { DOOR_X, WHALE_HULL } from "../src/shipgeom";
 import { cabinDesigns } from "../src/shipcabin";
@@ -839,6 +840,7 @@ if (CHRISTMAS.enabled) {
 
 checkDig(check);
 checkSlot(check);
+checkBlackjack(check);
 
 console.log(failed ? `\n실패 ${failed}개` : "\n모두 통과");
 process.exit(failed ? 1 : 0);

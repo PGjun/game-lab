@@ -15,6 +15,7 @@ import { freshQuests, loadQuests, type QuestState } from "./quests";
 import { freshShip, loadShips, SHIP_COLORS, type ShipSave } from "./ships";
 import { CONDITIONS, DETECTOR_PRICE, digPrice, DIGS, isDirty, isRelic } from "./digs";
 import { loadBuried, type Buried } from "./digfield";
+import { loadBjHand, type BjHand } from "./blackjack";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, HAIR_COUNT, SHAPE_COUNT, type Catch } from "./types";
 
 /**
@@ -68,6 +69,8 @@ export type Save = Stock & {
   digDay: number;
   /** 잠근 가방 칸 물건 (장식품·씨앗·작물·사료는 종류마다 "decos:3"처럼, 물고기·곤충·주운 것은 Catch.lock): 못 팔고 못 버린다 */
   locks: string[];
+  /** 블랙잭 판 중인 것 (건 돈은 이미 뺐다, blackjack.ts). 끝나면 없다 */
+  bj?: BjHand;
 };
 
 export const BAG_START = 20;
@@ -481,6 +484,9 @@ export function loadedSave(v: unknown): Save {
   save.buried = save.detector ? loadBuried(stored?.buried) : [];
   const digDay = stored?.digDay;
   save.digDay = save.detector && typeof digDay === "number" && Number.isFinite(digDay) && digDay > 0 ? Math.round(digDay) : 0;
+  // 블랙잭 판 중인 것은 서버 저장에서만
+  const bj = loadBjHand(stored?.bj);
+  if (bj) save.bj = bj;
   // 창고 칸 수는 서버 저장에서만
   const stashMax = int(stored?.stashMax, STASH_START, STASH_CAP);
   save.stashMax = stashMax !== null && (stashMax - STASH_START) % STASH_STEP === 0 ? stashMax : STASH_START;

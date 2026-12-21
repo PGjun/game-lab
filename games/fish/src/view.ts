@@ -202,7 +202,8 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <div class="panel-content"><div class="dex-grid"></div></div>`)}
     ${sheet("me-panel", `<span class="me-head" data-t="me"></span><span class="me-head" data-t="titles" hidden></span>`, `<div class="panel-content me-box"></div>`, false)}
     ${sheet("feat-panel", `<span data-t="feats"></span>`, `<div class="panel-content feat-list"></div>`)}
-    ${sheet("slot-panel", `<span data-t="slot"></span><button type="button" class="dig-help" data-t-label="slotRules"><i data-icon="circle-question-mark"></i></button>`, "", false)}`;
+    ${sheet("slot-panel", `<span data-t="slot"></span><button type="button" class="dig-help" data-t-label="slotRules"><i data-icon="circle-question-mark"></i></button>`, "", false)}
+    ${sheet("bj-panel", `<span data-t="bj"></span><button type="button" class="dig-help" data-t-label="bjRules"><i data-icon="circle-question-mark"></i></button>`, "", false)}`;
   mountIcons(root, { Anchor, Backpack, Bone, House, ChevronDown, CircleQuestionMark, Coins, Fish, Hand, LifeBuoy, LogOut, MessageCircle, PawPrint, Sailboat, ShipWheel, Shuffle, Smile, Sun, Worm, X });
   const meBtn = document.createElement("button");
   meBtn.className = "menu-item";
@@ -360,6 +361,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     featPanel: q(".feat-panel"),
     featList: q(".feat-list"),
     slotPanel: q(".slot-panel"),
+    bjPanel: q(".bj-panel"),
   };
 }
 

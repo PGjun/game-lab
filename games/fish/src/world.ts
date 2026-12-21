@@ -76,13 +76,21 @@ export const nearSlot = (p: Vec, slack = 0) => Math.hypot(p.x - SLOT.x, p.y - (S
 export const SHOP = { x: 700, y: BEACH_Y - 65, w: 160, h: 65, front: { x: 780, y: BEACH_Y + 28 } };
 /** 배 가게 (동쪽 모래사장, 뱃사공): 가판대(막힘)와 말 거는 자리. 빌리거나 띄운 배는 그 앞바다에 나온다 (boats.ts) */
 export const BOATSHOP = { x: 1275, y: BEACH_Y, w: 160, h: 56, front: { x: 1355, y: BEACH_Y + 80 } };
-/** 게임장 (광장 위): 건물(막힘)과 문 앞 */
-export const HALL = { x: 1060, y: 790, w: 210, h: 120, front: { x: 1165, y: 955 } };
+/** 게임장 (광장 오른쪽 위, 문까지 광장 길이 이어진다): 건물(막힘)과 문 앞 */
+export const HALL = { x: 1336, y: 790, w: 210, h: 120, front: { x: 1441, y: 955 } };
 /** 펫샵 (광장 왼쪽 큰길가): 건물(막힘)과 문 앞 */
 export const PETSHOP = { x: 470, y: 930, w: 180, h: 110, front: { x: 560, y: 1085 } };
 /** 옷가게 (광장 오른쪽 아래): 건물(막힘)과 문 앞 */
 export const COSTUME = { x: 1150, y: 1250, w: 190, h: 110, front: { x: 1245, y: 1405 } };
-export const SUPPLY = { x: 1394, y: 930, w: 144, h: 96, front: { x: 1466, y: 1060 } };
+/** 잡화점 (북쪽 갈림길 위 잔디, 두 갈래길 사이): 건물(막힘)과 말 거는 자리 */
+export const SUPPLY = { x: 928, y: 560, w: 144, h: 96, front: { x: 1000, y: 690 } };
+/** 블랙잭 탁자 (게임장 왼편, 앞 가장자리 가운데): 딜러는 평평한 뒤쪽, 손님은 둥근 앞쪽 길 위에 선다.
+ *  나무 자리 고르기(BLOCKS)에는 안 넣는다: 씨앗 나무 배치가 바뀌지 않게 (걷기만 막는다 BJ_BLOCK) */
+export const BLACKJACK = { x: 1240, y: 912 };
+const BJ_BLOCK: Rect = { x: BLACKJACK.x - 43, y: BLACKJACK.y - 44, w: 86, h: 44 };
+/** 손님 자리 (몸 가운데, 발은 길 위): 탁자 앞 가운데 (곁 자리가 게임장 문 앞·슬롯 곁과 안 겹치게) */
+export const BJ_GUEST = { x: BLACKJACK.x, y: BLACKJACK.y + 26 };
+export const nearBlackjack = (p: Vec, slack = 0) => Math.hypot(p.x - BJ_GUEST.x, p.y - BJ_GUEST.y) <= 52 + slack;
 /** 유물가게 (펫샵과 같은 서쪽 큰길가, 펫샵 서쪽으로 떨어져): 가판대(막힘)와 말 거는 자리. 나무 자리 고르기(BLOCKS)에는 안 넣는다: 씨앗 나무 배치가 바뀌지 않게 */
 export const DIGSHOP = { x: 170, y: 984, w: 130, h: 56, front: { x: 235, y: 1066 } };
 const NEAR_R = 72;
@@ -95,7 +103,8 @@ export const PATHS: Vec[][] = [
   [{ x: 1000, y: 985 }, { x: 1000, y: 760 }],
   [{ x: 1000, y: 760 }, { x: 820, y: 700 }, { x: 690, y: 640 }],
   [{ x: 1000, y: 760 }, { x: 1180, y: 690 }, { x: 1360, y: 640 }, { x: 1560, y: 700 }, { x: 1800, y: 700 }, { x: 2000, y: 690 }, { x: 2020, y: 687 }],
-  [{ x: 1000, y: 958 }, { x: 1165, y: 955 }],
+  // 광장 → 블랙잭 탁자 앞 → 게임장 문 밑
+  [{ x: 1000, y: 958 }, { x: 1441, y: 955 }, { x: 1441, y: 908 }],
   // 서쪽: 지도 끝까지 (나중에 넓힐 땅으로), 펫샵 앞
   [{ x: 835, y: 1150 }, { x: 0, y: 1150 }],
   [{ x: 560, y: 1150 }, { x: 560, y: 1085 }],
@@ -582,7 +591,7 @@ const roundObstacleAt = (p: Vec) =>
 const pondBankAt = (p: Vec) => POND_BANKS.find((pond) => inEllipse(p, pond));
 const blockedByThings = (p: Vec) =>
   !!roundObstacleAt(p) ||
-  [...BLOCKS, ...WALLS, DIGSHOP].some((r) => p.x > r.x - R * 0.6 && p.x < r.x + r.w + R * 0.6 && p.y > r.y - R && p.y < r.y + r.h + R * 0.4);
+  [...BLOCKS, ...WALLS, DIGSHOP, BJ_BLOCK].some((r) => p.x > r.x - R * 0.6 && p.x < r.x + r.w + R * 0.6 && p.y > r.y - R && p.y < r.y + r.h + R * 0.4);
 
 /** 걸어갈 수 있나 (물 밖, 섬 안, 나무·건물·모닥불·등불·바위 밖. 의자는 지나간다. 다리·선착장·잔교·방파제는 된다). extra: 더 막는 것 (놓인 장식품) */
 export function walkable(p: Vec, extra?: (p: Vec) => boolean): boolean {
