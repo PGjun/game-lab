@@ -3,7 +3,7 @@ import { addRest, bugByKey, dayPart, BITE_KEEP, dayTime, fishByKey, heldByKey, H
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { fishShine, fishVariant, SPECIES, type Zone } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
-import { noteStats } from "./stats";
+import { noteSlot, noteStats } from "./stats";
 import { rankCatch, skillOf } from "./rank";
 import { bagFull, buy, toggleLock, useFull, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, importSave, shiftFed, itemPrice, parseGoods, payStyle, sellItems, stashFull, stashPut, stashTake, takeFeat, undropItem, wearTitle, type Save, type StockSlot } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
@@ -426,7 +426,9 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         if (!SLOT_BETS.includes(msg.bet) || m.save.coins < msg.bet) return no(seat, "bad", "slot");
         m.slotAt = now;
         const stops = spinStops(Math.random);
-        m.save.coins = Math.min(COINS_MAX, m.save.coins - msg.bet + evaluate(stops).pay * msg.bet);
+        const won = evaluate(stops).pay * msg.bet;
+        m.save.coins = Math.min(COINS_MAX, m.save.coins - msg.bet + won);
+        noteSlot(m.save.stats, msg.bet, won);
         return [{ to: seat, m: { k: "slot", stops } }, changed(seat, m)];
       }
       case "sell":

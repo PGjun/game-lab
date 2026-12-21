@@ -25,12 +25,15 @@ export function checkSlot(check: (name: string, ok: boolean, detail?: string) =>
   const stops = got?.m.k === "slot" ? got.m.stops : null;
   check("빙고 슬롯: 서버가 멈출 칸을 주고 건 돈을 빼고 받은 돈을 더한다", !!stops && got?.to === 0 &&
     v.saveOf(0)!.coins === 1000 - bet + evaluate(stops!).pay * bet);
+  const st = v.saveOf(0)!.stats;
+  check("빙고 슬롯: 사람 기록에 돌린 수·건 돈·받은 돈을 센다", st.slotSpins === 1 && st.slotBet === bet && st.slotWon === evaluate(stops!).pay * bet);
   const no = (o: ReturnType<typeof v.take>) => o.some((x) => x.m.k === "no") && !o.some((x) => x.m.k === "slot");
   const coins = v.saveOf(0)!.coins;
   check("빙고 슬롯: 너무 잦으면 거절", no(v.take(0, { k: "slot", bet }, 1500)));
   check("빙고 슬롯: 정한 돈이 아니면 거절", no(v.take(0, { k: "slot", bet: 77 }, 5000)) && no(v.take(0, { k: "slot", bet: -10 }, 7000)));
   check("빙고 슬롯: 가진 돈보다 많이는 못 건다", no(v.take(0, { k: "slot", bet: SLOT_BETS[SLOT_BETS.length - 1] * 100 }, 9000)) &&
     v.saveOf(0)!.coins === coins);
+  check("빙고 슬롯: 거절한 것은 기록에 안 센다", v.saveOf(0)!.stats.slotSpins === 1);
   const far = createVillage({ seed: 1, born: 0 }, new Map());
   far.join(0, { ...freshSave(), coins: 1000 }, false, 0);
   check("빙고 슬롯: 기계에서 먼 곳에서는 못 돌린다", no(far.take(0, { k: "slot", bet }, 1000)) && far.saveOf(0)!.coins === 1000);

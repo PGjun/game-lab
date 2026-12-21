@@ -6,18 +6,19 @@ import type { Catch } from "./types";
 
 /**
  * 기록 (사람 저장, 서버가 센다. 숙련도·업적에 쓴다): 종류마다 잡은 수 (도감과 같은 번호 순서),
- * 색변종 수 (모두·변종 번호마다), 빛나는 물고기 수, 초대물(크기 맨 위 구간) 물고기 수, 팔아서 번 돈, 끝낸 수집가 의뢰 수.
- * 저장 횟수는 늘지 않는다: 잡기·팔기·의뢰로 이미 저장이 바뀔 때 같이 센다
+ * 색변종 수 (모두·변종 번호마다), 빛나는 물고기 수, 초대물(크기 맨 위 구간) 물고기 수, 팔아서 번 돈, 끝낸 수집가 의뢰 수,
+ * 빙고 슬롯 돌린 수·건 돈·받은 돈 (슬롯으로 빠진 돈 = 건 돈 - 받은 돈).
+ * 저장 횟수는 늘지 않는다: 잡기·팔기·의뢰·슬롯으로 이미 저장이 바뀔 때 같이 센다
  */
 /** variant: 색변종 번호(Catch.v) 1 부터 마다 잡은 수 (칸 v - 1) */
-export type Stats = { fish: number[]; bug: number[]; find: number[]; color: number; variant: number[]; shine: number; huge: number; sold: number; quests: number };
+export type Stats = { fish: number[]; bug: number[]; find: number[]; color: number; variant: number[]; shine: number; huge: number; sold: number; quests: number; slotSpins: number; slotBet: number; slotWon: number };
 
 /** 수 하나의 끝 (저장이 이상해도 끝없이 커지지 않게) */
 const STAT_MAX = 1e12;
 /** 초대물: 크기가 맨 위 구간 (fishes.ts 의 SIZE_BANDS) */
 const HUGE_FROM = SIZE_BANDS[SIZE_BANDS.length - 2].to;
 
-export const freshStats = (): Stats => ({ fish: SPECIES.map(() => 0), bug: BUGS.map(() => 0), find: FINDS.map(() => 0), color: 0, variant: Array<number>(VARIANT_COUNT - 1).fill(0), shine: 0, huge: 0, sold: 0, quests: 0 });
+export const freshStats = (): Stats => ({ fish: SPECIES.map(() => 0), bug: BUGS.map(() => 0), find: FINDS.map(() => 0), color: 0, variant: Array<number>(VARIANT_COUNT - 1).fill(0), shine: 0, huge: 0, sold: 0, quests: 0, slotSpins: 0, slotBet: 0, slotWon: 0 });
 
 const count = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? Math.min(v, STAT_MAX) : 0);
 
@@ -33,7 +34,7 @@ export function loadStats(v: unknown, dex: Dex): Stats {
     const old = r[tab];
     if (Array.isArray(old)) s[tab] = s[tab].map((_, i) => count(old[i]));
   }
-  for (const k of ["color", "shine", "huge", "sold", "quests"] as const) s[k] = count(r[k]);
+  for (const k of ["color", "shine", "huge", "sold", "quests", "slotSpins", "slotBet", "slotWon"] as const) s[k] = count(r[k]);
   return s;
 }
 
@@ -53,4 +54,11 @@ export function noteStats(s: Stats, c: Catch) {
 /** 팔아서 번 돈 */
 export const noteSold = (s: Stats, coins: number) => {
   s.sold = Math.min(s.sold + coins, STAT_MAX);
+};
+
+/** 빙고 슬롯 한 번: 건 돈 · 받은 돈 (서버가 돌릴 때) */
+export const noteSlot = (s: Stats, bet: number, won: number) => {
+  s.slotSpins = Math.min(s.slotSpins + 1, STAT_MAX);
+  s.slotBet = Math.min(s.slotBet + bet, STAT_MAX);
+  s.slotWon = Math.min(s.slotWon + won, STAT_MAX);
 };
