@@ -1,5 +1,4 @@
 import { drawBaked } from "./bake";
-import { THEMES } from "./gacha";
 import { box, type Ctx, fill, line, oval, TAU } from "./paint";
 import { GRADES } from "./prizeart";
 
@@ -11,6 +10,8 @@ export const HOLE = { x: 24, y: -52 };
 export const TRAY = { x: 38, y: -9 };
 /** 캡슐 떠 있는 자리 (어항 가운데 기준, 아래부터 채운다. 상품과 상관없다: 무엇이 빠졌는지 알 수 없게) */
 const FLOATS = [[0, 38], [-27, 38], [27, 38], [-14, 15], [14, 15], [-41, 15], [41, 15], [0, -8], [-27, -8], [27, -8]];
+/** 광장 기계 캡슐의 등급 색 (FLOATS 순서): 보여 주기만 하는 색이라 상품과 상관없고, 같은 색이 붙지 않게 섞었다 */
+const SHOWN = [3, 0, 1, 2, 0, 1, 3, 1, 0, 2];
 /** 어항 속·굴러 나올 때 캡슐 반지름 */
 export const CAPSULE_R = 12.5;
 
@@ -74,8 +75,8 @@ export function hidden(c: Ctx, x: number, y: number, r: number, angle: number, a
   c.restore();
 }
 
-/** 어항 기계 (0, 0 = 발밑). left: 남은 캡슐 수 (등급은 안 보인다), swirl: 물이 돈 각도, turn: 손잡이 각도 */
-export function machine(c: Ctx, t: number, left: number, swirl: number, turn: number) {
+/** 어항 기계 (0, 0 = 발밑). left: 남은 캡슐 수, swirl: 물이 돈 각도, turn: 손잡이 각도, shown: 캡슐 색 (없으면 ? 비닐로 등급을 숨긴다) */
+export function machine(c: Ctx, t: number, left: number, swirl: number, turn: number, shown?: readonly number[]) {
   oval(c, 0, 0, 76, 10, "rgba(120,80,40,0.22)");
   // 몸통 · 앞판
   box(c, -60, -98, 120, 96, 18, "#e0864c");
@@ -118,7 +119,8 @@ export function machine(c: Ctx, t: number, left: number, swirl: number, turn: nu
     c.save();
     c.translate(x, y);
     c.rotate(Math.sin(t * 1.3 + i * 2) * 0.22 + swirl);
-    drawBaked(c, "gacha-hidden", { x: -16, y: -21, w: 32, h: 37 }, (b) => hidden(b, 0, 0, CAPSULE_R, 0));
+    if (shown) capsule(c, 0, 0, CAPSULE_R, shown[i], 0);
+    else drawBaked(c, "gacha-hidden", { x: -16, y: -21, w: 32, h: 37 }, (b) => hidden(b, 0, 0, CAPSULE_R, 0));
     c.restore();
   }
   c.strokeStyle = "rgba(255,255,255,0.9)";
@@ -134,14 +136,14 @@ export function machine(c: Ctx, t: number, left: number, swirl: number, turn: nu
   oval(c, 0, BOWL.y - BOWL.r - 10, 8, 8, "#e85d6a");
 }
 
-/** 광장 기계 (발밑 가운데 x, y): 창의 기계를 줄여 한 번 굽는다. 캡슐은 첫 테마가 다 든 모습 */
+/** 광장 기계 (발밑 가운데 x, y): 창의 기계를 줄여 한 번 굽는다. 캡슐은 다 든 모습이고 멀리서 눈에 띄게 등급 색 그대로 */
 const WORLD_SCALE = 0.42;
 export function drawWorldGacha(ctx: Ctx, x: number, y: number) {
   drawBaked(ctx, "gacha", { x: x - 34, y: y - 106, w: 68, h: 112 }, (c) => {
     c.save();
     c.translate(x, y);
     c.scale(WORLD_SCALE, WORLD_SCALE);
-    machine(c, 0, THEMES[0].prizes.length, 0, 0);
+    machine(c, 0, SHOWN.length, 0, 0, SHOWN);
     c.restore();
   });
 }
