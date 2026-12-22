@@ -404,3 +404,11 @@ export function kidCanvas(color: number, o: KidLookPick, size: number, s: number
   drawKid(ctx, { x: 0, y: 0 }, color, 0, { ...o, look: { x: 0, y: 0.3 }, step: 0, stride: 0 });
   return c;
 }
+
+/** 옷 목록 그림: 목 아래를 크게. 머리까지 옷인 것(후드)은 귀가 보이게 온몸 */
+export function clothesCanvas(color: number, o: KidLookPick, size: number): HTMLCanvasElement {
+  const hooded = !!(o.draft ?? outfitArt[o.outfit])?.hood || (!o.draft && o.outfit === HOOD);
+  const c = hooded ? kidCanvas(color, { ...o, hat: -1 }, size, size / 63, size * 0.41) : kidCanvas(color, { ...o, hat: -1 }, size, size / 33, size * -0.24);
+  c.className = "clothes-pic";
+  return c;
+}

@@ -663,6 +663,8 @@
   color: var(--wood-dark);
   font-size: 22px;
 }
+/* 옷을 크게 당겨 그려 동그라미 밖으로 나가는 곳은 자른다 */
+.g-fish .buy-icon .clothes-pic { border-radius: 50%; }
 .g-fish .buy-text { display: flex; flex-direction: column; min-width: 0; }
 .g-fish .buy-text small { color: var(--muted); font-size: 13px; }
 .g-fish .buy-row .btn { min-width: 84px; padding: 6px 12px; font-size: 16px; }

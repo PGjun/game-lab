@@ -2,7 +2,7 @@ import { PLAYER_COLORS } from "@party/art";
 import { Coins } from "lucide";
 import { getLang, iconEl } from "@party/ui";
 import { HAT_PRICE, OUTFIT_PRICE, goodsPrice, STYLE_PRICE, type Goods, type Save } from "./economy";
-import { kidCanvas, type KidLookPick } from "./kid";
+import { clothesCanvas, kidCanvas, type KidLookPick } from "./kid";
 import type { Panels } from "./panels";
 import { BLUSHES, EYES, HATS, OUTFITS, SHAPES } from "./shop";
 import { t } from "./texts";
@@ -19,8 +19,9 @@ function priceOrder(prices: readonly (number | undefined)[]) {
 export const OUTFIT_ORDER = priceOrder(OUTFIT_PRICE);
 export const HAT_ORDER = priceOrder(HAT_PRICE);
 
-/** 내 꼬마 작은 그림 (머리·윗몸) · 얼굴만 크게 */
+/** 내 꼬마 작은 그림 (머리·윗몸) · 옷만 크게 · 얼굴만 크게 */
 const preview = (color: number, o: KidLookPick) => kidCanvas(color, o, 46, 0.8, 27);
+const clothesPic = (color: number, o: KidLookPick) => clothesCanvas(color, o, 46);
 const facePic = (color: number, o: KidLookPick) => kidCanvas(color, o, 46, 1.25, 25);
 
 /**
@@ -116,9 +117,9 @@ export function createCostume(
       return OUTFIT_ORDER.map(i => {
         const o = OUTFITS[i];
         const look = lookWith({ outfit: i });
-        if (!save.outfits.includes(i)) return row(preview(me, look), o[lang], buyBtn({ kind: "outfit", outfit: i }));
+        if (!save.outfits.includes(i)) return row(clothesPic(me, look), o[lang], buyBtn({ kind: "outfit", outfit: i }));
         const worn = save.outfit === i;
-        return row(preview(me, look), o[lang], btn(worn ? tx.unwear : tx.dress, worn ? "btn ghost" : "btn", () => on.dress(worn ? -1 : i)));
+        return row(clothesPic(me, look), o[lang], btn(worn ? tx.unwear : tx.dress, worn ? "btn ghost" : "btn", () => on.dress(worn ? -1 : i)));
       });
     }
     return HAT_ORDER.flatMap(i => {
