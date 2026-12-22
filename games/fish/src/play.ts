@@ -649,10 +649,6 @@ export function startFish(gc: GameContext): () => void {
     }
     if (detector.on()) return detector.act();
     if (kind === "digshop") return digShop.open();
-    if (kind === "board") {
-      const b = boats.boardable(myPos);
-      return b && askBoat({ k: "board", id: b.id });
-    }
     if (kind === "place" && editing && ghost) return toWorld({ k: "place", kind: ghost.kind, cx: ghost.cx, cy: ghost.cy });
     if (kind === "lift" && editing) return toWorld({ k: "lift", id: liftId });
     if (kind === "supply") return farm.supply();
@@ -665,7 +661,6 @@ export function startFish(gc: GameContext): () => void {
     if (kind === "placeNo") return;
     if (kind === "pat") return pat();
     if (kind === "loot") return openGift();
-    if (kind === "crate") return crateHere && toWorld({ k: "crate", key: crateHere.key });
     if (kind === "pick") return pick();
     if (kind === "net") return swing();
     if (kind === "party") return gc.town?.invite(mate);
@@ -707,6 +702,13 @@ export function startFish(gc: GameContext): () => void {
       letGo(); // 누름·뗌이 한 번에 오는 클릭 (키보드 등)은 톡
     }
   };
+  v.crateOpen.onclick = () => {
+    if (ready && crateHere && !panels.current() && !nickPop.isOpen()) toWorld({ k: "crate", key: crateHere.key });
+  };
+  v.boatBoard.onclick = () => {
+    const b = boardNear();
+    if (b) askBoat({ k: "board", id: b.id });
+  };
   v.boatHelm.onclick = () => toWorld({ k: "helm" });
   v.boatOff.onclick = () => askBoat({ k: "off" });
   v.boatCabin.onclick = () => {
@@ -737,10 +739,17 @@ export function startFish(gc: GameContext): () => void {
     }
     return launchOk;
   };
+  /** 지금 탈 수 있는 곁의 배: 땅에서, 또는 선 구명보트에서 */
+  const boardNear = () => {
+    const b = boats.mine();
+    if (!ready || indoors || inCabin || editing || detector.on() || fisher.busy() || (b && (!isLifeboat(b) || b.moving))) return null;
+    return boats.boardable(myPos);
+  };
   /**
-   * 배 버튼. 탔을 때: 키는 (주인만) 내가 잡았거나, 아무도 안 잡았고 내가 키 곁에 섰을 때, 내리기는 배가 섰고 내가 선 곳 곁에 땅이 있을 때,
-   * 구명보트는 남의 배에 탄 손님일 때 (구명보트 위에서는 내리기만, 남의 배 타기는 행동 버튼).
-   * 땅에서: 띄우기는 곁에 띄울 바다가 있을 때 (띄워 둔 내 배가 있으면 옮겨 온다), 회수는 내가 안 탄 내 배가 곁에 있을 때 (손님이 타 있어도).
+   * 배 버튼: 뜻이 바로 보이는 것은 아이콘만, 어려운 것(타기·내리기·탈출·띄우기·회수)은 글자만. 탔을 때: 키는 (주인만) 내가 잡았거나, 아무도 안 잡았고 내가 키 곁에 섰을 때, 내리기는 배가 섰고 내가 선 곳 곁에 땅이 있을 때,
+   * 탈출(구명보트)은 배에 탄 누구나, 내리기가 떠 있거나 내가 키를 잡았으면 숨긴다 (구명보트 위에서는 내리기·남의 배 타기만).
+   * 땅에서: 타기는 탈 수 있는 배가 곁에 섰을 때, 띄우기는 곁에 띄울 바다가 있을 때 (띄워 둔 내 배가 있으면 옮겨 온다), 회수는 내가 안 탄 내 배가 곁에 있을 때 (손님이 타 있어도).
+   * 상자 열기는 배를 세우고 뱃전 곁에 나무 상자가 있을 때.
    * 펫 버튼과 뿅망치 (곁에 사람이 있을 때, 선실에서는 이것만)도 같은 줄
    */
   const showBoatBar = () => {
@@ -758,7 +767,7 @@ export function startFish(gc: GameContext): () => void {
     const off = !!boats.landing();
     const helm = b ? (b.helm === me ? "me" : b.helm < 0 && boats.atHelm() ? "free" : "no") : "";
     const helmBtn = !!b && !raft && b.owner === me && helm !== "no"; // 운전은 주인만
-    const lifeBtn = !!b && !raft;
+    const lifeBtn = !!b && !raft && !off && helm !== "me"; // 땅에 내릴 수 있거나 운전 중이면 숨긴다
     const mineOut = b ? undefined : boats.all().find((x) => x.owner === me && !isLifeboat(x));
     const idle = !b && ready && !indoors && !fisher.busy();
     const recall = idle && !!mineOut && !mineOut.moving && canRecall(mineOut, myPos);
@@ -768,7 +777,9 @@ export function startFish(gc: GameContext): () => void {
     const cabinBtn = !!b && !raft && rideShip() >= 0 && !!myOn && nearCabinDoor(b, myOn);
     const pet = petButtons();
     const petKey = pet ? `${pet.feed},${pet.food},${pet.dog},${pet.wait},${pet.free},${pet.call}` : "";
-    const key = (b ? `${helm},${helmBtn},${lifeBtn},${off},${cabinBtn}` : `${launch},${recall}`) + `|${petKey}|${bonk}`;
+    const crate = !!crateHere;
+    const board = !!boardNear();
+    const key = (b ? `${helm},${helmBtn},${lifeBtn},${off},${cabinBtn},${crate}` : `${launch},${recall}`) + `|${petKey}|${bonk}|${board}`;
     if (key === boatBar) return;
     boatBar = key;
     v.bonkBtn.hidden = !bonk;
@@ -780,7 +791,9 @@ export function startFish(gc: GameContext): () => void {
     v.petFree.hidden = !pet?.free;
     v.petCall.hidden = !pet?.call;
     const petAny = !!pet && (pet.feed || pet.wait || pet.free || pet.call);
-    v.boatBar.hidden = !(helmBtn || lifeBtn || off || cabinBtn || launch || recall || petAny || bonk);
+    v.boatBar.hidden = !(crate || board || helmBtn || lifeBtn || off || cabinBtn || launch || recall || petAny || bonk);
+    v.crateOpen.hidden = !crate;
+    v.boatBoard.hidden = !board;
     v.boatHelm.hidden = !helmBtn;
     v.boatOff.hidden = !(b && off);
     v.boatCabin.hidden = !cabinBtn;
@@ -788,8 +801,8 @@ export function startFish(gc: GameContext): () => void {
     v.boatLaunch.hidden = !launch;
     v.boatRecall.hidden = !recall;
     if (!b) return;
-    v.boatHelm.classList.toggle("on", b.helm === me);
-    v.boatHelmLabel.textContent = t()[b.helm === me ? "helmOff" : "helmOn"];
+    v.boatHelm.classList.toggle("ghost", b.helm === me);
+    v.boatHelm.ariaLabel = t()[b.helm === me ? "helmOff" : "helmOn"];
   };
   const boatNo: Partial<Record<NoWhy, "noCoins" | "noBerth" | "tooFar" | "hasBoat">> = { bad: "noCoins", full: "noBerth", far: "tooFar", gone: "tooFar", own: "hasBoat" };
   v.bagBtn.onclick = () => { if (!indoors) bag.open(); };
@@ -1309,12 +1322,10 @@ export function startFish(gc: GameContext): () => void {
     const slotNear = ashore && nearSlot(myPos);
     const bjNear = ashore && nearBlackjack(myPos);
     const digShopNear = ashore && nearDigShop(myPos);
-    // 남의 배 타기: 땅에서, 또는 선 구명보트에서
-    const boardNear = (ashore || (raft && !boat.moving)) && !!boats.boardable(myPos);
-    const free = ready && !editing && !digging && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !digShopNear && !petShopNear && !collectorNear && !stashNear && !slotNear && !bjNear && !boardNear && (ashore || !boat.moving);
+    const free = ready && !editing && !digging && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !digShopNear && !petShopNear && !collectorNear && !stashNear && !slotNear && !bjNear && (ashore || !boat.moving);
     aim = free ? castTarget(myPos, lastDir, reach()) : null;
     mate = free && ashore ? mateNear() : -1;
-    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : digShopNear ? "digshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : slotNear ? (seatedOther("slot") ? "slotSee" : "slot") : bjNear ? (seatedOther("bj") ? "bjSee" : "bj") : boardNear ? "board" : null;
+    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : digShopNear ? "digshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : slotNear ? (seatedOther("slot") ? "slotSee" : "slot") : bjNear ? (seatedOther("bj") ? "bjSee" : "bj") : null;
     const findHere = free && (!!life.findNear(f.finds, myPos) || (ashore && !!dropBack.near(myPos)));
     // 먼바다 나무 상자: 배를 세우고 뱃전 곁이면 열기. 열어 둔 상자에서 멀어지거나 가라앉으면 창을 닫는다
     seaCrates = crates.list(life.seedOf(), clock);
@@ -1336,7 +1347,6 @@ export function startFish(gc: GameContext): () => void {
       else if (structure) kind = "tent";
       else if (plotAction) kind = plotAction;
       else if (free && ashore && giftVisible() && nearLoot(CHRISTMAS, myPos)) kind = "loot";
-      else if (crateHere) kind = "crate";
     }
     // 꾸미기: 놓기 모드면 놓기 (다 썼거나 배에 탔으면 끝), 아니면 던질 데가 없을 때 곁의 장식 치우기
     const placing = decos.placing();

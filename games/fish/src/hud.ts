@@ -1,4 +1,4 @@
-import { Archive, Backpack, BookOpen, Bug, Cherry, Eye, Spade, CircleDot, Dices, Fish, FishingRod, Hammer, Hand, Shovel, HandHeart, LogOut, Moon, PackageOpen, PawPrint, Sailboat, Ship, Shirt, StairsArrowDownLeft, StairsArrowUpRight, Store, Sun, Sunrise, Sunset, Undo2, UserPlus, Zap, type IconNode } from "lucide";
+import { Archive, Backpack, BookOpen, Bug, Cherry, Eye, Spade, CircleDot, Dices, Fish, FishingRod, Grid2x2Plus, Grid2x2X, Hammer, Hand, Shovel, HandHeart, LogOut, Moon, PackageOpen, PawPrint, Sailboat, Shirt, StairsArrowDownLeft, StairsArrowUpRight, Store, Sun, Sunrise, Sunset, Undo2, UserPlus, Zap, type IconNode } from "lucide";
 import { bump, iconEl } from "@party/ui";
 import { dayPart } from "./ambient";
 import { bagFull, bagUsed, type Save } from "./economy";
@@ -9,8 +9,8 @@ import type { FishView } from "./view";
 /** 아침 · 낮 · 저녁 · 밤 아이콘 (위 시계, 도감의 나오는 때) */
 export const DAY_ICONS: IconNode[] = [Sunrise, Sun, Sunset, Moon];
 
-/** 행동 버튼 모양: 던지기 · 걷기 · 챔질 · 멈추기 · 가게 · 게임장 · 옷가게 · 배 가게 · 유물가게 · 배 타기 · 펫샵 · 창고 · 펫 쓰다듬기 · 가방 꽉 · 곤충 잡기 · 줍기 · 파티 요청 · 장식 놓기(못 놓는 칸이면 못 누름) · 치우기 · 금속탐지기 파기(못 파는 곳이면 못 누름) · 할 것 없음 · 잠깐 */
-export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "supply" | "plant" | "water" | "watering" | "harvest" | "tent" | "tentExit" | "stairsUp" | "stairsDown" | "hall" | "costume" | "boatshop" | "digshop" | "board" | "petshop" | "collector" | "stash" | "slot" | "bj" | "slotSee" | "bjSee" | "tank" | "pat" | "full" | "net" | "loot" | "crate" | "pick" | "party" | "place" | "placeNo" | "lift" | "edit" | "dig" | "digNo" | "none" | "busy";
+/** 행동 버튼 모양: 던지기 · 걷기 · 챔질 · 멈추기 · 가게 · 게임장 · 옷가게 · 배 가게 · 유물가게 · 펫샵 · 창고 · 펫 쓰다듬기 · 가방 꽉 · 곤충 잡기 · 줍기 · 파티 요청 · 장식 놓기(못 놓는 칸이면 못 누름) · 치우기 · 금속탐지기 파기(못 파는 곳이면 못 누름) · 할 것 없음 · 잠깐 */
+export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "supply" | "plant" | "water" | "watering" | "harvest" | "tent" | "tentExit" | "stairsUp" | "stairsDown" | "hall" | "costume" | "boatshop" | "digshop" | "petshop" | "collector" | "stash" | "slot" | "bj" | "slotSee" | "bjSee" | "tank" | "pat" | "full" | "net" | "loot" | "pick" | "party" | "place" | "placeNo" | "lift" | "edit" | "dig" | "digNo" | "none" | "busy";
 const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: boolean }> = {
   cast: { icon: FishingRod, label: "act_cast" },
   reel: { icon: Undo2, label: "act_reel" },
@@ -30,7 +30,6 @@ const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: 
   costume: { icon: Shirt, label: "act_costume", cls: "costume" },
   boatshop: { icon: Sailboat, label: "act_boatshop", cls: "boat" },
   digshop: { icon: Store, label: "digShop", cls: "shop" },
-  board: { icon: Ship, label: "act_board", cls: "boat" },
   petshop: { icon: PawPrint, label: "act_petshop", cls: "pet" },
   collector: { icon: BookOpen, label: "act_collector", cls: "shop" },
   stash: { icon: Archive, label: "stash", cls: "shop" },
@@ -44,14 +43,13 @@ const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: 
   full: { icon: Backpack, label: "act_full" },
   net: { icon: Bug, label: "act_net", cls: "net" },
   loot: { icon: PackageOpen, label: "act_loot", cls: "pick" },
-  crate: { icon: PackageOpen, label: "act_crate", cls: "pick" },
   pick: { icon: Hand, label: "act_pick", cls: "pick" },
   party: { icon: UserPlus, label: "act_party", cls: "party" },
   place: { icon: Hammer, label: "act_place", cls: "pick" },
   placeNo: { icon: Hammer, label: "act_place", off: true },
-  lift: { icon: PackageOpen, label: "act_lift", cls: "pick" },
-  /** 배치 모드인데 놓을 것도 치울 것도 없을 때 (치우기와 같은 상자 아이콘) */
-  edit: { icon: PackageOpen, label: "editMode", off: true },
+  lift: { icon: Grid2x2X, label: "act_lift", cls: "pick" },
+  /** 배치 모드인데 놓을 것도 치울 것도 없을 때 (작은 모드 버튼의 배치와 같은 아이콘) */
+  edit: { icon: Grid2x2Plus, label: "editMode", off: true },
   dig: { icon: Shovel, label: "act_dig", cls: "pick" },
   digNo: { icon: Shovel, label: "act_dig", off: true },
   none: { icon: Hand, label: "act_none", off: true },

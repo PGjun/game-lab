@@ -1,4 +1,4 @@
-import { Anchor, Backpack, Bone, House, BookOpen, ChevronDown, ChevronLeft, CircleQuestionMark, Coins, Fish, Hand, LifeBuoy, LogOut, MessageCircle, PawPrint, Sailboat, ShipWheel, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
+import { Backpack, Bone, House, BookOpen, ChevronDown, ChevronLeft, CircleQuestionMark, Coins, Fish, Hand, MessageCircle, PackageOpen, PawPrint, ShipWheel, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
 import { iconEl, mountIcons } from "@party/ui";
 import "./style.css";
 
@@ -15,7 +15,7 @@ const sheet = (cls: string, title: string, body: string, fixed = true) => `
   </section>`;
 
 /**
- * 게임 화면 DOM: 캔버스, 위 시계·돈·미끼, 오른쪽 아래 말풍선·감정(접기)·가방·행동 버튼, 배에 타면 아래 가운데 배 버튼 (키 · 내리기), 알림 카드, 창들.
+ * 게임 화면 DOM: 캔버스, 위 시계·돈·미끼, 오른쪽 아래 말풍선·감정(접기)·가방·행동 버튼, 배에 타면 아래 가운데 배 버튼 (순서: 뿅망치 · 펫, 그다음 배끼리: 나가기·그만이 왼쪽), 알림 카드, 창들.
  * menu: 오른쪽 위 메뉴의 게임 자리 (내 정보 · 도감 · 업적)
  */
 export function buildView(root: HTMLElement, menu: HTMLElement) {
@@ -58,17 +58,19 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <button class="btn small ghost place-cancel"><i data-icon="x"></i><span data-t="cancel"></span></button>
     </div>
     <div class="boat-bar" hidden>
-      <button class="btn small pet-btn bonk-btn" data-t-label="bonk" hidden></button>
-      <button class="btn small pet-btn pet-feed" data-t-label="petFeed" hidden><i data-icon="bone" class="pet-feed-dog"></i><i data-icon="fish" class="pet-feed-cat"></i></button>
-      <button class="btn small pet-btn pet-wait" data-t-label="petWait" hidden><i data-icon="hand"></i></button>
-      <button class="btn small pet-btn pet-free" data-t-label="petFree" hidden><i data-icon="shuffle"></i></button>
-      <button class="btn small mint pet-btn pet-call" data-t-label="petCall" hidden><i data-icon="paw-print"></i></button>
-      <button class="btn small boat-helm"><i data-icon="ship-wheel"></i><span class="boat-helm-label"></span></button>
-      <button class="btn small boat-cabin" hidden><i data-icon="house"></i><span data-t="cabin"></span></button>
-      <button class="btn small mint boat-off"><i data-icon="log-out"></i><span data-t="getOff"></span></button>
-      <button class="btn small mint boat-life" hidden><i data-icon="life-buoy"></i><span data-t="lifeboat"></span></button>
-      <button class="btn small boat-launch" hidden><i data-icon="sailboat"></i><span data-t="launchBoat"></span></button>
-      <button class="btn small ghost boat-recall" hidden><i data-icon="anchor"></i><span data-t="recallBoat"></span></button>
+      <button class="btn small bar-icon bonk-btn" data-t-label="bonk" hidden></button>
+      <button class="btn small bar-icon pet-feed" data-t-label="petFeed" hidden><i data-icon="bone" class="pet-feed-dog"></i><i data-icon="fish" class="pet-feed-cat"></i></button>
+      <button class="btn small bar-icon pet-wait" data-t-label="petWait" hidden><i data-icon="hand"></i></button>
+      <button class="btn small bar-icon pet-free" data-t-label="petFree" hidden><i data-icon="shuffle"></i></button>
+      <button class="btn small bar-icon pet-call" data-t-label="petCall" hidden><i data-icon="paw-print"></i></button>
+      <button class="btn small ghost boat-off" data-t="getOff"></button>
+      <button class="btn small ghost boat-life" data-t="lifeboat" hidden></button>
+      <button class="btn small ghost boat-recall" data-t="recallBoat" hidden></button>
+      <button class="btn small mint bar-icon crate-open" data-t-label="act_crate" hidden><i data-icon="package-open"></i></button>
+      <button class="btn small sky boat-board" data-t="act_board" hidden></button>
+      <button class="btn small bar-icon boat-helm" data-t-label="helmOn"><i data-icon="ship-wheel"></i></button>
+      <button class="btn small sky bar-icon boat-cabin" data-t-label="cabin" hidden><i data-icon="house"></i></button>
+      <button class="btn small boat-launch" data-t="launchBoat" hidden></button>
     </div>
     ${sheet("bag-panel", `<span data-t="bag"></span> <small class="bag-title-count"></small>`, `
       <div class="sheet-fixed seg bag-tabs"></div>
@@ -205,7 +207,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     ${sheet("feat-panel", `<span data-t="feats"></span>`, `<div class="panel-content feat-list"></div>`)}
     ${sheet("slot-panel", `<span data-t="slot"></span><button type="button" class="dig-help" data-t-label="slotRules"><i data-icon="circle-question-mark"></i></button>`, "", false)}
     ${sheet("bj-panel", `<span data-t="bj"></span><button type="button" class="dig-help" data-t-label="bjRules"><i data-icon="circle-question-mark"></i></button>`, "", false)}`;
-  mountIcons(root, { Anchor, Backpack, Bone, House, ChevronDown, CircleQuestionMark, Coins, Fish, Hand, LifeBuoy, LogOut, MessageCircle, PawPrint, Sailboat, ShipWheel, Shuffle, Smile, Sun, Worm, X });
+  mountIcons(root, { Backpack, Bone, House, ChevronDown, CircleQuestionMark, Coins, Fish, Hand, MessageCircle, PackageOpen, PawPrint, ShipWheel, Shuffle, Smile, Sun, Worm, X });
   const meBtn = document.createElement("button");
   meBtn.className = "menu-item";
   meBtn.innerHTML = `<i data-icon="user"></i><span data-t="me"></span>`;
@@ -263,8 +265,9 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     actLabel: q(".act-label"),
     boatBar: q(".boat-bar:not(.place-bar)"),
     bonkBtn: q<HTMLButtonElement>(".bonk-btn"),
+    crateOpen: q<HTMLButtonElement>(".crate-open"),
+    boatBoard: q<HTMLButtonElement>(".boat-board"),
     boatHelm: q<HTMLButtonElement>(".boat-helm"),
-    boatHelmLabel: q(".boat-helm-label"),
     boatOff: q<HTMLButtonElement>(".boat-off"),
     boatLaunch: q<HTMLButtonElement>(".boat-launch"),
     boatRecall: q<HTMLButtonElement>(".boat-recall"),
