@@ -1,13 +1,13 @@
 import { screenDpr } from "./camera";
 import type { Prize } from "./gacha";
-import { capsule, HOLE, machine, TRAY } from "./gachamachine";
+import { capsule, CAPSULE_R, hidden, HOLE, machine, TRAY } from "./gachamachine";
 import { box, type Ctx, oval, TAU } from "./paint";
 import { GRADES, lookOf } from "./prizeart";
 import { createStageKid, type StageLook } from "./stagekid";
 
 /**
  * 뽑기 장면: 어항 기계(gachamachine.ts) 곁에 내가 서 있다 (시안 gacha-draw 에서 옮김).
- * 손잡이가 돌고 물이 소용돌이친다 → 캡슐이 굴러 나온다 → 가운데로 커져 흔들린다 (흔들릴 때마다 등급 색으로 오른다) → 열린다.
+ * 손잡이가 돌고 물이 소용돌이친다 → ? 비닐이 씌워진 캡슐이 굴러 나온다 → 가운데로 커지며 비닐이 사라지고 흔들린다 (흔들릴 때마다 등급 색으로 오른다) → 열린다.
  */
 export const W = 372;
 export const H = 320;
@@ -128,7 +128,9 @@ export function createScene(canvas: HTMLCanvasElement, sound: SceneSound, prizes
         rays(c, now, GRADES[step].main, 10, 110 + step * 40);
         c.restore();
       }
-      capsule(c, x, y - lift, (12.5 + 33.5 * k) * (1 + step * 0.06), step, s > 0 ? Math.sin(p * TAU * 2) * 0.3 * (1 - p) : 0);
+      const r = CAPSULE_R + 33.5 * k;
+      capsule(c, x, y - lift, r * (1 + step * 0.06), step, s > 0 ? Math.sin(p * TAU * 2) * 0.3 * (1 - p) : 0);
+      hidden(c, x, y, r, 0, 1 - e / ZOOM);
       return;
     }
     const o = now - run.opened;
@@ -198,12 +200,12 @@ export function createScene(canvas: HTMLCanvasElement, sound: SceneSound, prizes
       const out = run && e >= SPIN * 0.7 ? run.prize : -1;
       ctx.save();
       ctx.translate(MACHINE.x + (spinning ? Math.sin(now * 46) * 1.3 : 0), MACHINE.y);
-      machine(ctx, now, prizes(), prizes().map((_, i) => i).filter((i) => !got.has(i) && i !== out), swirl, spinning ? easeOut(e / SPIN) * TAU : 0);
-      // 굴러 나와 한 번 튀는 캡슐: 등급은 아직 모르게 일반 색
+      machine(ctx, now, prizes().filter((_, i) => !got.has(i) && i !== out).length, swirl, spinning ? easeOut(e / SPIN) * TAU : 0);
+      // 굴러 나와 한 번 튀는 캡슐: ? 비닐 그대로, 한 바퀴 굴러 바로 선다
       if (run && e >= SPIN && e < SPIN + DROP) {
         const k = (e - SPIN) / DROP;
         const fall = k < 0.45 ? (k / 0.45) ** 2 : 1 - Math.sin(((k - 0.45) / 0.55) * Math.PI) * 0.35;
-        capsule(ctx, HOLE.x + (TRAY.x - HOLE.x) * k, HOLE.y + (TRAY.y - HOLE.y) * fall, 12.5, 0, k * 3);
+        hidden(ctx, HOLE.x + (TRAY.x - HOLE.x) * k, HOLE.y + (TRAY.y - HOLE.y) * fall, CAPSULE_R, k * TAU);
       }
       ctx.restore();
       ctx.save();

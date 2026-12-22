@@ -46,6 +46,8 @@ export const drawnOnly = (slot: PrizeSlot, id: number): boolean => THEMES.some((
 /** 뽑기권 한 장 값 (기계에서 냥으로) · 들고 있을 수 있는 수 */
 export const TICKET_PRICE = 5000;
 export const TICKETS_MAX = 99;
+/** 누구나 처음 한 번 받는 뽑기권 (받은 표시는 Save.ticketGift) */
+export const TICKET_GIFT = 1;
 /** 몇 번째 뽑기인지에 따라 드는 뽑기권: 뒤로 갈수록 는다 (10번 모두 18장) */
 export const COSTS = [1, 1, 1, 1, 2, 2, 2, 2, 3, 3];
 

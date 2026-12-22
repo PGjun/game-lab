@@ -2,7 +2,7 @@ import { loadLootTimes, type LootTimes } from "./personalLoot";
 import { freshDex, loadDex, type Dex } from "./dex";
 import { freshStats, loadStats, noteSold, type Stats } from "./stats";
 import { FEATS, featDone, featShown, givesTitle, loadFeats, loadTitle } from "./feats";
-import { drawnOnly, GEAR_COUNT, GEAR_OWNED, GEAR_SLOTS, TICKET_PRICE, TICKETS_MAX } from "./gacha";
+import { drawnOnly, GEAR_COUNT, GEAR_OWNED, GEAR_SLOTS, TICKET_GIFT, TICKET_PRICE, TICKETS_MAX } from "./gacha";
 import { HATS, OUTFITS } from "./shop";
 import { BOAT_KINDS, RETIRED_BOATS, RETIRED_BOAT_TO, shipIndex } from "./boats";
 import { DECO_HOLD, DECO_KINDS, GARDEN_DECO } from "./decos";
@@ -73,6 +73,8 @@ export type Save = Stock & {
   locks: string[];
   /** 뽑기권 · 뽑은 낚싯대 모습과 쓰는 것 (-1 처음 낚싯대) · 뽑은 효과와 켠 것 (-1 없음): gacha.ts. 뽑은 옷·장식·머리·볼은 위의 칸에 같이 */
   tickets: number;
+  /** 첫 뽑기권 선물을 받았으면 1 (예전 저장은 불러올 때 받는다: loadedSave) */
+  ticketGift: number;
   rodSkins: number[];
   rodSkin: number;
   fxs: number[];
@@ -91,7 +93,7 @@ export const shopStyles = (part: StylePart): number[] => Array.from({ length: ST
 export const ownsStyle = (s: Save, part: StylePart, id: number): boolean => id === 0 || s.styles[part].includes(id);
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, stashMax: STASH_START, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, styles: { hair: [], eye: [], blush: [], shape: [] }, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0, locks: [], tickets: 0, rodSkins: [], rodSkin: -1, fxs: [], fx: -1 });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, stashMax: STASH_START, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, styles: { hair: [], eye: [], blush: [], shape: [] }, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0, locks: [], tickets: TICKET_GIFT, ticketGift: 1, rodSkins: [], rodSkin: -1, fxs: [], fx: -1 });
 
 const STOCK_KEYS = ["decos", "seeds", "produce", "food"] as const;
 export type StockKey = (typeof STOCK_KEYS)[number];
@@ -504,7 +506,7 @@ export function loadedSave(v: unknown): Save {
     save.styles[part] = [...new Set([...save.styles[part], ...ids(stored?.styles?.[part], 1, STYLE_COUNT[part])])];
     if (save.styles[part].includes(stored?.[part] as number)) save[part] = stored![part]!;
   }
-  save.tickets = int(stored?.tickets, 0, TICKETS_MAX) ?? 0;
+  save.tickets = Math.min(TICKETS_MAX, (int(stored?.tickets, 0, TICKETS_MAX) ?? 0) + (stored?.ticketGift === 1 ? 0 : TICKET_GIFT));
   for (const slot of GEAR_SLOTS) {
     const mine = (save[GEAR_OWNED[slot]] = ids(stored?.[GEAR_OWNED[slot]], 0, GEAR_COUNT[slot]));
     if (mine.includes(stored?.[slot] as number)) save[slot] = stored![slot]!;

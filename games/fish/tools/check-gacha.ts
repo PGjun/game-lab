@@ -1,5 +1,5 @@
 import { buy, freshSave, importSave, loadedSave, parseGoods, type Save } from "../src/economy";
-import { COSTS, costOf, GEAR_COUNT, GEAR_OWNED, odds, ownsPrize, pullPrize, THEMES, TICKET_PRICE, TICKETS_MAX, type Prize } from "../src/gacha";
+import { COSTS, costOf, GEAR_COUNT, GEAR_OWNED, odds, ownsPrize, pullPrize, THEMES, TICKET_GIFT, TICKET_PRICE, TICKETS_MAX, type Prize } from "../src/gacha";
 import { onLawn } from "../src/island";
 import { FX_NAMES, ROD_SKINS } from "../src/shop";
 import { createVillage } from "../src/village";
@@ -31,7 +31,7 @@ export function checkGacha(check: (name: string, ok: boolean, detail?: string) =
       const back = loadedSave(JSON.parse(JSON.stringify(s)));
       check(`${label}: 저장에서 그대로 돌아온다`, back.tickets === 5 && prizes.every((p) => ownsPrize(back, p)));
       const old = importSave(s);
-      check(`${label}: 기기 저장 가져오기로는 못 얻는다`, old.tickets === 0 && prizes.every((p) => !ownsPrize(old, p)));
+      check(`${label}: 기기 저장 가져오기로는 못 얻는다`, old.tickets === TICKET_GIFT && prizes.every((p) => !ownsPrize(old, p)));
     }
     for (const p of prizes) {
       const g = p.slot === "outfit" ? { kind: "outfit", outfit: p.id } : p.slot === "hat" ? { kind: "hat", hat: p.id } : { kind: "style", part: p.slot, id: p.id };
@@ -51,7 +51,12 @@ export function checkGacha(check: (name: string, ok: boolean, detail?: string) =
 
   // 서버 심판
   const v = createVillage({ seed: 1, born: 0 }, new Map());
-  v.join(0, { ...freshSave(), coins: TICKET_PRICE * 2 }, false, 0, front);
+  // 첫 뽑기권: 새 사람도 예전 저장도 한 번만
+  const { ticketGift: _, tickets: __, ...before } = freshSave();
+  const given = loadedSave(before);
+  check("뽑기: 첫 뽑기권은 누구나 한 번만 받는다", freshSave().tickets === TICKET_GIFT && given.tickets === TICKET_GIFT && loadedSave(given).tickets === TICKET_GIFT &&
+    loadedSave({ ...given, tickets: 0 }).tickets === 0 && loadedSave({ ...before, tickets: 2 }).tickets === 2 + TICKET_GIFT);
+  v.join(0, { ...freshSave(), tickets: 0, coins: TICKET_PRICE * 2 }, false, 0, front);
   v.join(1, freshSave(), false, 0, { ...SPAWN[0] });
   const no = (o: ReturnType<typeof v.take>) => o.some((x) => x.m.k === "no" && x.m.key === "gacha") && !o.some((x) => x.m.k === "gacha");
   const s = v.saveOf(0)!;

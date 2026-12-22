@@ -1,6 +1,6 @@
 import { drawBaked } from "./bake";
-import { THEMES, type Prize } from "./gacha";
-import { box, type Ctx, oval, TAU } from "./paint";
+import { THEMES } from "./gacha";
+import { box, type Ctx, fill, line, oval, TAU } from "./paint";
 import { GRADES } from "./prizeart";
 
 /** 뽑기 기계와 찌 모양 캡슐 (창 장면 gachascene.ts 와 광장 기계가 같은 그림). 어항 속에 캡슐이 남은 수만큼 떠 있다 */
@@ -9,8 +9,10 @@ const BOWL = { y: -160, r: 66 };
 /** 캡슐이 나오는 구멍 · 떨어지는 자리 */
 export const HOLE = { x: 24, y: -52 };
 export const TRAY = { x: 38, y: -9 };
-/** 캡슐 떠 있는 자리 (어항 가운데 기준, 상품 번호 순서) */
-const FLOATS = [[-41, 15], [-14, 15], [27, -8], [0, 38], [14, 15], [-27, -8], [27, 38], [-27, 38], [0, -8], [41, 15]];
+/** 캡슐 떠 있는 자리 (어항 가운데 기준, 아래부터 채운다. 상품과 상관없다: 무엇이 빠졌는지 알 수 없게) */
+const FLOATS = [[0, 38], [-27, 38], [27, 38], [-14, 15], [14, 15], [-41, 15], [41, 15], [0, -8], [-27, -8], [27, -8]];
+/** 어항 속·굴러 나올 때 캡슐 반지름 */
+export const CAPSULE_R = 12.5;
 
 /** 찌 모양 캡슐: 위는 등급 색, 아래는 흰색. open 0~1 이면 위아래로 벌어진다 */
 export function capsule(c: Ctx, x: number, y: number, r: number, grade: number, angle: number, open = 0) {
@@ -34,8 +36,46 @@ export function capsule(c: Ctx, x: number, y: number, r: number, grade: number, 
   c.restore();
 }
 
-/** 어항 기계 (0, 0 = 발밑). left: 남은 상품 번호, swirl: 물이 돈 각도, turn: 손잡이 각도 */
-export function machine(c: Ctx, t: number, prizes: readonly Prize[], left: readonly number[], swirl: number, turn: number) {
+/**
+ * 등급을 모르는 캡슐: 찌 모양 캡슐에 딱 붙은 얇은 검은 반투명 비닐, 앞에 ? (시안 gacha-wrap 에서 옮김).
+ * 속 캡슐은 등급과 상관없이 늘 같은 회색이라 비쳐 보여도 등급을 알 수 없다
+ */
+const INSIDE = { main: "#a9a4bd", dark: "#7f7a96", base: "#fffaf0" };
+const FILM = "rgba(40,36,54,0.26)";
+/** 캡슐 꼭지까지 따라가는 비닐 (반지름 1 기준) */
+const SHAPE = "M-0.3 -1.06 Q-0.36 -1.48 0 -1.48 Q0.36 -1.48 0.3 -1.06 A1.1 1.1 0 1 1 -0.3 -1.06Z";
+const MARK = "M-0.3 -0.22 Q-0.3 -0.56 0.02 -0.56 Q0.36 -0.54 0.33 -0.22 Q0.3 0.02 0.02 0.12 V0.26";
+
+export function hidden(c: Ctx, x: number, y: number, r: number, angle: number, alpha = 1) {
+  if (alpha <= 0) return;
+  c.save();
+  c.globalAlpha *= alpha;
+  c.translate(x, y);
+  c.rotate(angle);
+  c.scale(r, r);
+  // 속 캡슐: capsule 과 같은 모양
+  oval(c, 0, 0, 1, 1, INSIDE.base);
+  box(c, -0.17, -1.3, 0.34, 0.5, 0.12, INSIDE.dark);
+  c.fillStyle = INSIDE.main;
+  c.beginPath();
+  c.arc(0, 0, 1, Math.PI, TAU);
+  c.fill();
+  box(c, -1, -0.16, 2, 0.2, 0.06, INSIDE.dark);
+  // 비닐 · 꼭지에서 잡힌 주름 · 비친 빛
+  fill(c, SHAPE, FILM);
+  line(c, "M-0.2 -1 Q-0.36 -0.86 -0.42 -0.72 M0.2 -1 Q0.36 -0.86 0.42 -0.72", "rgba(255,255,255,0.28)", 0.06);
+  line(c, "M-0.86 -0.3 Q-0.8 -0.62 -0.56 -0.8", "rgba(255,255,255,0.6)", 0.12);
+  line(c, "M0.88 0.3 Q0.8 0.62 0.54 0.82", "rgba(255,255,255,0.25)", 0.08);
+  // ? 는 밝은 아래쪽에서도 읽히게 어두운 테를 두른다
+  line(c, MARK, "#56506a", 0.36);
+  oval(c, 0.02, 0.58, 0.2, 0.2, "#56506a");
+  line(c, MARK, "#fff6e2", 0.2);
+  oval(c, 0.02, 0.58, 0.12, 0.12, "#fff6e2");
+  c.restore();
+}
+
+/** 어항 기계 (0, 0 = 발밑). left: 남은 캡슐 수 (등급은 안 보인다), swirl: 물이 돈 각도, turn: 손잡이 각도 */
+export function machine(c: Ctx, t: number, left: number, swirl: number, turn: number) {
   oval(c, 0, 0, 76, 10, "rgba(120,80,40,0.22)");
   // 몸통 · 앞판
   box(c, -60, -98, 120, 96, 18, "#e0864c");
@@ -71,12 +111,15 @@ export function machine(c: Ctx, t: number, prizes: readonly Prize[], left: reado
   c.restore();
   const cos = Math.cos(swirl);
   const sin = Math.sin(swirl);
-  for (const i of left) {
-    const [fx, fy] = FLOATS[i];
+  for (const [i, [fx, fy]] of FLOATS.slice(0, left).entries()) {
     // 소용돌이 가운데는 물속 (0, 14)
     const x = fx * cos - (fy - 14) * sin;
     const y = fx * sin + (fy - 14) * cos + 14 + Math.sin(t * 2.1 + i * 1.7) * 2;
-    capsule(c, x, y, 12.5, prizes[i].grade, Math.sin(t * 1.3 + i * 2) * 0.22 + swirl);
+    c.save();
+    c.translate(x, y);
+    c.rotate(Math.sin(t * 1.3 + i * 2) * 0.22 + swirl);
+    drawBaked(c, "gacha-hidden", { x: -16, y: -21, w: 32, h: 37 }, (b) => hidden(b, 0, 0, CAPSULE_R, 0));
+    c.restore();
   }
   c.strokeStyle = "rgba(255,255,255,0.9)";
   c.lineWidth = 5;
@@ -98,8 +141,7 @@ export function drawWorldGacha(ctx: Ctx, x: number, y: number) {
     c.save();
     c.translate(x, y);
     c.scale(WORLD_SCALE, WORLD_SCALE);
-    const { prizes } = THEMES[0];
-    machine(c, 0, prizes, [...prizes.keys()], 0, 0);
+    machine(c, 0, THEMES[0].prizes.length, 0, 0);
     c.restore();
   });
 }
