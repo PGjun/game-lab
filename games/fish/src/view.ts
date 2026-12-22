@@ -1,4 +1,4 @@
-import { Backpack, Bone, BookOpen, ChevronDown, ChevronLeft, CircleQuestionMark, Coins, Fish, Hand, HandHeart, MessageCircle, Minus, PackageOpen, PawPrint, Plus, ShipWheel, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
+import { Backpack, Bone, BookOpen, ChevronDown, ChevronLeft, CircleQuestionMark, Coins, Fish, Hand, HandHeart, MessageCircle, Minus, PackageOpen, PawPrint, Plus, ShipWheel, Shirt, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
 import { iconEl, mountIcons } from "@party/ui";
 import { MAP_ICON } from "./mapart";
 import "./style.css";
@@ -17,7 +17,7 @@ const sheet = (cls: string, title: string, body: string, fixed = true) => `
 
 /**
  * 게임 화면 DOM: 캔버스, 위 시계·지도·돈·미끼, 오른쪽 아래 말풍선·감정(접기)·가방·행동 버튼, 배에 타면 아래 가운데 배 버튼 (순서: 배 · 뿅망치 · 파티 · 펫, 같은 것끼리 붙고 나가기·그만이 왼쪽, 쓰다듬기가 맨 오른쪽), 알림 카드, 창들.
- * menu: 오른쪽 위 메뉴의 게임 자리 (내 정보 · 도감 · 업적)
+ * menu: 오른쪽 위 메뉴의 게임 자리 (내 정보 · 옷장 · 도감 · 업적)
  */
 export function buildView(root: HTMLElement, menu: HTMLElement) {
   root.classList.add("g-fish");
@@ -208,6 +208,12 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <div class="sheet-fixed seg dex-tabs"><button class="on" data-tab="fish" data-t="fishes"></button><button data-tab="bug" data-t="bugs"></button><button data-tab="find" data-t="finds"></button></div>
       <div class="panel-content"><div class="dex-grid"></div></div>`)}
     ${sheet("me-panel", `<span class="me-head" data-t="me"></span><span class="me-head" data-t="titles" hidden></span>`, `<div class="panel-content me-box"></div>`, false)}
+    ${sheet("ward-panel", `<span data-t="wardrobe"></span>`, `
+      <div class="ward-stage"><canvas></canvas><div class="ward-picked"></div></div>
+      <div class="sheet-fixed shop-top">
+        <div class="seg ward-tabs"><button class="on" data-tab="outfit" data-t="outfits"></button><button data-tab="hat" data-t="hats"></button><button data-tab="hair" data-t="hairs"></button><button data-tab="eye" data-t="eyes"></button><button data-tab="blush" data-t="blushes"></button><button data-tab="shape" data-t="shapes"></button><button data-tab="color" data-t="colors"></button></div>
+      </div>
+      <div class="panel-content"><div class="slots ward-grid"></div></div>`)}
     ${sheet("feat-panel", `<span data-t="feats"></span>`, `<div class="panel-content feat-list"></div>`)}
     ${sheet("slot-panel", `<span data-t="slot"></span><button type="button" class="dig-help" data-t-label="slotRules"><i data-icon="circle-question-mark"></i></button>`, "", false)}
     ${sheet("bj-panel", `<span data-t="bj"></span><button type="button" class="dig-help" data-t-label="bjRules"><i data-icon="circle-question-mark"></i></button>`, "", false)}
@@ -225,14 +231,17 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
   const meBtn = document.createElement("button");
   meBtn.className = "menu-item";
   meBtn.innerHTML = `<i data-icon="user"></i><span data-t="me"></span>`;
+  const wardBtn = document.createElement("button");
+  wardBtn.className = "menu-item";
+  wardBtn.innerHTML = `<i data-icon="shirt"></i><span data-t="wardrobe"></span>`;
   const dexBtn = document.createElement("button");
   dexBtn.className = "menu-item";
   dexBtn.innerHTML = `<i data-icon="book-open"></i><span data-t="dex"></span>`;
   const featBtn = document.createElement("button");
   featBtn.className = "menu-item";
   featBtn.innerHTML = `<i data-icon="trophy"></i><span data-t="feats"></span>`;
-  menu.append(meBtn, dexBtn, featBtn);
-  mountIcons(menu, { BookOpen, Trophy, User });
+  menu.append(meBtn, wardBtn, dexBtn, featBtn);
+  mountIcons(menu, { BookOpen, Shirt, Trophy, User });
   // 내 정보 안쪽 화면 (칭호 고르기) 에서 카드로 돌아오기 (설정 창 소리 화면과 같은 머리 ‹)
   const meBack = document.createElement("button");
   meBack.className = "icon-btn panel-back";
@@ -312,6 +321,12 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     costumeTabs: q(".costume-tabs"),
     costumeCoins: q(".costume-coins"),
     costumeList: q(".costume-list"),
+    wardBtn,
+    wardPanel: q(".ward-panel"),
+    wardCanvas: q<HTMLCanvasElement>(".ward-stage canvas"),
+    wardPicked: q(".ward-picked"),
+    wardTabs: q(".ward-tabs"),
+    wardGrid: q(".ward-grid"),
     boatShopPanel: q(".boatshop-panel"),
     boatShopCoins: q(".boatshop-coins"),
     boatShopList: q(".boatshop-list"),

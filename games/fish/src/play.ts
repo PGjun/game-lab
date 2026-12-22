@@ -46,6 +46,7 @@ import { createMe, titleName } from "./rankui";
 import { createFeats } from "./featsui";
 import { itemColor } from "./catalog";
 import { createCostume } from "./costumeui";
+import { createWardrobe } from "./wardrobeui";
 import { createCrowd, PICK_TIME } from "./crowd";
 import { createDecoCtl, type DecoGhost } from "./decoctl";
 import { gardenTarget, nearStructure, plotCenter, TENT_DECO, type Deco } from "./decos";
@@ -53,7 +54,7 @@ import { WATER_ANIM_TIME, type Watering } from "./gardenart";
 import { cropStage, GARDEN_SLOTS } from "./crops";
 import { DEX_MOVES, type DexRec } from "./dex";
 import { createDex } from "./dexui";
-import { freshSave, ROD_RANGE, type Save } from "./economy";
+import { freshSave, ROD_RANGE, type Save, type StylePart } from "./economy";
 import { createEmotePicker } from "./emote";
 import { FINDS, findByKey, type Find } from "./finds";
 import { SPECIES, VARIANT_COUNT } from "./fishes";
@@ -210,6 +211,7 @@ export function startFish(gc: GameContext): () => void {
     lastColors = key;
     gc.town?.colors(c);
     costume.refresh();
+    wardrobe.refresh();
   };
   const bubble = (who: number, text: string) => {
     bubbles = bubbles.filter((b) => b.who !== who);
@@ -218,7 +220,7 @@ export function startFish(gc: GameContext): () => void {
 
   const hud = createHud(v);
   const wake = createWakeLock();
-  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.featPanel, v.supplyPanel, v.digShopPanel, v.detGuidePanel, v.cratePanel, v.slotPanel, v.bjPanel, v.mapPanel], (sheet, visible) => {
+  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.wardPanel, v.featPanel, v.supplyPanel, v.digShopPanel, v.detGuidePanel, v.cratePanel, v.slotPanel, v.bjPanel, v.mapPanel], (sheet, visible) => {
     if (!visible) {
       if (sheet === v.cratePanel) crateWin.closed();
       if (sheet === v.slotPanel) slot.closed();
@@ -323,15 +325,14 @@ export function startFish(gc: GameContext): () => void {
     buy: (g) => toWorld({ k: "buy", g }),
     thanks: () => (thanksT = 1.6),
   });
-  const costume = createCostume(v, save, panels, {
-    mine: () => myColor,
-  }, {
-    buy: (g) => toWorld({ k: "buy", g }),
-    color: (color) => toWorld({ k: "color", color }),
-    style: (part, id) => toWorld({ k: "style", part, id }),
-    dress: (outfit) => toWorld({ k: "dress", outfit }),
-    wear: (hat) => toWorld({ k: "wear", hat }),
-  });
+  /** 내 모습 바꾸기 (옷가게·옷장이 같이 쓴다) */
+  const change = {
+    color: (color: number) => toWorld({ k: "color", color }),
+    style: (part: StylePart, id: number) => toWorld({ k: "style", part, id }),
+    dress: (outfit: number) => toWorld({ k: "dress", outfit }),
+    wear: (hat: number) => toWorld({ k: "wear", hat }),
+  };
+  const costume = createCostume(v, save, panels, { mine: () => myColor }, { buy: (g) => toWorld({ k: "buy", g }), ...change });
   const boatShop = createBoatShop(v, save, panels, () => myColor, toWorld, {
     rent: () => askBoat({ k: "rent" }),
     use: (kind) => toWorld({ k: "boat-use", kind }),
@@ -409,8 +410,9 @@ export function startFish(gc: GameContext): () => void {
   const shownCoins = () => slot.shownCoins() ?? bj.shownCoins() ?? save.coins;
   let seaCrates: SeaCrate[] = [];
   let crateHere: SeaCrate | null = null;
-  /** 닉네임: 없으면 자동 이름, 바꾸기 창 (내 정보 카드의 이름에서 연다) · 곁에 온 사람 머리 위 이름 */
   const myLook = () => ({ hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor });
+  const wardrobe = createWardrobe(v, save, panels, myLook, change);
+  /** 닉네임: 없으면 자동 이름, 바꾸기 창 (내 정보 카드의 이름에서 연다) · 곁에 온 사람 머리 위 이름 */
   const nickPop = createNick(v.root, myLook, () => fx.font, (name) => toWorld({ k: "nick", name }));
   const nameTags = createNameTags();
   /** 내 정보 (낚시꾼 카드 · 칭호 · 랭크 보너스) · 업적 창 · 내 숙련 효과 (rank.ts, 저장이 올 때마다 다시) */
@@ -473,6 +475,7 @@ export function startFish(gc: GameContext): () => void {
     bag.refresh();
     shop.refresh();
     costume.refresh();
+    wardrobe.refresh();
     boatShop.refresh();
     shipDress.refresh();
     tank.refresh();
@@ -820,6 +823,7 @@ export function startFish(gc: GameContext): () => void {
   v.dexBtn.onclick = () => dex.open();
   v.mapBtn.onclick = () => map.open();
   v.meBtn.onclick = () => meCard.open();
+  v.wardBtn.onclick = () => wardrobe.open();
   v.featBtn.onclick = () => feats.open();
   const input = createInput(v.canvas, {
     tap: (event) => {
@@ -847,6 +851,7 @@ export function startFish(gc: GameContext): () => void {
     shop.refresh();
     dex.refresh();
     meCard.refresh();
+    wardrobe.refresh();
     feats.refresh();
     collector.refresh();
     stash.refresh();
@@ -1191,7 +1196,11 @@ export function startFish(gc: GameContext): () => void {
         return;
       }
       // 옷가게·상점에서 안 됨 (색을 누가 먼저 가져감 등): 창만 다시
-      if (m.why === "bad" && !m.key) return costume.refresh();
+      if (m.why === "bad" && !m.key) {
+        costume.refresh();
+        wardrobe.refresh();
+        return;
+      }
       // 버린 것 다시 줍기: 안 되면 바닥에 되돌린다 (글자는 가방 꽉일 때만)
       if (m.key?.startsWith("d:")) {
         dropBack.refused(m.key, m.why);
@@ -1352,6 +1361,7 @@ export function startFish(gc: GameContext): () => void {
     crateWin.tick(dt);
     slot.frame(performance.now());
     bj.frame(performance.now());
+    wardrobe.frame(time);
     patSeat = free && ashore ? pets.near(myPos) : -1;
     kind = netWait > 0 || pickWait > 0 || !ready || boat?.moving ? "busy" : fisher.act(aim, spot, findHere, free && !!life.bugNear(f.bugs, myPos));
     if (kind !== "busy" && !indoors && !fisher.busy()) {

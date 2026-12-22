@@ -1,0 +1,12 @@
+/* ---------- 옷장 창 (wardrobeui.ts): 위 그림(내 모습 · 고른 것 이름과 버튼) · 탭 한 줄 · 가진 것 칸 ---------- */
+/* 위 그림이 있어 폰에서도 화면 높이를 다 쓴다 (어항 창과 같다) */
+.g-fish .ward-panel .panel-window { height: min(100%, 600px); max-height: 100%; }
+/* 키가 모자라면 그림이 먼저 줄어든다: 목록 두 줄은 늘 보인다 */
+.g-fish .ward-panel .panel-content { min-height: 144px; }
+.g-fish .ward-stage { position: relative; flex: 0 1 220px; min-height: 110px; margin: 0 var(--sheet-inset) 8px; border-radius: 16px; overflow: hidden; }
+.g-fish .ward-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.g-fish .ward-name { position: absolute; top: 10px; left: 12px; font-size: 17px; color: var(--wood-dark); pointer-events: none; }
+.g-fish .ward-stage .btn { position: absolute; right: 10px; bottom: 12px; }
+/* 탭은 폰에서도 한 줄에 */
+.g-fish .ward-panel .sheet .ward-tabs { flex-wrap: nowrap; width: 100%; }
+.g-fish .ward-panel .sheet .ward-tabs button { flex: 1 1 auto; padding-inline: 2px; font-size: clamp(13px, 4vw, 16px); white-space: nowrap; }
