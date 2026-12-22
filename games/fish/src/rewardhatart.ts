@@ -123,14 +123,12 @@ export const REWARD_HAT_ART: Record<number, HatArt> = {
 
       // 이마를 따라 얇게 휜 밴드와 중심에서 양옆으로 낮아지는 보석 가지.
       const band = "M-13 -10 Q0 -6.8 13 -10";
-      line(c, band, silver, 1.65);
-      line(c, band, frost, 0.85);
+      line(c, band, "#c4e2f0", 1.65);
       for (const side of [-1, 1]) {
         c.save();
         c.scale(side, 1);
         const branches = "M0 -9 Q5 -10.5 8 -14 L11 -16 M3 -10.5 Q4 -14 5 -17 M7 -12.5 L8.5 -11 M8 -14 L9 -17.5 M11 -15.5 L13 -13";
-        line(c, branches, silver, 1.15);
-        line(c, branches, frost, 0.55);
+        line(c, branches, "#c4e2f0", 1.15);
 
         // 작은 잎 모양의 투명 보석. 각각 다른 방향으로 가지에 달린다.
         for (const [px, py, angle, rx, ry] of [
@@ -145,30 +143,23 @@ export const REWARD_HAT_ART: Record<number, HatArt> = {
           c.translate(px, py);
           c.rotate(angle);
           oval(c, 0, 0, rx, ry, silver);
-          oval(c, -0.12, -0.1, rx * 0.78, ry * 0.8, frost);
-          fill(c, "M0 -1.35 L0.85 0 L0 1.3 L-0.65 0Z", "#c1e4f3");
-          oval(c, -0.4, -0.65, 0.45, 0.55, "#ffffff");
+          oval(c, -0.1, -0.15, rx * 0.8, ry * 0.82, frost);
           c.restore();
         }
         c.restore();
       }
 
       // 사진처럼 가운데 위쪽에만 짙은 푸른 사파이어를 둔다.
-      line(c, "M0 -10 V-20", silver, 1.3);
-      line(c, "M0 -10 V-20", frost, 0.6);
+      line(c, "M0 -10 V-20", "#c4e2f0", 1.3);
       fill(c, "M0 -24.7 Q-3.5 -24.7 -3.5 -21.4 Q-3.2 -18.5 0 -16.5 Q3.2 -18.5 3.5 -21.4 Q3.5 -24.7 0 -24.7Z", "#a6bfd4");
       fill(c, "M0 -24 Q-2.9 -24 -2.9 -21.3 Q-2.6 -19 0 -17.2 Q2.6 -19 2.9 -21.3 Q2.9 -24 0 -24Z", "#345db4");
-      fill(c, "M0 -24 L-2.5 -21.7 L0 -21 L2.5 -21.7Z", "#80b6f1");
-      fill(c, "M0 -21 L-2.5 -21.7 L-1.7 -19.2 L0 -17.2Z", "#5289d7");
-      fill(c, "M0 -21 L2.5 -21.7 L1.7 -19.2 L0 -17.2Z", "#233e91");
-      oval(c, -1.3, -22.9, 0.6, 0.5, "#eefbff");
+      oval(c, -0.9, -22.2, 1.25, 1.3, "#80b6f1");
       oval(c, 0, -12.1, 1.65, 2.0, silver);
       oval(c, 0, -12.3, 1.25, 1.5, frost);
       for (let i = -4; i <= 4; i++) {
         const px = i * 2.5;
         const py = -8.15 - 1.1 * Math.pow(px / 13, 2);
-        oval(c, px, py, 0.8, 0.8, silver);
-        oval(c, px - 0.1, py - 0.15, 0.58, 0.58, frost);
+        oval(c, px, py, 0.8, 0.8, frost);
       }
 
       // 보석마다 짧게 빛이 피어났다가 사라지며 반사가 순서대로 옮겨간다.
