@@ -48,8 +48,8 @@ export const TICKET_PRICE = 5000;
 export const TICKETS_MAX = 99;
 /** 누구나 처음 한 번 받는 뽑기권 (받은 표시는 Save.ticketGift) */
 export const TICKET_GIFT = 1;
-/** 몇 번째 뽑기인지에 따라 드는 뽑기권: 뒤로 갈수록 는다 (10번 모두 24장) */
-export const COSTS = [1, 1, 1, 2, 2, 3, 3, 3, 4, 4];
+/** 몇 번째 뽑기인지에 따라 드는 뽑기권: 뒤로 갈수록 는다 (10번 모두 20장) */
+export const COSTS = [1, 1, 1, 1, 2, 2, 3, 3, 3, 3];
 
 /** 그 칸에서 가진 번호들 (머리·얼굴의 0번은 여기 없다) */
 const ownedIds = (s: Save, slot: PrizeSlot): number[] =>
