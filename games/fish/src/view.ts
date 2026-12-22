@@ -63,10 +63,10 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <button class="btn small ghost boat-off" data-t="getOff"></button>
       <button class="btn small ghost boat-life" data-t="lifeboat" hidden></button>
       <button class="btn small ghost boat-recall" data-t="recallBoat" hidden></button>
-      <button class="btn small mint crate-open" hidden><i data-icon="package-open"></i><span data-t="act_crate"></span></button>
       <button class="btn small sky boat-board" data-t="act_board" hidden></button>
       <button class="btn small boat-helm"><i data-icon="ship-wheel"></i><span data-t="helmOn"></span></button>
       <button class="btn small sky boat-cabin" data-t="cabin" hidden></button>
+      <button class="btn small mint crate-open" hidden><i data-icon="package-open"></i><span data-t="act_crate"></span></button>
       <button class="btn small boat-launch" data-t="launchBoat" hidden></button>
       <button class="btn small bar-icon bonk-btn" data-t-label="bonk" hidden></button>
       <button class="btn small pink party-btn" data-t="act_party" hidden></button>
