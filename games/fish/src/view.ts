@@ -1,4 +1,4 @@
-import { Backpack, Bone, House, BookOpen, ChevronDown, ChevronLeft, CircleQuestionMark, Coins, Fish, Hand, HandHeart, MessageCircle, Minus, PackageOpen, PawPrint, Plus, ShipWheel, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
+import { Backpack, Bone, BookOpen, ChevronDown, ChevronLeft, CircleQuestionMark, Coins, Fish, Hand, HandHeart, MessageCircle, Minus, PackageOpen, PawPrint, Plus, ShipWheel, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
 import { iconEl, mountIcons } from "@party/ui";
 import { MAP_ICON } from "./mapart";
 import "./style.css";
@@ -63,10 +63,10 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <button class="btn small ghost boat-off" data-t="getOff"></button>
       <button class="btn small ghost boat-life" data-t="lifeboat" hidden></button>
       <button class="btn small ghost boat-recall" data-t="recallBoat" hidden></button>
-      <button class="btn small mint bar-icon crate-open" data-t-label="act_crate" hidden><i data-icon="package-open"></i></button>
+      <button class="btn small mint crate-open" hidden><i data-icon="package-open"></i><span data-t="act_crate"></span></button>
       <button class="btn small sky boat-board" data-t="act_board" hidden></button>
-      <button class="btn small bar-icon boat-helm" data-t-label="helmOn"><i data-icon="ship-wheel"></i></button>
-      <button class="btn small sky bar-icon boat-cabin" data-t-label="cabin" hidden><i data-icon="house"></i></button>
+      <button class="btn small boat-helm"><i data-icon="ship-wheel"></i><span data-t="helmOn"></span></button>
+      <button class="btn small sky boat-cabin" data-t="cabin" hidden></button>
       <button class="btn small boat-launch" data-t="launchBoat" hidden></button>
       <button class="btn small bar-icon bonk-btn" data-t-label="bonk" hidden></button>
       <button class="btn small pink party-btn" data-t="act_party" hidden></button>
@@ -221,7 +221,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
         </div>
       </div>
     </section>`;
-  mountIcons(root, { Backpack, Bone, House, ChevronDown, CircleQuestionMark, Coins, Fish, Hand, HandHeart, MessageCircle, Minus, PackageOpen, PawPrint, Plus, ShipWheel, Shuffle, Smile, Sun, Worm, X });
+  mountIcons(root, { Backpack, Bone, ChevronDown, CircleQuestionMark, Coins, Fish, Hand, HandHeart, MessageCircle, Minus, PackageOpen, PawPrint, Plus, ShipWheel, Shuffle, Smile, Sun, Worm, X });
   const meBtn = document.createElement("button");
   meBtn.className = "menu-item";
   meBtn.innerHTML = `<i data-icon="user"></i><span data-t="me"></span>`;

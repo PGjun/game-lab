@@ -754,7 +754,7 @@ export function startFish(gc: GameContext): () => void {
     return boats.boardable(myPos);
   };
   /**
-   * 배 버튼: 뜻이 바로 보이는 것은 아이콘만, 어려운 것(타기·내리기·탈출·띄우기·회수)은 글자만. 탔을 때: 키는 (주인만) 내가 잡았거나, 아무도 안 잡았고 내가 키 곁에 섰을 때, 내리기는 배가 섰고 내가 선 곳 곁에 땅이 있을 때,
+   * 배 버튼: 키·상자는 아이콘과 글자, 나머지는 글자만 (뿅망치·펫 버튼은 아이콘만). 탔을 때: 키는 (주인만) 내가 잡았거나, 아무도 안 잡았고 내가 키 곁에 섰을 때, 내리기는 배가 섰고 내가 선 곳 곁에 땅이 있을 때,
    * 탈출(구명보트)은 배에 탄 누구나, 내리기가 떠 있거나 내가 키를 잡았으면 숨긴다 (구명보트 위에서는 내리기·남의 배 타기만).
    * 땅에서: 타기는 탈 수 있는 배가 곁에 섰을 때, 띄우기는 곁에 띄울 바다가 있을 때 (띄워 둔 내 배가 있으면 옮겨 온다), 회수는 내가 안 탄 내 배가 곁에 있을 때 (손님이 타 있어도).
    * 상자 열기는 배를 세우고 뱃전 곁에 나무 상자가 있을 때.
@@ -814,7 +814,7 @@ export function startFish(gc: GameContext): () => void {
     v.boatRecall.hidden = !recall;
     if (!b) return;
     v.boatHelm.classList.toggle("ghost", b.helm === me);
-    v.boatHelm.ariaLabel = t()[b.helm === me ? "helmOff" : "helmOn"];
+    v.boatHelm.querySelector("span")!.textContent = t()[b.helm === me ? "helmOff" : "helmOn"];
   };
   const boatNo: Partial<Record<NoWhy, "noCoins" | "noBerth" | "tooFar" | "hasBoat">> = { bad: "noCoins", full: "noBerth", far: "tooFar", gone: "tooFar", own: "hasBoat" };
   v.bagBtn.onclick = () => { if (!indoors) bag.open(); };
