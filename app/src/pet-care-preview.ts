@@ -363,7 +363,7 @@ function showBar() {
   const free = near && (pet.mode === "follow" || pet.mode === "wait") && !aboard();
   // 기다리는 펫 곁에서도 발바닥 (따라와와 같은 버튼)
   const call = (away || pet.mode === "wait") && pet.mode !== "call";
-  const board = !aboard() && canBoard(boat, me.pos);
+  const board = !aboard() && canBoard(boat, ME, me.pos);
   const off = aboard() && !boat.moving && !!landingSpot(me.pos);
   const pat = near && !pet.eatT;
   const dog = !!PET_KINDS[pet.kind]?.dog;

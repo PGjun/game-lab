@@ -757,13 +757,13 @@ export function startFish(gc: GameContext): () => void {
     const raft = !!b && isLifeboat(b);
     const off = !!boats.landing();
     const helm = b ? (b.helm === me ? "me" : b.helm < 0 && boats.atHelm() ? "free" : "no") : "";
-    const helmBtn = !!b && !raft && b.owner === me; // 운전은 주인만
+    const helmBtn = !!b && !raft && b.owner === me && helm !== "no"; // 운전은 주인만
     const lifeBtn = !!b && !raft;
     const mineOut = b ? undefined : boats.all().find((x) => x.owner === me && !isLifeboat(x));
     const idle = !b && ready && !indoors && !fisher.busy();
     const recall = idle && !!mineOut && !mineOut.moving && canRecall(mineOut, myPos);
     // 내 배에 바로 탈 수 있으면 띄우기(옮겨 오기)는 안 보인다
-    const launch = idle && !(mineOut && !mineOut.moving && canBoard(mineOut, myPos)) && canLaunch(mineOut);
+    const launch = idle && !(mineOut && !mineOut.moving && canBoard(mineOut, me, myPos)) && canLaunch(mineOut);
     const myOn = boats.myOn();
     const cabinBtn = !!b && !raft && rideShip() >= 0 && !!myOn && nearCabinDoor(b, myOn);
     const pet = petButtons();
@@ -788,7 +788,6 @@ export function startFish(gc: GameContext): () => void {
     v.boatLaunch.hidden = !launch;
     v.boatRecall.hidden = !recall;
     if (!b) return;
-    v.boatHelm.disabled = helm === "no";
     v.boatHelm.classList.toggle("on", b.helm === me);
     v.boatHelmLabel.textContent = t()[b.helm === me ? "helmOff" : "helmOn"];
   };

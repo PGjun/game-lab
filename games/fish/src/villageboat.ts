@@ -1,4 +1,4 @@
-import { BOAT_KINDS, BOAT_LANDING, BOAT_WAIT, boatFits, boatsTouch, canBoard, canRecall, deckWorld, freeBerth, isLifeboat, kindAt, kindOf, landingSpot, LAUNCH_SLACK, launchSpot, LIFEBOAT, lifeboatSpot, nearHelm, onDeck, RENT_PRICE, shipIndex, speedOf, spotOf, type Boat } from "./boats";
+import { BOAT_KINDS, BOAT_LANDING, BOAT_WAIT, boatFits, boatsTouch, canBoard, canRecall, deckWorld, freeBerth, hasRoom, isLifeboat, kindAt, landingSpot, LAUNCH_SLACK, launchSpot, LIFEBOAT, lifeboatSpot, nearHelm, onDeck, RENT_PRICE, shipIndex, speedOf, spotOf, type Boat } from "./boats";
 import { furnLift, furnPlace, tankPut, tankTake } from "./cabin";
 import type { Save } from "./economy";
 import { dressShip, floorAt, shipRoom, upgradeRoom, upgradeSpeed } from "./ships";
@@ -190,7 +190,7 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
       boats.set(b.id, b);
       lastId = Math.max(lastId, b.id);
     } else if (mine && b.owner === -1 && b.was === from) claim(b, seat);
-    if (rider && !b.riders.includes(seat) && b.riders.length < k.seats) b.riders.push(seat);
+    if (rider && !b.riders.includes(seat) && hasRoom(b, seat)) b.riders.push(seat);
     if (b.owner === seat && b.riders.includes(seat) && (isLifeboat(b) || (snap.helm === from && b.helm < 0))) b.helm = seat;
     seatRiders(b);
     return b.riders.includes(seat) || b.owner === seat ? b : null;
@@ -319,8 +319,8 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
         // 땅에서, 또는 구명보트에서 남의 배로 옮겨 탄다 (구명보트는 없어진다)
         const b = boats.get(msg.id);
         if (!b || b === mine || (mine && !isLifeboat(mine))) return no(seat, "gone");
-        if (b.riders.length >= kindOf(b).seats) return no(seat, "full");
-        if (!canBoard(b, m.p, NEAR_SLACK)) return no(seat, "far");
+        if (!hasRoom(b, seat)) return no(seat, "full");
+        if (!canBoard(b, seat, m.p, NEAR_SLACK)) return no(seat, "far");
         if (mine) {
           unseat(mine, seat);
           remove(mine);

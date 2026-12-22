@@ -7,6 +7,7 @@ import { atSea, BOATSHOP, hitsDeck, nearWalkable, SAILBOAT, SEA_Y } from "./worl
 /**
  * 배 규칙 (서버 villageboat.ts 와 기기가 같이 쓴다).
  * 배 가게(뱃사공)에서 빌리면(한 번 값) 그 앞바다 빈 자리에 배가 나온다. 사 둔 배는 배 가게에서 적용해 두면 어느 물가에서든 띄울 수 있다 (띄운 사람이 다가가 탄다). 한 사람이 한 척만 띄운다: 띄워 둔 배가 있으면 다른 물가에서 띄울 때 그 배가 옮겨 온다. 키는 주인만 잡는다. 키를 놓으면 배가 선다.
+ * 주인 자리 하나는 늘 비워 둔다: 주인이 안 타 있으면 손님은 seats - 1 명까지만 탄다 (hasRoom).
  * 배가 서 있으면 낚시하고, 곁에서 타고, 곁에 땅이 있으면 내린다 (서 있는지는 기기 화면이 정한다). 주인이 내려도 배는 남고, 주인이 회수·옮기기하면 없어진다 (탄 손님은 곁에 땅이 있으면 땅, 없으면 구명보트로).
  * 주인이 나가면 배는 그 자리에 BOAT_WAIT 동안 멈춰 기다린다 (주인 없음: owner -1, was 에 주인 자리, away 에 나간 때). 그 안에 주인이 돌아오면 그대로, 지나면 없어지고 남은 손님은 구명보트로.
  * 배에 탄 사람(주인도)은 언제든 구명보트(LIFEBOAT)를 탈 수 있다 (주인의 배는 그 자리에 남는다): 혼자 몰고(늘 키를 잡은 채), 서 있으면 낚시하고, 땅에 내리거나 남의 배에 탈 수 있다.
@@ -16,7 +17,7 @@ import { atSea, BOATSHOP, hitsDeck, nearWalkable, SAILBOAT, SEA_Y } from "./worl
 /** 빌리는 배 (통통배) 한 번 값 */
 export const RENT_PRICE = 500;
 /**
- * 배 종류: 탈 수 있는 사람 · 빠르기 · 사는 값 · 물에 닿는 네모 (반 너비 hw·반 높이 hh, 가운데는 배 자리에서 cy 만큼 아래: 그림의 선체·갑판에 맞춘다) · 그림 (style: 통통배 모양 · 쾌속선 모양 · 요트 모양, art: 배율, 색) · 이름은 shop.ts.
+ * 배 종류: 탈 수 있는 사람 (주인 포함) · 빠르기 · 사는 값 · 물에 닿는 네모 (반 너비 hw·반 높이 hh, 가운데는 배 자리에서 cy 만큼 아래: 그림의 선체·갑판에 맞춘다) · 그림 (style: 통통배 모양 · 쾌속선 모양 · 요트 모양, art: 배율, 색) · 이름은 shop.ts.
  * 갑판(deck): 탄 사람이 걸어 다닐 수 있는 곳 (배 가운데 기준, 뱃머리 쪽이 +x, 캐릭터 가운데 자리), helm: 키 자리, spots: 처음 서는 자리.
  * 0 = 통통배 (빌리는 배와 같다) · 1 = 쾌속선 · 2 = 고래호 · 4 = 대형 선박 (둘 다 없앤 배: 아래 RETIRED_BOATS) · 3 = 중형 선박 (꾸미기·속도 업그레이드는 ships.ts, 그림은 요트 모양으로 자리표시).
  * 도감처럼 번호로 저장하니 새 배는 맨 뒤에 붙인다
@@ -57,11 +58,11 @@ export const BOAT_KINDS: BoatKind[] = [
   // 중형·대형: 그림은 시안 그대로 (art 1 = 그림 1칸이 1px), 키 자리는 선실마다 달라 helmOf 가 정한다 (helm 은 기본 선실 자리)
   {
     // 큰 배는 선체가 배 자리 위쪽에 그려진다 (선체 -72 ~ +8)
-    seats: 4, speed: 180, price: 100000, hw: 125, hh: 40, cy: -32, style: "yacht", art: 1,
+    seats: 6, speed: 180, price: 100000, hw: 125, hh: 40, cy: -32, style: "yacht", art: 1,
     colors: { wall: "#fffaf2", stripe: "#7fb7b0", bottom: "#2f6f78", cabin: "#7fb7b0" },
     deck: { x0: -100, x1: 100, y0: -68, y1: -48 },
     helm: shipHelm(0, 0),
-    spots: [{ x: -70, y: -58 }, { x: -25, y: -52 }, { x: 25, y: -64 }, { x: 70, y: -58 }],
+    spots: [{ x: -70, y: -58 }, { x: -25, y: -52 }, { x: 25, y: -64 }, { x: 70, y: -58 }, { x: 0, y: -50 }, { x: 96, y: -50 }],
   },
   {
     // 선체 -108 ~ +14
@@ -307,9 +308,13 @@ export const canRecall = (b: Pick<Boat, "kind" | "x" | "y">, p: Vec, slack = 0):
 /** 배에서 내릴 땅: 갑판에 선 자리 p 곁에 걸을 수 있는 곳 (없으면 null) */
 export const landingSpot = (p: Vec, slack = 0): Vec | null => nearWalkable({ x: Math.round(p.x), y: Math.round(p.y) }, LAND_R + slack);
 
-/** 탈 수 있나: 자리 남음 · 배 가장자리 곁 (배가 서 있는지는 기기가 본다). 구명보트·주인이 나가 기다리는 배는 못 탄다. slack: 서버가 봐주는 거리 */
-export const canBoard = (b: Boat, p: Vec, slack = 0): boolean =>
-  !isLifeboat(b) && b.away === undefined && b.riders.length < kindOf(b).seats && hullDist(b.kind, b, p) < BOARD_R + slack;
+/** 이 사람이 탈 자리가 있나: 손님은 주인 자리 하나를 빼고 센다 (주인이 안 타 있거나 나가 있어도) */
+export const hasRoom = (b: Pick<Boat, "kind" | "owner" | "riders">, seat: number): boolean =>
+  seat === b.owner ? b.riders.length < kindOf(b).seats : b.riders.filter((r) => r !== b.owner).length < kindOf(b).seats - 1;
+
+/** seat 이 탈 수 있나: 자리 남음 · 배 가장자리 곁 (배가 서 있는지는 기기가 본다). 구명보트·주인이 나가 기다리는 배는 못 탄다. slack: 서버가 봐주는 거리 */
+export const canBoard = (b: Boat, seat: number, p: Vec, slack = 0): boolean =>
+  !isLifeboat(b) && b.away === undefined && hasRoom(b, seat) && hullDist(b.kind, b, p) < BOARD_R + slack;
 
 /** 배가 없어졌는데 물 위에서 다시 들어왔을 때 설 곳 (배 가게 앞) */
 export const BOAT_LANDING: Vec = { ...BOATSHOP.front };

@@ -118,7 +118,7 @@ export function createBoats(me: number) {
     boardable(p: Vec): ShownBoat | null {
       let best: ShownBoat | null = null;
       for (const b of shown.values()) {
-        if (!b.moving && canBoard(b, p) && (!best || Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y))) best = b;
+        if (!b.moving && canBoard(b, me, p) && (!best || Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y))) best = b;
       }
       return best;
     },

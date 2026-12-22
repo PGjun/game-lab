@@ -241,7 +241,7 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
       const p = edge(x, y, dx, dy);
       for (const kind of [0, 1, 3, 4]) {
         const at = p && launchSpot(kind, p, []);
-        if (!p || !at || !canBoard({ id: 1, kind, owner: 0, x: at.x, y: at.y, f: 1, helm: -1, riders: [] }, p)) bad.push(`${kind}@${p?.x},${p?.y}`);
+        if (!p || !at || !canBoard({ id: 1, kind, owner: 0, x: at.x, y: at.y, f: 1, helm: -1, riders: [] }, 0, p)) bad.push(`${kind}@${p?.x},${p?.y}`);
       }
     }
     check(`배 띄우기: ${side} 물가 끝에서 뜨고 바로 탄다`, !bad.length, bad.join(" "));
@@ -301,6 +301,30 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
     e.join(2, owner, false, 6000, ownAt, ownRide, null, 0);
     const re = e.rideOf(2);
     check("배포: 없어진 내 배는 그 자리에 다시 띄우고 탄다", !!re && re.owner === 2 && re.riders.includes(2) && re.x === ownRide.x && re.y === ownRide.y);
+  }
+  // 주인 자리 하나는 늘 비워 둔다: 주인이 안 탄 동안에도 손님은 한 자리 모자라게만 탄다 (서버)
+  for (const [kind, guests] of [[0, 1], [1, 1], [3, 5]]) {
+    const p = edge(3600, 1250, -1, 0)!;
+    const v = createVillage({ seed: 1, born: 0 }, new Map());
+    const owner = freshSave();
+    owner.boats.push(kind);
+    owner.boat = kind;
+    v.join(0, owner, false, 0, p);
+    for (let s = 1; s <= guests + 1; s++) v.join(s, freshSave(), false, 0, p);
+    v.take(0, { k: "launch" }, 1000);
+    const id = v.rideOf(0)!.id;
+    const board = (s: number, at: number) => !v.take(s, { k: "board", id }, at).some((x) => x.m.k === "no");
+    let on = 0;
+    for (let s = 1; s <= guests + 1; s++) if (board(s, 1000 + s * 100)) on++;
+    const left = v.rideOf(0)!;
+    check(`배 자리: ${kind}번 배는 주인이 안 타면 손님 ${guests}명까지`, on === guests && !v.rideOf(guests + 1) && !canBoard(left, guests + 1, p) && canBoard(left, 0, p));
+    check(`배 자리: ${kind}번 배에 손님이 다 차도 주인은 탄다`, board(0, 3000) && v.rideOf(0)!.riders.length === guests + 1 && !board(guests + 1, 3100));
+    const ride = v.rideOf(0)!, at = v.posOf(0)!;
+    v.leave(0, 4000);
+    const late = board(guests + 1, 4100);
+    v.join(10, owner, false, 5000, at, ride, null, 0);
+    const back = v.rideOf(10);
+    check(`배 자리: ${kind}번 배 주인이 나갔다 와도 자리가 있다`, !late && back?.id === id && back.owner === 10 && back.riders.includes(10) && back.riders.length === guests + 1);
   }
   // 주인이 내려도 배는 남는다. 회수·옮기기는 주인만, 그때 탄 손님은 곁의 땅에 내린다. 손님은 언제든 구명보트로 (서버)
   {
