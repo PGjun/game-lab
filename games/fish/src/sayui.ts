@@ -2,7 +2,8 @@ import { applyTexts, mountIcons } from "@party/ui";
 import { getLang } from "@party/ui/lang";
 import { Check, Clock, Delete, Pencil, Search, SendHorizontal, X, Zap } from "lucide";
 import { findSplit, findWords } from "./saysearch";
-import { CATS, type Cat, cleanSay, DEFAULT_SHORTCUTS, SAY_MAX, type SayPick, sentence, wordChoices, WORDS } from "./saywords";
+import { CATS, type Cat } from "./sayshelf";
+import { cleanSay, DEFAULT_SHORTCUTS, isOldWord, SAY_MAX, type SayPick, sentence, tabWords, WORDS } from "./saywords";
 import { t, type Texts } from "./texts";
 
 /**
@@ -14,7 +15,7 @@ import { t, type Texts } from "./texts";
 
 type Tab = "quick" | "recent" | Cat;
 const TABS: readonly Tab[] = ["quick", "recent", ...CATS];
-const TAB_TEXT: Record<Cat, keyof Texts> = { short: "talkShort", thing: "talkThing", when: "talkWhen", do: "talkDo", feel: "talkFeel" };
+const TAB_TEXT: Record<Cat, keyof Texts> = { short: "talkShort", feel: "talkFeel", do: "talkDo", thing: "talkThing", town: "talkTown" };
 /** 탭 단추: 바로 탭은 번개 아이콘 (글자는 읽어 주기용) */
 const tabHtml = (c: Tab) => (c === "recent"
   ? `<button type="button" data-tab="recent"><i data-icon="clock"></i></button>`
@@ -34,7 +35,7 @@ const keyOf = (p: SayPick) => p.words.join();
 function load(key: string, limit: number, fallback: SayPick[] = []): SayPick[] {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
-    return Array.isArray(raw) ? raw.flatMap((r) => cleanSay(r) ?? []).filter(p => p.words.every(id => wordChoices.includes(id))).slice(0, limit) : fallback;
+    return Array.isArray(raw) ? raw.flatMap((r) => cleanSay(r) ?? []).filter(p => !p.words.some(isOldWord)).slice(0, limit) : fallback;
   } catch {
     return fallback;
   }
@@ -189,7 +190,7 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
       return;
     }
     const category = tab === "quick" || tab === "recent" ? "short" : tab;
-    const ids = query ? findWords(query, lang) : wordChoices.filter((id) => WORDS[id]!.cat === category);
+    const ids = query ? findWords(query, lang) : tabWords[category];
     if (!ids.length) {
       const empty = document.createElement("p");
       empty.className = "say-empty";

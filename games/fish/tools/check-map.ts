@@ -9,7 +9,7 @@ import {
 import { CHRISTMAS, claimLoot, lootReady } from "../src/personalLoot";
 import { CLOCK_OFFSET, DAY_LEN, DAY_START_HOUR, FISH_COUNT, FISH_SCHOOL, HOUR, schoolFor, WALK_SPEED } from "../src/types";
 import { DEX_MOVES, freshDex, noteDex } from "../src/dex";
-import { findsAt } from "../src/finds";
+import { findsAt, FINDS } from "../src/finds";
 import { COLOR_PALETTES, fishShine, fishVariant, SIZE_BANDS, sizeRatio, SPECIES, speciesShares, type Zone } from "../src/fishes";
 import { MASTER_FROM, PERK_FROM, RANK_NEED, rankCatch, rankOf, rankScore, sizeUp, SKILLS, tierUpTo } from "../src/rank";
 import { freshStats, noteStats } from "../src/stats";
@@ -35,7 +35,8 @@ import { nearWalkable, onPier, SPAWN, TREES, walk, walkable, zoneAreas } from ".
 import { cleanNick, NICK_MAX, NICK_WORDS, nickKey, nickProblem } from "../src/nick";
 import { isBanned } from "../src/nickban";
 import { findWords } from "../src/saysearch";
-import { cleanSay, DEFAULT_SHORTCUTS, PHRASES, SAY_MAX, sentence, wordChoices, WORDS } from "../src/saywords";
+import { CATS, HIDDEN, shelfWords } from "../src/sayshelf";
+import { cleanSay, DEFAULT_SHORTCUTS, isOldWord, PHRASES, SAY_MAX, sentence, wordChoices, WORDS } from "../src/saywords";
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = ""): void {
@@ -727,6 +728,18 @@ if (CHRISTMAS.enabled) {
   check("말풍선: 단어는 8자까지, 한자 단어는 읽기가 있다", odd.length === 0, odd.map((w) => w.ko).join(" "));
   const bad = WORDS.filter((w) => isBanned(w.ko) || isBanned(w.ja));
   check("말풍선: 단어에 금칙어가 없다", bad.length === 0, bad.map((w) => w.ko).join(" "));
+  const shelf = CATS.flatMap(shelfWords);
+  const lost = [
+    ...shelf.filter((ko, i) => id(ko) < 0 || shelf.indexOf(ko) !== i),
+    ...WORDS.flatMap((w, i) => (shelf.includes(w.ko) === (isOldWord(i) || HIDDEN.includes(w.ko)) ? [w.ko] : [])),
+  ];
+  check("말풍선: 단어마다 탭 한 곳에 있다 (뺀 말·예전 말만 없다)", lost.length === 0, lost.join(" "));
+  const kinds = [...SPECIES, ...BUGS, ...FINDS].map((k) => k.name.ko).filter((ko) => !shelfWords("town").includes(ko));
+  check("말풍선: 물고기·곤충·줍는 것 이름이 마을 탭에 다 있다", kinds.length === 0, kinds.join(" "));
+  check("말풍선: 뺀 말을 찾으면 남긴 말이 나오고, 보낸 말로는 읽힌다",
+    [["파이팅", "화이팅"], ["어머니", "엄마"], ["아버지", "아빠"], ["내것", "내꺼"], ["반려동물", "펫"], ["배고프다", "배고파"]]
+      .every(([a, b]) => WORDS[findWords(a, "ko")[0] ?? -1]?.ko === b) && HIDDEN.every((ko) => cleanSay({ words: [id(ko)] })?.words[0] === id(ko)),
+    HIDDEN.map((ko) => WORDS[findWords(ko, "ko")[0] ?? -1]?.ko).join(" "));
   const s = [id("나"), id("오늘"), id("밥"), id("먹어")];
   check("말풍선: 단어를 이으면 두 언어 문장, ? ! 는 붙여 쓴다",
     sentence(s, "ko") === "나 오늘 밥 먹어" && sentence(s, "ja") === "わたし きょう ごはん たべる" && sentence([id("어디"), id("?")], "ko") === "어디?",
