@@ -1,0 +1,9 @@
+/* 옷가게 창 (costumeui.ts) 제목 옆 ? 안내: 옷장으로 가는 길 그림 */
+.g-fish .costume-help { display: grid; align-content: center; color: var(--text); font-size: 17px; line-height: 1.5; text-align: center; word-break: keep-all; }
+.g-fish .costume-help-way { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 14px 0; color: var(--wood); font-size: 20px; }
+.g-fish .costume-help-way .menu-item { background: var(--cream-dark); }
+/* 넓은 화면: 돈이 많아 돈 칸이 길어져도 탭 글자가 세로로 꺾이지 않게 (좁은 화면은 탭이 따로 한 줄, style.css) */
+@media (min-width: 481px) {
+  .g-fish .costume-tabs { flex: 1; }
+  .g-fish .costume-tabs button { flex: 1 1 auto; padding-inline: 5px; font-size: 16px; white-space: nowrap; }
+}

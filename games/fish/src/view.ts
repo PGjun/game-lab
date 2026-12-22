@@ -1,4 +1,4 @@
-import { Backpack, Bone, BookOpen, ChevronDown, ChevronLeft, CircleQuestionMark, Coins, Fish, Hand, HandHeart, MessageCircle, Minus, PackageOpen, PawPrint, Plus, ShipWheel, Shirt, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
+import { Backpack, Bone, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CircleQuestionMark, Coins, Fish, Hand, HandHeart, Menu, MessageCircle, Minus, PackageOpen, PawPrint, Plus, ShipWheel, Shirt, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
 import { iconEl, mountIcons } from "@party/ui";
 import { MAP_ICON } from "./mapart";
 import "./style.css";
@@ -112,12 +112,18 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
         </footer>
       </div>
       <div class="sheet-fixed supply-status" role="status"></div>`)}
-    ${sheet("costume-panel", `<span data-t="costume"></span>`, `
+    ${sheet("costume-panel", `<span data-t="costume"></span><button type="button" class="dig-help" data-t-label="costumeHelp"><i data-icon="circle-question-mark"></i></button>`, `
       <div class="sheet-fixed shop-top">
         <div class="seg costume-tabs"><button class="on" data-tab="outfit" data-t="outfits"></button><button data-tab="hat" data-t="hats"></button><button data-tab="hair" data-t="hairs"></button><button data-tab="eye" data-t="eyes"></button><button data-tab="blush" data-t="blushes"></button><button data-tab="shape" data-t="shapes"></button><button data-tab="color" data-t="colors"></button></div>
         <div class="pill coins small"><i data-icon="coins"></i><span class="costume-coins"></span></div>
       </div>
-      <div class="panel-content shop-buy costume-list"></div>`)}
+      <div class="panel-content shop-buy costume-list"></div>
+      <div class="panel-content costume-help" hidden>
+        <p data-t="costumeHelp1"></p>
+        <div class="costume-help-way"><span class="icon-btn"><i data-icon="menu"></i></span><i data-icon="chevron-right"></i><span class="menu-item"><i data-icon="shirt"></i><span data-t="wardrobe"></span></span></div>
+        <p data-t="costumeHelp2"></p>
+      </div>
+      <footer class="sheet-fixed sell-bar det-guide-bar costume-help-bar" hidden><button type="button" class="btn mint small" data-t="ok"></button></footer>`)}
     ${sheet("boatshop-panel", `<span data-t="boatShop"></span>`, `
       <div class="sheet-fixed shop-top">
         <div class="seg boatshop-tabs">
@@ -228,7 +234,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
         </div>
       </div>
     </section>`;
-  mountIcons(root, { Backpack, Bone, ChevronDown, CircleQuestionMark, Coins, Fish, Hand, HandHeart, MessageCircle, Minus, PackageOpen, PawPrint, Plus, ShipWheel, Shuffle, Smile, Sun, Worm, X });
+  mountIcons(root, { Backpack, Bone, ChevronDown, ChevronRight, CircleQuestionMark, Coins, Fish, Hand, HandHeart, Menu, MessageCircle, Minus, PackageOpen, PawPrint, Plus, ShipWheel, Shirt, Shuffle, Smile, Sun, Worm, X });
   const meBtn = document.createElement("button");
   meBtn.className = "menu-item";
   meBtn.innerHTML = `<i data-icon="user"></i><span data-t="me"></span>`;
@@ -321,7 +327,11 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     costumePanel: q(".costume-panel"),
     costumeTabs: q(".costume-tabs"),
     costumeCoins: q(".costume-coins"),
+    costumeTop: q(".costume-panel .shop-top"),
     costumeList: q(".costume-list"),
+    costumeHelpBtn: q<HTMLButtonElement>(".costume-panel .dig-help"),
+    costumeHelp: q(".costume-help"),
+    costumeHelpBar: q(".costume-help-bar"),
     wardBtn,
     wardPanel: q(".ward-panel"),
     wardCanvas: q<HTMLCanvasElement>(".ward-stage canvas"),
@@ -378,7 +388,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     digBuy: q(".dig-buy"),
     detGuidePanel: q(".detguide-panel"),
     detGuideOk: q<HTMLButtonElement>(".det-ok"),
-    digHelp: q<HTMLButtonElement>(".dig-help"),
+    digHelp: q<HTMLButtonElement>(".digshop-panel .dig-help"),
     stashCount: q(".stash-count"),
     stashCoins: q(".stash-coins-num"),
     stashDetail: q(".stash-detail"),

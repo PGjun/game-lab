@@ -10,6 +10,11 @@ import { BLUSHES, EYES, HATS, OUTFITS, SHAPES } from "./shop";
 import { t } from "./texts";
 import { HAIR_COUNT } from "./types";
 import type { FishView } from "./view";
+import { markSeen, seen } from "./seen";
+import "./costume.css";
+
+/** 이 기기에서 제목 옆 ? 안내를 연 적이 있다 (한 번도 안 열었으면 ? 에 빨간 점) */
+const HELP_KEY = "fish.costume-help";
 
 type Tab = "hair" | "outfit" | "hat" | "color" | "eye" | "blush" | "shape";
 
@@ -28,7 +33,7 @@ const facePic = (color: number, o: KidLookPick) => kidCanvas(color, o, 46, 1.25,
 
 /**
  * 옷가게 창: 옷(사서 입기) · 머리 장식(사서 쓰기) · 머리 모양·눈·볼·얼굴형(사서 바꾸기) · 색(공짜, 남이 쓰는 색은 못 고름).
- * 안 파는 것(선물·업적·뽑기)은 가진 것만 보인다. 셈은 서버가 한다: 누르면 on.* 로 보내고, 바뀐 저장이 오면 refresh 로 다시 그린다
+ * 안 파는 것(선물·업적·뽑기)은 가진 것만 보인다. 제목 옆 ? 는 같은 창 안 안내 (산 것은 옷장에서 갈아입는다). 셈은 서버가 한다: 누르면 on.* 로 보내고, 바뀐 저장이 오면 refresh 로 다시 그린다
  */
 export function createCostume(
   v: FishView,
@@ -150,8 +155,21 @@ export function createCostume(
     };
   });
 
+  const showHelp = (on: boolean) => {
+    v.costumeHelp.hidden = v.costumeHelpBar.hidden = !on;
+    v.costumeTop.hidden = v.costumeList.hidden = on;
+  };
+  v.costumeHelpBtn.classList.toggle("has-dot", !seen(HELP_KEY));
+  v.costumeHelpBtn.onclick = () => {
+    markSeen(HELP_KEY);
+    v.costumeHelpBtn.classList.remove("has-dot");
+    showHelp(v.costumeHelp.hidden);
+  };
+  v.costumeHelpBar.querySelector("button")!.onclick = () => showHelp(false);
+
   return {
     open() {
+      showHelp(false);
       render();
       panels.open(v.costumePanel);
     },
