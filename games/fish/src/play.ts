@@ -416,7 +416,12 @@ export function startFish(gc: GameContext): () => void {
   let seaCrates: SeaCrate[] = [];
   let crateHere: SeaCrate | null = null;
   const myLook = () => ({ hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor, rodSkin: save.rodSkin, fx: save.fx });
-  const wardrobe = createWardrobe(v, save, panels, myLook, change);
+  /** 메뉴 줄 빨간 점: 하나라도 켜져 있으면 메뉴 버튼에도 */
+  const rowDot = (row: HTMLElement) => (on: boolean) => {
+    row.classList.toggle("has-dot", on);
+    gc.menuDot([v.wardBtn, v.featBtn].some((b) => b.classList.contains("has-dot")));
+  };
+  const wardrobe = createWardrobe(v, save, panels, myLook, change, rowDot(v.wardBtn));
   const gacha = createGacha(v.gachaPanel, save, () => panels.open(v.gachaPanel), createGachaSound(sound), myLook, {
     send: toWorld,
     buy: (g) => toWorld({ k: "buy", g }),
@@ -432,7 +437,7 @@ export function startFish(gc: GameContext): () => void {
   const nameTags = createNameTags();
   /** 내 정보 (낚시꾼 카드 · 칭호 · 랭크 보너스) · 업적 창 · 내 숙련 효과 (rank.ts, 저장이 올 때마다 다시) */
   const meCard = createMe(v, save, panels, myLook, nickPop.open, (id) => toWorld({ k: "title", id }));
-  const feats = createFeats(v, save, panels, (id) => toWorld({ k: "feat", id }), gc.menuDot);
+  const feats = createFeats(v, save, panels, (id) => toWorld({ k: "feat", id }), rowDot(v.featBtn));
   let mySkill = SKILLS[0];
   const emotes = createEmotePicker(v.emoteBtn, v.emotePop, (e) => {
     crowd.emote(me, e);

@@ -26,7 +26,7 @@ function prize(id: number, r: FeatReward): HTMLElement {
  * 받을 것 → 하는 중 → 받은 것 순, 단계 업적은 앞 단계를 받아야 다음이 보인다. 받을 게 있으면 메뉴 버튼과 업적 줄에 빨간 점.
  * 새로 다 한 업적은 "업적 달성!" 알림 (잡은 것은 손에 들 때, 팔기·의뢰·사기 같은 건 저장이 올 때).
  */
-export function createFeats(v: FishView, save: Save, panels: Panels, take: (id: number) => void, menuDot: (on: boolean) => void) {
+export function createFeats(v: FishView, save: Save, panels: Panels, take: (id: number) => void, dot: (on: boolean) => void) {
   /** 알린 업적 (처음 저장을 받을 때 맞춘다: 이미 다 한 것은 알리지 않고 점만) */
   let told: Set<number> | null = null;
 
@@ -72,11 +72,7 @@ export function createFeats(v: FishView, save: Save, panels: Panels, take: (id: 
     );
   };
 
-  const mark = () => {
-    const any = featsReady(save).length > 0;
-    v.featBtn.classList.toggle("has-dot", any);
-    menuDot(any);
-  };
+  const mark = () => dot(featsReady(save).length > 0);
 
   return {
     open() {

@@ -17,6 +17,11 @@ import "./wardrobe.css";
 
 type Tab = "outfit" | "hat" | StylePart | "color" | GearSlot;
 const PIC = 58;
+/** 이 기기에서 옷장을 연 적이 있다 (한 번도 안 열었으면 메뉴에 빨간 점) */
+const SEEN_KEY = "fish.ward";
+const seen = () => {
+  try { return localStorage.getItem(SEEN_KEY) !== null; } catch { return true; }
+};
 /** 칸 그림: 얼굴만 크게 · 머리와 윗몸 */
 const face = (l: Look) => kidCanvas(l.color, l, PIC, PIC / 42, PIC * 0.55);
 const upper = (l: Look) => kidCanvas(l.color, l, PIC, PIC / 58, PIC * 0.59);
@@ -31,7 +36,9 @@ export function createWardrobe(
   panels: Panels,
   myLook: () => Look,
   on: { dress(outfit: number): void; wear(hat: number): void; style(part: StylePart, id: number): void; color(color: number): void; gear(slot: GearSlot, id: number): void },
+  dot: (on: boolean) => void,
 ) {
+  dot(!seen());
   let tab: Tab = "outfit";
   /** 위 그림에 이름이 보이는 번호 (-1 없음, 낚싯대는 처음 낚싯대) */
   let picked = -1;
@@ -131,6 +138,8 @@ export function createWardrobe(
   return {
     open() {
       panels.open(v.wardPanel);
+      try { localStorage.setItem(SEEN_KEY, "1"); } catch { /* 저장을 못 하는 기기는 점을 안 켠다 */ }
+      dot(false);
       openTab(tab);
     },
     refresh: () => !v.wardPanel.hidden && render(),
