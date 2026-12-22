@@ -366,6 +366,7 @@
 .acct-rows { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 2px solid var(--line); }
 .btn.acct-small { padding: 7px 16px; font-size: 17px; }
 .btn.ghost.acct-small { box-shadow: 0 0 0 3px var(--line) inset, 0 4px 0 var(--line); }
+.btn.ghost.acct-small:active { transform: translateY(3px); box-shadow: 0 0 0 3px var(--line) inset, 0 1px 0 var(--line); }
 .acct-code-show { display: flex; justify-content: center; margin-top: -4px; font-size: 21px; }
 .acct-note { margin: -4px 0 0; color: var(--muted); font-size: 15px; text-align: center; }
 .acct-note:empty { display: none; }
