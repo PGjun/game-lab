@@ -24,7 +24,7 @@ import type { Furn } from "./ships";
 import { createTank } from "./tankui";
 import { canBoard, canRecall, hullDist, isLifeboat, launchSpot, nearCabinDoor, shipIndex, waitLeft, type Boat } from "./boats";
 import { createPets, dropSpot, PET_NEAR } from "./petctl";
-import { BOND_PAT_GAP, bondLevel, isHungry, OBEY, PET_KINDS, type PetOrder } from "./pets";
+import { BOND_PAT_GAP, bondLevel, isHungry, OBEY, PAT_R, PET_KINDS, type PetOrder } from "./pets";
 import { createPetShop } from "./petshopui";
 import { createCollector } from "./collectorui";
 import { createStash } from "./stashui";
@@ -578,20 +578,22 @@ export function startFish(gc: GameContext): () => void {
   v.petCall.onclick = () => orderPet(0);
   /**
    * 펫 버튼 (배 버튼 줄에 같이, 글자 없이 아이콘만): 내 펫 곁에서 배고프면 먹이 주기 (사료가 없으면 꺼짐),
-   * 따라올 때 기다려, 기다릴 때도 산책해, 지시한 동안은 어디서나 펫 호출. 배 위에서는 먹이 주기 · 호출만
+   * 쓰다듬을 수 있는 거리에서 따라올 때 기다려, 기다릴 때도 산책해, 지시한 동안은 어디서나 펫 호출. 배 위에서는 먹이 주기 · 호출만
    */
   const petButtons = () => {
     const pet = heldPet();
     const p = pets.get(me);
     if (!pet || !p || !ready || indoors || editing) return null;
-    const near = Math.hypot(p.x - myPos.x, p.y - myPos.y) < PET_NEAR;
+    const d = Math.hypot(p.x - myPos.x, p.y - myPos.y);
+    const near = d < PET_NEAR;
+    const beside = d < PAT_R;
     const ashore = !boats.mine();
     return {
       feed: near && isHungry(pet, life.now()) && !p.eat,
       food: (save.food[0] ?? 0) > 0,
       dog: !!PET_KINDS[pet.kind]?.dog,
-      wait: near && ashore && !myPo,
-      free: near && ashore && myPo?.m !== 2,
+      wait: beside && ashore && !myPo,
+      free: beside && ashore && myPo?.m !== 2,
       call: !!myPo,
     };
   };
@@ -659,11 +661,9 @@ export function startFish(gc: GameContext): () => void {
     }
     if (kind === "tent" && structure) return toWorld({ k: "tent", id: structure.id });
     if (kind === "placeNo") return;
-    if (kind === "pat") return pat();
     if (kind === "loot") return openGift();
     if (kind === "pick") return pick();
     if (kind === "net") return swing();
-    if (kind === "party") return gc.town?.invite(mate);
     if (kind === "hall") {
       if (!gc.town) return;
       sound.play("click");
@@ -701,6 +701,12 @@ export function startFish(gc: GameContext): () => void {
       act();
       letGo(); // 누름·뗌이 한 번에 오는 클릭 (키보드 등)은 톡
     }
+  };
+  v.partyBtn.onclick = () => {
+    if (mate >= 0 && !panels.current()) gc.town?.invite(mate);
+  };
+  v.petPat.onclick = () => {
+    if (!panels.current()) pat();
   };
   v.crateOpen.onclick = () => {
     if (ready && crateHere && !panels.current() && !nickPop.isOpen()) toWorld({ k: "crate", key: crateHere.key });
@@ -750,7 +756,7 @@ export function startFish(gc: GameContext): () => void {
    * 탈출(구명보트)은 배에 탄 누구나, 내리기가 떠 있거나 내가 키를 잡았으면 숨긴다 (구명보트 위에서는 내리기·남의 배 타기만).
    * 땅에서: 타기는 탈 수 있는 배가 곁에 섰을 때, 띄우기는 곁에 띄울 바다가 있을 때 (띄워 둔 내 배가 있으면 옮겨 온다), 회수는 내가 안 탄 내 배가 곁에 있을 때 (손님이 타 있어도).
    * 상자 열기는 배를 세우고 뱃전 곁에 나무 상자가 있을 때.
-   * 펫 버튼과 뿅망치 (곁에 사람이 있을 때, 선실에서는 이것만)도 같은 줄
+   * 펫 버튼과 뿅망치 (곁에 사람이 있을 때, 선실에서는 이것만), 파티 요청 (나란히 붙어 섰을 때), 쓰다듬기 (남의 펫도)도 같은 줄
    */
   const showBoatBar = () => {
     const b = boats.mine();
@@ -779,7 +785,9 @@ export function startFish(gc: GameContext): () => void {
     const petKey = pet ? `${pet.feed},${pet.food},${pet.dog},${pet.wait},${pet.free},${pet.call}` : "";
     const crate = !!crateHere;
     const board = !!boardNear();
-    const key = (b ? `${helm},${helmBtn},${lifeBtn},${off},${cabinBtn},${crate}` : `${launch},${recall}`) + `|${petKey}|${bonk}|${board}`;
+    const party = mate >= 0;
+    const patBtn = patSeat >= 0;
+    const key = (b ? `${helm},${helmBtn},${lifeBtn},${off},${cabinBtn},${crate}` : `${launch},${recall}`) + `|${petKey}|${bonk}|${board}|${party}|${patBtn}`;
     if (key === boatBar) return;
     boatBar = key;
     v.bonkBtn.hidden = !bonk;
@@ -791,7 +799,9 @@ export function startFish(gc: GameContext): () => void {
     v.petFree.hidden = !pet?.free;
     v.petCall.hidden = !pet?.call;
     const petAny = !!pet && (pet.feed || pet.wait || pet.free || pet.call);
-    v.boatBar.hidden = !(crate || board || helmBtn || lifeBtn || off || cabinBtn || launch || recall || petAny || bonk);
+    v.boatBar.hidden = !(party || patBtn || crate || board || helmBtn || lifeBtn || off || cabinBtn || launch || recall || petAny || bonk);
+    v.partyBtn.hidden = !party;
+    v.petPat.hidden = !patBtn;
     v.crateOpen.hidden = !crate;
     v.boatBoard.hidden = !board;
     v.boatHelm.hidden = !helmBtn;
@@ -1300,7 +1310,7 @@ export function startFish(gc: GameContext): () => void {
     seen = f;
     if (f.bite) fisher.bite(f.bite);
 
-    // 행동 버튼: 가게·게임장·옷가게 앞, 발밑에 떨어진 게 있으면 줍기, 곤충이 곁에 있으면 잡기, 사람 곁이면 파티 요청, 물가면 던지기 (보는 쪽 물)
+    // 행동 버튼: 가게·게임장·옷가게 앞, 발밑에 떨어진 게 있으면 줍기, 곤충이 곁에 있으면 잡기, 물가면 던지기 (보는 쪽 물)
     // 배 위에서는 배가 섰을 때 낚시만
     const ashore = !boat;
     // 금속탐지기를 들었으면 메인 버튼은 파기만 (가게 · 낚시 · 줍기 · 밭은 안 된다)
@@ -1339,9 +1349,8 @@ export function startFish(gc: GameContext): () => void {
     crateWin.tick(dt);
     slot.frame(performance.now());
     bj.frame(performance.now());
-    // 쓰다듬기는 던질 수 없을 때만 (펫이 늘 곁에 있어서 물가에서는 낚시가 먼저)
-    patSeat = free && ashore && !aim ? pets.near(myPos) : -1;
-    kind = netWait > 0 || pickWait > 0 || !ready || boat?.moving ? "busy" : fisher.act(aim, spot, findHere, free && !!life.bugNear(f.bugs, myPos), patSeat >= 0, mate >= 0);
+    patSeat = free && ashore ? pets.near(myPos) : -1;
+    kind = netWait > 0 || pickWait > 0 || !ready || boat?.moving ? "busy" : fisher.act(aim, spot, findHere, free && !!life.bugNear(f.bugs, myPos));
     if (kind !== "busy" && !indoors && !fisher.busy()) {
       if (supplyNear) kind = "supply";
       else if (structure) kind = "tent";
@@ -1467,7 +1476,7 @@ export function startFish(gc: GameContext): () => void {
       boatman: boatShopNear ? t().boatman : null,
       collector: collectorNear && !panels.current() ? t().collectorHello : null,
       ring: fisher.ring(),
-      pick: kind === "party" ? mate : null,
+      pick: mate >= 0 ? mate : null,
       pets: pets.all(),
       foods: pets.foods(),
       patPick: patSeat,

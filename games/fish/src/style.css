@@ -448,7 +448,6 @@
 .g-fish .act.shop { --c: var(--mint); }
 .g-fish .act.net { --c: #8fbf5a; }
 .g-fish .act.hall { --c: #c3a6ff; }
-.g-fish .act.party { --c: #ff8fc7; }
 .g-fish .act.pick { --c: var(--place-color); }
 .g-fish .act.costume { --c: #b48ce0; }
 .g-fish .act.boat { --c: #6fb7e0; }
@@ -469,9 +468,11 @@
 /* 글자 없는 버튼: 아이콘만 (엄지로 누르기 좋게). .btn 까지 적어 .btn.small 여백을 이긴다 (안 그러면 아이콘이 눌린다) */
 .g-fish .boat-bar .btn.bar-icon { width: 52px; min-height: 52px; padding: 0; justify-content: center; }
 .g-fish .boat-bar .bar-icon svg { width: 26px; height: 26px; }
-/* 버튼 색은 행동으로: 파랑 들어가기 · 초록(mint) 얻기 · 살구 하기 · 크림(ghost) 나가기·그만 (키는 잡은 동안 크림) */
+/* 버튼 색은 행동으로: 파랑 들어가기 · 초록(mint) 얻기 · 살구 하기 · 크림(ghost) 나가기·그만 (키는 잡은 동안 크림) · 분홍 어울리기 (파티·쓰다듬기) */
 .g-fish .boat-bar .btn.sky { background: var(--sky); box-shadow: 0 6px 0 var(--sky-dark); text-shadow: 0 2px 0 rgba(30, 80, 140, 0.35); }
 .g-fish .boat-bar .btn.sky:active { box-shadow: 0 2px 0 var(--sky-dark); }
+.g-fish .boat-bar .btn.pink { background: var(--pink); box-shadow: 0 6px 0 var(--pink-dark); text-shadow: 0 2px 0 rgba(140, 40, 90, 0.35); }
+.g-fish .boat-bar .btn.pink:active { box-shadow: 0 2px 0 var(--pink-dark); }
 .g-fish .act:disabled { --c: #c9b89a; cursor: default; }
 @keyframes act-pulse { to { transform: scale(1.1); } }
 
