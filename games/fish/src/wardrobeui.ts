@@ -1,24 +1,28 @@
-import { BLOB_R, PLAYER_COLORS } from "@party/art";
+import { PLAYER_COLORS } from "@party/art";
 import { getLang } from "@party/ui";
 import { screenDpr } from "./camera";
 import { HAT_ORDER, OUTFIT_ORDER } from "./costumeui";
 import { ownsStyle, STYLE_COUNT, type Save, type StylePart } from "./economy";
-import { clothesCanvas, drawKid, hoodedClothes, kidCanvas, type KidLookPick } from "./kid";
+import { fxIcon } from "./fxart";
+import type { GearSlot } from "./gacha";
+import { clothesCanvas, hoodedClothes, kidCanvas } from "./kid";
 import type { Panels } from "./panels";
-import { BLUSHES, EYES, HATS, OUTFITS, SHAPES } from "./shop";
+import { prizeName } from "./prizeart";
+import { rodIcon } from "./rodart";
+import { RODS } from "./shop";
+import { createStageKid, type StageLook as Look } from "./stagekid";
 import { t } from "./texts";
 import type { FishView } from "./view";
 import "./wardrobe.css";
 
-type Tab = "outfit" | "hat" | StylePart | "color";
-type Look = KidLookPick & { color: number };
+type Tab = "outfit" | "hat" | StylePart | "color" | GearSlot;
 const PIC = 58;
 /** 칸 그림: 얼굴만 크게 · 머리와 윗몸 */
 const face = (l: Look) => kidCanvas(l.color, l, PIC, PIC / 42, PIC * 0.55);
 const upper = (l: Look) => kidCanvas(l.color, l, PIC, PIC / 58, PIC * 0.59);
 
 /**
- * 옷장 창 (오른쪽 위 메뉴): 가진 것만 나오고 누르면 바로 바뀐다. 사는 곳은 옷가게 (costumeui.ts).
+ * 옷장 창 (오른쪽 위 메뉴): 가진 것만 나오고 누르면 바로 바뀐다. 얻는 곳은 옷가게 (costumeui.ts)·뽑기 (gachaui.ts)·선물·업적.
  * 셈은 서버가 한다: 누르면 on.* 로 보내고, 바뀐 저장이 오면 refresh 로 다시 그린다. 위 그림은 열려 있을 때만 매 프레임
  */
 export function createWardrobe(
@@ -26,12 +30,14 @@ export function createWardrobe(
   save: Save,
   panels: Panels,
   myLook: () => Look,
-  on: { dress(outfit: number): void; wear(hat: number): void; style(part: StylePart, id: number): void; color(color: number): void },
+  on: { dress(outfit: number): void; wear(hat: number): void; style(part: StylePart, id: number): void; color(color: number): void; gear(slot: GearSlot, id: number): void },
 ) {
   let tab: Tab = "outfit";
-  /** 위 그림에 이름이 보이는 번호 (-1 없음) */
+  /** 위 그림에 이름이 보이는 번호 (-1 없음, 낚싯대는 처음 낚싯대) */
   let picked = -1;
   const ctx = v.wardCanvas.getContext("2d")!;
+  const drawMe = createStageKid();
+  let before = 0;
 
   /** 머리·얼굴이 보이게 머리에 쓴 것과 후드 옷을 벗은 모습 */
   const bare = (l: Look): Look => ({ ...l, hat: -1, outfit: hoodedClothes(l) ? -1 : l.outfit });
@@ -40,20 +46,23 @@ export function createWardrobe(
     if (tab === "outfit") return OUTFIT_ORDER.filter((i) => save.outfits.includes(i));
     if (tab === "hat") return HAT_ORDER.filter((i) => save.hats.includes(i));
     if (tab === "color") return [...PLAYER_COLORS.keys()];
+    if (tab === "rodSkin") return [-1, ...save.rodSkins];
+    if (tab === "fx") return save.fxs;
     const part = tab;
     return Array.from({ length: STYLE_COUNT[part] }, (_, i) => i).filter((i) => ownsStyle(save, part, i));
   };
   const current = () => (tab === "color" ? myLook().color : save[tab]);
   const nameOf = (i: number): string => {
-    const lang = getLang();
     if (tab === "color") return `${t().colors} ${i + 1}`;
-    if (tab === "hair") return `${t().hairNo} ${i + 1}`;
-    return { outfit: OUTFITS, hat: HATS, eye: EYES, blush: BLUSHES, shape: SHAPES }[tab][i][lang];
+    if (i < 0) return RODS[save.rod][getLang()];
+    return prizeName({ slot: tab, id: i, grade: 0 });
   };
   const picture = (i: number): HTMLCanvasElement => {
     const me = myLook();
     if (tab === "outfit") return clothesCanvas(me.color, { ...me, outfit: i }, PIC);
     if (tab === "hat") return upper({ ...bare(me), hat: i });
+    if (tab === "rodSkin") return rodIcon(i, PIC);
+    if (tab === "fx") return fxIcon(i, PIC);
     if (tab === "color") return upper({ ...bare(me), color: i });
     return face({ ...bare(me), [tab]: i });
   };
@@ -62,16 +71,17 @@ export function createWardrobe(
     if (tab === "outfit") on.dress(i);
     else if (tab === "hat") on.wear(i);
     else if (tab === "color") on.color(i);
+    else if (tab === "rodSkin" || tab === "fx") on.gear(tab, i);
     else on.style(tab, i);
   };
 
-  /** 고른 것: 이름, 옷·장식은 입고 벗는 버튼 (나머지는 벗을 수 없어 없다. 색은 이름도 없다) */
+  /** 고른 것: 이름, 옷·장식·효과는 입고 벗는 버튼 (나머지는 벗을 수 없어 없다. 색은 이름도 없다) */
   const pickedInfo = (): HTMLElement[] => {
-    if (picked < 0 || tab === "color") return [];
+    if (tab === "color" || (picked < 0 && tab !== "rodSkin")) return [];
     const name = document.createElement("span");
     name.className = "ward-name";
     name.textContent = nameOf(picked);
-    if (tab !== "outfit" && tab !== "hat") return [name];
+    if (tab !== "outfit" && tab !== "hat" && tab !== "fx") return [name];
     const worn = picked === current();
     const b = document.createElement("button");
     b.type = "button";
@@ -142,8 +152,9 @@ export function createWardrobe(
       ctx.fillRect(0, ground - 10 * s, w, h);
       ctx.translate(w / 2, ground);
       ctx.scale(s, s);
-      const me = tab === "outfit" || tab === "hat" ? myLook() : bare(myLook());
-      drawKid(ctx, { x: 0, y: -BLOB_R }, me.color, time, { ...me, look: { x: Math.sin(time * 0.8) * 0.6, y: 0.3 }, step: 0, stride: 0 });
+      const full = tab === "outfit" || tab === "hat" || tab === "rodSkin" || tab === "fx";
+      drawMe(ctx, full ? myLook() : bare(myLook()), time, Math.min(0.05, Math.max(0, time - before)), { look: { x: Math.sin(time * 0.8) * 0.6, y: 0.3 }, rod: tab === "rodSkin" });
+      before = time;
     },
   };
 }

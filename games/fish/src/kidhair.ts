@@ -1,8 +1,10 @@
 /**
  * 꼬마 머리카락 (플레이어 색). 번호 (수는 types.ts 의 HAIR_COUNT, 화면 이름은 "머리 1" 처럼 번호):
  * 0 기본 · 1 짧은 머리 · 2 단발 · 3 양갈래 · 4 똥머리 · 5 삐죽 머리 · 6 민머리 · 7 옆 똥머리
- * 8 긴 생머리 · 9 양 똥머리 · 10 갈라진 긴 생머리 · 11 긴 단발
+ * 8 긴 생머리 · 9 양 똥머리 · 10 갈라진 긴 생머리 · 11 긴 단발 · 12 곱슬머리 (우주 뽑기 전용)
  */
+import { HAIR_SHADE, lumps, type Point } from "./paint";
+
 const TAU = Math.PI * 2;
 
 const C = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, f: string) => {
@@ -92,9 +94,36 @@ export function hairFront(ctx: CanvasRenderingContext2D, x: number, hy: number, 
   } else if (kind === 11) {
     for (const side of [-1, 1]) sideLock(ctx, x, hy, col, side, 14);
     partedBangs(ctx, x, hy, col);
+  } else if (kind === 12) {
+    curls(ctx, x, hy, col);
   } else {
     E(ctx, x - 6, hy - 9, 4, 2, "rgba(255,255,255,0.6)", -0.4);
   }
+}
+
+/** 곱슬머리: 뭉치진 겉선과 앞머리 (머리 가운데 기준) */
+const CURLS: readonly Point[] = [
+  [13.6, 3], [15.6, -3], [15.4, -9.4], [11.6, -15], [5, -18.4], [-2, -18.8], [-8.6, -16.8], [-13.8, -12], [-15.8, -5.6], [-13.6, 3],
+  [-11.6, -5.4], [-6, -8.4], [0.6, -8.6], [6.6, -8.2], [11.6, -5.4],
+];
+function curls(ctx: CanvasRenderingContext2D, x: number, hy: number, col: string) {
+  ctx.save();
+  ctx.translate(x, hy);
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  lumps(ctx, CURLS, 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = HAIR_SHADE;
+  ctx.lineWidth = 1.1;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (const [dx, dy] of [[-8, -12], [0.5, -14.4], [8.4, -12]]) {
+    ctx.moveTo(dx - 2.4, dy - 0.6);
+    ctx.quadraticCurveTo(dx, dy + 2.4, dx + 2.4, dy - 0.6);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** 가운데가 살짝 갈라진 앞머리 */

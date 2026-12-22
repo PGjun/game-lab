@@ -6,6 +6,7 @@ import type { Deco } from "./decos";
 import type { DexRec } from "./dex";
 import type { Goods, Sale, Save, StockSlot, StylePart } from "./economy";
 import type { Zone } from "./fishes";
+import type { GearSlot } from "./gacha";
 import type { Pet, PetOrder } from "./pets";
 import type { QuestMessage } from "./quests";
 import type { Furn, Look } from "./ships";
@@ -114,10 +115,10 @@ export type Catch = { sp: number; size: number; bug?: boolean; find?: boolean; d
 /** 물고기인가 (곤충 · 주운 것 · 파낸 것이 아님) */
 export const isFish = (c: Pick<Catch, "bug" | "find" | "dig">) => !c.bug && !c.find && !c.dig;
 /** 머리 모양 수 (이름은 "머리 1" 처럼 번호, 그림은 kidhair.ts) */
-export const HAIR_COUNT = 12;
+export const HAIR_COUNT = 13;
 /** 눈 · 볼 · 얼굴형 수 (이름은 shop.ts, 그림은 kidface.ts) */
 export const EYE_COUNT = 14;
-export const BLUSH_COUNT = 6;
+export const BLUSH_COUNT = 7;
 export const SHAPE_COUNT = 4;
 /** 캐릭터 색 수 (@party/art 의 PLAYER_COLORS). 남과 겹쳐도 된다 */
 export const COLOR_COUNT = 16;
@@ -128,7 +129,10 @@ export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair:
   /** 단 칭호 (칭호를 준 업적 번호, feats.ts): 곁에 오면 이름 위에 작게 */
   title?: number;
   /** 금속탐지기: 1 들고 있음 · 2 삽으로 파는 중 (남에게 보이는 모습만) */
-  dg?: 1 | 2 };
+  dg?: 1 | 2;
+  /** 낚싯대 모습 (rodart.ts) · 따라다니는 효과 (fxart.ts) 번호, 없으면 안 적는다 */
+  rs?: number;
+  fx?: number };
 
 /** 내 화면 → 방 서버의 마을 */
 export type WorldIn =
@@ -181,6 +185,10 @@ export type WorldIn =
   | { k: "det-use"; on: boolean }
   | { k: "style"; part: StylePart; id: number }
   | { k: "dress"; outfit: number }
+  /** 옷장: 낚싯대 모습 · 따라다니는 효과 바꾸기 (가진 것만, -1 = 벗기) */
+  | { k: "gear"; slot: GearSlot; id: number }
+  /** 뽑기 기계 곁에서 테마 하나 뽑기 (뽑기권은 저장에서 빼고, 무엇이 나올지는 서버가: gacha.ts) */
+  | { k: "gacha"; theme: number }
   /** 옷가게: 색 바꾸기 (공짜, 다른 사람이 쓰는 색은 안 됨) */
   | { k: "color"; color: number }
   /** 업적 받기 (다 한 것만, 서버가 다시 센다: feats.ts) · 칭호 달기 (받은 칭호 업적 번호, -1 = 떼기) */
@@ -253,6 +261,8 @@ export type WorldOut =
   /** 블랙잭 탁자 (바뀔 때 모두에게): 두 자리에 앉은 사람 s (비면 -1) · 그 자리 모습 h (판이 없으면 null, 끝난 판은 결과까지). 돈은 같이 오는 save 에 */
   | { k: "bjt"; s: number[]; h: (SeatView | null)[] }
   | { k: "quest-paid"; amount: number }
+  /** 뽑기: 나온 것 (테마의 상품 번호). 가진 것은 같이 오는 save 에 */
+  | { k: "gacha"; theme: number; prize: number }
   /** 물고기를 버림 (그 사람 발밑에): 펫이 먹었나 */
   | { k: "dropped"; who: number; sp: number; size: number; v?: number; shine?: true; x: number; y: number }
   /** 내 자리 쪽지 (방 서버가 도장 찍음): 끊겼다 다시 들어올 때 보여 주면 그 자리로 */

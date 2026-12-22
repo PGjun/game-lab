@@ -2,6 +2,7 @@ import { BLOB_R, PLAYER_COLORS } from "@party/art";
 import { hatArt, outfitArt } from "./costumeart";
 import { drawHat } from "./hats";
 import { drawFace, drawHead } from "./kidface";
+import { BEARD, drawBeard } from "./kidbeard";
 import { hairBack, hairFront } from "./kidhair";
 import type { Vec } from "./types";
 
@@ -68,8 +69,8 @@ function outfitColors(outfit: number, body: string): { top: string; sleeve: stri
 /** 쪼그려 앉을 때 몸이 내려가는 만큼 (crouch 1 일 때) */
 const CROUCH_DROP = 8;
 
-/** 몸 (다리 · 윗옷 · 팔). b: 걸을 때 들썩(앉으면 내려감은 음수), step·stride: 걸음, c: 쪼그려 앉은 정도 (0~1, 무릎이 양옆으로 굽는다) */
-function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, step: number, stride: number, outfit: number, col: [string, string], draft: OutfitArt | undefined, c: number) {
+/** 몸 (다리 · 윗옷 · 팔). t: 시각 (움직이는 옷 그림), b: 걸을 때 들썩(앉으면 내려감은 음수), step·stride: 걸음, c: 쪼그려 앉은 정도 (0~1, 무릎이 양옆으로 굽는다) */
+function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, step: number, stride: number, outfit: number, col: [string, string], draft: OutfitArt | undefined, c: number, t: number) {
   const { top, legs } = draft ?? outfitColors(outfit, col[0]);
   const a = Math.sin(step) * 3.5 * stride * (1 - c);
   const hip = gy - 8 + CROUCH_DROP * c;
@@ -99,7 +100,7 @@ function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, s
     ctx.closePath();
   } else ctx.roundRect(x - 9, ty, 18, 15, 6);
   ctx.fill();
-  if (draft) draft.deco?.(ctx, x, ty, col);
+  if (draft) draft.deco?.(ctx, x, ty, col, t);
   else if (outfit === -1 || outfit === 2) {
     ctx.fillStyle = "#fffaf2";
     ctx.beginPath();
@@ -203,15 +204,17 @@ function hood(ctx: CanvasRenderingContext2D, x: number, hy: number) {
 
 export const usesOneHand = (centimeters: number): boolean => centimeters <= 100;
 
-/** 게임과 시안에서 공용으로 쓰는 옷 그림. ty는 윗옷 위쪽. */
+/** 게임과 시안에서 공용으로 쓰는 옷 그림. ty는 윗옷 위쪽, t는 시각 (초, 꼬물거림·불빛처럼 움직이는 것만 쓴다). */
 export type OutfitArt = {
   top: string;
   sleeve: string;
   legs: string;
   /** 아래로 퍼지는 옷 (short 원피스 길이, long 발목까지) */
   flare?: "short" | "long";
-  hood?: (ctx: CanvasRenderingContext2D, x: number, hy: number) => void;
-  deco?: (ctx: CanvasRenderingContext2D, x: number, ty: number, col: [string, string]) => void;
+  hood?: (ctx: CanvasRenderingContext2D, x: number, hy: number, t: number) => void;
+  deco?: (ctx: CanvasRenderingContext2D, x: number, ty: number, col: [string, string], t: number) => void;
+  /** 둥둥 떠다니는 옷: 떠 있는 높이 · 오르내림 · 기울기 (floatOf) */
+  float?: { lift: number; bob: number; tilt: number };
 };
 
 export type KidLook = {
@@ -239,11 +242,15 @@ export type KidLook = {
   /** 쪼그려 앉은 정도 (0 서 있음 ~ 1), 바닥으로 뻗은 손 (0~1, 앉아서 줍기) */
   crouch?: number;
   reach?: number;
+  /** 땅에 닿아 하는 일 (금속탐지기·삽): 떠다니는 옷도 내려선다 */
+  grounded?: boolean;
   /** 몸을 찌그러뜨려 그릴 때 (뿅망치에 맞음) 찌그러지기 전 화면 배율: 서 있을 때 구운 그림자를 그대로 눌러 쓴다 (프레임마다 새로 굽지 않게) */
   shadowScale?: number;
 };
 
 export const BODY_SHADOW_ALPHA = 0.10;
+/** 발밑 그림자 */
+const GROUND_SHADOW = "rgba(0,0,0,0.22)";
 /** 몸 그림자 흐림 (마을 px), 흐림이 번질 여백 (그림 네모 112 둘레) */
 const SHADOW_BLUR = 2.4;
 const SHADOW_PAD = 6;
@@ -332,11 +339,50 @@ function bodyShadow(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: num
   ctx.drawImage(img, p.x - 56 - SHADOW_PAD, p.y - 80 - SHADOW_PAD, SHADOW_BOX, SHADOW_BOX);
 }
 
+/** 떠 있는 만큼: 높이 · 기울기 (걷는 쪽으로 더 기운다) */
+export type Float = { lift: number; tilt: number };
+/** 떠다니는 옷을 입었으면 지금 뜬 만큼 (앉으면 앉은 만큼 내려오고, 땅에 닿는 일을 하면 안 뜬다) */
+export function floatOf(o: Pick<KidLook, "outfit" | "draft" | "crouch" | "grounded" | "look" | "stride">, t: number): Float | null {
+  const f = (o.draft ?? outfitArt[o.outfit])?.float;
+  const k = 1 - (o.crouch ?? 0);
+  if (!f || o.grounded || k <= 0) return null;
+  return { lift: (f.lift + Math.sin(t * 1.7) * f.bob) * k, tilt: (Math.sin(t * 1.1) * f.tilt + o.look.x * o.stride * 0.1) * k };
+}
+/** 떠다니는 옷이 가장 높이 뜰 때 (머리 위 이름·말풍선을 그만큼 올린다) */
+export const floatTop = (outfit: number): number => {
+  const f = outfitArt[outfit]?.float;
+  return f ? f.lift + f.bob : 0;
+};
+/** 마을 자리 q 를 떠서 기운 몸(p)에서 본 자리로 (낚싯줄 끝처럼 제자리에 있는 것) */
+export function intoFloat(p: Vec, f: Float, q: Vec): Vec {
+  const gy = p.y + BLOB_R;
+  const dx = q.x - p.x;
+  const dy = q.y - gy + f.lift;
+  const cos = Math.cos(f.tilt);
+  const sin = Math.sin(f.tilt);
+  return { x: p.x + dx * cos + dy * sin, y: gy + dy * cos - dx * sin };
+}
+
 /** 꼬마 하나 그리기 (p: 공 캐릭터 가운데와 같은 자리, color: PLAYER_COLORS 번호). 머리 가운데를 돌려준다 */
 export function drawKid(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: number, o: KidLook): Vec {
   const alpha = o.bodyShadowAlpha ?? BODY_SHADOW_ALPHA;
+  const gy = p.y + BLOB_R;
+  const f = floatOf(o, t);
+  if (f) {
+    // 떠다닌다: 그림자는 땅에 작게, 몸은 발밑을 축으로 기울고 발은 천천히 젓는다
+    E(ctx, p.x, gy + 1, 14 - f.lift * 0.35, 3.5 - f.lift * 0.08, GROUND_SHADOW);
+    ctx.save();
+    ctx.translate(p.x, gy - f.lift);
+    ctx.rotate(f.tilt);
+    ctx.translate(-p.x, -gy);
+    const pose = { ...o, step: o.step / 3, stride: o.stride * 0.25 };
+    if (alpha > 0) bodyShadow(ctx, p, color, t, pose, alpha);
+    const up = gy - drawFigure(ctx, p, color, t, pose).y;
+    ctx.restore();
+    return { x: p.x + Math.sin(f.tilt) * up, y: gy - f.lift - Math.cos(f.tilt) * up };
+  }
   if (alpha > 0) bodyShadow(ctx, p, color, t, o, alpha);
-  E(ctx, p.x, p.y + BLOB_R + 1, 14, 3.5, "rgba(0,0,0,0.22)");
+  E(ctx, p.x, gy + 1, 14, 3.5, GROUND_SHADOW);
   return drawFigure(ctx, p, color, t, o);
 }
 
@@ -349,7 +395,8 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: num
   const hy = gy - 34 - b;
   const hat = hatArt[o.hat];
   const outfit = o.draft ?? outfitArt[o.outfit];
-  const drawHood = o.outfit === HOOD ? hood : outfit?.hood;
+  // 머리를 다 덮는 모자가 옷의 후드보다 위
+  const drawHood = hat?.hood ?? (o.outfit === HOOD ? hood : outfit?.hood);
   if (!drawHood) {
     ctx.save();
     if (o.softShadowAlpha) {
@@ -367,21 +414,22 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: num
     ctx.restore();
     hairBack(ctx, x, hy, o.hair, col[1]);
   }
-  body(ctx, x, gy, b, o.step, o.stride, o.outfit, col, outfit, c);
+  body(ctx, x, gy, b, o.step, o.stride, o.outfit, col, outfit, c, t);
   const sleeve = (outfit ?? outfitColors(o.outfit, col[0])).sleeve;
   if (!o.heldItem) arms(ctx, x, gy - 21 - b, o, sleeve, b);
   const head = { x, y: hy };
   if (drawHood) {
-    drawHood(ctx, x, hy);
+    drawHood(ctx, x, hy, t);
     E(ctx, x, hy + 2, 13, 12, SKIN);
   } else {
     drawHead(ctx, x, hy, o.shape, o.faceSkin ?? SKIN);
     hairFront(ctx, x, hy, o.hair, col[1]);
   }
+  if (o.blush === BEARD) drawBeard(ctx, x, hy, col[1], !!drawHood);
   drawFace(ctx, x, hy + 2, o.look, o.eye, o.blush);
   if (hat) {
     ctx.save();
-    hat.draw(ctx, x, hy, t);
+    hat.draw?.(ctx, x, hy, t);
     ctx.restore();
   } else if (o.hat >= 0) drawHat(ctx, head, o.hat, t);
   if (o.heldItem) arms(ctx, x, gy - 21 - b, o, sleeve, b);

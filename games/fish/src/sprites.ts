@@ -145,18 +145,20 @@ export function drawBobber(ctx: CanvasRenderingContext2D, bob: Vec, t: number, d
 
 /** 머리 위 짧은 말 (who: 자리 번호, t: 남은 초) */
 export type Bubble = { who: number; text: string; t: number };
-/** 말풍선 붙일 사람: 자리 번호, 서 있는 곳, 색, 머리 장식, 감정, 뿅망치에 맞은 지 지난 초 */
-export type Talker = { seat: number; pos: Vec; color: number; hat: number; emote: { e: number; age: number; left: number } | null; hit?: number };
+/** 말풍선 붙일 사람: 자리 번호, 서 있는 곳, 색, 머리 장식, 감정, 뿅망치에 맞은 지 지난 초, 떠다니는 높이 (kid.ts 의 floatTop) */
+export type Talker = { seat: number; pos: Vec; color: number; hat: number; emote: { e: number; age: number; left: number } | null; hit?: number; lift?: number };
+/** 머리 자리 (떠다니는 옷이면 그만큼 위) */
+const topOf = (c: Talker): Vec => ({ x: c.pos.x, y: headOf(c.pos).y - (c.lift ?? 0) });
 
 /** 사람들 머리 위 말풍선과 감정, 뿅망치에 맞은 별 (섬과 선실이 같이 쓴다. 감정은 말풍선이 있으면 그 위로) */
 export function drawTalk(ctx: CanvasRenderingContext2D, people: readonly Talker[], bubbles: readonly Bubble[], font: string): void {
   for (const c of people) {
-    if (c.hit !== undefined) drawStars(ctx, headOf(c.pos), c.hat >= 0, c.hit);
-    if (c.emote) drawEmote(ctx, headOf(c.pos), c.emote.e, c.emote.age, c.emote.left, bubbles.some((b) => b.who === c.seat) ? 34 : 0);
+    if (c.hit !== undefined) drawStars(ctx, topOf(c), c.hat >= 0, c.hit);
+    if (c.emote) drawEmote(ctx, topOf(c), c.emote.e, c.emote.age, c.emote.left, bubbles.some((b) => b.who === c.seat) ? 34 : 0);
   }
   for (const b of bubbles) {
     const c = people.find((c) => c.seat === b.who);
-    if (c) drawBubble(ctx, headOf(c.pos), b.text, kidColors(c.color)[1], font, Math.min(1, b.t * 2));
+    if (c) drawBubble(ctx, topOf(c), b.text, kidColors(c.color)[1], font, Math.min(1, b.t * 2));
   }
 }
 
@@ -182,12 +184,12 @@ const TITLE_SIZE = 11;
 const TITLE_COLOR = "#c26a33";
 const TITLE_UP = 14;
 
-/** 머리 위 무엇이 있는지: 모자, 말풍선, 감정 */
-export type Above = { hat: boolean; bubble: boolean; emote: boolean };
+/** 머리 위 무엇이 있는지: 모자, 말풍선, 감정, 떠다니는 높이 */
+export type Above = { hat: boolean; bubble: boolean; emote: boolean; lift?: number };
 
 /** 사람 이름표 글자 밑줄 높이: 머리 위 (모자면 더 위). 말풍선·감정이 있으면 그 위로 (펫 이름이 하트 위로 올라가듯) */
 export function nameY(pos: Vec, a: Above): number {
-  const head = headOf(pos).y;
+  const head = headOf(pos).y - (a.lift ?? 0);
   let y = head - (a.hat ? 40 : 28);
   // drawBubble 은 머리 62 위에서, drawEmote 는 머리 64 위 가운데 반지름 19 (말풍선이 있으면 34 더 위)
   if (a.bubble) y = Math.min(y, head - 66);
@@ -203,7 +205,7 @@ export function drawNames(ctx: CanvasRenderingContext2D, people: readonly Talker
   for (const n of tags) {
     const c = people.find((c) => c.seat === n.seat);
     if (!c) continue;
-    const y = nameY(c.pos, { hat: c.hat >= 0, bubble: bubbles.some((b) => b.who === c.seat), emote: !!c.emote });
+    const y = nameY(c.pos, { hat: c.hat >= 0, bubble: bubbles.some((b) => b.who === c.seat), emote: !!c.emote, lift: c.lift });
     drawNameTag(ctx, n.text, c.pos.x, y, font, n.a);
     if (n.title) drawNameTag(ctx, n.title, c.pos.x, y - TITLE_UP, font, n.a, TITLE_SIZE, TITLE_COLOR);
   }

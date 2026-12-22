@@ -32,6 +32,9 @@ import { createCrates, type SeaCrate } from "./cratectl";
 import { createCrateWindow } from "./crateui";
 import { createSlot } from "./slotui";
 import { createSlotSound } from "./slotsound";
+import { createGacha } from "./gachaui";
+import { createGachaSound } from "./gachasound";
+import type { GearSlot } from "./gacha";
 import { createBlackjack } from "./blackjackui";
 import { createBlackjackSound } from "./blackjacksound";
 import { CRATE_REACH } from "./crates";
@@ -82,7 +85,7 @@ import { createDropBack } from "./dropback";
 import { CONDITIONS, DIGS, isDirty, isRelic } from "./digs";
 import { createSpot } from "./spot";
 import { buildView } from "./view";
-import { castTarget, nearBlackjack, nearBoatShop, nearCollector, nearCostume, nearDigShop, nearHall, nearPetShop, nearShop, nearSlot, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
+import { castTarget, nearBlackjack, nearBoatShop, nearCollector, nearCostume, nearDigShop, nearGacha, nearHall, nearPetShop, nearShop, nearSlot, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
 
 const BUBBLE_TIME = 2.6;
 const BRAG_GAP = 4;
@@ -220,16 +223,17 @@ export function startFish(gc: GameContext): () => void {
 
   const hud = createHud(v);
   const wake = createWakeLock();
-  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.wardPanel, v.featPanel, v.supplyPanel, v.digShopPanel, v.detGuidePanel, v.cratePanel, v.slotPanel, v.bjPanel, v.mapPanel], (sheet, visible) => {
+  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.wardPanel, v.featPanel, v.supplyPanel, v.digShopPanel, v.detGuidePanel, v.cratePanel, v.gachaPanel, v.slotPanel, v.bjPanel, v.mapPanel], (sheet, visible) => {
     if (!visible) {
       if (sheet === v.cratePanel) crateWin.closed();
+      if (sheet === v.gachaPanel) gacha.closed();
       if (sheet === v.slotPanel) slot.closed();
       if (sheet === v.bjPanel) bj.closed();
       return;
     }
     if (sheet === v.bagPanel || sheet === v.stashPanel || sheet === v.collectorPanel ||
       sheet === v.shopPanel || sheet === v.costumePanel || sheet === v.boatShopPanel ||
-      sheet === v.petShopPanel || sheet === v.supplyPanel || sheet === v.digShopPanel || sheet === v.cratePanel || sheet === v.slotPanel || sheet === v.bjPanel) sound.play("click");
+      sheet === v.petShopPanel || sheet === v.supplyPanel || sheet === v.digShopPanel || sheet === v.cratePanel || sheet === v.gachaPanel || sheet === v.slotPanel || sheet === v.bjPanel) sound.play("click");
   });
   const map = createMap(v, panels);
   const farm = createFarmUI(v, save, panels, () => myColor, toWorld);
@@ -325,12 +329,13 @@ export function startFish(gc: GameContext): () => void {
     buy: (g) => toWorld({ k: "buy", g }),
     thanks: () => (thanksT = 1.6),
   });
-  /** 내 모습 바꾸기 (옷가게·옷장이 같이 쓴다) */
+  /** 내 모습 바꾸기 (옷가게·옷장·뽑기가 같이 쓴다) */
   const change = {
     color: (color: number) => toWorld({ k: "color", color }),
     style: (part: StylePart, id: number) => toWorld({ k: "style", part, id }),
     dress: (outfit: number) => toWorld({ k: "dress", outfit }),
     wear: (hat: number) => toWorld({ k: "wear", hat }),
+    gear: (slot: GearSlot, id: number) => toWorld({ k: "gear", slot, id }),
   };
   const costume = createCostume(v, save, panels, { mine: () => myColor }, { buy: (g) => toWorld({ k: "buy", g }), ...change });
   const boatShop = createBoatShop(v, save, panels, () => myColor, toWorld, {
@@ -410,8 +415,18 @@ export function startFish(gc: GameContext): () => void {
   const shownCoins = () => slot.shownCoins() ?? bj.shownCoins() ?? save.coins;
   let seaCrates: SeaCrate[] = [];
   let crateHere: SeaCrate | null = null;
-  const myLook = () => ({ hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor });
+  const myLook = () => ({ hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor, rodSkin: save.rodSkin, fx: save.fx });
   const wardrobe = createWardrobe(v, save, panels, myLook, change);
+  const gacha = createGacha(v.gachaPanel, save, () => panels.open(v.gachaPanel), createGachaSound(sound), myLook, {
+    send: toWorld,
+    buy: (g) => toWorld({ k: "buy", g }),
+    wear: ({ slot, id }) => {
+      if (slot === "outfit") change.dress(id);
+      else if (slot === "hat") change.wear(id);
+      else if (slot === "rodSkin" || slot === "fx") change.gear(slot, id);
+      else change.style(slot, id);
+    },
+  });
   /** 닉네임: 없으면 자동 이름, 바꾸기 창 (내 정보 카드의 이름에서 연다) · 곁에 온 사람 머리 위 이름 */
   const nickPop = createNick(v.root, myLook, () => fx.font, (name) => toWorld({ k: "nick", name }));
   const nameTags = createNameTags();
@@ -483,6 +498,7 @@ export function startFish(gc: GameContext): () => void {
     collector.refresh();
     stash.refresh();
     crateWin.refresh();
+    gacha.refresh();
     slot.refresh();
     bj.refresh();
     farm.refresh();
@@ -681,6 +697,7 @@ export function startFish(gc: GameContext): () => void {
     else if (kind === "petshop") petShop.open();
     else if (kind === "collector") collector.open();
     else if (kind === "stash") stash.open();
+    else if (kind === "gacha") gacha.open();
     else if (kind === "slot" || kind === "slotSee") slot.open();
     else if (kind === "bj" || kind === "bjSee") bj.open();
     else if (kind === "full") bag.open();
@@ -856,6 +873,7 @@ export function startFish(gc: GameContext): () => void {
     collector.refresh();
     stash.refresh();
     crateWin.refresh();
+    gacha.refresh();
     slot.refreshLang();
     bj.refreshLang();
     farm.refresh();
@@ -1111,7 +1129,8 @@ export function startFish(gc: GameContext): () => void {
       if (m.at) pets.undropped({ who: m.who, ...m.at });
       else life.caught(m.key);
       caughtBy(m.who, { sp: m.sp, size: m.size, v: m.v, shine: m.shine, bug: m.bug, find: m.find }, m.rec, true);
-    } else if (m.k === "slot") slot.got(m.stops);
+    } else if (m.k === "gacha") gacha.got(m.theme, m.prize);
+    else if (m.k === "slot") slot.got(m.stops);
     else if (m.k === "seat") {
       // 슬롯 기계에 앉은 사람: 남이면 구경 (이름은 창 아래 줄에)
       seats.slot = [m.s];
@@ -1138,6 +1157,7 @@ export function startFish(gc: GameContext): () => void {
         return digShop.rejected();
       }
       if (m.key === "appraise") return digShop.rejected();
+      if (m.key === "gacha") return gacha.rejected();
       if (m.key === "slot") return slot.rejected();
       if (m.key === "bj") return bj.rejected();
       if (m.key === "feat") return feats.refresh();
@@ -1341,13 +1361,14 @@ export function startFish(gc: GameContext): () => void {
     const petShopNear = ashore && nearPetShop(myPos);
     const collectorNear = ashore && nearCollector(myPos);
     const stashNear = ashore && nearStash(myPos);
+    const gachaNear = ashore && nearGacha(myPos);
     const slotNear = ashore && nearSlot(myPos);
     const bjNear = ashore && nearBlackjack(myPos);
     const digShopNear = ashore && nearDigShop(myPos);
-    const free = ready && !editing && !digging && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !digShopNear && !petShopNear && !collectorNear && !stashNear && !slotNear && !bjNear && (ashore || !boat.moving);
+    const free = ready && !editing && !digging && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !digShopNear && !petShopNear && !collectorNear && !stashNear && !gachaNear && !slotNear && !bjNear && (ashore || !boat.moving);
     aim = free ? castTarget(myPos, lastDir, reach()) : null;
     mate = free && ashore ? mateNear() : -1;
-    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : digShopNear ? "digshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : slotNear ? (seatedOther("slot") ? "slotSee" : "slot") : bjNear ? (seatedOther("bj") ? "bjSee" : "bj") : null;
+    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : digShopNear ? "digshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : gachaNear ? "gacha" : slotNear ? (seatedOther("slot") ? "slotSee" : "slot") : bjNear ? (seatedOther("bj") ? "bjSee" : "bj") : null;
     const findHere = free && (!!life.findNear(f.finds, myPos) || (ashore && !!dropBack.near(myPos)));
     // 먼바다 나무 상자: 배를 세우고 뱃전 곁이면 열기. 열어 둔 상자에서 멀어지거나 가라앉으면 창을 닫는다
     seaCrates = crates.list(life.seedOf(), clock);
@@ -1359,6 +1380,7 @@ export function startFish(gc: GameContext): () => void {
       if (!c || !hull || hull(c) > CRATE_REACH + 20) panels.close();
     }
     crateWin.tick(dt);
+    gacha.frame(performance.now());
     slot.frame(performance.now());
     bj.frame(performance.now());
     wardrobe.frame(time);
@@ -1398,7 +1420,7 @@ export function startFish(gc: GameContext): () => void {
     const on = boats.myOn();
     // 지시를 받은 펫을 바꾸거나 맡겼으면 지시는 없던 일로
     if (myPo && save.pet !== poKind) myPo = null;
-    const mine: Player = { ...(boats.sentPos() ?? roundWalkable(myPos)), on: on && { x: Math.round(on.x), y: Math.round(on.y) }, bob, hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor, fk: life.target(), pet: null, po: myPo ?? undefined, dg: detector.dg() };
+    const mine: Player = { ...(boats.sentPos() ?? roundWalkable(myPos)), on: on && { x: Math.round(on.x), y: Math.round(on.y) }, bob, hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor, fk: life.target(), pet: null, po: myPo ?? undefined, dg: detector.dg(), rs: save.rodSkin < 0 ? undefined : save.rodSkin, fx: save.fx < 0 ? undefined : save.fx };
     sendIn -= dt;
     if (ready && !indoors && !inCabin && sendIn <= 0) {
       const key = JSON.stringify(mine);

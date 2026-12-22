@@ -1,0 +1,28 @@
+/* 뽑기 창 (gachaui.ts): 어항 기계 장면 · 상품 칸 한 줄 · 뽑기권/뽑기 버튼 · 같은 창 안 확률 화면 */
+.g-fish .gacha-panel .panel-window { max-height: 100%; }
+.g-fish .gacha-stage { position: relative; width: min(100% - 2 * var(--sheet-inset), (100dvh - 270px) * 1.1625); margin: 0 auto 8px; }
+.g-fish .gacha-canvas { display: block; width: 100%; aspect-ratio: 372 / 320; border-radius: 16px; touch-action: manipulation; }
+.g-fish .gacha-title { position: absolute; inset: 10px 0 auto; display: flex; align-items: center; justify-content: center; gap: 8px; color: #fff; font-size: 24px; pointer-events: none; }
+.g-fish .gacha-title b { font-weight: normal; }
+.g-fish .gacha-purse { position: absolute; inset: 10px 10px auto; display: flex; gap: 6px; pointer-events: none; }
+.g-fish .gacha-tickets svg { color: var(--pink-dark); }
+.g-fish .gacha-grade { padding: 2px 10px; border-radius: 999px; font-size: 16px; }
+.g-fish .gacha-strip { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin: 0 var(--sheet-inset) 10px; }
+.g-fish .gacha-cell { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0 0 3px; border: 0; border-radius: 10px; background: var(--cream); box-shadow: 0 -4px 0 var(--c) inset, 0 0 0 2px var(--line) inset; overflow: hidden; }
+.g-fish .gacha-cell canvas { max-width: 100%; height: auto !important; }
+.g-fish .gacha-cell.got canvas { opacity: .35; }
+.g-fish .gacha-cell svg { position: absolute; right: 1px; top: 1px; width: 15px; height: 15px; padding: 2px; border-radius: 50%; background: var(--mint-dark); color: #fff; stroke-width: 4; }
+.g-fish .gacha-half { flex: 1 !important; flex-direction: column; gap: 0; height: 56px; padding-block: 4px 6px; font-size: 19px; line-height: 1.15; }
+.g-fish .gacha-half:disabled { filter: grayscale(.6); opacity: .7; }
+.g-fish .gacha-cost { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; }
+.g-fish .sell-bar .gacha-cost svg { width: 14px; height: 14px; color: var(--gold); }
+.g-fish .gacha-odds { max-height: min(440px, calc(100dvh - 150px)); }
+.g-fish .gacha-rule { margin: 0 0 10px; color: var(--text); font-size: 15px; text-align: center; word-break: keep-all; }
+.g-fish .gacha-pct { margin-left: auto; color: var(--wood-dark); font-size: 18px; }
+/* 눕힌 폰: 상품 칸 줄을 빼고(제목 옆 ? 로 본다) 장면을 줄여 아래 버튼까지 보인다 */
+@media (max-height: 460px) {
+  .g-fish .gacha-strip { display: none; }
+  .g-fish .gacha-stage { width: min(100% - 2 * var(--sheet-inset), (100dvh - 235px) * 1.1625); }
+  .g-fish .gacha-title { flex-wrap: wrap; gap: 2px 6px; font-size: 16px; }
+  .g-fish .gacha-purse { flex-wrap: wrap; }
+}

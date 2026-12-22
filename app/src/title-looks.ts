@@ -1,10 +1,9 @@
 import { PLAYER_COLORS } from "@party/art";
-import { BLUSHES, EYES, SHAPES } from "../../games/fish/src/shop";
-import { HAIR_COUNT } from "../../games/fish/src/types";
+import { shopStyles, type StylePart } from "../../games/fish/src/economy";
 import type { Look } from "./title-cast";
 
 /**
- * 타이틀 배경 사람들 모습: 모자·옷은 어울리는 세트 중에서, 얼굴·머리·색은 아무거나 (들어올 때마다 바뀜).
+ * 타이틀 배경 사람들 모습: 모자·옷은 어울리는 세트 중에서, 얼굴·머리·색은 옷가게에서 파는 것 중 아무거나 (들어올 때마다 바뀜).
  * 세트는 [모자, 옷] 번호 (shop.ts 의 HATS·OUTFITS 순서, -1 은 없음·기본). 후드 옷(고양이·곰돌이·개구리)은 모자 없이.
  */
 type Set = readonly [hat: number, outfit: number];
@@ -58,12 +57,16 @@ function deal<T>(from: readonly T[], n: number): T[] {
   return out;
 }
 
+const one = (part: StylePart) => {
+  const ids = shopStyles(part);
+  return ids[any(ids.length)];
+};
+
 /** 사람 n 명 모습: 앞 fishers 명은 낚시꾼 차림 (fishSets), 나머지는 sets */
 export function randomLooks(n: number, fishers: number, sets: readonly Set[], fishSets: readonly Set[] = FISHING): Look[] {
   const fishing = deal(fishSets, Math.min(n, fishers));
   const others = deal(sets.filter((s) => !fishing.includes(s)), n - fishing.length);
   return [...fishing, ...others].map(([hat, outfit]) => ({
-    hat, outfit, eye: any(EYES.length), blush: any(BLUSHES.length), shape: any(SHAPES.length),
-    hair: any(HAIR_COUNT), color: any(PLAYER_COLORS.length),
+    hat, outfit, eye: one("eye"), blush: one("blush"), shape: one("shape"), hair: one("hair"), color: any(PLAYER_COLORS.length),
   }));
 }

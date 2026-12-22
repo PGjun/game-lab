@@ -2,9 +2,11 @@ import { BLOB_R } from "@party/art";
 import { bonkPose, squashed } from "./bonkart";
 import { toolPose, type Tool } from "./detectorart";
 import { drawSeedPacket, drawWatering, type Watering } from "./gardenart";
-import { drawKid, type KidLook } from "./kid";
+import type { Follower } from "./fxart";
+import { drawKid, floatOf, intoFloat, type KidLook } from "./kid";
 import { drawMeMark } from "./props";
-import { drawBobber, drawCastGauge, drawNet, drawRod, heldPose, type Held } from "./sprites";
+import { drawBobberOf, drawRodOf } from "./rodart";
+import { drawCastGauge, drawNet, heldPose, type Held } from "./sprites";
 import type { Vec } from "./types";
 
 /**
@@ -40,6 +42,10 @@ export type Char = {
   /** 뿅망치 (bonk.ts): 휘두르는 중 (지난 초, 맞는 사람 쪽) · 맞은 지 지난 초 */
   bonk?: { e: number; dir: Vec };
   hit?: number;
+  /** 낚싯대 모습 (rodart.ts, 없으면 처음 것) · 따라다니는 효과 (fxart.ts) · 떠다니는 옷이 뜨는 높이 (머리 위 이름을 올린다) */
+  rs?: number;
+  fx?: Follower;
+  lift?: number;
 };
 
 /** 사람 그리기에 쓰는 장면 값: 시각, 글꼴, 움직임 줄이기, 내 자리, 파티 요청할 사람 (발밑 고리), 내 손의 씨앗, 물 주는 사람들, 내 찌가 잠긴 정도, 내가 던지기 버튼을 누르는 중 */
@@ -92,7 +98,11 @@ export function drawChar(ctx: CanvasRenderingContext2D, c: Char, s: CharStage): 
     handY: c.pos.y + 2,
     oneHand: true,
     left: true,
-    draw: (_bob: number, x: number, y: number) => drawRod(ctx, x, y, bobber, -1),
+    draw: (_bob: number, x: number, y: number) => {
+      // 떠 있는 몸에서 본 찌 자리로 줄을 잇는다 (찌는 물에 그대로)
+      const f = bobber && floatOf(c, t);
+      drawRodOf(ctx, c.rs ?? -1, x, y, f ? intoFloat(c.pos, f, bobber) : bobber, -1, t);
+    },
   } : undefined;
   const seed = mine ? s.seedInHand : null;
   const packet = seed === null ? undefined : {
@@ -102,7 +112,7 @@ export function drawChar(ctx: CanvasRenderingContext2D, c: Char, s: CharStage): 
   const pour = s.watering.get(c.seat);
   const tool = c.tool && !heldItem && !bonk && pour === undefined ? toolPose(ctx, c.pos, c.tool) : null;
   const look: KidLook = bonk ? { ...c, ...bonk } : tool ? {
-    ...c, crouch: tool.crouch ?? c.crouch, look: tool.look ?? c.look, heldItem: tool.heldItem,
+    ...c, crouch: tool.crouch ?? c.crouch, look: tool.look ?? c.look, heldItem: tool.heldItem, grounded: true,
   } : pour !== undefined ? {
     ...c,
     heldItem: {
@@ -112,10 +122,12 @@ export function drawChar(ctx: CanvasRenderingContext2D, c: Char, s: CharStage): 
   } : heldItem ? {
     ...c, look: { x: heldItem.oneHand ? 0.8 : 0, y: -0.8 }, heldItem,
   } : net ? { ...c, heldItem: net } : rod ? { ...c, heldItem: rod } : packet ? { ...c, heldItem: packet } : c;
+  c.fx?.draw(ctx, false);
   const paint = (o: KidLook) => drawKid(ctx, c.pos, c.color, t, o);
   const head = c.hit !== undefined && !s.reducedMotion ? squashed(ctx, c.pos, c.hit, look, paint) : paint(look);
   tool?.after();
-  if (bobber) drawBobber(ctx, bobber, t, mine ? s.dip : 0);
+  c.fx?.draw(ctx, true);
+  if (bobber) drawBobberOf(ctx, c.rs ?? -1, bobber, t, mine ? s.dip : 0);
   if (hold && hold.gauge !== null && rod) drawCastGauge(ctx, head, hold.gauge, c.hat >= 0);
   else if (mine && !c.held) drawMeMark(ctx, head, c.hat >= 0, t);
 }

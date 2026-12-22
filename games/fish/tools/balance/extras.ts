@@ -9,6 +9,7 @@ import { HOUR } from "../../src/types";
 import { FLOOR2_PRICE, FURN, ROOM_STEPS } from "../../src/ships";
 import { DETECTOR_PRICE, digChance, digExpect, DIGS, type DigZone } from "../../src/digs";
 import { DIG_SPOTS, ZONE_N } from "../../src/digfield";
+import { COSTS, THEMES, TICKET_PRICE } from "../../src/gacha";
 
 /** 금속탐지 곳마다: 하나 기대값 (유물은 감정 상태마다 평균), 잡템 · 유물 · 해적주화 · 금괴 몫 (%) */
 export function digRows() {
@@ -85,6 +86,8 @@ export function shopRows(): { name: string; price: number }[] {
     const price = goodsPrice(freshSave(), { kind: "boat", boat: i });
     if (price) out.push({ name: BOATS[i].ko, price });
   });
+  out.push({ name: "뽑기권", price: TICKET_PRICE });
+  THEMES.forEach(({ name }) => out.push({ name: `${name.ko} 뽑기 다 모으기 (뽑기권 ${COSTS.reduce((a, b) => a + b, 0)}장)`, price: TICKET_PRICE * COSTS.reduce((a, b) => a + b, 0) }));
   // 선실 넓히기 (층마다 같은 단계 값) · 2층 짓기
   ROOM_STEPS.forEach((price, i) => out.push({ name: `선실 넓히기 ${i + 1}단계`, price }));
   out.push({ name: "선실 2층", price: FLOOR2_PRICE });

@@ -211,11 +211,12 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     ${sheet("ward-panel", `<span data-t="wardrobe"></span>`, `
       <div class="ward-stage"><canvas></canvas><div class="ward-picked"></div></div>
       <div class="sheet-fixed shop-top">
-        <div class="seg ward-tabs"><button class="on" data-tab="outfit" data-t="outfits"></button><button data-tab="hat" data-t="hats"></button><button data-tab="hair" data-t="hairs"></button><button data-tab="eye" data-t="eyes"></button><button data-tab="blush" data-t="blushes"></button><button data-tab="shape" data-t="shapes"></button><button data-tab="color" data-t="colors"></button></div>
+        <div class="seg ward-tabs"><button class="on" data-tab="outfit" data-t="outfits"></button><button data-tab="hat" data-t="hats"></button><button data-tab="hair" data-t="hairs"></button><button data-tab="eye" data-t="eyes"></button><button data-tab="blush" data-t="blushes"></button><button data-tab="shape" data-t="shapes"></button><button data-tab="color" data-t="colors"></button><button data-tab="rodSkin" data-t="rods"></button><button data-tab="fx" data-t="fxs"></button></div>
       </div>
       <div class="panel-content"><div class="slots ward-grid"></div></div>`)}
     ${sheet("feat-panel", `<span data-t="feats"></span>`, `<div class="panel-content feat-list"></div>`)}
     ${sheet("slot-panel", `<span data-t="slot"></span><button type="button" class="dig-help" data-t-label="slotRules"><i data-icon="circle-question-mark"></i></button>`, "", false)}
+    ${sheet("gacha-panel", `<span class="gacha-name"></span><button type="button" class="dig-help" data-t-label="gachaOdds"><i data-icon="circle-question-mark"></i></button>`, "", false)}
     ${sheet("bj-panel", `<span data-t="bj"></span><button type="button" class="dig-help" data-t-label="bjRules"><i data-icon="circle-question-mark"></i></button>`, "", false)}
     <section class="overlay under panel-overlay map-panel" hidden>
       <div class="panel panel-window" role="dialog" data-t-label="map">
@@ -398,6 +399,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     featPanel: q(".feat-panel"),
     featList: q(".feat-list"),
     slotPanel: q(".slot-panel"),
+    gachaPanel: q(".gacha-panel"),
     bjPanel: q(".bj-panel"),
     mapPanel: q(".map-panel"),
     mapBox: q(".map-box"),

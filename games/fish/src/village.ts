@@ -10,10 +10,11 @@ import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
 import { COLOR_COUNT, H, MAX_PLAYERS, NET_R, PICK_R, WALK_SPEED, isFish, type Catch, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
-import { nearBoatShop, nearCollector, nearDigShop, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
+import { nearBoatShop, nearCollector, nearDigShop, nearGacha, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { addBond, BOND_MINUTE, BOND_ORDER, BOND_ORDER_GAP, BOND_PAT, BOND_PAT_GAP, cleanName, type Pet, type PetOrder } from "./pets";
 import { cleanNick, nickKey } from "./nick";
+import { GEAR_OWNED, pullPrize } from "./gacha";
 import { BOAT_LANDING, shipIndex, type Boat } from "./boats";
 import { hasCabinStash } from "./cabin";
 import { createTableJudge } from "./villagetable";
@@ -80,6 +81,8 @@ const DROP_LATE = 1000;
 const DROP_REACH = PICK_REACH + 40;
 
 const inMap = (p: Vec) => p.x >= MAP.x0 && p.x <= MAP.x1 && p.y >= MAP.y0 && p.y <= H;
+/** 낚싯대 모습·효과: 가진 것이면 그 번호, 아니면 없음 */
+const gearOn = (owned: readonly number[], id: unknown): number | undefined => (owned.includes(id as number) ? (id as number) : undefined);
 /** 데리고 다니는 펫 (다른 사람 화면에 보낼 것) */
 const petOf = (s: Save): Pet | null => {
   const p = s.pets.find((o) => o.kind === s.pet);
@@ -203,7 +206,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     // 색·닉네임·칭호는 서버가 정한 것 그대로 (기기가 보낸 값은 안 믿는다)
     // 금속탐지기를 든 모습 · 파는 모습 (가진 사람만)
     const dg = m.save.detector === 1 && (p.dg === 1 || p.dg === 2) ? p.dg : undefined;
-    return { x: p.x, y: p.y, on, bob, hat, hair: style("hair"), eye: style("eye"), blush: style("blush"), shape: style("shape"), outfit, color: m.p.color, fk, pet, po, nick: m.p.nick, title: m.p.title, cabin: m.p.cabin, dg };
+    return { x: p.x, y: p.y, on, bob, hat, hair: style("hair"), eye: style("eye"), blush: style("blush"), shape: style("shape"), outfit, color: m.p.color, fk, pet, po, nick: m.p.nick, title: m.p.title, cabin: m.p.cabin, dg, rs: gearOn(m.save.rodSkins, p.rs), fx: gearOn(m.save.fxs, p.fx) };
   }
 
   function claimFish(seat: number, m: Mate, key: unknown, now: number): Out[] {
@@ -435,9 +438,11 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         if (furn && (boatOf(seat) || !nearBoatShop(m.p))) return no(seat, "far", "furn");
         // 금속탐지기는 유물가게에서만. 사면 내 땅에 묻힌 것을 채운다
         if (g.kind === "detector" && (boatOf(seat) || !nearDigShop(m.p))) return no(seat, "far", "dig");
+        // 뽑기권은 뽑기 기계 곁에서만
+        if (g.kind === "ticket" && (boatOf(seat) || !nearGacha(m.p, NEAR_SLACK))) return no(seat, "far", "gacha");
         // 창고 늘리기는 창고 곁에서 (창고 창)
         if (g.kind === "stash" && !atStash(seat, m)) return no(seat, "far", "stash");
-        if (!buy(m.save, g, now)) return no(seat, "bad", supply ? "supply" : furn ? "furn" : g.kind === "detector" ? "dig" : g.kind === "stash" ? "stash" : undefined);
+        if (!buy(m.save, g, now)) return no(seat, "bad", supply ? "supply" : furn ? "furn" : g.kind === "detector" ? "dig" : g.kind === "stash" ? "stash" : g.kind === "ticket" ? "gacha" : undefined);
         if (g.kind === "detector") digs.fill(m.save, m.p, now);
         return g.kind === "pet" ? petChanged(seat, m) : [changed(seat, m)];
       }
@@ -532,6 +537,17 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         m.save.outfit = msg.outfit;
         return [changed(seat, m)];
       }
+      case "gear": {
+        if ((msg.slot !== "rodSkin" && msg.slot !== "fx") || (msg.id !== -1 && !m.save[GEAR_OWNED[msg.slot]].includes(msg.id))) return no(seat, "bad");
+        m.save[msg.slot] = msg.id;
+        return [changed(seat, m)];
+      }
+      case "gacha": {
+        if (boatOf(seat) || !nearGacha(m.p, NEAR_SLACK)) return no(seat, "far", "gacha");
+        const prize = pullPrize(m.save, msg.theme);
+        if (prize === null) return no(seat, "bad", "gacha");
+        return [{ to: seat, m: { k: "gacha", theme: msg.theme, prize } }, changed(seat, m)];
+      }
       case "color": {
         if (!Number.isInteger(msg.color) || msg.color < 0 || msg.color >= COLOR_COUNT) return no(seat, "bad");
         m.save.color = m.p.color = msg.color;
@@ -615,7 +631,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       const near = at && inMap(at) ? nearWalkable(at, AT_NEAR) : null;
       // 배 위에서 끊겼으면 (배는 없어졌으니) 선착장 끝에서
       const start = near ?? (at && zoneAt(at) ? BOAT_LANDING : SPAWN[seat]);
-      const p: Player = { ...start, on: null, bob: null, hat: save.hats.includes(save.hat) ? save.hat : -1, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfits.includes(save.outfit) ? save.outfit : -1, color: pickColor(save.color, seat), fk: null, pet: petOf(save), nick: save.nick || undefined, title: save.title >= 0 ? save.title : undefined };
+      const p: Player = { ...start, on: null, bob: null, hat: save.hats.includes(save.hat) ? save.hat : -1, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfits.includes(save.outfit) ? save.outfit : -1, color: pickColor(save.color, seat), rs: gearOn(save.rodSkins, save.rodSkin), fx: gearOn(save.fxs, save.fx), fk: null, pet: petOf(save), nick: save.nick || undefined, title: save.title >= 0 ? save.title : undefined };
       mates.set(seat, { p, ...gait(now, WALK_SPEED), save, fresh, fishAt: 0, bugAt: 0, pickAt: 0, questAt: -Infinity, nickAt: -Infinity, bondAt: now });
       // 탐지기가 있고 날이 바뀌었으면 하루치를 새로 묻는다
       const filled = digs.fill(save, p, now);

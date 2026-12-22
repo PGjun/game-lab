@@ -1,6 +1,6 @@
 import { PLAYER_COLORS } from "@party/art";
 import { iconEl } from "@party/ui";
-import { Amphora, Cat, Dices, NotebookPen, Package, PawPrint, Sailboat, Ship, Shirt, ShoppingBasket, type IconNode } from "lucide";
+import { Amphora, Cat, Dices, NotebookPen, Package, PawPrint, Sailboat, Ship, Shirt, ShoppingBasket, Ticket, type IconNode } from "lucide";
 import { screenDpr } from "./camera";
 import { kidCanvas, type KidLookPick } from "./kid";
 import "./map.css";
@@ -9,7 +9,7 @@ import type { Panels } from "./panels";
 import { t } from "./texts";
 import type { Vec } from "./types";
 import type { FishView } from "./view";
-import { BOATSHOP, COLLECTOR, COSTUME, DIGSHOP, HALL, PETSHOP, SHOP, STASH, SUPPLY } from "./world";
+import { BOATSHOP, COLLECTOR, COSTUME, DIGSHOP, GACHA, HALL, PETSHOP, SHOP, STASH, SUPPLY } from "./world";
 
 /**
  * 지도 창 (시계 옆 버튼): 먼바다까지 섬 전체, 끌기 · 두 손가락 · 휠 · 버튼으로 확대.
@@ -17,7 +17,7 @@ import { BOATSHOP, COLLECTOR, COSTUME, DIGSHOP, HALL, PETSHOP, SHOP, STASH, SUPP
  * 서버에 새로 묻는 것은 없다: 이 기기가 이미 아는 자리만 보인다.
  */
 type Rect = { x: number; y: number; w: number; h: number };
-type ShopName = "shop" | "boatShop" | "supply" | "act_petshop" | "costume" | "act_hall" | "digShop" | "collectorName" | "stash";
+type ShopName = "shop" | "boatShop" | "supply" | "act_petshop" | "costume" | "act_hall" | "digShop" | "collectorName" | "stash" | "gacha";
 const mid = (r: Rect): Vec => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 /** 가게 표시: 누르면 이름 */
 const SHOPS: { name: ShopName; at: Vec; icon: IconNode; color: string }[] = [
@@ -30,6 +30,7 @@ const SHOPS: { name: ShopName; at: Vec; icon: IconNode; color: string }[] = [
   { name: "digShop", at: mid(DIGSHOP), icon: Amphora, color: "#7d572d" },
   { name: "collectorName", at: COLLECTOR, icon: NotebookPen, color: "#377167" },
   { name: "stash", at: STASH, icon: Package, color: "#6c4f36" },
+  { name: "gacha", at: GACHA, icon: Ticket, color: "#b5486a" },
 ];
 /** 아이콘 하나의 자리 (px, 서로 이만큼 떨어진다) */
 const ICON = 21;

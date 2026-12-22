@@ -9,4 +9,4 @@
 .g-fish .ward-stage .btn { position: absolute; right: 10px; bottom: 12px; }
 /* 탭은 폰에서도 한 줄에 */
 .g-fish .ward-panel .sheet .ward-tabs { flex-wrap: nowrap; width: 100%; }
-.g-fish .ward-panel .sheet .ward-tabs button { flex: 1 1 auto; padding-inline: 2px; font-size: clamp(13px, 4vw, 16px); white-space: nowrap; }
+.g-fish .ward-panel .sheet .ward-tabs button { flex: 1 1 auto; padding-inline: 2px; font-size: clamp(12px, 3.4vw, 16px); white-space: nowrap; }

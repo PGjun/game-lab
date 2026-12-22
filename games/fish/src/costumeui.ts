@@ -2,8 +2,10 @@ import { PLAYER_COLORS } from "@party/art";
 import { Coins } from "lucide";
 import { getLang, iconEl } from "@party/ui";
 import { HAT_PRICE, OUTFIT_PRICE, goodsPrice, ownsStyle, type Goods, type Save, type StylePart } from "./economy";
+import { drawnOnly } from "./gacha";
 import { clothesCanvas, kidCanvas, type KidLookPick } from "./kid";
 import type { Panels } from "./panels";
+import { hairName } from "./prizeart";
 import { BLUSHES, EYES, HATS, OUTFITS, SHAPES } from "./shop";
 import { t } from "./texts";
 import { HAIR_COUNT } from "./types";
@@ -11,7 +13,7 @@ import type { FishView } from "./view";
 
 type Tab = "hair" | "outfit" | "hat" | "color" | "eye" | "blush" | "shape";
 
-// 저장에 쓰는 번호는 그대로 두고 가격이 없는 선물은 맨 뒤에 표시한다.
+// 저장에 쓰는 번호는 그대로 두고 가격이 없는 것(선물·업적·뽑기)은 맨 뒤에 표시한다.
 function priceOrder(prices: readonly (number | undefined)[]) {
   return Array.from(prices.keys()).sort((a, b) =>
     (prices[a] ?? Infinity) - (prices[b] ?? Infinity) || a - b);
@@ -26,7 +28,7 @@ const facePic = (color: number, o: KidLookPick) => kidCanvas(color, o, 46, 1.25,
 
 /**
  * 옷가게 창: 옷(사서 입기) · 머리 장식(사서 쓰기) · 머리 모양·눈·볼·얼굴형(사서 바꾸기) · 색(공짜, 남이 쓰는 색은 못 고름).
- * 셈은 서버가 한다: 누르면 on.* 로 보내고, 바뀐 저장이 오면 refresh 로 다시 그린다
+ * 안 파는 것(선물·업적·뽑기)은 가진 것만 보인다. 셈은 서버가 한다: 누르면 on.* 로 보내고, 바뀐 저장이 오면 refresh 로 다시 그린다
  */
 export function createCostume(
   v: FishView,
@@ -64,6 +66,8 @@ export function createCostume(
     save[part] === id ? btn(t().now, "btn ghost", null)
       : ownsStyle(save, part, id) ? btn(t().dressApply, "btn", () => on.style(part, id))
       : buyBtn({ kind: "style", part, id });
+
+  const listed = (part: StylePart, id: number) => !drawnOnly(part, id) || ownsStyle(save, part, id);
 
   const row = (pic: HTMLCanvasElement, name: string, b: HTMLButtonElement) => {
     const r = document.createElement("div");
@@ -106,16 +110,17 @@ export function createCostume(
     const me = colors.mine();
     if (tab === "color") return [colorGrid()];
     if (tab === "hair") {
-      return Array.from({ length: HAIR_COUNT }, (_, i) =>
-        row(preview(me, lookWith({ hair: i, hat: -1 })), `${tx.hairNo} ${i + 1}`, styleBtn("hair", i)));
+      return Array.from({ length: HAIR_COUNT }, (_, i) => i).filter((i) => listed("hair", i)).map((i) =>
+        row(preview(me, lookWith({ hair: i, hat: -1 })), hairName(i), styleBtn("hair", i)));
     }
     if (tab === "eye" || tab === "blush" || tab === "shape") {
       const names = tab === "eye" ? EYES : tab === "blush" ? BLUSHES : SHAPES;
       const part = tab;
-      return names.map((n, i) => row(facePic(me, lookWith({ [part]: i })), n[lang], styleBtn(part, i)));
+      return names.flatMap((n, i) => (listed(part, i) ? row(facePic(me, lookWith({ [part]: i })), n[lang], styleBtn(part, i)) : []));
     }
     if (tab === "outfit") {
-      return OUTFIT_ORDER.map(i => {
+      return OUTFIT_ORDER.flatMap(i => {
+        if (OUTFIT_PRICE[i] === undefined && !save.outfits.includes(i)) return [];
         const o = OUTFITS[i];
         const look = lookWith({ outfit: i });
         if (!save.outfits.includes(i)) return row(clothesPic(me, look), o[lang], buyBtn({ kind: "outfit", outfit: i }));

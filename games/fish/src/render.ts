@@ -36,6 +36,7 @@ import { drawDeco } from "./decoart";
 import type { Watering } from "./gardenart";
 import type { DecoGhost } from "./decoctl";
 import { decoFoot, decoRect, GARDEN_DECO, LANTERN_DECO, type Deco } from "./decos";
+import { drawWorldGacha } from "./gachamachine";
 import { drawBubble, drawCastMark, drawNames, drawNameTag, drawShadow, drawTalk, type Bubble, type NameTag } from "./sprites";
 import { drawGround, drawWaterStructures } from "./terrain";
 import { snowfall, type createSnowTracks } from "./winter";
@@ -48,7 +49,7 @@ import { drawPet, petLen, petTop } from "./petart";
 import { drawBowl } from "./petfoodart";
 import { PET_KINDS } from "./pets";
 import { DAY_LEN, HOUR, PART_START, type Bug, type Shadow, type Vec } from "./types";
-import { BENCHES, BLACKJACK, BOATSHOP, CAMPFIRE, DIGSHOP, COLLECTOR, COLLECTOR_BAG, COSTUME, HALL, LANTERNS, PETSHOP, SHOP, SLOT, STASH, SUPPLY, TREES } from "./world";
+import { BENCHES, BLACKJACK, BOATSHOP, CAMPFIRE, DIGSHOP, COLLECTOR, COLLECTOR_BAG, COSTUME, GACHA, HALL, LANTERNS, PETSHOP, SHOP, SLOT, STASH, SUPPLY, TREES } from "./world";
 
 /** 하루 빛: 아침(살구) · 낮 · 저녁(주황) · 밤(남색). 각 부분 끝 25% 동안 다음 빛으로 (밤 → 아침도) */
 const TINTS: [number, number, number, number][] = [
@@ -379,6 +380,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     const hands = sc.bj ?? null;
     items.push({ y: BLACKJACK.y + WORLD_TABLE.h, draw: () => drawWorldTable(ctx, BLACKJACK.x, BLACKJACK.y, hands) });
   }
+  if (seen(cam, GACHA)) items.push({ y: GACHA.y, draw: () => drawWorldGacha(ctx, GACHA.x, GACHA.y) });
   if (sc.slot && seen(cam, SLOT)) { const sl = sc.slot; items.push({ y: SLOT.y, draw: () => drawWorldMachine(ctx, SLOT.x, SLOT.y, t, sl.grid, sl.spinning, sl.hot) }); }
   // 펫 (주인 배에 탔으면 배 덩어리 안에서), 먹는 중이면 입 앞 밥그릇 (머리가 그릇에 들어가게 펫 위에)
   for (const p of sc.pets) {

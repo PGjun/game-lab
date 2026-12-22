@@ -13,16 +13,18 @@ import { findsAt, FINDS } from "../src/finds";
 import { COLOR_PALETTES, fishShine, fishVariant, SIZE_BANDS, sizeRatio, SPECIES, speciesShares, type Zone } from "../src/fishes";
 import { MASTER_FROM, PERK_FROM, RANK_NEED, rankCatch, rankOf, rankScore, sizeUp, SKILLS, tierUpTo } from "../src/rank";
 import { freshStats, noteStats } from "../src/stats";
+import { drawnOnly } from "../src/gacha";
 import { FEAT_HATS, FEATS, featShown, featsReady, givesTitle } from "../src/feats";
 import { PALETTE_COUNT } from "../src/fishart";
 import { BUGS } from "../src/bugs";
-import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, feedPet, shiftFed, freshSave, goodsPrice, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE, ownsStyle, STYLE_COUNT, STYLE_PARTS, STYLE_PRICE, takeFeat, wearTitle, STASH_BUY_MAX, STASH_PRICE, STASH_START, STASH_STEP, stashPut, stashTake, useUsed, USE_MAX, seedFits, toggleLock, dropItem, SEED_STACK } from "../src/economy";
+import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, feedPet, shiftFed, freshSave, goodsPrice, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE, ownsStyle, shopStyles, STYLE_COUNT, STYLE_PARTS, STYLE_PRICE, takeFeat, wearTitle, STASH_BUY_MAX, STASH_PRICE, STASH_START, STASH_STEP, stashPut, stashTake, useUsed, USE_MAX, seedFits, toggleLock, dropItem, SEED_STACK } from "../src/economy";
 import { addBond, BOND_FEED, BOND_MAX, BOND_NEED, BOND_PAT_GAP, bondLevel, FOOD_PRICE, FOOD_SACK, HUNGRY_AFTER } from "../src/pets";
 import { HATS, OUTFITS } from "../src/shop";
 import { canPlace, FURN_DECO } from "../src/decos";
 import { BOAT_WAIT, boatFits, boatsTouch, canBoard, deckWorld, freeBerth, hullBox, kindOf, launchSpot, LIFEBOAT, lifeboatSpot, RETIRED_BOATS, RETIRED_BOAT_TO } from "../src/boats";
 import { createVillage } from "../src/village";
 import { checkDig } from "./check-dig";
+import { checkGacha } from "./check-gacha";
 import { checkSlot } from "./check-slot";
 import { checkBlackjack } from "./check-blackjack";
 import { hullDesigns } from "../src/shiphull";
@@ -543,7 +545,7 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
   check("선실: 나가면 같은 선실 사람에게 알린다", to(v.take(1, { k: "cabin-out" }, 1600), 0)[0] === null);
 }
 
-// 판매 장식 사이의 이벤트 번호는 구매와 기기 저장 가져오기에서 제외한다.
+// 판매품 사이의 이벤트·업적·뽑기 번호는 구매와 기기 저장 가져오기에서 제외한다.
 {
   check("옷가게: 이름과 가격 번호 일치", HATS.length === HAT_PRICE.length && OUTFITS.length === OUTFIT_PRICE.length);
   const save = freshSave();
@@ -553,24 +555,27 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
   }
   for (const [kind, prices] of [["hat", HAT_PRICE], ["outfit", OUTFIT_PRICE]] as const) {
     for (const [id, price] of prices.entries()) {
-      if (kind === "hat" && (CHRISTMAS.hats.includes(id) || FEAT_HATS.includes(id))) continue;
+      if (drawnOnly(kind, id) || (kind === "hat" && (CHRISTMAS.hats.includes(id) || FEAT_HATS.includes(id)))) continue;
       const goods = parseGoods({ kind, [kind]: id });
       const before = save.coins;
       check(`옷가게: ${kind} ${id} 구매·착용`, !!goods && !!price && buy(save, goods) && save[kind] === id &&
         !buy(save, goods) && save.coins === before - price);
     }
   }
-  save.hats.push(...CHRISTMAS.hats, ...FEAT_HATS);
+  const drawnHats = [...HATS.keys()].filter((i) => drawnOnly("hat", i));
+  const drawnOutfits = [...OUTFITS.keys()].filter((i) => drawnOnly("outfit", i));
+  save.hats.push(...CHRISTMAS.hats, ...FEAT_HATS, ...drawnHats);
+  save.outfits.push(...drawnOutfits);
   const restored = loadedSave(save);
   check("옷가게: 구매품과 선물 함께 복원", restored.hats.length === HATS.length && restored.outfits.length === OUTFITS.length &&
     restored.hat === save.hat && restored.outfit === save.outfit);
   // 머리 모양·눈·볼·얼굴형: 한 번 사면 계속 가진다
   for (const part of STYLE_PARTS) {
     const s = { ...freshSave(), coins: STYLE_PRICE * 2 };
-    const id = STYLE_COUNT[part] - 1;
+    const id = shopStyles(part).at(-1)!;
     const goods = parseGoods({ kind: "style", part, id });
     check(`옷가게: ${part} 사면 바로 바뀌고 두 번 안 산다`, !!goods && buy(s, goods) && s[part] === id && !buy(s, goods) && s.coins === STYLE_PRICE && loadedSave(s).styles[part].includes(id));
-    check(`옷가게: ${part} 말이 안 되는 것은 못 산다`, !parseGoods({ kind: "style", part, id: id + 1 }) && !buy(s, { kind: "style", part, id: 0 }));
+    check(`옷가게: ${part} 말이 안 되는 것은 못 산다`, !parseGoods({ kind: "style", part, id: STYLE_COUNT[part] }) && !buy(s, { kind: "style", part, id: 0 }));
     const v = createVillage({ seed: 1, born: 0 }, new Map());
     v.join(0, s, false, 0, { ...SPAWN[0] });
     const bad = (n: number) => v.take(0, { k: "style", part, id: n }, 1000).some((o) => o.m.k === "no");
@@ -581,7 +586,8 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
     check(`옷가게: ${part} 예전 저장에서 하고 있던 것은 산 것으로`, back[part] === 2 && ownsStyle(back, part, 2) && !ownsStyle(back, part, 1));
   }
   check("옷가게: 없는 종류는 거절", !parseGoods({ kind: "style", part: "coins", id: 1 }));
-  check("옷가게: 기기 저장은 판매 장식만 허용", importSave(save).hats.length === HATS.length - CHRISTMAS.hats.length - FEAT_HATS.length);
+  check("옷가게: 기기 저장은 판매 장식만 허용", importSave(save).hats.length === HATS.length - CHRISTMAS.hats.length - FEAT_HATS.length - drawnHats.length &&
+    importSave(save).outfits.length === OUTFITS.length - drawnOutfits.length);
 }
 
 // 버린 것: 버린 사람만 DROP_BACK 초 안에 다시 줍는다 (서버)
@@ -920,6 +926,7 @@ if (CHRISTMAS.enabled) {
 }
 
 checkDig(check);
+checkGacha(check);
 checkSlot(check);
 checkBlackjack(check);
 

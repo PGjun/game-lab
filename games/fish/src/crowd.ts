@@ -1,7 +1,9 @@
-import { updateLook } from "@party/art";
+import { BLOB_R, updateLook } from "@party/art";
 import { EMOTE_TIME } from "./emote";
 import { createTrail, type Trail } from "./follow";
 import type { Char } from "./chardraw";
+import { createFollower, type Follower } from "./fxart";
+import { floatTop } from "./kid";
 import { COIL } from "./digfield";
 import type { Tool } from "./detectorart";
 import type { Held } from "./sprites";
@@ -27,6 +29,8 @@ type Mate = {
   /** 금속탐지기: 쥔 손 (1 오른손 · -1 왼손, 옆으로 걸을 때만 바뀐다), 삽으로 판 지 지난 초 (안 파면 null) */
   f: 1 | -1;
   digT: number | null;
+  /** 따라다니는 효과 (번호가 바뀌면 새것이 곁에서 시작한다) */
+  fx: { id: number; at: Follower } | null;
 };
 /** 남의 탐지기 쥔 손을 바꾸는 걸음: 걸은 쪽이 이만큼 넘게 옆일 때 (내 쪽은 detector.ts 의 TURN 과 같다) */
 const TURN = 0.6;
@@ -60,7 +64,7 @@ function othersTool(m: Mate, dg: Player["dg"]): Tool | null {
 /** 내가 보는 곳(섬 또는 선실)에 있는 사람들 (자리 번호마다) */
 export function createCrowd() {
   const mates = new Map<number, Mate>();
-  const make = (p: Vec): Mate => ({ shown: { ...p }, trail: createTrail(p, JUMP), deckTrail: null, prev: { ...p }, look: { x: 0, y: 1 }, step: 0, stride: 0, held: null, swing: null, emote: null, deck: null, pick: null, f: 1, digT: null });
+  const make = (p: Vec): Mate => ({ shown: { ...p }, trail: createTrail(p, JUMP), deckTrail: null, prev: { ...p }, look: { x: 0, y: 1 }, step: 0, stride: 0, held: null, swing: null, emote: null, deck: null, pick: null, f: 1, digT: null, fx: null });
 
   return {
     /** 그 자리 사람 (없으면 null) */
@@ -140,6 +144,11 @@ export function createCrowd() {
         const go = moved > 20 * dt ? 1 : 0;
         m.stride += (go - m.stride) * (1 - Math.exp(-dt * STRIDE_EASE));
         m.prev = { ...m.shown };
+        if (p.fx !== m.fx?.id) {
+          const at = p.fx === undefined ? null : createFollower(p.fx);
+          m.fx = at && { id: p.fx!, at };
+        }
+        m.fx?.at.move({ x: m.shown.x, y: m.shown.y + BLOB_R }, go ? { x: step.x / moved, y: step.y / moved } : null, dt, !on);
 
         if (m.held && (m.held.left -= dt) <= 0) m.held = null;
         if (m.swing && (m.swing.t += dt) >= SWING_TIME) m.swing = null;
@@ -165,6 +174,9 @@ export function createCrowd() {
           swing: m.swing ? { k: m.swing.t / SWING_TIME, dir: m.swing.dir } : null,
           emote: m.emote ? { e: m.emote.e, age: m.emote.age, left: EMOTE_TIME - m.emote.age } : null,
           tool: seat === me ? myTool : othersTool(m, p.dg),
+          rs: p.rs,
+          fx: m.fx?.at,
+          lift: floatTop(p.outfit ?? -1),
         });
       });
       return chars;

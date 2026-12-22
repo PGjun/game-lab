@@ -1,5 +1,6 @@
 import type { OutfitArt } from "./kid";
 import { REWARD_HAT_ART } from "./rewardhatart";
+import { OCTOPUS, OCTOPUS_HAT, PLANET_PIN, SPACE_HELMET, SPACE_SUIT, SWEATER } from "./spaceart";
 
 const TAU = Math.PI * 2;
 const SKIN = "#ffe2cc";
@@ -29,6 +30,10 @@ function star(ctx: CanvasRenderingContext2D, x: number, y: number, size: number)
 
 /** shop.ts의 옷 번호. 기본 옷과 기존 0~7번은 kid.ts에서 그린다. */
 export const outfitArt: Partial<Record<number, OutfitArt>> = {
+  // 19~21 우주 뽑기 전용 (spaceart.ts)
+  19: SWEATER,
+  20: OCTOPUS,
+  21: SPACE_SUIT,
   8: { // 곰돌이 후드
     top: "#c88049", sleeve: "#c88049", legs: "#715044",
     hood: (ctx, x, hy) => {
@@ -343,14 +348,18 @@ export const outfitArt: Partial<Record<number, OutfitArt>> = {
   },
 };
 
-/** 머리 장식 그림 하나 (hy: 머리 가운데 높이, t: 시각 초, 반짝임처럼 움직이는 것만 쓴다) */
+/** 머리 장식 그림 하나 (hy: 머리 가운데 높이, t: 시각 초, 반짝임처럼 움직이는 것만 쓴다). hood 가 있으면 머리카락 대신 머리를 다 덮고, draw 는 얼굴 위에 */
 export type HatArt = {
-  draw: (ctx: CanvasRenderingContext2D, x: number, hy: number, t: number) => void;
+  hood?: (ctx: CanvasRenderingContext2D, x: number, hy: number, t: number) => void;
+  draw?: (ctx: CanvasRenderingContext2D, x: number, hy: number, t: number) => void;
 };
 
-/** 장식 10~14번은 크리스마스 선물 전용, 21~24번은 업적 보상 전용 (rewardhatart.ts). */
+/** 장식 10~14번은 크리스마스 선물 전용, 21~24번은 업적 보상 전용 (rewardhatart.ts), 25~27번은 우주 뽑기 전용 (spaceart.ts). */
 export const hatArt: Partial<Record<number, HatArt>> = {
   ...REWARD_HAT_ART,
+  25: OCTOPUS_HAT,
+  26: PLANET_PIN,
+  27: SPACE_HELMET,
   15: { // 별빛 모자
     draw: (ctx, x, hy) => {
       ctx.translate(x, hy);

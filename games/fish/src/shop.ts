@@ -37,7 +37,18 @@ export const HATS: Name[] = [
   { ko: "선장 모자", ja: "船長帽子" },
   { ko: "고래 모자", ja: "クジラ帽子" },
   { ko: "보석 티아라", ja: "宝石ティアラ" },
+  // 25~27 우주 뽑기 전용 (gacha.ts, 그림 spaceart.ts)
+  { ko: "문어 모자", ja: "タコぼうし" },
+  { ko: "행성 머리핀", ja: "惑星のヘアピン" },
+  { ko: "우주복 모자", ja: "宇宙ヘルメット" },
 ];
+
+/** 따로 이름이 있는 머리 모양 (뽑기 전용, 나머지는 "머리 1" 처럼 번호) */
+export const HAIR_NAMES: Partial<Record<number, Name>> = { 12: { ko: "곱슬머리", ja: "くせっ毛" } };
+
+/** 낚싯대 모습 이름 (뽑기 전용, 그림 rodart.ts) · 따라다니는 효과 이름 (그림 fxart.ts) */
+export const ROD_SKINS: Name[] = [{ ko: "우주 낚싯대", ja: "宇宙のつりざお" }];
+export const FX_NAMES: Name[] = [{ ko: "따라다니는 별", ja: "ついてくる星" }];
 
 /** 눈 이름 (옷가게에서 돈 내고 바꾼다). 순서·그림은 kidface.ts 의 EYES */
 export const EYES: Name[] = [
@@ -65,6 +76,7 @@ export const BLUSHES: Name[] = [
   { ko: "빗금 볼", ja: "ななめせん" },
   { ko: "진한 볼", ja: "こいほっぺ" },
   { ko: "주근깨", ja: "そばかす" },
+  { ko: "더벅 수염", ja: "もじゃひげ" }, // 우주 뽑기 전용
 ];
 
 /** 얼굴형 이름 (돈 내고 바꾼다). 그림은 kidface.ts */
@@ -155,4 +167,8 @@ export const OUTFITS: Name[] = [
   { ko: "체크 셔츠", ja: "チェックシャツ" },
   { ko: "턱시도", ja: "タキシード" },
   { ko: "세일러복", ja: "セーラー服" },
+  // 19~21 우주 뽑기 전용 (gacha.ts, 그림 spaceart.ts)
+  { ko: "꽈배기 스웨터", ja: "ケーブルセーター" },
+  { ko: "문어 옷", ja: "タコのふく" },
+  { ko: "우주복", ja: "宇宙服" },
 ];
