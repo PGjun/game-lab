@@ -1,5 +1,6 @@
 import { BLOB_R, PLAYER_COLORS } from "@party/art";
 import { hatArt, outfitArt } from "./costumeart";
+import { floatOf, type FloatArt, type Floater } from "./floating";
 import { drawHat } from "./hats";
 import { drawFace, drawHead } from "./kidface";
 import { BEARD, drawBeard } from "./kidbeard";
@@ -213,8 +214,8 @@ export type OutfitArt = {
   flare?: "short" | "long";
   hood?: (ctx: CanvasRenderingContext2D, x: number, hy: number, t: number) => void;
   deco?: (ctx: CanvasRenderingContext2D, x: number, ty: number, col: [string, string], t: number) => void;
-  /** 둥둥 떠다니는 옷: 떠 있는 높이 · 오르내림 · 기울기 (floatOf) */
-  float?: { lift: number; bob: number; tilt: number };
+  /** 적으면 둥둥 떠다니는 옷 (floating.ts) */
+  float?: FloatArt;
 };
 
 export type KidLook = {
@@ -242,8 +243,9 @@ export type KidLook = {
   /** 쪼그려 앉은 정도 (0 서 있음 ~ 1), 바닥으로 뻗은 손 (0~1, 앉아서 줍기) */
   crouch?: number;
   reach?: number;
-  /** 땅에 닿아 하는 일 (금속탐지기·삽): 떠다니는 옷도 내려선다 */
-  grounded?: boolean;
+  /** 뜨는 효과 · 땅에 닿는 도구: 떠다니는지만 본다 (floating.ts) */
+  fx?: Floater["fx"];
+  tool?: Floater["tool"];
   /** 몸을 찌그러뜨려 그릴 때 (뿅망치에 맞음) 찌그러지기 전 화면 배율: 서 있을 때 구운 그림자를 그대로 눌러 쓴다 (프레임마다 새로 굽지 않게) */
   shadowScale?: number;
 };
@@ -337,30 +339,6 @@ function bodyShadow(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: num
     shadows.set(key, img);
   }
   ctx.drawImage(img, p.x - 56 - SHADOW_PAD, p.y - 80 - SHADOW_PAD, SHADOW_BOX, SHADOW_BOX);
-}
-
-/** 떠 있는 만큼: 높이 · 기울기 (걷는 쪽으로 더 기운다) */
-export type Float = { lift: number; tilt: number };
-/** 떠다니는 옷을 입었으면 지금 뜬 만큼 (앉으면 앉은 만큼 내려오고, 땅에 닿는 일을 하면 안 뜬다) */
-export function floatOf(o: Pick<KidLook, "outfit" | "draft" | "crouch" | "grounded" | "look" | "stride">, t: number): Float | null {
-  const f = (o.draft ?? outfitArt[o.outfit])?.float;
-  const k = 1 - (o.crouch ?? 0);
-  if (!f || o.grounded || k <= 0) return null;
-  return { lift: (f.lift + Math.sin(t * 1.7) * f.bob) * k, tilt: (Math.sin(t * 1.1) * f.tilt + o.look.x * o.stride * 0.1) * k };
-}
-/** 떠다니는 옷이 가장 높이 뜰 때 (머리 위 이름·말풍선을 그만큼 올린다) */
-export const floatTop = (outfit: number): number => {
-  const f = outfitArt[outfit]?.float;
-  return f ? f.lift + f.bob : 0;
-};
-/** 마을 자리 q 를 떠서 기운 몸(p)에서 본 자리로 (낚싯줄 끝처럼 제자리에 있는 것) */
-export function intoFloat(p: Vec, f: Float, q: Vec): Vec {
-  const gy = p.y + BLOB_R;
-  const dx = q.x - p.x;
-  const dy = q.y - gy + f.lift;
-  const cos = Math.cos(f.tilt);
-  const sin = Math.sin(f.tilt);
-  return { x: p.x + dx * cos + dy * sin, y: gy + dy * cos - dx * sin };
 }
 
 /** 꼬마 하나 그리기 (p: 공 캐릭터 가운데와 같은 자리, color: PLAYER_COLORS 번호). 머리 가운데를 돌려준다 */

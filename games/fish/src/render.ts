@@ -24,6 +24,7 @@ import { drawWorldMachine } from "./slotart";
 import { drawWorldTable, WORLD_TABLE, type WorldHands } from "./blackjackart";
 import { drawDealer } from "./dealerart";
 import type { ShownBoat } from "./boatctl";
+import { aloft } from "./floating";
 import { BOAT_BLINK, BOATMAN, kindOf, waitLeft } from "./boats";
 import { costumeWindows, drawCostumeShop, drawHall, drawPetShop, drawSupply, hallWindows, petWindows, supplyWindows } from "./buildings";
 import { drawBench, drawCampfire, drawLantern, lanternLight } from "./plaza";
@@ -243,7 +244,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
 
   drawGround(ctx, cam, t);
   for (const c of sc.chars) {
-    if (seen(cam, c.pos) && !sc.boats.some(b => b.riders.includes(c.seat))) sc.snowTracks.step(c.seat, c.pos, t);
+    if (!aloft(c) && seen(cam, c.pos) && !sc.boats.some(b => b.riders.includes(c.seat))) sc.snowTracks.step(c.seat, c.pos, t);
   }
   sc.snowTracks.draw(ctx, t);
   for (const d of sc.decos) {

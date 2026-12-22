@@ -1,3 +1,4 @@
+import type { FloatArt } from "./floating";
 import type { OutfitArt } from "./kid";
 import { REWARD_HAT_ART } from "./rewardhatart";
 import { OCTOPUS, OCTOPUS_HAT, PLANET_PIN, SPACE_HELMET, SPACE_SUIT, SWEATER } from "./spaceart";
@@ -352,6 +353,8 @@ export const outfitArt: Partial<Record<number, OutfitArt>> = {
 export type HatArt = {
   hood?: (ctx: CanvasRenderingContext2D, x: number, hy: number, t: number) => void;
   draw?: (ctx: CanvasRenderingContext2D, x: number, hy: number, t: number) => void;
+  /** 적으면 쓴 사람이 둥둥 떠다닌다 (floating.ts) */
+  float?: FloatArt;
 };
 
 /** 장식 10~14번은 크리스마스 선물 전용, 21~24번은 업적 보상 전용 (rewardhatart.ts), 25~27번은 우주 뽑기 전용 (spaceart.ts). */

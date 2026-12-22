@@ -145,7 +145,7 @@ export function drawBobber(ctx: CanvasRenderingContext2D, bob: Vec, t: number, d
 
 /** 머리 위 짧은 말 (who: 자리 번호, t: 남은 초) */
 export type Bubble = { who: number; text: string; t: number };
-/** 말풍선 붙일 사람: 자리 번호, 서 있는 곳, 색, 머리 장식, 감정, 뿅망치에 맞은 지 지난 초, 떠다니는 높이 (kid.ts 의 floatTop) */
+/** 말풍선 붙일 사람: 자리 번호, 서 있는 곳, 색, 머리 장식, 감정, 뿅망치에 맞은 지 지난 초, 떠다니는 높이 (floating.ts 의 floatTop) */
 export type Talker = { seat: number; pos: Vec; color: number; hat: number; emote: { e: number; age: number; left: number } | null; hit?: number; lift?: number };
 /** 머리 자리 (떠다니는 옷이면 그만큼 위) */
 const topOf = (c: Talker): Vec => ({ x: c.pos.x, y: headOf(c.pos).y - (c.lift ?? 0) });

@@ -1,3 +1,4 @@
+import type { FloatArt } from "./floating";
 import { type Ctx, line, TAU, thingCanvas, twinkle } from "./paint";
 import type { Vec } from "./types";
 
@@ -6,6 +7,8 @@ import type { Vec } from "./types";
  * 그리기만 하고 서버와 상관없다: 저마다 자기 화면에서 그 사람 발밑을 따라 움직인다 (crowd.ts, 창 안 그림은 stagekid.ts)
  */
 export type Follower = {
+  /** 적으면 켠 사람이 둥둥 떠다닌다 (floating.ts) */
+  float?: FloatArt;
   /** feet: 발밑, dir: 걷는 쪽 (길이 1, 서 있으면 null), land: 발밑이 땅 (지나간 자리에 반짝이를 남긴다) */
   move(feet: Vec, dir: Vec | null, dt: number, land: boolean): void;
   /** 몸 뒤쪽(front false)을 먼저, 몸을 그린 다음 앞쪽 */

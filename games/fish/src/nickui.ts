@@ -2,7 +2,8 @@ import { BLOB_R, fillLawn } from "@party/art";
 import { applyTexts, mountIcons } from "@party/ui";
 import { getLang } from "@party/ui/lang";
 import { Dices, X } from "lucide";
-import { drawKid, floatTop, type KidLookPick } from "./kid";
+import { floatTop } from "./floating";
+import { drawKid, type KidLookPick } from "./kid";
 import { NICK_MAX, nickLen, nickProblem, randomNick, tidyNick } from "./nick";
 import { drawNameTag, nameY } from "./sprites";
 import { t } from "./texts";
@@ -79,7 +80,7 @@ export function createNick(parent: HTMLElement, look: () => NickLook, font: () =
     const pos = { x: vw / 2, y: GROUND - BLOB_R };
     const me = look();
     drawKid(ctx, pos, me.color, 0, { ...me, look: { x: 0, y: 0.3 }, step: 0, stride: 0 });
-    drawNameTag(ctx, input.value.trim(), pos.x, nameY(pos, { hat: me.hat >= 0, bubble: false, emote: false, lift: floatTop(me.outfit) }), font());
+    drawNameTag(ctx, input.value.trim(), pos.x, nameY(pos, { hat: me.hat >= 0, bubble: false, emote: false, lift: floatTop({ outfit: me.outfit, hat: me.hat, draft: me.draft }) }), font());
   };
 
   const update = () => {

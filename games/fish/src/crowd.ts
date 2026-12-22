@@ -2,8 +2,8 @@ import { BLOB_R, updateLook } from "@party/art";
 import { EMOTE_TIME } from "./emote";
 import { createTrail, type Trail } from "./follow";
 import type { Char } from "./chardraw";
+import { floatTop } from "./floating";
 import { createFollower, type Follower } from "./fxart";
-import { floatTop } from "./kid";
 import { COIL } from "./digfield";
 import type { Tool } from "./detectorart";
 import type { Held } from "./sprites";
@@ -155,6 +155,7 @@ export function createCrowd() {
         if (m.pick && (m.pick.t += dt) >= PICK_TIME) m.pick = null;
         if (m.emote && (m.emote.age += dt) >= EMOTE_TIME) m.emote = null;
 
+        const tool = seat === me ? myTool : othersTool(m, p.dg);
         chars.push({
           seat,
           color: p.color ?? seat,
@@ -173,10 +174,10 @@ export function createCrowd() {
           ...(m.pick ? pickPose(m.pick.t) : {}),
           swing: m.swing ? { k: m.swing.t / SWING_TIME, dir: m.swing.dir } : null,
           emote: m.emote ? { e: m.emote.e, age: m.emote.age, left: EMOTE_TIME - m.emote.age } : null,
-          tool: seat === me ? myTool : othersTool(m, p.dg),
+          tool,
           rs: p.rs,
           fx: m.fx?.at,
-          lift: floatTop(p.outfit ?? -1),
+          lift: floatTop({ outfit: p.outfit ?? -1, hat: p.hat, fx: m.fx?.at, tool }),
         });
       });
       return chars;

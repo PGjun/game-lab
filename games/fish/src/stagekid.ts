@@ -16,7 +16,7 @@ export function createStageKid() {
     fx.at?.draw(ctx, false);
     const pos = { x: 0, y: -BLOB_R };
     drawKid(ctx, pos, w.color, t, {
-      ...w, look: o.look, step: 0, stride: 0,
+      ...w, fx: fx.at, look: o.look, step: 0, stride: 0,
       heldItem: o.rod ? { spread: 11, handY: pos.y + 2, oneHand: true, left: true, draw: (_bob, x, y) => drawRodOf(ctx, w.rodSkin, x, y, null, -1, t) } : undefined,
     });
     fx.at?.draw(ctx, true);

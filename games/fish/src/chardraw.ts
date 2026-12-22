@@ -2,8 +2,9 @@ import { BLOB_R } from "@party/art";
 import { bonkPose, squashed } from "./bonkart";
 import { toolPose, type Tool } from "./detectorart";
 import { drawSeedPacket, drawWatering, type Watering } from "./gardenart";
+import { floatOf, intoFloat } from "./floating";
 import type { Follower } from "./fxart";
-import { drawKid, floatOf, intoFloat, type KidLook } from "./kid";
+import { drawKid, type KidLook } from "./kid";
 import { drawMeMark } from "./props";
 import { drawBobberOf, drawRodOf } from "./rodart";
 import { drawCastGauge, drawNet, heldPose, type Held } from "./sprites";
@@ -112,7 +113,7 @@ export function drawChar(ctx: CanvasRenderingContext2D, c: Char, s: CharStage): 
   const pour = s.watering.get(c.seat);
   const tool = c.tool && !heldItem && !bonk && pour === undefined ? toolPose(ctx, c.pos, c.tool) : null;
   const look: KidLook = bonk ? { ...c, ...bonk } : tool ? {
-    ...c, crouch: tool.crouch ?? c.crouch, look: tool.look ?? c.look, heldItem: tool.heldItem, grounded: true,
+    ...c, crouch: tool.crouch ?? c.crouch, look: tool.look ?? c.look, heldItem: tool.heldItem,
   } : pour !== undefined ? {
     ...c,
     heldItem: {

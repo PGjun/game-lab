@@ -7,6 +7,7 @@ import { groups, stepGain, synthCue, type Cue } from "./soundCues";
 import { effect, splashPart } from "./soundEffects";
 import type { Char } from "./chardraw";
 import type { ShownBoat } from "./boatctl";
+import { aloft } from "./floating";
 import { CAST_TIME } from "./fishing";
 import { WALK_SPEED, type Vec } from "./types";
 import type { FishView } from "./view";
@@ -207,7 +208,7 @@ export function createTownSound(root: HTMLElement, view: FishView) {
     Object.assign(prev.last, pos);
     const landed = cycle > prev.cycle;
     prev.cycle = cycle;
-    if (!landed || dt <= 0 || distance <= 20*dt || distance > 40) return;
+    if (!landed || aloft(c) || dt <= 0 || distance <= 20*dt || distance > 40) return;
     const fast = distance > dt * 120;
     const floor = deck || onPier(pos) || onBridge(pos) ? "deck" : !onLawn(pos) ? "sand" :
       inWinterForest(pos) && !onPath(pos, 23) ? "snow" : "grass";
