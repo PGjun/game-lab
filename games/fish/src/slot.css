@@ -1,6 +1,7 @@
 /* 빙고 슬롯 창 (slotui.ts): 큰 기계 · 배당 칩 한 줄 · 베팅 줄 · 같은 창 안 규칙 화면 */
-.g-fish .slot-panel .sheet-body { padding-bottom: 10px; }
-.g-fish .slot-machine { display: block; width: calc(100% - 2 * var(--sheet-inset)); margin-inline: var(--sheet-inset); aspect-ratio: 372 / 356; touch-action: manipulation; }
+.g-fish .slot-panel .sheet-body { padding-bottom: 10px; container-type: inline-size; }
+/* 창 높이가 모자라면 (폰) 아래 줄은 그대로 두고 기계 그림이 비율대로 줄어든다 */
+.g-fish .slot-machine { display: block; flex: 0 1 calc((100cqw - 2 * var(--sheet-inset)) * 356 / 372); align-self: center; min-height: 150px; width: auto; height: auto; max-width: calc(100% - 2 * var(--sheet-inset)); aspect-ratio: 372 / 356; touch-action: manipulation; }
 .g-fish .slot-pays { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 4px var(--sheet-inset) 8px; }
 .g-fish .slot-pay { display: flex; align-items: center; justify-content: center; gap: 1px; padding: 4px 2px; border-radius: 12px; background: var(--cream); box-shadow: 0 0 0 2px var(--line) inset; color: var(--text); font-size: 14px; white-space: nowrap; }
 .g-fish .slot-pay b { font-weight: normal; }
