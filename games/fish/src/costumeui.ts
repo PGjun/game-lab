@@ -1,7 +1,7 @@
 import { PLAYER_COLORS } from "@party/art";
 import { Coins } from "lucide";
 import { getLang, iconEl } from "@party/ui";
-import { HAT_PRICE, OUTFIT_PRICE, goodsPrice, STYLE_PRICE, type Goods, type Save } from "./economy";
+import { HAT_PRICE, OUTFIT_PRICE, goodsPrice, ownsStyle, type Goods, type Save, type StylePart } from "./economy";
 import { clothesCanvas, kidCanvas, type KidLookPick } from "./kid";
 import type { Panels } from "./panels";
 import { BLUSHES, EYES, HATS, OUTFITS, SHAPES } from "./shop";
@@ -25,7 +25,7 @@ const clothesPic = (color: number, o: KidLookPick) => clothesCanvas(color, o, 46
 const facePic = (color: number, o: KidLookPick) => kidCanvas(color, o, 46, 1.25, 25);
 
 /**
- * 옷가게 창: 옷(사서 입기) · 머리 장식(사서 쓰기) · 머리 모양·눈·볼·얼굴형(바꿀 때마다 돈) · 색(공짜, 남이 쓰는 색은 못 고름).
+ * 옷가게 창: 옷(사서 입기) · 머리 장식(사서 쓰기) · 머리 모양·눈·볼·얼굴형(사서 바꾸기) · 색(공짜, 남이 쓰는 색은 못 고름).
  * 셈은 서버가 한다: 누르면 on.* 로 보내고, 바뀐 저장이 오면 refresh 로 다시 그린다
  */
 export function createCostume(
@@ -33,7 +33,7 @@ export function createCostume(
   save: Save,
   panels: Panels,
   colors: { mine(): number },
-  on: { buy(g: Goods): void; color(color: number): void; hair(hair: number): void; face(eye: number, blush: number, shape: number): void; dress(outfit: number): void; wear(hat: number): void },
+  on: { buy(g: Goods): void; color(color: number): void; style(part: StylePart, id: number): void; dress(outfit: number): void; wear(hat: number): void },
 ) {
   let tab: Tab = "outfit";
 
@@ -59,8 +59,11 @@ export function createCostume(
     return b;
   };
   const buyBtn = (g: Goods) => payBtn(goodsPrice(save, g) ?? 0, () => on.buy(g));
-  /** 머리·얼굴 바꾸기: 지금 것은 "지금", 아니면 값 버튼 */
-  const styleBtn = (now: boolean, change: () => void) => (now ? btn(t().now, "btn ghost", null) : payBtn(STYLE_PRICE, change));
+  /** 머리·얼굴: 지금 것은 "지금", 가진 것은 바꾸기, 아니면 값 버튼 */
+  const styleBtn = (part: StylePart, id: number) =>
+    save[part] === id ? btn(t().now, "btn ghost", null)
+      : ownsStyle(save, part, id) ? btn(t().dressApply, "btn", () => on.style(part, id))
+      : buyBtn({ kind: "style", part, id });
 
   const row = (pic: HTMLCanvasElement, name: string, b: HTMLButtonElement) => {
     const r = document.createElement("div");
@@ -104,14 +107,12 @@ export function createCostume(
     if (tab === "color") return [colorGrid()];
     if (tab === "hair") {
       return Array.from({ length: HAIR_COUNT }, (_, i) =>
-        row(preview(me, lookWith({ hair: i, hat: -1 })), `${tx.hairNo} ${i + 1}`, styleBtn(save.hair === i, () => on.hair(i))));
+        row(preview(me, lookWith({ hair: i, hat: -1 })), `${tx.hairNo} ${i + 1}`, styleBtn("hair", i)));
     }
     if (tab === "eye" || tab === "blush" || tab === "shape") {
       const names = tab === "eye" ? EYES : tab === "blush" ? BLUSHES : SHAPES;
-      return names.map((n, i) => {
-        const face = { eye: save.eye, blush: save.blush, shape: save.shape, [tab]: i };
-        return row(facePic(me, lookWith(face)), n[lang], styleBtn(save[tab] === i, () => on.face(face.eye, face.blush, face.shape)));
-      });
+      const part = tab;
+      return names.map((n, i) => row(facePic(me, lookWith({ [part]: i })), n[lang], styleBtn(part, i)));
     }
     if (tab === "outfit") {
       return OUTFIT_ORDER.map(i => {

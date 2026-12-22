@@ -16,7 +16,7 @@ import { freshStats, noteStats } from "../src/stats";
 import { FEAT_HATS, FEATS, featShown, featsReady, givesTitle } from "../src/feats";
 import { PALETTE_COUNT } from "../src/fishart";
 import { BUGS } from "../src/bugs";
-import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, feedPet, shiftFed, freshSave, goodsPrice, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE, takeFeat, wearTitle, STASH_BUY_MAX, STASH_PRICE, STASH_START, STASH_STEP, stashPut, stashTake, useUsed, USE_MAX, seedFits, toggleLock, dropItem, SEED_STACK } from "../src/economy";
+import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, feedPet, shiftFed, freshSave, goodsPrice, loadedSave, sellItems, HAT_PRICE, OUTFIT_PRICE, ownsStyle, STYLE_COUNT, STYLE_PARTS, STYLE_PRICE, takeFeat, wearTitle, STASH_BUY_MAX, STASH_PRICE, STASH_START, STASH_STEP, stashPut, stashTake, useUsed, USE_MAX, seedFits, toggleLock, dropItem, SEED_STACK } from "../src/economy";
 import { addBond, BOND_FEED, BOND_MAX, BOND_NEED, BOND_PAT_GAP, bondLevel, FOOD_PRICE, FOOD_SACK, HUNGRY_AFTER } from "../src/pets";
 import { HATS, OUTFITS } from "../src/shop";
 import { canPlace, FURN_DECO } from "../src/decos";
@@ -564,6 +564,23 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
   const restored = loadedSave(save);
   check("옷가게: 구매품과 선물 함께 복원", restored.hats.length === HATS.length && restored.outfits.length === OUTFITS.length &&
     restored.hat === save.hat && restored.outfit === save.outfit);
+  // 머리 모양·눈·볼·얼굴형: 한 번 사면 계속 가진다
+  for (const part of STYLE_PARTS) {
+    const s = { ...freshSave(), coins: STYLE_PRICE * 2 };
+    const id = STYLE_COUNT[part] - 1;
+    const goods = parseGoods({ kind: "style", part, id });
+    check(`옷가게: ${part} 사면 바로 바뀌고 두 번 안 산다`, !!goods && buy(s, goods) && s[part] === id && !buy(s, goods) && s.coins === STYLE_PRICE && loadedSave(s).styles[part].includes(id));
+    check(`옷가게: ${part} 말이 안 되는 것은 못 산다`, !parseGoods({ kind: "style", part, id: id + 1 }) && !buy(s, { kind: "style", part, id: 0 }));
+    const v = createVillage({ seed: 1, born: 0 }, new Map());
+    v.join(0, s, false, 0, { ...SPAWN[0] });
+    const bad = (n: number) => v.take(0, { k: "style", part, id: n }, 1000).some((o) => o.m.k === "no");
+    check(`옷가게: ${part} 가진 것끼리는 공짜로, 안 산 것은 거절`, !bad(0) && s[part] === 0 && !bad(id) && s[part] === id && bad(1) && s[part] === id && s.coins === STYLE_PRICE);
+    // 바꿀 때마다 돈을 내던 예전 저장 (styles 없음)
+    const { styles: _, ...old } = { ...freshSave(), [part]: 2 };
+    const back = loadedSave(old);
+    check(`옷가게: ${part} 예전 저장에서 하고 있던 것은 산 것으로`, back[part] === 2 && ownsStyle(back, part, 2) && !ownsStyle(back, part, 1));
+  }
+  check("옷가게: 없는 종류는 거절", !parseGoods({ kind: "style", part: "coins", id: 1 }));
   check("옷가게: 기기 저장은 판매 장식만 허용", importSave(save).hats.length === HATS.length - CHRISTMAS.hats.length - FEAT_HATS.length);
 }
 

@@ -5,11 +5,11 @@ import { fishShine, fishVariant, SPECIES, type Zone } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
 import { noteStats } from "./stats";
 import { rankCatch, skillOf } from "./rank";
-import { bagFull, buy, toggleLock, useFull, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, importSave, shiftFed, itemPrice, parseGoods, payStyle, sellItems, stashFull, stashPut, stashTake, takeFeat, undropItem, wearTitle, type Save, type StockSlot } from "./economy";
+import { bagFull, buy, toggleLock, useFull, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, importSave, shiftFed, itemPrice, ownsStyle, parseGoods, sellItems, stashFull, stashPut, stashTake, STYLE_PARTS, takeFeat, undropItem, wearTitle, type Save, type StockSlot, type StylePart } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
-import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, H, HAIR_COUNT, MAX_PLAYERS, SHAPE_COUNT, NET_R, PICK_R, WALK_SPEED, isFish, type Catch, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
+import { COLOR_COUNT, H, MAX_PLAYERS, NET_R, PICK_R, WALK_SPEED, isFish, type Catch, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
 import { nearBoatShop, nearCollector, nearDigShop, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { addBond, BOND_MINUTE, BOND_ORDER, BOND_ORDER_GAP, BOND_PAT, BOND_PAT_GAP, cleanName, type Pet, type PetOrder } from "./pets";
@@ -79,8 +79,6 @@ type Kept = { id: number; at: number; x: number; y: number; item: Catch | StockS
 const DROP_LATE = 1000;
 const DROP_REACH = PICK_REACH + 40;
 
-/** 0 ~ count-1 정수 (머리·눈 같은 번호) */
-const inRange = (v: unknown, count: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < count;
 const inMap = (p: Vec) => p.x >= MAP.x0 && p.x <= MAP.x1 && p.y >= MAP.y0 && p.y <= H;
 /** 데리고 다니는 펫 (다른 사람 화면에 보낼 것) */
 const petOf = (s: Save): Pet | null => {
@@ -193,10 +191,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       bob = { x: p.bob.x, y: p.bob.y };
     }
     const hat = p.hat === -1 || m.save.hats.includes(p.hat) ? p.hat : -1;
-    const hair = inRange(p.hair, HAIR_COUNT) ? p.hair : 0;
-    const eye = inRange(p.eye, EYE_COUNT) ? p.eye : 0;
-    const blush = inRange(p.blush, BLUSH_COUNT) ? p.blush : 0;
-    const shape = inRange(p.shape, SHAPE_COUNT) ? p.shape : 0;
+    const style = (part: StylePart) => (ownsStyle(m.save, part, p[part]) ? p[part] : 0);
     const outfit = p.outfit === -1 || m.save.outfits.includes(p.outfit) ? p.outfit : -1;
     const fk = typeof p.fk === "string" && p.fk.length <= 24 ? p.fk : null;
     const on = p.on && num(p.on.x) && num(p.on.y) ? { x: p.on.x, y: p.on.y } : null;
@@ -208,7 +203,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     // 색·닉네임·칭호는 서버가 정한 것 그대로 (기기가 보낸 값은 안 믿는다)
     // 금속탐지기를 든 모습 · 파는 모습 (가진 사람만)
     const dg = m.save.detector === 1 && (p.dg === 1 || p.dg === 2) ? p.dg : undefined;
-    return { x: p.x, y: p.y, on, bob, hat, hair, eye, blush, shape, outfit, color: m.p.color, fk, pet, po, nick: m.p.nick, title: m.p.title, cabin: m.p.cabin, dg };
+    return { x: p.x, y: p.y, on, bob, hat, hair: style("hair"), eye: style("eye"), blush: style("blush"), shape: style("shape"), outfit, color: m.p.color, fk, pet, po, nick: m.p.nick, title: m.p.title, cabin: m.p.cabin, dg };
   }
 
   function claimFish(seat: number, m: Mate, key: unknown, now: number): Out[] {
@@ -526,19 +521,10 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         if (!Number.isInteger(msg.id) || !wearTitle(m.save, msg.id)) return no(seat, "bad");
         m.p = { ...m.p, title: msg.id >= 0 ? msg.id : undefined };
         return [changed(seat, m), { to: "others", m: { k: "me", s: seat, p: m.p } }];
-      case "hair": {
-        // 바꿀 때마다 돈을 낸다 (같은 것은 안 받음)
-        if (!inRange(msg.hair, HAIR_COUNT) || msg.hair === m.save.hair || !payStyle(m.save)) return no(seat, "bad");
-        m.save.hair = msg.hair;
-        return [changed(seat, m)];
-      }
-      case "face": {
-        if (!inRange(msg.eye, EYE_COUNT) || !inRange(msg.blush, BLUSH_COUNT) || !inRange(msg.shape, SHAPE_COUNT)) return no(seat, "bad");
-        const same = msg.eye === m.save.eye && msg.blush === m.save.blush && msg.shape === m.save.shape;
-        if (same || !payStyle(m.save)) return no(seat, "bad");
-        m.save.eye = msg.eye;
-        m.save.blush = msg.blush;
-        m.save.shape = msg.shape;
+      case "style": {
+        const { part, id } = msg;
+        if (!STYLE_PARTS.includes(part) || !ownsStyle(m.save, part, id) || id === m.save[part]) return no(seat, "bad");
+        m.save[part] = id;
         return [changed(seat, m)];
       }
       case "dress": {

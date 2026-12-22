@@ -328,8 +328,7 @@ export function startFish(gc: GameContext): () => void {
   }, {
     buy: (g) => toWorld({ k: "buy", g }),
     color: (color) => toWorld({ k: "color", color }),
-    hair: (hair) => toWorld({ k: "hair", hair }),
-    face: (eye, blush, shape) => toWorld({ k: "face", eye, blush, shape }),
+    style: (part, id) => toWorld({ k: "style", part, id }),
     dress: (outfit) => toWorld({ k: "dress", outfit }),
     wear: (hat) => toWorld({ k: "wear", hat }),
   });

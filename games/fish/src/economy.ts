@@ -28,7 +28,7 @@ export type Stock = { decos: number[]; seeds: number[]; produce: number[]; food:
 /** 개인 창고: 물고기·곤충·주운 것 + 장식품·씨앗·작물 */
 export type Stash = { items: Catch[] } & Stock;
 
-/** 내 것: 돈, 가방, 창고, 낚싯대 단계, 미끼, 가진 머리 장식·쓴 것, 머리 모양, 눈·볼·얼굴형, 가진 옷·입은 옷 (-1 기본 옷), 고른 색 (-1 자리 색), 산 배 (종류 번호) · 적용한 배 (-1 없음) · 꾸밀 수 있는 배(중형·대형)의 모양·소장·속도 (ships.ts), 가진 펫 · 데리고 다니는 펫 (종류 번호, -1 없음), 가방의 장식품·씨앗·작물 수 (Stock), 도감 (dex.ts), 기록 (stats.ts, 서버가 센다), 닉네임 ("" 아직 안 정함, nick.ts) */
+/** 내 것: 돈, 가방, 창고, 낚싯대 단계, 미끼, 가진 머리 장식·쓴 것, 머리 모양·눈·볼·얼굴형 (지금 것) · 산 것들 (styles, 0번은 처음부터 있어 안 적는다), 가진 옷·입은 옷 (-1 기본 옷), 고른 색 (-1 자리 색), 산 배 (종류 번호) · 적용한 배 (-1 없음) · 꾸밀 수 있는 배(중형·대형)의 모양·소장·속도 (ships.ts), 가진 펫 · 데리고 다니는 펫 (종류 번호, -1 없음), 가방의 장식품·씨앗·작물 수 (Stock), 도감 (dex.ts), 기록 (stats.ts, 서버가 센다), 닉네임 ("" 아직 안 정함, nick.ts) */
 export type Save = Stock & {
   coins: number;
   bag: Catch[];
@@ -45,6 +45,7 @@ export type Save = Stock & {
   eye: number;
   blush: number;
   shape: number;
+  styles: Record<StylePart, number[]>;
   outfits: number[];
   outfit: number;
   color: number;
@@ -73,8 +74,15 @@ export type Save = Stock & {
   bj?: BjHand;
 };
 
+/** 옷가게에서 사는 머리 모양·눈·볼·얼굴형: 종류마다 번호 수 */
+export type StylePart = "hair" | "eye" | "blush" | "shape";
+export const STYLE_COUNT: Record<StylePart, number> = { hair: HAIR_COUNT, eye: EYE_COUNT, blush: BLUSH_COUNT, shape: SHAPE_COUNT };
+export const STYLE_PARTS = Object.keys(STYLE_COUNT) as StylePart[];
+/** 가졌나 (0번은 처음부터) */
+export const ownsStyle = (s: Save, part: StylePart, id: number): boolean => id === 0 || s.styles[part].includes(id);
+
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, stashMax: STASH_START, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0, locks: [] });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, stashMax: STASH_START, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, styles: { hair: [], eye: [], blush: [], shape: [] }, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0, locks: [] });
 
 const STOCK_KEYS = ["decos", "seeds", "produce", "food"] as const;
 export type StockKey = (typeof STOCK_KEYS)[number];
@@ -142,8 +150,8 @@ export const HAT_PRICE = [
   3200, 2100, 2400, 1500, 800, 1400,
   undefined, undefined, undefined, undefined, // 21~24 업적 보상 전용 (feats.ts)
 ];
-/** 머리 모양·눈·볼·얼굴형 바꾸기 값 (바꿀 때마다 낸다, 가지는 게 아님) */
-export const STYLE_PRICE = 300;
+/** 머리 모양·눈·볼·얼굴형 하나 값 (한 번 사면 계속 가진다) */
+export const STYLE_PRICE = 500;
 export const OUTFIT_PRICE = [
   300, 600, 800, 700, 1500, 2000, 900, 500,
   4000, 3000, 2400, 2600, 3500, 1200, 1800, 4000, 900, 2000, 1600,
@@ -152,9 +160,9 @@ const BAG_MAX = BAG_START + BAG_STEP * BAG_PRICE.length;
 const BAIT_MAX = 99;
 export const COINS_MAX = 9_999_999;
 
-export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "stash" } | { kind: "bait" } | { kind: "food" } | { kind: "detector" } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number } | { kind: "boat"; boat: number } | { kind: "pet"; pet: number } | { kind: "deco"; deco: number } | { kind: "seed"; crop: number };
+export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "stash" } | { kind: "bait" } | { kind: "food" } | { kind: "detector" } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number } | { kind: "style"; part: StylePart; id: number } | { kind: "boat"; boat: number } | { kind: "pet"; pet: number } | { kind: "deco"; deco: number } | { kind: "seed"; crop: number };
 
-/** 값 (null = 더 살 수 없음, 머리 장식·옷·배·펫은 이미 있으면 0) */
+/** 값 (null = 더 살 수 없음, 머리 장식·옷·머리 모양·얼굴·배·펫은 이미 있으면 0) */
 export function goodsPrice(s: Save, g: Goods): number | null {
   if (g.kind === "seed") return CROPS[g.crop] && seedFits(s, g.crop, SEED_PACK) ? CROPS[g.crop].seed * SEED_PACK : null;
   if (g.kind === "rod") return ROD_PRICE[s.rod] ?? null;
@@ -164,13 +172,14 @@ export function goodsPrice(s: Save, g: Goods): number | null {
   if (g.kind === "bait") return s.bait + BAIT_PACK > BAIT_MAX ? null : BAIT_PRICE;
   if (g.kind === "detector") return s.detector ? 0 : DETECTOR_PRICE;
   if (g.kind === "outfit") return s.outfits.includes(g.outfit) ? 0 : (OUTFIT_PRICE[g.outfit] ?? null);
+  if (g.kind === "style") return ownsStyle(s, g.part, g.id) ? 0 : STYLE_PRICE;
   if (g.kind === "boat") return s.boats.includes(g.boat) ? 0 : RETIRED_BOATS.includes(g.boat) ? null : (BOAT_KINDS[g.boat]?.price ?? null);
   if (g.kind === "deco") return bagFull(s) || (s.decos[g.deco] ?? 0) >= DECO_HOLD ? null : (DECO_KINDS[g.deco]?.price ?? null);
   if (g.kind === "pet") return s.pets.some((p) => p.kind === g.pet) ? 0 : (PET_KINDS[g.pet]?.price ?? null);
   return s.hats.includes(g.hat) ? 0 : (HAT_PRICE[g.hat] ?? null);
 }
 
-/** 사기. 산 머리 장식·옷은 바로 쓴다/입는다. 배는 가지기만 한다 (띄우기는 배 가게에서). 산 펫은 바로 데리고 다닌다 (now: 먹은 때로) */
+/** 사기. 산 머리 장식·옷·머리 모양·얼굴은 바로 쓴다/입는다. 배는 가지기만 한다 (띄우기는 배 가게에서). 산 펫은 바로 데리고 다닌다 (now: 먹은 때로) */
 export function buy(s: Save, g: Goods, now = 0, rand: () => number = Math.random): boolean {
   const price = goodsPrice(s, g);
   if (price === null || price === 0 || s.coins < price) return false;
@@ -203,6 +212,9 @@ export function buy(s: Save, g: Goods, now = 0, rand: () => number = Math.random
   else if (g.kind === "outfit") {
     s.outfits.push(g.outfit);
     s.outfit = g.outfit;
+  } else if (g.kind === "style") {
+    s.styles[g.part].push(g.id);
+    s[g.part] = g.id;
   } else {
     s.hats.push(g.hat);
     s.hat = g.hat;
@@ -226,13 +238,6 @@ export function feedPet(s: Save, now: number): boolean {
   s.food[0]--;
   pet.fed = now;
   addBond(pet, BOND_FEED);
-  return true;
-}
-
-/** 머리·얼굴 바꾸기 값 내기 (모자라면 false) */
-export function payStyle(s: Save): boolean {
-  if (s.coins < STYLE_PRICE) return false;
-  s.coins -= STYLE_PRICE;
   return true;
 }
 
@@ -373,6 +378,7 @@ export function parseGoods(v: unknown): Goods | null {
   if (g.kind === "seed" && int(g.crop, 0, CROPS.length - 1) !== null) return { kind: "seed", crop: g.crop };
   if (g.kind === "hat" && isShopHat(g.hat)) return { kind: "hat", hat: g.hat };
   if (g.kind === "outfit" && int(g.outfit, 0, OUTFIT_PRICE.length - 1) !== null) return { kind: "outfit", outfit: g.outfit };
+  if (g.kind === "style" && STYLE_PARTS.includes(g.part) && int(g.id, 0, STYLE_COUNT[g.part] - 1) !== null) return { kind: "style", part: g.part, id: g.id };
   if (g.kind === "boat" && int(g.boat, 0, BOAT_KINDS.length - 1) !== null) return { kind: "boat", boat: g.boat };
   if (g.kind === "deco" && int(g.deco, 0, DECO_KINDS.length - 1) !== null) return { kind: "deco", deco: g.deco };
   if (g.kind === "pet" && int(g.pet, 0, PET_KINDS.length - 1) !== null) return { kind: "pet", pet: g.pet };
@@ -419,10 +425,14 @@ export function importSave(v: unknown): Save {
   if (Array.isArray(r.hats)) s.hats = [...new Set(r.hats.filter(isShopHat))];
   const hat = int(r.hat, -1, HAT_PRICE.length - 1);
   s.hat = hat !== null && (hat < 0 || s.hats.includes(hat)) ? hat : -1;
-  s.hair = int(r.hair, 0, HAIR_COUNT - 1) ?? 0;
-  s.eye = int(r.eye, 0, EYE_COUNT - 1) ?? 0;
-  s.blush = int(r.blush, 0, BLUSH_COUNT - 1) ?? 0;
-  s.shape = int(r.shape, 0, SHAPE_COUNT - 1) ?? 0;
+  const styles = r.styles as Partial<Record<StylePart, unknown>> | undefined;
+  for (const part of STYLE_PARTS) {
+    s[part] = int(r[part], 0, STYLE_COUNT[part] - 1) ?? 0;
+    const had = styles?.[part];
+    // 바꿀 때마다 돈을 내던 예전 저장: 지금 하고 있는 것은 산 것으로
+    const own = [...(Array.isArray(had) ? had : []), s[part]].filter((id) => int(id, 1, STYLE_COUNT[part] - 1) !== null) as number[];
+    s.styles[part] = [...new Set(own)];
+  }
   if (Array.isArray(r.outfits)) s.outfits = [...new Set(r.outfits.filter((o) => int(o, 0, OUTFIT_PRICE.length - 1) !== null) as number[])];
   const outfit = int(r.outfit, -1, OUTFIT_PRICE.length - 1);
   s.outfit = outfit !== null && (outfit < 0 || s.outfits.includes(outfit)) ? outfit : -1;

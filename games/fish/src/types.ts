@@ -4,7 +4,7 @@ import type { Boat } from "./boats";
 import type { OpenCrate } from "./crates";
 import type { Deco } from "./decos";
 import type { DexRec } from "./dex";
-import type { Goods, Sale, Save, StockSlot } from "./economy";
+import type { Goods, Sale, Save, StockSlot, StylePart } from "./economy";
 import type { Zone } from "./fishes";
 import type { Pet, PetOrder } from "./pets";
 import type { QuestMessage } from "./quests";
@@ -175,12 +175,11 @@ export type WorldIn =
   /** 배고픈 펫에게 사료 주기 */
   | { k: "pet-feed" }
   | { k: "pet-pat" }
-  /** 옷가게: 머리 장식 쓰기 · 머리 모양 바꾸기 · 눈·볼·얼굴형 바꾸기 (바꿀 때마다 STYLE_PRICE) · 옷 입기 (-1 = 벗기) */
+  /** 옷가게: 머리 장식 쓰기 · 가진 머리 모양·눈·볼·얼굴형으로 바꾸기 · 옷 입기 (-1 = 벗기) */
   | { k: "wear"; hat: number }
   /** 금속탐지기 적용 · 해제 (가진 사람만) */
   | { k: "det-use"; on: boolean }
-  | { k: "hair"; hair: number }
-  | { k: "face"; eye: number; blush: number; shape: number }
+  | { k: "style"; part: StylePart; id: number }
   | { k: "dress"; outfit: number }
   /** 옷가게: 색 바꾸기 (공짜, 다른 사람이 쓰는 색은 안 됨) */
   | { k: "color"; color: number }
