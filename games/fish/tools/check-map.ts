@@ -305,6 +305,53 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
     const re = e.rideOf(2);
     check("배포: 없어진 내 배는 그 자리에 다시 띄우고 탄다", !!re && re.owner === 2 && re.riders.includes(2) && re.x === ownRide.x && re.y === ownRide.y);
   }
+  // 서버가 잠들었다 깸: 갑판에 서 있던 자리·키 그대로 (처음 서는 자리로 옮겨지면 던져 둔 찌에서 멀어져 낚은 물고기가 도망친다)
+  for (const kind of [0, 1, 3]) {
+    const p = edge(3600, 1250, -1, 0)!;
+    const v = createVillage({ seed: 1, born: 0 }, new Map());
+    const owner = freshSave();
+    owner.boats.push(kind);
+    owner.boat = kind;
+    v.join(0, owner, false, 0, p);
+    v.join(1, freshSave(), false, 0, p);
+    v.take(0, { k: "launch" }, 1000);
+    const id = v.rideOf(0)!.id;
+    v.take(1, { k: "board", id }, 2000);
+    v.take(0, { k: "board", id }, 3000);
+    const { deck } = kindOf(v.rideOf(0)!);
+    const helm = { ...v.rideOf(0)!, helm: 0 };
+    const spots = [{ x: deck.x1, y: deck.y0 }, { x: deck.x0, y: deck.y1 }].map((on) => deckWorld(helm, on));
+    const w = createVillage({ seed: 1, born: 0 }, new Map());
+    // 손님이 먼저 깨워도
+    w.join(1, freshSave(), false, 60_000, spots[1], helm);
+    const hello = w.join(0, owner, false, 60_000, spots[0], helm).find((x) => x.m.k === "hello")?.m as { p: { x: number; y: number } };
+    const same = [0, 1].every((s) => w.posOf(s)!.x === spots[s].x && w.posOf(s)!.y === spots[s].y);
+    check(`잠들었다 깸: ${kind}번 배 갑판에 서 있던 자리와 키가 그대로`, same && hello.p.x === spots[0].x && hello.p.y === spots[0].y && w.rideOf(0)?.helm === 0);
+  }
+  // 주인이 구명보트로 떠난 배도 잠들었다 깨면 그대로 (혼자든, 손님이 먼저 깨우든)
+  for (const guest of [false, true]) {
+    const p = edge(3600, 1250, -1, 0)!;
+    const v = createVillage({ seed: 1, born: 0 }, new Map());
+    const owner = freshSave();
+    owner.boats.push(3);
+    owner.boat = 3;
+    v.join(0, owner, false, 0, p);
+    v.join(1, freshSave(), false, 0, p);
+    v.take(0, { k: "launch" }, 1000);
+    const id = v.rideOf(0)!.id;
+    if (guest) v.take(1, { k: "board", id }, 2000);
+    v.take(0, { k: "board", id }, 3000);
+    const none = v.leftOf(0);
+    v.take(0, { k: "lifeboat" }, 4000);
+    const raft = v.rideOf(0)!, left = v.leftOf(0), at = v.posOf(0);
+    const w = createVillage({ seed: 1, born: 0 }, new Map());
+    if (guest) w.join(1, freshSave(), false, 60_000, v.posOf(1), v.rideOf(1));
+    w.join(0, owner, false, 60_000, at, raft, null, undefined, left);
+    const back = w.leftOf(0);
+    check(`잠들었다 깸: 주인이 구명보트로 떠난 배가 남는다 (${guest ? "손님 있음" : "혼자"})`,
+      !none && raft.kind === LIFEBOAT && left?.id === id && w.rideOf(0)?.id === raft.id && back?.id === id && back.owner === 0 && back.away === undefined &&
+      back.x === left.x && back.y === left.y && back.riders.includes(1) === guest);
+  }
   // 주인 자리 하나는 늘 비워 둔다: 주인이 안 탄 동안에도 손님은 한 자리 모자라게만 탄다 (서버)
   for (const [kind, guests] of [[0, 1], [1, 1], [3, 5]]) {
     const p = edge(3600, 1250, -1, 0)!;

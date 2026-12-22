@@ -1,8 +1,8 @@
-import { BOAT_KINDS, BOAT_LANDING, BOAT_WAIT, boatFits, boatsTouch, canBoard, canRecall, deckWorld, freeBerth, hasRoom, isLifeboat, kindAt, landingSpot, LAUNCH_SLACK, launchSpot, LIFEBOAT, lifeboatSpot, nearHelm, onDeck, RENT_PRICE, shipIndex, speedOf, spotOf, type Boat } from "./boats";
+import { BOAT_KINDS, BOAT_LANDING, BOAT_WAIT, boatFits, boatsTouch, canBoard, canRecall, deckLocal, deckWorld, freeBerth, hasRoom, isLifeboat, kindAt, landingSpot, LAUNCH_SLACK, launchSpot, LIFEBOAT, lifeboatSpot, nearHelm, onDeck, RENT_PRICE, shipIndex, speedOf, spotOf, type Boat } from "./boats";
 import { furnLift, furnPlace, tankPut, tankTake } from "./cabin";
 import type { Save } from "./economy";
 import { dressShip, floorAt, shipRoom, upgradeRoom, upgradeSpeed } from "./ships";
-import type { NoWhy, Player, WorldIn } from "./types";
+import type { NoWhy, Player, Vec, WorldIn } from "./types";
 import type { Mate, Out } from "./village";
 import { dist, gait, ME_GAP, NEAR_SLACK, num, stride, type Gait } from "./villagemove";
 import { BOATSHOP } from "./world";
@@ -53,6 +53,11 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
       if (!r.p.on || !onDeck(b, r.p.on)) r.p.on = spotOf(b, i);
       Object.assign(r.p, deckWorld(b, r.p.on));
     });
+  /** 다시 태우는 사람을 서 있던 갑판 자리에: 방은 마을 자리(at)만 기억하니 그때 배(snap)로 갑판 자리를 되찾는다 (안 하면 처음 서는 자리로 옮겨져, 던져 둔 찌에서 멀어진다) */
+  const standBack = (seat: number, snap: Boat, at: Vec | null | undefined) => {
+    const m = mates.get(seat);
+    if (m && at) m.p.on = deckLocal(snap, at);
+  };
   /** 배에서 빼기 (조종간도 놓는다). 배는 그대로 둔다 */
   const unseat = (b: Boat, seat: number) => {
     b.riders = b.riders.filter((s) => s !== seat);
@@ -144,9 +149,9 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
 
   /**
    * 잠들기 전 배를 되살린다 (탄 사람·배 주인이 다시 들어올 때마다, 그 사람 연결에 붙어 있던 배 그대로).
-   * 먼저 온 사람이 배를 만들고, 뒤에 온 사람은 그 배에 다시 탄다. 안 돌아온 사람의 자리·키는 비운다
+   * 먼저 온 사람이 배를 만들고, 뒤에 온 사람은 그 배에 다시 탄다. 안 돌아온 사람의 자리·키는 비운다 (키 잡았던 사람이 뒤에 오면 다시 잡는다)
    */
-  function restoreBoat(seat: number, snap: Boat): Boat | null {
+  function restoreBoat(seat: number, snap: Boat, at: Vec | null | undefined): Boat | null {
     const k = kindAt(snap.kind);
     if (!k || !Array.isArray(snap.riders)) return null;
     const rider = snap.riders.includes(seat);
@@ -162,6 +167,8 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
     if (rider) {
       const back = new Set([...b.riders, seat]);
       b.riders = snap.riders.filter((s) => back.has(s));
+      standBack(seat, snap, at);
+      if (snap.helm === seat && b.helm < 0) b.helm = seat;
     }
     if (!b.riders.includes(b.helm)) b.helm = -1;
     seatRiders(b);
@@ -173,7 +180,7 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
    * 같은 배가 아직 떠 있으면 다시 태우고 (주인을 기다리던 배면 다시 내 배로), 없어졌으면 되살린다:
    * 내 배면 내 배로, 남의 배면 주인이 나간 배로 (주인이 곧 돌아오면 다시 그 사람 배가 된다. 배포 때 손님이 먼저 들어와도 같이 탄다)
    */
-  function backBoat(seat: number, snap: Boat, from: number, now: number): Boat | null {
+  function backBoat(seat: number, snap: Boat, from: number, now: number, at: Vec | null | undefined): Boat | null {
     const k = kindAt(snap.kind);
     if (!k || !Array.isArray(snap.riders)) return null;
     const mine = snap.owner === from || (snap.owner === -1 && snap.was === from);
@@ -190,7 +197,10 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
       boats.set(b.id, b);
       lastId = Math.max(lastId, b.id);
     } else if (mine && b.owner === -1 && b.was === from) claim(b, seat);
-    if (rider && !b.riders.includes(seat) && hasRoom(b, seat)) b.riders.push(seat);
+    if (rider && !b.riders.includes(seat) && hasRoom(b, seat)) {
+      b.riders.push(seat);
+      standBack(seat, snap, at);
+    }
     if (b.owner === seat && b.riders.includes(seat) && (isLifeboat(b) || (snap.helm === from && b.helm < 0))) b.helm = seat;
     seatRiders(b);
     return b.riders.includes(seat) || b.owner === seat ? b : null;
@@ -403,15 +413,19 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
       const b = boatOf(seat);
       return !b || !isLifeboat(b) || RAFT_OK.has(k);
     },
-    /** 들어올 때 배 되살리기. ride: 방이 기억한 탄 배·띄운 배, from: 잠깐 나갔다 돌아왔으면 그때 자리 번호 (없으면 서버가 잠들었다 깸) */
-    join(seat: number, ride: Boat | null | undefined, from: number | undefined, now: number): Boat | null {
+    /** 들어올 때 배 되살리기. ride: 방이 기억한 탄 배·띄운 배, from: 잠깐 나갔다 돌아왔으면 그때 자리 번호 (없으면 서버가 잠들었다 깸), at: 그때 마을 자리 */
+    join(seat: number, ride: Boat | null | undefined, from: number | undefined, now: number, at?: Vec | null): Boat | null {
       if (!ride || typeof ride !== "object") return null;
-      if (from === undefined) return restoreBoat(seat, ride);
-      const b = backBoat(seat, ride, from, now);
+      if (from === undefined) return restoreBoat(seat, ride, at);
+      const b = backBoat(seat, ride, from, now, at);
       // 내 배에서 구명보트로 옮겨 탄 채 나갔으면 방은 구명보트만 기억한다: 기다리던 내 배도 다시 내 배로
       const left = list().find((o) => o.owner === -1 && o.was === from && !isLifeboat(o));
       if (b && isLifeboat(b) && left && !ownBoat(seat)) claim(left, seat);
       return b;
+    },
+    /** 서버가 잠들었다 깸: 두고 다른 배(구명보트·남의 배)에 탄 내 배를 그 자리에 되살린다 */
+    joinLeft(seat: number, left: Boat): Boat | null {
+      return left.owner === seat && !ownBoat(seat) ? restoreBoat(seat, left, null) : null;
     },
     /** 나감: 탄 배에서 내리고, 내 배(구명보트 포함)는 주인 없이 기다린다 */
     leave(seat: number, now: number): Out[] {
@@ -425,6 +439,11 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
     rideOf(seat: number): Boat | null {
       const b = boatOf(seat) ?? ownBoat(seat);
       return b ? { ...b, riders: [...b.riders] } : null;
+    },
+    /** 두고 다른 배(구명보트·남의 배)에 탄 동안의 내 배 (rideOf 는 탄 배만 준다, 방이 연결에 같이 붙여 둔다) */
+    leftOf(seat: number): Boat | null {
+      const b = boatOf(seat) && ownBoat(seat);
+      return b && !b.riders.includes(seat) ? { ...b, riders: [...b.riders] } : null;
     },
   };
 }

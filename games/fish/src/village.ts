@@ -620,9 +620,10 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     /**
      * 마을에 들어옴 (저장은 방이 불러 와서 넘긴다). fresh: 서버에 아직 저장이 없음
      * at: 방이 기억한 마지막 위치 (있으면 거기서, 없으면 시작 자리), ride: 그때 탄 배·띄운 배 (있으면 다시 태운다),
-     * cast: 그때 물에 있던 찌와 놓은 때 (잠든 사이에도 낚시는 이어진다), from: 잠깐 나갔다 돌아왔으면 그때 자리 번호 (배를 그 번호로 기억한다)
+     * cast: 그때 물에 있던 찌와 놓은 때 (잠든 사이에도 낚시는 이어진다), from: 잠깐 나갔다 돌아왔으면 그때 자리 번호 (배를 그 번호로 기억한다),
+     * left: 두고 다른 배에 탄 내 배 (서버가 잠들었다 깼을 때만)
      */
-    join(seat: number, save: Save, fresh: boolean, now: number, at?: Vec | null, ride?: Boat | null, cast?: Cast | null, from?: number): Out[] {
+    join(seat: number, save: Save, fresh: boolean, now: number, at?: Vec | null, ride?: Boat | null, cast?: Cast | null, from?: number, left?: Boat | null): Out[] {
       if (seat < 0 || seat >= MAX_PLAYERS) return [];
       const late = boats.expire(now);
       // 꺼져 있던 동안은 펫이 배고파지지 않는다 (나간 때를 지웠으니 바로 저장)
@@ -636,7 +637,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       // 탐지기가 있고 날이 바뀌었으면 하루치를 새로 묻는다
       const filled = digs.fill(save, p, now);
       if (shifted || filled) dirty.add(seat);
-      const boat = boats.join(seat, ride, from, now);
+      const mine = left ? boats.joinLeft(seat, left) : null;
+      const boat = boats.join(seat, ride, from, now, at) ?? mine;
       if (cast) quiet.restore(seat, cast);
       const players = [...mates].filter(([s]) => s !== seat).map(([s, o]) => ({ s, p: o.p }));
       const bob = cast ? { x: cast.x, y: cast.y } : null;
@@ -697,6 +699,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     saveOf: (seat: number) => mates.get(seat)?.save ?? null,
     /** 이 사람이 탄 배 · 안 타고 띄워 둔 내 배 (방이 연결에 붙여 둔다) */
     rideOf: (seat: number): Boat | null => boats.rideOf(seat),
+    /** 두고 다른 배에 탄 동안의 내 배 (방이 연결에 붙여 둔다) */
+    leftOf: (seat: number): Boat | null => boats.leftOf(seat),
     /** 받아 준 마지막 위치 */
     posOf: (seat: number): Vec | null => {
       const p = mates.get(seat)?.p;

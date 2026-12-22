@@ -18,10 +18,10 @@ const send = (ws: WebSocket, msg: ServerMsg) => {
   }
 };
 /**
- * 소켓마다 붙여 둔 것 (잠들었다 깨도 남는다): 자리, 들어온 때, 사람 id·열쇠, 마을의 마지막 위치, 타고 있던 배, 물에 있던 찌,
+ * 소켓마다 붙여 둔 것 (잠들었다 깨도 남는다): 자리, 들어온 때, 사람 id·열쇠, 마을의 마지막 위치, 타고 있던 배, 두고 다른 배에 탄 내 배(left), 물에 있던 찌,
  * 방에서 나감(out: 닫힘 답이 아직 없어 방이 쥐고 있어도 잠들었다 깨서 다시 세지 않게)
  */
-type Tag = { seat: number; at: number; pid: string; key: string; x?: number; y?: number; ride?: Boat | null; cast?: Cast | null; out?: true };
+type Tag = { seat: number; at: number; pid: string; key: string; x?: number; y?: number; ride?: Boat | null; left?: Boat | null; cast?: Cast | null; out?: true };
 const tagOf = (ws: WebSocket) => (ws.deserializeAttachment() as Tag | null) ?? { seat: -1, at: Infinity, pid: "", key: "" };
 export const ID_RE = /^[0-9a-f-]{36}$/;
 export const KEY_RE = /^[0-9a-f]{32,64}$/;
@@ -351,7 +351,7 @@ export class Room extends DurableObject<Env> {
           this.dispatch(v.join(tag.seat, save, r.fresh, now, c.at, c.ride, null, spot.s), tag.seat);
         } else {
           const at: Vec | null = tag.x !== undefined && tag.y !== undefined ? { x: tag.x, y: tag.y } : null;
-          this.dispatch(v.join(tag.seat, save, r.fresh, now, at, this.ownerless(tag.ride, tag.seat, now), tag.cast), tag.seat);
+          this.dispatch(v.join(tag.seat, save, r.fresh, now, at, this.ownerless(tag.ride, tag.seat, now), tag.cast, undefined, tag.left), tag.seat);
         }
         this.keepRides(v);
       })().finally(() => this.joining.delete(tag.seat));
@@ -376,14 +376,16 @@ export class Room extends DurableObject<Env> {
 
   /**
    * 탄 배를 소켓에 붙여 둔다 (배가 바뀐 사람만): 서버가 잠들었다 깨도 배와 탄 자리가 그대로 돌아온다.
-   * 한 사람 일로 같은 배 사람 모두가 바뀌니 마을 사람 모두 본다 (20명까지, 저장소 쓰기 아님)
+   * 한 사람 일로 같은 배 사람 모두가 바뀌니 마을 사람 모두 본다 (20명까지, 저장소 쓰기 아님).
+   * 배가 움직이면 탄 사람 자리도 움직이니 자리도 같이 붙인다: 깨어날 때 자리와 배로 갑판 어디에 섰는지 되찾는다
    */
   private keepRides(v: Village) {
     for (const m of this.members()) {
       const tag = tagOf(m);
       if (!v.has(tag.seat)) continue;
       const ride = v.rideOf(tag.seat);
-      if (JSON.stringify(ride) !== JSON.stringify(tag.ride ?? null)) m.serializeAttachment({ ...tag, ride } satisfies Tag);
+      const left = v.leftOf(tag.seat);
+      if (JSON.stringify([ride, left]) !== JSON.stringify([tag.ride ?? null, tag.left ?? null])) m.serializeAttachment({ ...tag, ...v.posOf(tag.seat), ride, left } satisfies Tag);
     }
   }
 
@@ -414,7 +416,7 @@ export class Room extends DurableObject<Env> {
     if (!ride || ride.owner < 0 || ride.owner === seat) return ride;
     const here = this.members().some((m) => {
       const t = tagOf(m);
-      return t.seat === ride.owner && t.ride?.id === ride.id;
+      return t.seat === ride.owner && (t.ride?.id === ride.id || t.left?.id === ride.id);
     });
     return here ? ride : { ...ride, owner: -1, was: ride.owner, away: ride.away ?? now };
   }
