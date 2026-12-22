@@ -239,6 +239,8 @@ export type KidLook = {
   /** 쪼그려 앉은 정도 (0 서 있음 ~ 1), 바닥으로 뻗은 손 (0~1, 앉아서 줍기) */
   crouch?: number;
   reach?: number;
+  /** 몸을 찌그러뜨려 그릴 때 (뿅망치에 맞음) 찌그러지기 전 화면 배율: 서 있을 때 구운 그림자를 그대로 눌러 쓴다 (프레임마다 새로 굽지 않게) */
+  shadowScale?: number;
 };
 
 export const BODY_SHADOW_ALPHA = 0.10;
@@ -288,7 +290,7 @@ function bakeShadow(out: HTMLCanvasElement, color: number, t: number, pose: KidL
 /** 발밑과 손에 든 물건을 제외한 전신을 한 번에 흐린 그림자. 모습마다 한 번 구워 두고 붙인다 (매 프레임 그려 흐리면 폰에서 무겁다) */
 function bodyShadow(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: number, o: KidLook, alpha: number) {
   const m = ctx.getTransform();
-  const res = snap(Math.hypot(m.a, m.b) * SHADOW_RES, 0.25);
+  const res = snap((o.shadowScale ?? Math.hypot(m.a, m.b)) * SHADOW_RES, 0.25);
   if (!res) return;
   // 굽는 모습은 잘게 나눈 값으로 (같은 칸이면 같은 그림자): 걸음·고개·앉음·손 높이
   const step = snap(((o.step % TAU) + TAU) % TAU, TAU / STEP_BINS);

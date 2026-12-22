@@ -12,6 +12,8 @@ import { Grid2x2Plus, Hand, Radar } from "lucide";
 import { bugByKey, dayTime, flocksAt } from "./ambient";
 import { createBag } from "./bag";
 import { createBoats } from "./boatctl";
+import { createBonks, squeak } from "./bonk";
+import { TOY_HAMMER } from "./bonkart";
 import { createBoatShop } from "./boatshopui";
 import { createDetector } from "./detector";
 import { createDigShopUI } from "./digshopui";
@@ -186,6 +188,8 @@ export function startFish(gc: GameContext): () => void {
     const b = boats.mine();
     return { at: { x: myPos.x, y: myPos.y }, boat: b ? { x: b.x, y: b.y } : null };
   });
+  /** 뿅망치: 때리는 · 맞는 모습. 내가 낀 것은 제 크기로, 남끼리는 멀수록 작게 */
+  const bonks = createBonks((from, to, at) => squeak(sound.sweep, from === me || to === me ? undefined : at));
   let patSeat = -1;
   let patWait = 0;
   /** 내 펫에게 한 지시 (캐릭터 정보에 실어 보낸다, null: 따라온다) · 그 지시를 받은 펫 · 지시 연달아 막기 */
@@ -592,6 +596,14 @@ export function startFish(gc: GameContext): () => void {
     };
   };
 
+  /** 뿅망치로 때릴 수 있는 곁의 사람 (없으면 -1). 낚시 · 금속탐지기 · 물 주기 · 배치 중에는 손이 없어서, 텐트 안에서는 안 된다. 배 위 · 선실에서는 된다 */
+  const bonkTarget = () => (!ready || indoors || editing || (inCabin && cabinRoom.editing()) || detector.on() || fisher.busy() || watering.has(me) ? -1 : bonks.near(me));
+  v.bonkBtn.append(iconEl(TOY_HAMMER));
+  v.bonkBtn.onclick = () => {
+    const s = bonkTarget();
+    if (s >= 0 && bonks.swing(me, s)) gc.send({ k: "bonk", s } satisfies NetMsg);
+  };
+
   const askBoat = (m: WorldIn) => {
     boatAsk = true;
     toWorld(m);
@@ -728,15 +740,18 @@ export function startFish(gc: GameContext): () => void {
   /**
    * 배 버튼. 탔을 때: 키는 (주인만) 내가 잡았거나, 아무도 안 잡았고 내가 키 곁에 섰을 때, 내리기는 배가 섰고 내가 선 곳 곁에 땅이 있을 때,
    * 구명보트는 남의 배에 탄 손님일 때 (구명보트 위에서는 내리기만, 남의 배 타기는 행동 버튼).
-   * 땅에서: 띄우기는 곁에 띄울 바다가 있을 때 (띄워 둔 내 배가 있으면 옮겨 온다), 회수는 내가 안 탄 내 배가 곁에 있을 때 (손님이 타 있어도)
+   * 땅에서: 띄우기는 곁에 띄울 바다가 있을 때 (띄워 둔 내 배가 있으면 옮겨 온다), 회수는 내가 안 탄 내 배가 곁에 있을 때 (손님이 타 있어도).
+   * 펫 버튼과 뿅망치 (곁에 사람이 있을 때, 선실에서는 이것만)도 같은 줄
    */
   const showBoatBar = () => {
     const b = boats.mine();
+    const bonk = bonkTarget() >= 0;
     if (inCabin) {
-      if (boatBar !== "cabin") {
-        boatBar = "cabin";
-        v.boatBar.hidden = true;
-      }
+      const key = `cabin,${bonk}`;
+      if (key === boatBar) return;
+      boatBar = key;
+      for (const el of v.boatBar.querySelectorAll("button")) el.hidden = el !== v.bonkBtn || !bonk;
+      v.boatBar.hidden = !bonk;
       return;
     }
     const raft = !!b && isLifeboat(b);
@@ -753,9 +768,10 @@ export function startFish(gc: GameContext): () => void {
     const cabinBtn = !!b && !raft && rideShip() >= 0 && !!myOn && nearCabinDoor(b, myOn);
     const pet = petButtons();
     const petKey = pet ? `${pet.feed},${pet.food},${pet.dog},${pet.wait},${pet.free},${pet.call}` : "";
-    const key = (b ? `${helm},${helmBtn},${lifeBtn},${off},${cabinBtn}` : `${launch},${recall}`) + `|${petKey}`;
+    const key = (b ? `${helm},${helmBtn},${lifeBtn},${off},${cabinBtn}` : `${launch},${recall}`) + `|${petKey}|${bonk}`;
     if (key === boatBar) return;
     boatBar = key;
+    v.bonkBtn.hidden = !bonk;
     v.petFeed.hidden = !pet?.feed;
     v.petFeed.disabled = !pet?.food;
     v.petFeed.querySelector<SVGElement>(".pet-feed-dog")!.style.display = pet?.dog ? "" : "none";
@@ -764,7 +780,7 @@ export function startFish(gc: GameContext): () => void {
     v.petFree.hidden = !pet?.free;
     v.petCall.hidden = !pet?.call;
     const petAny = !!pet && (pet.feed || pet.wait || pet.free || pet.call);
-    v.boatBar.hidden = !(helmBtn || lifeBtn || off || cabinBtn || launch || recall || petAny);
+    v.boatBar.hidden = !(helmBtn || lifeBtn || off || cabinBtn || launch || recall || petAny || bonk);
     v.boatHelm.hidden = !helmBtn;
     v.boatOff.hidden = !(b && off);
     v.boatCabin.hidden = !cabinBtn;
@@ -1199,6 +1215,7 @@ export function startFish(gc: GameContext): () => void {
     }
     if (m.k === "emote") crowd.emote(from, m.e);
     if (m.k === "pat" && Number.isInteger(m.s)) pets.pat(m.s, crowd.pos(from));
+    if (m.k === "bonk") bonks.hear(from, m.s);
     if (m.k === "order" && (m.o === 0 || m.o === 1 || m.o === 2)) {
       const tx = t();
       bubble(from, m.o === 0 ? tx.petSayCall : m.o === 1 ? tx.petSayWait : tx.petSayFree);
@@ -1382,6 +1399,7 @@ export function startFish(gc: GameContext): () => void {
       ? crowd.update(cabinRoom.view(players), me, { ...mine, ...cabinRoom.pos(), on: null, bob: null }, null, myHeld, () => null, dt)
       : crowd.update(players, me, { ...mine, x: myPos.x, y: myPos.y }, fisher.shownBob(), myHeld, (s) => boats.rider(s, s === me ? boats.myOn() : (players[s]?.on ?? null)), dt, detector.tool());
     const visibleChars = inCabin ? chars : chars.filter(c => c.seat === me ? !indoors : players[c.seat]?.tent === undefined && !players[c.seat]?.cabin);
+    bonks.update(dt, visibleChars);
     const names = nameTags.step(dt, me, visibleChars, (s) => players[s]?.nick ?? "", (s) => titleName(players[s]?.title ?? -1));
     const shownBoats = boats.all();
     if (ready) sound.update(dt, me, myPos, inCabin ? cabinRoom.pos() : null, indoors, boat,

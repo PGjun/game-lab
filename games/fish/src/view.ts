@@ -58,6 +58,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <button class="btn small ghost place-cancel"><i data-icon="x"></i><span data-t="cancel"></span></button>
     </div>
     <div class="boat-bar" hidden>
+      <button class="btn small pet-btn bonk-btn" data-t-label="bonk" hidden></button>
       <button class="btn small pet-btn pet-feed" data-t-label="petFeed" hidden><i data-icon="bone" class="pet-feed-dog"></i><i data-icon="fish" class="pet-feed-cat"></i></button>
       <button class="btn small pet-btn pet-wait" data-t-label="petWait" hidden><i data-icon="hand"></i></button>
       <button class="btn small pet-btn pet-free" data-t-label="petFree" hidden><i data-icon="shuffle"></i></button>
@@ -261,6 +262,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     actIcon: q(".act-icon"),
     actLabel: q(".act-label"),
     boatBar: q(".boat-bar:not(.place-bar)"),
+    bonkBtn: q<HTMLButtonElement>(".bonk-btn"),
     boatHelm: q<HTMLButtonElement>(".boat-helm"),
     boatHelmLabel: q(".boat-helm-label"),
     boatOff: q<HTMLButtonElement>(".boat-off"),

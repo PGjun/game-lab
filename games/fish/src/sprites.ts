@@ -1,5 +1,6 @@
 import { iconImage } from "@party/ui";
 import { Coins } from "lucide";
+import { drawStars } from "./bonkart";
 import { bugLen, drawBug } from "./bugart";
 import { itemName } from "./catalog";
 import { drawDig } from "./digart";
@@ -144,12 +145,13 @@ export function drawBobber(ctx: CanvasRenderingContext2D, bob: Vec, t: number, d
 
 /** 머리 위 짧은 말 (who: 자리 번호, t: 남은 초) */
 export type Bubble = { who: number; text: string; t: number };
-/** 말풍선 붙일 사람: 자리 번호, 서 있는 곳, 색, 감정 */
-export type Talker = { seat: number; pos: Vec; color: number; emote: { e: number; age: number; left: number } | null };
+/** 말풍선 붙일 사람: 자리 번호, 서 있는 곳, 색, 머리 장식, 감정, 뿅망치에 맞은 지 지난 초 */
+export type Talker = { seat: number; pos: Vec; color: number; hat: number; emote: { e: number; age: number; left: number } | null; hit?: number };
 
-/** 사람들 머리 위 말풍선과 감정 (섬과 선실이 같이 쓴다. 감정은 말풍선이 있으면 그 위로) */
+/** 사람들 머리 위 말풍선과 감정, 뿅망치에 맞은 별 (섬과 선실이 같이 쓴다. 감정은 말풍선이 있으면 그 위로) */
 export function drawTalk(ctx: CanvasRenderingContext2D, people: readonly Talker[], bubbles: readonly Bubble[], font: string): void {
   for (const c of people) {
+    if (c.hit !== undefined) drawStars(ctx, headOf(c.pos), c.hat >= 0, c.hit);
     if (c.emote) drawEmote(ctx, headOf(c.pos), c.emote.e, c.emote.age, c.emote.left, bubbles.some((b) => b.who === c.seat) ? 34 : 0);
   }
   for (const b of bubbles) {
@@ -197,7 +199,7 @@ export function nameY(pos: Vec, a: Above): number {
 export type NameTag = { seat: number; text: string; title?: string; a: number };
 
 /** 곁에 온 사람들 머리 위 닉네임, 칭호는 그 위에 작게 (섬·선실 같이 씀) */
-export function drawNames(ctx: CanvasRenderingContext2D, people: readonly (Talker & { hat: number })[], bubbles: readonly Bubble[], tags: readonly NameTag[], font: string): void {
+export function drawNames(ctx: CanvasRenderingContext2D, people: readonly Talker[], bubbles: readonly Bubble[], tags: readonly NameTag[], font: string): void {
   for (const n of tags) {
     const c = people.find((c) => c.seat === n.seat);
     if (!c) continue;

@@ -230,6 +230,25 @@ export function createTownSound(root: HTMLElement, view: FishView) {
     o.start(at);
     o.stop(at + len + 0.02);
   }
+  /** 치솟거나 내려오는 짧은 합성음 (뿅망치 뿅, bonk.ts). pos 가 있으면 남의 소리: 멀수록 작게, 다른 플레이어 효과음 설정을 따른다 */
+  function sweep(from: number, to: number, delay: number, len: number, vol: number, type: OscillatorType, pos?: Vec) {
+    if (!context || !volume.effects || document.hidden) return;
+    const level = vol * (pos ? proximity(pos) : 1);
+    if (!level) return;
+    const at = context.currentTime + delay;
+    const o = context.createOscillator();
+    const g = context.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(from, at);
+    o.frequency.exponentialRampToValueAtTime(to, at + len);
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(level, at + 0.006);
+    g.gain.setValueAtTime(level, at + len * 0.6);
+    g.gain.linearRampToValueAtTime(0, at + len);
+    o.connect(g).connect(pos ? buses.others : buses.effects);
+    o.start(at);
+    o.stop(at + len + 0.02);
+  }
   /** 짧은 잡음 (len 초, 거르는 높이 cut, 크기 vol): 삽질 · 천으로 닦기 */
   function noise(len: number, cut: number, vol: number, type: BiquadFilterType = "lowpass") {
     if (!context || !volume.effects || document.hidden) return;
@@ -250,7 +269,7 @@ export function createTownSound(root: HTMLElement, view: FishView) {
     src.start();
   }
   return {
-    play, nearby, tone, noise,
+    play, nearby, tone, sweep, noise,
     update(dt: number, me: number, world: Vec, cabinPos: Vec | null, tent: boolean, aboard: ShownBoat | null | undefined,
       chars: readonly Char[], deckOf: (seat: number) => Vec | null, boats: readonly ShownBoat[]) {
       if (!context || document.hidden || tent || inCabin !== !!cabinPos) walkers.clear();

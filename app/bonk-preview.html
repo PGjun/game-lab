@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>뿅망치 시안</title>
+  <style>
+    .bonk-back {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      z-index: 40;
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--cream);
+      box-shadow: 0 0 0 3px var(--line) inset;
+      color: var(--text);
+      font-size: 15px;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="g-fish">
+    <canvas class="stage"></canvas>
+    <a class="bonk-back" href="/tests.html" data-t="back"></a>
+    <div class="boat-bar" hidden>
+      <button type="button" class="btn small pet-btn bonk-btn" data-t-label="bonk"></button>
+    </div>
+  </div>
+  <script type="module" src="/src/bonk-preview.ts"></script>
+</body>
+</html>

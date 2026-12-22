@@ -51,6 +51,7 @@
 - 옷가게 그림은 `kid.ts`(옷 0~7), `hats.ts`(장식 0~14), `costumeart.ts`(옷 8~18과 장식 15~20), `rewardhatart.ts`(장식 21~24 업적 보상, 티아라 반짝임은 구운 빛). 이름은 `shop.ts`, 가격은 `economy.ts`에서 같은 번호로 맞춘다. 장식 10~14는 선물 전용, 21~24는 업적 보상 전용이라 가격이 없다. `app/src/outfit-preview.ts`는 판매품·업적 보상 장식 그림을 공유한다.
 - 닉네임 (처음 들어오면 자동 이름 `용감한수달4551`로 바로, 내 정보 창 카드의 이름(연필)을 눌러 바꾼다, 남과 겹치면 안 됨): 규칙·자동 이름 낱말 `nick.ts`(`randomNick`·`NICK_WORDS`)·금칙어 `nickban.ts`(기본만, 늘릴 땐 목록에 한 줄)(둘 다 서버도 씀), 저장 `Save.nick`, 심판 `village.ts`(`nickWant`·`nickSet`). 겹침은 방 서버가 이름마다 하나인 `shared/server/src/nick.ts`(`Nick`, 잡은 사람 것, 바꾸면 저장을 쓴 뒤 예전 이름을 `release`)에 묻는다(`room.ts`의 `nick`). 자동 이름 보내기·바꾸기 창 `nickui.ts`(`createNick`, 저장에 이름이 없으면 `saved`가 자동 이름을 보낸다, 겹치면 다른 이름으로 몇 번 더), 곁에 온 사람 머리 위 이름 `nametags.ts`(그리기 `sprites.ts`의 `drawNames`, 펫 이름과 같은 `drawNameTag`, 단 칭호는 이름 위에 작게: 서버가 `Player.title`로 알린다), 내 이름은 머리 위 대신 내 정보 창 카드(`rankui.ts`)
 - 머리 위 말풍선·감정 그리기 (섬·선실 같이 씀): `sprites.ts`의 `drawTalk` / 보내기·받기 `play.ts` (`emote`·`say`, 서버 안 거치고 방 사람에게 바로)
+- 뿅망치 (곁의 사람 머리를 때리는 장난, 돈·위치·낚시에 영향 없음): 거리·쉬는 시간·받은 것 확인·소리 `bonk.ts`, 망치 그림·자세·찌그러짐·별 `bonkart.ts`(사람 그리기 `chardraw.ts`, 별 `sprites.ts`의 `drawTalk`), 버튼(펫·배 버튼 줄)·때릴 수 있는 때 `play.ts`의 `bonkTarget`. 서버 심판 없이 `NetMsg`의 `bonk`로 방 사람에게 바로, 저마다 자기 화면에 보이는 두 사람으로 그린다
 - 말풍선 창 (번개 탭: 기본 49개·고정한 말, 시계 탭: 최근에 한 말, 누르면 바로, 목록 우측 고정 연필·번개로 숏컷 삭제·추가 모드 / 한마디·누구·것·때·곳·하기·느낌 탭과 찾기: 단어를 최대 5개 이어 "나 오늘 밥 먹어"): 바로 쓰는 말·단어 표·받은 말 확인 `saywords.ts`(`PHRASES`·`WORDS`·`cleanSay`, 번호로 주고받아 받는 사람 언어로 보인다, 새 단어는 맨 뒤에), 찾기(한글 자모·초성, 가타카나=히라가나, 비슷한 말) `saysearch.ts`, 창·자리(말풍선 버튼 왼쪽, 폰 자판에 가리면 위로 올린다 `lift`)·최근(기기 `fish.say`)·숏컷(기기 `fish.say.shortcuts`), 검색 중에는 목록 한 줄과 아래 두 줄 입력창 `sayui.ts`
 - 문구 (한국어·일본어): `texts.ts`
 
@@ -82,6 +83,7 @@
 - 닉네임 시안 (첫 입장 자동 이름·설정 창 맨 위 내 이름과 연필로 바꾸기·곁에 가면 남의 머리 위 이름, 돌아다니는 사람 이름과 겹치면 거절): `nickname-preview.ts`. 창·이름표·규칙은 게임 `nickui.ts`·`nametags.ts`·`nick.ts`를 그대로, 마을·사람은 게임 `render.ts`·첫 화면 `title-cast.ts`, 설정 창은 공용 `mountSettings`. 저장하지 않는다.
 - 말풍선 시안 (게임 말풍선 창 그대로, 마을 사람들도 조합한 말을 하고, 만든 문장이 다른 언어로 어떻게 보이는지 아래 줄에): `say-preview.ts`. 창·단어·찾기는 게임 `sayui.ts`·`saywords.ts`·`saysearch.ts`.
 - 데이터 페이지 (시안 아님, `tests.html` 맨 위 "데이터" 칸): 물고기 데이터 `fish-data.ts` (그리기만, 표는 `pnpm fish-data`와 같은 `games/fish/tools/data/tables.ts`)
+- 뿅망치 시안 (규칙·그림은 게임 `bonk.ts`·`bonkart.ts` 그대로, 맞은 친구가 한 번 되갚는다): `bonk-preview.ts`
 - 빙고 슬롯 시안 (게임 창 `slotui.ts` 그대로, 서버 대신 페이지가 멈출 칸을 뽑는다, 광장 모습·이론값): `slot-preview.ts`
 - 블랙잭 시안 (게임 창 `blackjackui.ts` 그대로, 서버 대신 페이지가 게임 마을 심판 `village.ts`를 그대로 돌린다, 친구·구경은 봇, 광장 모습·이론값): `blackjack-preview.ts`, 광장 그림 `blackjack-preview-plaza.ts`
 - 섬 전체 보기: `island-view.ts` / 배 꾸미기·어항 창 UI 시안: `boat-ui-preview.ts`·`boat-tank-ui.ts`
