@@ -23,7 +23,7 @@ export type GameContext = {
   peers(): number[];
   /** 방 서버의 마을(심판·저장)과 주고받기 (마을만 쓴다) */
   world: { send(data: unknown): void; onMessage(fn: (data: unknown) => void): void };
-  /** 마을만: 파티 · 게임장 */
+  /** 마을만: 파티 · 게임장 · 귀신의 집 */
   town?: TownLink;
 };
 
@@ -35,6 +35,8 @@ export type TownLink = {
   invite(seat: number): void;
   /** 게임장: 파티가 할 미니게임 고르기 */
   openHall(): void;
+  /** 귀신의 집: 공포게임 고르기 (혼자도 된다) */
+  openHaunt(): void;
   /** 자리마다 색 번호 (옷가게에서 바꾼다, 바뀔 때만 알린다) */
   colors(c: number[]): void;
 };

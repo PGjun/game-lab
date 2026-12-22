@@ -48,6 +48,7 @@
 - 슬롯·블랙잭 구경 (기계는 한 명·블랙잭 탁자는 두 명이 앉고 나머지는 구경): 자리 심판 `villagetable.ts`(`sit`·`unsit`, 창을 열면 앉고 닫으면 일어난다. 자리는 방 메모리만·타이머 없음: 나가면 비고, 멀어지거나 `SEAT_IDLE`(1분) 동안 가만히 있으면 다음 사람이 앉을 때 비켜 준다. 슬롯은 앉은 사람이 바뀌면 모두에게 `seat`, 돌린 것은 `slot-see`로 남에게. 블랙잭은 자리·판이 바뀌면 모두에게 `bjt`. 들어온 사람에게도). 내 화면: 자리가 다 남이면 행동 버튼이 `구경`(`hud.ts`의 `slotSee`·`bjSee`, `play.ts`의 `seats`), 창 아래 줄에 앉은 사람 이름만(`slotui.ts`의 `seat`·`see`, `blackjackui.ts`의 `table`: 첫 자리가 크게). 남의 판도 같은 기계·탁자로 돌아 광장 기계·탁자에 보이고, 창이 닫혀 있으면 소리 없이(`slotmachine.ts`의 `tick`)
 - 테마 뽑기 (모닥불 왼쪽 위 뽑기 기계, 지금은 우주 하나): 규칙 `gacha.ts`(서버도 씀: 테마마다 10개 `THEMES`·등급 무게 `GRADE_WEIGHT`·드는 뽑기권 `COSTS`(20장)·뽑기권 값 `TICKET_PRICE`·누구나 처음 한 번 받는 `TICKET_GIFT`(받은 표시 `Save.ticketGift`, 예전 저장은 `loadedSave`에서), 중복 없이 남은 것 중에서만. 뽑은 목록은 따로 안 적고 가진 것이 곧 뽑은 것), 자리 `world.ts`(`GACHA`·`nearGacha`), 심판 `village.ts`(`gacha`·`gear`, 뽑기권 사기는 `buy`, 기계 곁에서만), 창 `gachaui.ts`·`gacha.css`, 장면 `gachascene.ts`(캐릭터는 옷장과 같이 `stagekid.ts`), 기계·캡슐(창에서는 열리기 전까지 ? 비닐 `hidden`으로 등급을 숨긴다)·광장 기계(구운 그림, 캡슐은 알록달록) `gachamachine.ts`, 상품 이름·칸 그림 `prizeart.ts`, 소리 `gachasound.ts`, 검사 `tools/check-gacha.ts`. 새 테마: 그림과 이름을 맨 뒤 번호로 넣고 `THEMES`에 한 줄, 테마가 둘이 되면 창에 고르는 곳을 만든다(`gachaui.ts`의 `THEME`)
 - 뽑기 물건 그림: 옷·머리 장식 `spaceart.ts`(번호는 `costumeart.ts`), 떠다니는 옷·장식·효과 `floating.ts`(그 그림에 `float` 한 줄만 적으면 뜬다: `OutfitArt`·`HatArt`·`Follower`. 떠 있으면(`aloft`) 눈 발자국 `render.ts`·발소리 `townSound.ts`가 없다, 탐지기·삽을 들면 내려선다), 수염(볼 자리) `kidbeard.ts`, 낚싯대·찌 모습 `rodart.ts`(`Save.rodSkin`, 성능은 산 단계 그대로), 따라다니는 효과 `fxart.ts`(`Save.fx`, 저마다 자기 화면에서 `crowd.ts`가 움직인다), 같이 쓰는 그리기 도구 `paint.ts`. 남에게는 `Player.rs`·`fx`로 (서버가 가진 것만 통과)
+- 귀신의 집 (큰 연못 위 외진 풀밭, 혼자나 파티가 공포게임을 골라 들어간다. 저장·보상·서버 심판 없음): 자리·막히는 곳·마당 `hauntsite.ts`(서버도 씀, 나무 배치가 안 바뀌게 `BLOCKS`에 안 넣는다), 건물 그림(구운 한 장 + 간판·다락 창만 매 프레임, 밤 불빛은 `drawNight` 뒤에, 문 앞에서 화면을 올리는 `hauntLift`) `haunthouse.ts`, 앞길은 `terrain.ts`가 땅에 굽는다, 검사 `tools/check-haunt.ts`. 고르는 창과 게임은 아래 "공포게임"
 - 수집가 의뢰: 표·하루 횟수 `quests.ts`, 심판 `village.ts`(`questMsg`), 창 `collectorui.ts`
 - 서버 심판 (방 서버가 가져다 씀): `village.ts`, 배 `villageboat.ts`, 슬롯·블랙잭 `villagetable.ts`, 금속탐지기 `villagedig.ts`, 걸음 빠르기 셈 `villagemove.ts`, 돈·가방 셈 `economy.ts`
 - 캐릭터 그림: `kid.ts`(흐린 몸 그림자는 모습마다 구워 두고 붙인다 `bodyShadow`), `kidface.ts`, `kidhair.ts` / 사람 한 명 그리기 (몸 + 든 것 + 찌 + 내 표시, 섬·선실 같이 씀): `chardraw.ts` / 보이는 사람 따라가기 (섬 또는 선실, 보는 곳이 바뀌면 `clear`): `crowd.ts`
@@ -58,6 +59,14 @@
 - 뿅망치 (곁의 사람 머리를 때리는 장난, 돈·위치·낚시에 영향 없음): 거리·쉬는 시간·받은 것 확인·소리 `bonk.ts`, 망치 그림·자세·찌그러짐·별 `bonkart.ts`(사람 그리기 `chardraw.ts`, 별 `sprites.ts`의 `drawTalk`), 버튼(펫·배 버튼 줄)·때릴 수 있는 때 `play.ts`의 `bonkTarget`. 서버 심판 없이 `NetMsg`의 `bonk`로 방 사람에게 바로, 저마다 자기 화면에 보이는 두 사람으로 그린다
 - 말풍선 창 (번개 탭: 기본 49개·고정한 말, 시계 탭: 최근에 한 말, 누르면 바로, 목록 우측 고정 연필·번개로 숏컷 삭제·추가 모드 / `한마디`·`때·느낌`·`하기`·`누구·것`·`마을`(곳, 물고기·곤충·줍는 것 이름 전부) 탭과 찾기: 단어를 최대 5개 이어 "나 오늘 밥 먹어"): 바로 쓰는 말·단어 표·받은 말 확인 `saywords.ts`(`PHRASES`·`WORDS`·`cleanSay`, 번호로 주고받아 받는 사람 언어로 보인다, 새 단어는 맨 뒤에), 탭마다 보이는 단어와 순서 `sayshelf.ts`(`SHELF`, 새 단어는 여기에도 넣어야 보인다. 새 물고기·곤충·줍는 것도 이름을 두 곳에 넣는다, 뺀 말 `HIDDEN`), 찾기(한글 자모·초성, 가타카나=히라가나, 비슷한 말) `saysearch.ts`, 창·자리(말풍선 버튼 왼쪽, 폰 자판에 가리면 위로 올린다 `lift`)·최근(기기 `fish.say`)·숏컷(기기 `fish.say.shortcuts`), 검색 중에는 목록 한 줄과 아래 두 줄 입력창 `sayui.ts`
 - 문구 (한국어·일본어): `texts.ts`
+
+## 공포게임 (`games/horror/src`, 마을 귀신의 집에서)
+
+- 게임장 미니게임과 같은 틀(`GameModule`)이다: 목록 `index.ts`의 `HAUNTS`(출석 1~4명·술래 1명·술래 같이 2~4명), 고르는 창 `app/src/haunt.ts`, 시작·마을로 돌아오기 `app/src/town.ts`(파티가 없으면 혼자, 있으면 파티장이 고른다). 카드 그림 `poster.ts`와 이름에는 **누가 나오는지·단서를 넣지 않는다** (스포)
+- 게임 코드는 들어갈 때 불러온다(`index.ts`의 `lazy`): `index.ts`·`poster.ts`·`texts.ts`에 무거운 것을 넣지 않는다
+- 같이 쓰는 틀: 화면 조각·조작·소리·거두기 `shell.ts`·`horror.css`(새 타이머·듣기는 `later`·`signal`로 걸어야 나갈 때 같이 없어진다), 파티가 다 불러오면 파티장이 판을 여는 것·나간 사람 `meet.ts`, 차림(마을에서 입던 그대로, 마을이 떠날 때 `games/fish/src/mylook.ts`에 남긴다) `looks.ts`, 문구 `texts.ts`, 소리 `sound.ts`(설정의 효과음 크기), 길 찾기·시야 `plan.ts`, 어둠 `light.ts`, 크레용 그림 `crayon.ts`
+- 출석: 이어 붙이는 곳 `play-school.ts`, 나머지 `school-*.ts` / 술래(혼자): `play-house.ts`, `solo-*.ts`, 푸는 창 `puzzle.ts` / 술래 같이: `play-coop.ts`, `coop-*.ts`. 술래 둘은 집 `house.ts`·그림 `solo-art.ts`·`ghostart.ts`를 같이 쓴다
+- 판은 앞장(파티장) 기기가 돌리고 나머지에게 알린다: 서버는 전해 주기만 한다. 시안 페이지는 `codex/design-preview`의 `haunt-preview.ts`·`horror-*-preview.ts` (옮기기 전 사본이라 게임을 고쳐도 안 바뀐다)
 
 ## 앱 틀 (`app`)
 
@@ -105,7 +114,7 @@
 
 ## 함정
 
-- `village.ts`·`villageboat.ts`·`villagetable.ts`·`villagemove.ts`·`villagedig.ts`·`economy.ts`·`world.ts`·`island.ts`·`digs.ts`·`digfield.ts`·`gacha.ts`는 서버도 가져다 쓴다: DOM·브라우저 전용 코드를 넣지 않는다.
+- `village.ts`·`villageboat.ts`·`villagetable.ts`·`villagemove.ts`·`villagedig.ts`·`economy.ts`·`world.ts`·`island.ts`·`digs.ts`·`digfield.ts`·`gacha.ts`·`hauntsite.ts`는 서버도 가져다 쓴다: DOM·브라우저 전용 코드를 넣지 않는다.
 - 방 서버는 닫힘 없이 사라진 연결(폰 꺼짐·통신 끊김)을 스스로 모르고, 서버가 닫은 연결도 답이 올 때까지 쥐고 있다: 안 치우면 유령이 자리를 쥐어 방이 꽉 찬다. 기기가 `PING_MS`마다 `ping`(서버는 깨지 않고 자동 `pong`, `shared/net/src/protocol.ts`), 들어오거나 인원을 물을 때 `room.ts`의 `prune`이 `PING_DEAD` 넘게 조용한 연결을 내보낸다. 서버가 내보낼 땐 `close` 대신 `kick`(방에서 먼저 빼고 닫는다)
 - 방 서버는 메시지가 없으면 잠들어 마을 심판(`village.ts`) 메모리를 잊는다: 잠든 사이에도 이어져야 하는 것(위치·탄 배·물에 있는 찌)은 `room.ts`가 소켓에 붙여 두고 깨어날 때 `join`으로 돌려준다.
 - 가방(사람 저장, `Player`)과 맵(잡힌 것·장식품, `Room` 저장소)은 따로 저장된다: 사람 저장을 먼저 쓴다. 다른 곳에서 열면 `Player.open`이 예전 방 `release`로 남은 저장을 받은 뒤 넘긴다 (`shared/server/src`).

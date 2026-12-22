@@ -2,6 +2,8 @@ import { drawSnowfield } from "./winter";
 import { inWinterForest } from "./world";
 import { drawFlowers, fillLawn, makeFlowers, type Flower } from "@party/art";
 import { screenDpr, type Cam } from "./camera";
+import { drawHauntTrail } from "./haunthouse";
+import { HAUNT_AT } from "./hauntsite";
 import { drawSailboat } from "./sailboat";
 import {
   BREAKWATER, COAST, DEEP_RING, HEAD_SLABS, inPoly, LAWN, MAP, NORTH_PIER, onIsland, onLawn, OPEN_RING, polyDist, SHALLOW,
@@ -187,6 +189,7 @@ function bakeChunk(cx: number, cy: number, res: number): HTMLCanvasElement {
     ctx.fill();
   }
   if (inside(PLAZA.x, PLAZA.y, PLAZA.r + 10)) plazaStones(ctx);
+  if (inside(HAUNT_AT.x, HAUNT_AT.y, 200)) drawHauntTrail(ctx);
   drawFlowers(ctx, flowers.filter((f) => inside(f.x, f.y) && !inWinterForest(f)));
   for (const r of ROCKS) if (inside(r.x, r.y)) rock(ctx, r);
 

@@ -1,7 +1,8 @@
 import { PLAYER_COLORS } from "@party/art";
 import { iconEl } from "@party/ui";
-import { Amphora, Cat, Dices, NotebookPen, Package, PawPrint, Sailboat, Ship, Shirt, ShoppingBasket, Ticket, type IconNode } from "lucide";
+import { Amphora, Cat, Dices, Ghost, NotebookPen, Package, PawPrint, Sailboat, Ship, Shirt, ShoppingBasket, Ticket, type IconNode } from "lucide";
 import { screenDpr } from "./camera";
+import { HAUNT } from "./hauntsite";
 import { kidCanvas, type KidLookPick } from "./kid";
 import "./map.css";
 import { MAP_BOX, MAP_SEA, paintMap } from "./mapart";
@@ -17,7 +18,7 @@ import { BOATSHOP, COLLECTOR, COSTUME, DIGSHOP, GACHA, HALL, PETSHOP, SHOP, STAS
  * 서버에 새로 묻는 것은 없다: 이 기기가 이미 아는 자리만 보인다.
  */
 type Rect = { x: number; y: number; w: number; h: number };
-type ShopName = "shop" | "boatShop" | "supply" | "act_petshop" | "costume" | "act_hall" | "digShop" | "collectorName" | "stash" | "gacha";
+type ShopName = "shop" | "boatShop" | "supply" | "act_petshop" | "costume" | "act_hall" | "haunt" | "digShop" | "collectorName" | "stash" | "gacha";
 const mid = (r: Rect): Vec => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 /** 가게 표시: 누르면 이름 */
 const SHOPS: { name: ShopName; at: Vec; icon: IconNode; color: string }[] = [
@@ -27,6 +28,7 @@ const SHOPS: { name: ShopName; at: Vec; icon: IconNode; color: string }[] = [
   { name: "act_petshop", at: mid(PETSHOP), icon: PawPrint, color: "#a65a72" },
   { name: "costume", at: mid(COSTUME), icon: Shirt, color: "#765990" },
   { name: "act_hall", at: mid(HALL), icon: Dices, color: "#a14041" },
+  { name: "haunt", at: mid(HAUNT), icon: Ghost, color: "#5b506d" },
   { name: "digShop", at: mid(DIGSHOP), icon: Amphora, color: "#7d572d" },
   { name: "collectorName", at: COLLECTOR, icon: NotebookPen, color: "#377167" },
   { name: "stash", at: STASH, icon: Package, color: "#6c4f36" },

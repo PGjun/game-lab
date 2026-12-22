@@ -14,6 +14,7 @@
     "@party/boss": "workspace:*",
     "@party/dodge": "workspace:*",
     "@party/fish": "workspace:*",
+    "@party/horror": "workspace:*",
     "@party/net": "workspace:*",
     "@party/rope": "workspace:*",
     "@party/ui": "workspace:*",

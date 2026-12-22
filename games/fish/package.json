@@ -8,7 +8,16 @@
     "./economy": "./src/economy.ts",
     "./types": "./src/types.ts",
     "./decos": "./src/decos.ts",
-    "./boats": "./src/boats.ts"
+    "./boats": "./src/boats.ts",
+    "./bake": "./src/bake.ts",
+    "./camera": "./src/camera.ts",
+    "./follow": "./src/follow.ts",
+    "./glow": "./src/glow.ts",
+    "./input": "./src/input.ts",
+    "./kid": "./src/kid.ts",
+    "./mylook": "./src/mylook.ts",
+    "./shop": "./src/shop.ts",
+    "./slide": "./src/slide.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

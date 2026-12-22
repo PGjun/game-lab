@@ -1,6 +1,7 @@
 import { BLOB_R } from "@party/art/size";
 import type { Habitat } from "./bugs";
 import type { Zone } from "./fishes";
+import { hauntBlocks } from "./hauntsite";
 import {
   BEACH_Y, BOULDERS, BREAKWATER, COAST, DEEP_RING, DEEP_Y, LIGHTHOUSE, LOTS, MAP, NEW_LANTERNS, NEW_PATHS,
   inPoly, LAWN, NORTH_BAY, NORTH_FOREST, NORTH_PIER, OLD_TREE, onIsland, onLawn, OPEN_RING, OPEN_Y, PALMS, SEA_Y, seaDepth, SHALLOW, WET_EDGE, WRECK,
@@ -594,7 +595,7 @@ const roundObstacleAt = (p: Vec) =>
   grid.get(`${Math.floor(p.x / GRID)},${Math.floor(p.y / GRID)}`)?.find((o) => Math.hypot(p.x - o.x, p.y - o.y) < o.r);
 const pondBankAt = (p: Vec) => POND_BANKS.find((pond) => inEllipse(p, pond));
 const blockedByThings = (p: Vec) =>
-  !!roundObstacleAt(p) ||
+  !!roundObstacleAt(p) || hauntBlocks(p) ||
   [...BLOCKS, ...WALLS, DIGSHOP, BJ_BLOCK].some((r) => p.x > r.x - R * 0.6 && p.x < r.x + r.w + R * 0.6 && p.y > r.y - R && p.y < r.y + r.h + R * 0.4);
 
 /** 걸어갈 수 있나 (물 밖, 섬 안, 나무·건물·모닥불·등불·바위 밖. 의자는 지나간다. 다리·선착장·잔교·방파제는 된다). extra: 더 막는 것 (놓인 장식품) */

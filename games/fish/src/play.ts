@@ -85,6 +85,9 @@ import { createDropBack } from "./dropback";
 import { CONDITIONS, DIGS, isDirty, isRelic } from "./digs";
 import { createSpot } from "./spot";
 import { buildView } from "./view";
+import { hauntLift } from "./haunthouse";
+import { keepLook } from "./mylook";
+import { nearHaunt } from "./hauntsite";
 import { castTarget, nearBlackjack, nearBoatShop, nearCollector, nearCostume, nearDigShop, nearGacha, nearHall, nearPetShop, nearShop, nearSlot, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
 
 const BUBBLE_TIME = 2.6;
@@ -693,6 +696,11 @@ export function startFish(gc: GameContext): () => void {
       if (!gc.town) return;
       sound.play("click");
       return gc.town.openHall();
+    }
+    if (kind === "haunt") {
+      if (!gc.town) return;
+      sound.play("click");
+      return gc.town.openHaunt();
     }
     // 낚시 버튼을 누르면 끌던 조이스틱을 놓는다 (손가락이 남아 있으면 바로 "움직임"으로 찌를 걷어 버린다)
     if (fisher.press(myPos, aim)) return input.release();
@@ -1361,6 +1369,7 @@ export function startFish(gc: GameContext): () => void {
       : !plant.watered ? "water" : cropStage(plant, life.now()) === 3 ? "harvest" : null;
     const shopNear = ashore && nearShop(myPos);
     const hallNear = ashore && !!gc.town && nearHall(myPos);
+    const hauntNear = ashore && !!gc.town && nearHaunt(myPos);
     const costumeNear = ashore && nearCostume(myPos);
     const boatShopNear = ashore && nearBoatShop(myPos);
     const petShopNear = ashore && nearPetShop(myPos);
@@ -1370,10 +1379,10 @@ export function startFish(gc: GameContext): () => void {
     const slotNear = ashore && nearSlot(myPos);
     const bjNear = ashore && nearBlackjack(myPos);
     const digShopNear = ashore && nearDigShop(myPos);
-    const free = ready && !editing && !digging && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !costumeNear && !boatShopNear && !digShopNear && !petShopNear && !collectorNear && !stashNear && !gachaNear && !slotNear && !bjNear && (ashore || !boat.moving);
+    const free = ready && !editing && !digging && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !hauntNear && !costumeNear && !boatShopNear && !digShopNear && !petShopNear && !collectorNear && !stashNear && !gachaNear && !slotNear && !bjNear && (ashore || !boat.moving);
     aim = free ? castTarget(myPos, lastDir, reach()) : null;
     mate = free && ashore ? mateNear() : -1;
-    const spot = shopNear ? "shop" : hallNear ? "hall" : costumeNear ? "costume" : boatShopNear ? "boatshop" : digShopNear ? "digshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : gachaNear ? "gacha" : slotNear ? (seatedOther("slot") ? "slotSee" : "slot") : bjNear ? (seatedOther("bj") ? "bjSee" : "bj") : null;
+    const spot = shopNear ? "shop" : hallNear ? "hall" : hauntNear ? "haunt" : costumeNear ? "costume" : boatShopNear ? "boatshop" : digShopNear ? "digshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : gachaNear ? "gacha" : slotNear ? (seatedOther("slot") ? "slotSee" : "slot") : bjNear ? (seatedOther("bj") ? "bjSee" : "bj") : null;
     const findHere = free && (!!life.findNear(f.finds, myPos) || (ashore && !!dropBack.near(myPos)));
     // 먼바다 나무 상자: 배를 세우고 뱃전 곁이면 열기. 열어 둔 상자에서 멀어지거나 가라앉으면 창을 닫는다
     seaCrates = crates.list(life.seedOf(), clock);
@@ -1475,7 +1484,7 @@ export function startFish(gc: GameContext): () => void {
     bubbles = bubbles.filter((b) => b.t > 0);
 
     fx.update(dt);
-    const focus = bob ? { x: (myPos.x * 2 + bob.x) / 3, y: (myPos.y * 2 + bob.y) / 3 } : myPos;
+    const focus = bob ? { x: (myPos.x * 2 + bob.x) / 3, y: (myPos.y * 2 + bob.y) / 3 } : { x: myPos.x, y: myPos.y - hauntLift(myPos) };
     const cam = camera(v.canvas, focus, dt);
     lastView = cam;
     const day = dayTime(clock);
@@ -1540,6 +1549,7 @@ export function startFish(gc: GameContext): () => void {
   });
 
   return () => {
+    keepLook(myLook());
     sound.destroy();
     spot.stop();
     clearTimeout(loadingTimer);

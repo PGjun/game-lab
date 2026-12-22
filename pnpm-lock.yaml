@@ -38,6 +38,9 @@ importers:
       '@party/fish':
         specifier: workspace:*
         version: link:../games/fish
+      '@party/horror':
+        specifier: workspace:*
+        version: link:../games/horror
       '@party/net':
         specifier: workspace:*
         version: link:../shared/net
@@ -113,6 +116,24 @@ importers:
       '@party/core':
         specifier: workspace:*
         version: link:../../shared/core
+      '@party/ui':
+        specifier: workspace:*
+        version: link:../../shared/ui
+      lucide:
+        specifier: ^1.88.0
+        version: 1.88.0
+
+  games/horror:
+    dependencies:
+      '@party/art':
+        specifier: workspace:*
+        version: link:../../shared/art
+      '@party/core':
+        specifier: workspace:*
+        version: link:../../shared/core
+      '@party/fish':
+        specifier: workspace:*
+        version: link:../fish
       '@party/ui':
         specifier: workspace:*
         version: link:../../shared/ui

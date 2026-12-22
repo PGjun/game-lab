@@ -189,7 +189,7 @@
 
 /* ---------- 게임장 (미니게임 고르기): 위쪽 버튼 줄 아래, 보이는 화면 안에 ---------- */
 .hall-panel { --panel-width: 400px; }
-.hall-panel .label { margin: 0 0 10px; color: var(--muted); }
+.hall-panel .label, .haunt-panel .label { margin: 0 0 10px; color: var(--muted); }
 .game-list {
   display: flex;
   flex-direction: column;
@@ -238,6 +238,19 @@
 .game-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .game-text b { font-weight: normal; font-size: 18px; color: var(--wood-dark); }
 .game-text small { font-size: 13px; color: var(--muted); }
+
+/* ---------- 귀신의 집 (공포게임 고르기): 게임 하나 = 그림 한 장, 전체가 버튼 ---------- */
+.haunt-panel { --panel-width: 440px; }
+.haunt-list { display: flex; flex-direction: column; gap: 10px; }
+.haunt-card { position: relative; flex: none; height: 118px; padding: 0; border-radius: 16px; overflow: hidden; background: #040408; color: #f3ece0; text-align: left; }
+.haunt-card canvas { position: absolute; right: 0; top: 0; width: 420px; height: 118px; }
+.haunt-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px rgba(60, 44, 40, 0.55) inset; }
+.haunt-card:not(:disabled):active { transform: translateY(2px); }
+.haunt-card:disabled { cursor: default; }
+.haunt-card.off canvas, .haunt-card.off b { opacity: 0.35; }
+.haunt-card:focus-visible { outline: 3px solid var(--apricot); outline-offset: 2px; }
+.haunt-card b { position: absolute; left: 16px; bottom: 36px; font-size: 25px; font-weight: normal; letter-spacing: 0.06em; }
+.haunt-card span { position: absolute; left: 16px; bottom: 14px; display: flex; align-items: center; gap: 5px; color: #b9b0a6; font-size: 14px; }
 
 /* ---------- 게임 ---------- */
 .play { position: fixed; inset: 0; }

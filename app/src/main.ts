@@ -6,6 +6,7 @@ import { applyTexts, mountIcons, mountSettings, onLangChange } from "@party/ui";
 import "./style.css";
 import { greetAccount, refreshAccount, setupAccount } from "./accountui";
 import { refreshHall } from "./hall";
+import { refreshHaunt } from "./haunt";
 import { refreshMsg, setMsg, setupHome } from "./home";
 import { drawRecent, refreshRecent } from "./recentui";
 import { t } from "./texts";
@@ -54,6 +55,7 @@ function applyLang() {
   refreshAccount();
   drawRecent();
   refreshHall();
+  refreshHaunt();
   if (!ui.help.hidden) renderHelp();
 }
 applyLang();

@@ -45,6 +45,8 @@ import { drawBoulder, drawLighthouse, drawWreck, LIGHTHOUSE_LAMP } from "./landm
 import { BOULDERS, LIGHTHOUSE, OLD_TREE, WRECK } from "./island";
 import type { Food, ShownPet } from "./petctl";
 import { drawKept, type KeptDrop } from "./dropback";
+import { drawHauntGlow, hauntThings } from "./haunthouse";
+import { HAUNT_AT } from "./hauntsite";
 import { drawNight, LIGHT_SPREAD, type LightSpot, type Tint } from "./lights";
 import { drawPet, petLen, petTop } from "./petart";
 import { drawBowl } from "./petfoodart";
@@ -363,6 +365,8 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     } });
   }
   if (seen(cam, BOATSHOP, 160)) items.push({ y: BOATSHOP.y + BOATSHOP.h, draw: () => drawBoatShop(ctx, t) });
+  const hauntSeen = seen(cam, HAUNT_AT, 300);
+  if (hauntSeen) items.push(...hauntThings(ctx, sc.reducedMotion ? 0 : t, night));
   if (seen(cam, DIGSHOP, 160)) items.push({ y: DIGSHOP.y + DIGSHOP.h, draw: () => drawDigShop(ctx, t) });
   if (seen(cam, COLLECTOR)) {
     items.push({ y: COLLECTOR_BAG.y, draw: () => {
@@ -472,6 +476,7 @@ export function draw(ctx: CanvasRenderingContext2D, sc: Scene): void {
     }
   }
   drawNight(ctx, tint, spots);
+  if (hauntSeen) drawHauntGlow(ctx, sc.reducedMotion ? 0 : t, night);
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   for (const b of sc.bugs) {

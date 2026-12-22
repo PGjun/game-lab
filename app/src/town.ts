@@ -1,8 +1,9 @@
 import type { Room } from "@party/net";
 import type { GameContext, GameModule } from "@party/ui";
 import { getLang, onLangChange } from "@party/ui";
-import { GAMES, TOWN } from "./games";
+import { gameOf, HAUNTS, TOWN } from "./games";
 import { closeHall, fits, minOf, openHall, refreshHall } from "./hall";
+import { closeHaunt, openHaunt, refreshHaunt } from "./haunt";
 import { createParty } from "./party";
 import { createPartyUi } from "./partyui";
 import { rejoin, rejoined } from "./rejoin";
@@ -64,14 +65,18 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
     changed: () => {
       pui.bar(party.members(), !crew.length);
       refreshHall(hallState());
+      refreshHaunt(hauntState());
     },
   });
   const hallState = () => ({ size: Math.max(1, party.members().length), leader: party.isLeader() });
+  /** 귀신의 집은 파티가 없으면 혼자 들어간다 */
+  const hauntState = () => ({ size: Math.max(1, party.members().length), leader: !party.members().length || party.isLeader() });
 
   const mount = (mod: GameModule, ctx: Omit<GameContext, "root" | "menu" | "menuDot">) => {
     stop?.();
     onTown = onGame = onWorld = null;
     closeHall();
+    closeHaunt();
     current = mod;
     if (import.meta.env.DEV && devGrantRow) devGrantRow.hidden = mod !== TOWN;
     const root = document.createElement("div");
@@ -96,6 +101,7 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
         party: party.members,
         invite: party.invite,
         openHall: () => openHall({ ...hallState(), pick }),
+        openHaunt: () => openHaunt({ ...hauntState(), pick }),
         colors: (c) => pui.paint(c),
       },
     });
@@ -103,7 +109,7 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
   };
 
   const startGame = (id: string, newSid: number, members: number[]) => {
-    const mod = GAMES.find((g) => g.id === id);
+    const mod = gameOf(id);
     if (!mod) return;
     sid = newSid;
     crew = members;
@@ -121,20 +127,23 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
     ui.back.hidden = crew[0] !== room.seat;
   };
 
-  /** 파티장이 게임장에서 고름 */
+  /** 파티장이 게임장·귀신의 집에서 고름 (귀신의 집은 파티가 없으면 혼자) */
   const pick = (id: string) => {
-    const mod = GAMES.find((g) => g.id === id);
-    const members = party.members();
-    if (!mod || !party.isLeader() || !fits(mod, members.length)) return;
+    const mod = gameOf(id);
+    const mates = party.members();
+    const alone = !mates.length && !!mod && HAUNTS.includes(mod);
+    const members = alone ? [room.seat] : mates;
+    if (!mod || (!alone && !party.isLeader()) || !fits(mod, members.length)) return;
     const next = sid + 1;
-    room.send({ s: "start", game: id, sid: next, m: members } satisfies ShellMsg, members.filter((s) => s !== room.seat));
+    if (!alone) room.send({ s: "start", game: id, sid: next, m: members } satisfies ShellMsg, members.filter((s) => s !== room.seat));
     startGame(id, next, members);
   };
 
   /** 파티장: 모두 마을로 */
   const end = () => {
     if (!crew.length || crew[0] !== room.seat) return;
-    room.send({ s: "end", sid } satisfies ShellMsg, crew.filter((s) => s !== room.seat));
+    const others = crew.filter((s) => s !== room.seat);
+    if (others.length) room.send({ s: "end", sid } satisfies ShellMsg, others);
     startTown();
   };
 

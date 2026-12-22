@@ -45,6 +45,10 @@ export const ui = {
   hallClose: $<HTMLButtonElement>("hall-close"),
   games: $("games"),
   hallNote: $("hall-note"),
+  haunt: $("haunt"),
+  hauntClose: $<HTMLButtonElement>("haunt-close"),
+  haunts: $("haunts"),
+  hauntNote: $("haunt-note"),
   partyBar: $("party-bar"),
   partyDots: $("party-dots"),
   partyLeave: $<HTMLButtonElement>("party-leave"),
@@ -94,4 +98,5 @@ export function show(screen: Screen): void {
   ui.roomRows.hidden = screen !== "play";
   ui.help.hidden = true;
   ui.hall.hidden = true;
+  ui.haunt.hidden = true;
 }

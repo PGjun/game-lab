@@ -74,6 +74,20 @@
       </div>
     </section>
 
+    <!-- 귀신의 집: 공포게임 고르기 (혼자도 된다) -->
+    <section id="haunt" class="overlay under panel-overlay" hidden>
+      <div class="panel panel-window haunt-panel" role="dialog" aria-labelledby="haunt-title">
+        <header class="panel-header">
+          <h2 id="haunt-title" class="panel-title" data-t="haunt"></h2>
+          <button id="haunt-close" class="icon-btn panel-close" data-t-label="close"><i data-icon="x"></i></button>
+        </header>
+        <div class="panel-content">
+          <p id="haunt-note" class="label" data-t="leaderPicks"></p>
+          <div id="haunts" class="haunt-list"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- 파티: 내 파티 · 받은 요청 · 짧은 알림 -->
     <div id="party-bar" class="pill party-bar" hidden>
       <span id="party-dots" class="party-dots"></span>
