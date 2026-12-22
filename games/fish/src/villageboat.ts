@@ -84,11 +84,11 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
     return [{ to: seat, m: { k: "pos", p: { x: spot.x, y: spot.y } } }, ...meAll(seat, m)];
   }
 
-  /** 그 자리 곁 바다에 구명보트를 띄워 태운다 (바다가 없으면 땅에). f: 보는 쪽. 배 목록은 부른 곳이 보낸다 */
-  function toLifeboat(seat: number, f: 1 | -1, now: number): Out[] {
+  /** 그 자리 곁 바다에 구명보트를 띄워 태운다 (바다가 없으면 땅에). f: 보는 쪽, from: 타고 있던 배 (남아 있으면 선 쪽 뱃전 곁에 나온다). 배 목록은 부른 곳이 보낸다 */
+  function toLifeboat(seat: number, f: 1 | -1, now: number, from?: Boat): Out[] {
     const m = mates.get(seat);
     if (!m) return [];
-    const at = lifeboatSpot(m.p, boats.values());
+    const at = lifeboatSpot(m.p, boats.values(), from);
     if (!at) return ashore(seat, m, now);
     m.p = { ...m.p, on: null, bob: null, fk: null, cabin: undefined };
     m.cabinAt = undefined;
@@ -349,7 +349,7 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
         if (m.p.cabin) return no(seat, "bad");
         unseat(mine, seat);
         // 구명보트를 먼저 (배와 안 겹치는 곳에): 빈 배를 없애도 주인이 돌아오면 그 자리에 다시 띄울 수 있게
-        const out = toLifeboat(seat, mine.f, now);
+        const out = toLifeboat(seat, mine.f, now, mine);
         dropEmpty(mine);
         return [boatList(), ...out];
       }

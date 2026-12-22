@@ -20,7 +20,7 @@ import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, feedPet, sh
 import { addBond, BOND_FEED, BOND_MAX, BOND_NEED, BOND_PAT_GAP, bondLevel, FOOD_PRICE, FOOD_SACK, HUNGRY_AFTER } from "../src/pets";
 import { HATS, OUTFITS } from "../src/shop";
 import { canPlace, FURN_DECO } from "../src/decos";
-import { BOAT_WAIT, boatFits, boatsTouch, canBoard, freeBerth, hullBox, launchSpot, LIFEBOAT, lifeboatSpot, RETIRED_BOATS, RETIRED_BOAT_TO } from "../src/boats";
+import { BOAT_WAIT, boatFits, boatsTouch, canBoard, deckWorld, freeBerth, hullBox, kindOf, launchSpot, LIFEBOAT, lifeboatSpot, RETIRED_BOATS, RETIRED_BOAT_TO } from "../src/boats";
 import { createVillage } from "../src/village";
 import { checkDig } from "./check-dig";
 import { checkSlot } from "./check-slot";
@@ -382,6 +382,30 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
     for (let x = -1200; x < 3400 && !sea; x += 40) for (let y = -1200; y < 3400 && !sea; y += 40) {
       const q = { x, y };
       if (boatFits(3, q) && !nearWalkable(q, 600)) sea = q;
+    }
+    // 탈출: 갑판에 선 쪽 뱃전 곁으로 나온다 (위·아래·앞·뒤, 배가 왼쪽을 봐도)
+    for (const kind of [0, 1, 3]) {
+      const bad: string[] = [];
+      for (const f of [1, -1] as const) {
+        const b = { id: 1, kind, owner: 0, x: sea!.x, y: sea!.y, f, helm: -1, riders: [0] };
+        const d = kindOf(b).deck, h = hullBox(kind, b), mx = (d.x0 + d.x1) / 2, my = (d.y0 + d.y1) / 2;
+        const out = (x: number, y: number) => { const q = lifeboatSpot(deckWorld(b, { x, y }), [b], b); return q && !boatsTouch({ kind: LIFEBOAT }, q, b) ? hullBox(LIFEBOAT, q) : null; };
+        if (!((out(mx, d.y1)?.y0 ?? -Infinity) >= h.y1)) bad.push(`아래 ${f}`);
+        if (!((out(mx, my)?.y0 ?? -Infinity) >= h.y1)) bad.push(`가운데 ${f}`);
+        if (!((out(mx, d.y0)?.y1 ?? Infinity) <= h.y0)) bad.push(`위 ${f}`);
+        const front = out(d.x1, my), back = out(d.x0, my);
+        if (!(front && back && (f === 1 ? front.x0 >= h.x1 && back.x1 <= h.x0 : front.x1 <= h.x0 && back.x0 >= h.x1))) bad.push(`앞뒤 ${f}`);
+      }
+      check(`구명보트: ${kind}번 배에서 선 쪽으로 나온다${bad.length ? ` (${bad.join(", ")})` : ""}`, !bad.length);
+    }
+    {
+      const v = createVillage({ seed: 1, born: 0 }, new Map());
+      const boat = { id: 1, kind: 3, owner: 0, x: sea!.x, y: sea!.y, f: 1 as const, helm: -1, riders: [0, 1, 2, 3] };
+      for (const s of boat.riders) v.join(s, freshSave(), false, 0, null, boat);
+      for (const s of [1, 2, 3]) v.take(s, { k: "lifeboat" }, 1000 + s * 100);
+      const box = (s: number) => hullBox(v.rideOf(s)!.kind, v.rideOf(s)!);
+      const h = hullBox(3, boat);
+      check("구명보트: 서버에서도 아래에 선 손님은 아래로, 위에 선 손님은 위로", [1, 2, 3].every((s) => v.rideOf(s)?.kind === LIFEBOAT) && box(1).y0 >= h.y1 && box(2).y1 <= h.y0);
     }
     const start = () => {
       const v = createVillage({ seed: 1, born: 0 }, new Map());

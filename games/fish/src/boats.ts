@@ -171,17 +171,46 @@ export function boatOverlap(a: Pick<Boat, "kind">, p: Vec, b: Boat): number {
 /** 구명보트 자리를 찾는 거리 (p 에서 둘레로) */
 const RAFT_FAR = 320;
 const RAFT_STEP = 16;
+/** 탄 배와 나온 구명보트 사이 */
+const RAFT_GAP = 2;
+/** 탄 배 곁의 구명보트 자리들: 갑판에 선 자리 p 에서 가장 가까운 쪽 (아래·위·왼쪽·오른쪽, 한가운데면 아래), p 옆부터 그 쪽을 따라 */
+function besideBoat(b: Boat, p: Vec): Vec[] {
+  const d = kindOf(b).deck;
+  const on = deckLocal(b, p);
+  const back = on.x - d.x0;
+  const front = d.x1 - on.x;
+  const up = on.y - d.y0;
+  const down = d.y1 - on.y;
+  const near = Math.min(down, up, back, front);
+  const h = hullBox(b.kind, b);
+  const r = hullBox(LIFEBOAT, { x: 0, y: 0 });
+  const upDown = near === down || near === up;
+  const right = (near === front) === (b.f === 1);
+  const at = upDown
+    ? { x: p.x, y: near === down ? h.y1 - r.y0 + RAFT_GAP : h.y0 - r.y1 - RAFT_GAP }
+    : { x: right ? h.x1 - r.x0 + RAFT_GAP : h.x0 - r.x1 - RAFT_GAP, y: (h.y0 + h.y1) / 2 };
+  const out: Vec[] = [];
+  const far = upDown ? h.x1 - h.x0 : h.y1 - h.y0;
+  for (let s = 0; s <= far; s += RAFT_STEP) {
+    for (const k of s ? [s, -s] : [0]) out.push({ x: Math.round(at.x + (upDown ? k : 0)), y: Math.round(at.y + (upDown ? 0 : k)) });
+  }
+  return out;
+}
 /**
- * 구명보트가 나올 자리: p (갑판에 선 자리) 에서 가장 가까운, 바다이고 다른 배와 안 겹치는 곳 (겹치면 못 움직이니). 없으면 null
+ * 구명보트가 나올 자리: 바다이고 다른 배와 안 겹치는 곳 (겹치면 못 움직이니). 없으면 null.
+ * from (탄 배) 이 있으면 갑판에 선 자리 p 쪽 뱃전 곁, 거기가 막혔거나 배가 없어졌으면 p 에서 가장 가까운 곳
  */
-export function lifeboatSpot(p: Vec, boats: Iterable<Boat>): Vec | null {
+export function lifeboatSpot(p: Vec, boats: Iterable<Boat>, from?: Boat): Vec | null {
   const list = [...boats];
+  const free = (q: Vec) => boatFits(LIFEBOAT, q) && list.every((b) => !boatsTouch({ kind: LIFEBOAT }, q, b));
+  const beside = from && besideBoat(from, p).find(free);
+  if (beside) return beside;
   for (let r = 0; r <= RAFT_FAR; r += RAFT_STEP) {
     const n = r ? Math.ceil((2 * Math.PI * r) / RAFT_STEP) : 1;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 2 * Math.PI;
       const q = { x: Math.round(p.x + Math.cos(a) * r), y: Math.round(p.y + Math.sin(a) * r) };
-      if (boatFits(LIFEBOAT, q) && list.every((b) => !boatsTouch({ kind: LIFEBOAT }, q, b))) return q;
+      if (free(q)) return q;
     }
   }
   return null;
