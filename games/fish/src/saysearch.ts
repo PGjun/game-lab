@@ -16,8 +16,8 @@ const SPLIT: Record<string, string> = {
 };
 const HANGUL = 0xac00;
 
-/** 소문자 · 가타카나 → 히라가나 · 빈칸 없이 (한글 자모가 바뀌지 않게 NFKC 는 안 쓴다) */
-const norm = (s: string) => s.toLowerCase().replace(/\s/gu, "").replace(/[ァ-ヶ]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+/** 소문자 · 가타카나 → 히라가나 · 전각 숫자(１) → 1 · 빈칸 없이 (한글 자모가 바뀌지 않게 NFKC 는 안 쓴다) */
+const norm = (s: string) => s.toLowerCase().replace(/\s/gu, "").replace(/[ァ-ヶ]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[０-９]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
 
 /** 한글 음절 → 자모 (밥 → ㅂㅏㅂ) */
 function jamo(s: string): string {

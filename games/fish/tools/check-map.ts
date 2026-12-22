@@ -755,6 +755,9 @@ if (CHRISTMAS.enabled) {
     sentence(["너도", "갈래", "?"].map(id), "ja") === "きみも いく？" &&
     sentence(["안", "가"].map(id), "ko") === "안 가" &&
     first("이건", "ko") === "이건" && first("거기", "ko") === "거기");
+  check("말풍선: ~하는 중은 앞말에 붙고, 자는 재우는 말, 숫자는 전각으로 쳐도 찾는다",
+    sentence(["게임", "중"].map(id), "ko") === "게임 중" && sentence(["게임", "중"].map(id), "ja") === "ゲーム中" &&
+    sentence(["잘", "자"].map(id), "ja") === "おやすみ" && sentence(["안", "자"].map(id), "ja") === "ねない" && first("３", "ja") === "3");
   check("말풍선: 별칭도 직접 고르고 채팅 표현은 초성 검색보다 먼저 나온다",
     WORDS.every((w) => w.also?.every((a) => WORDS.some((v) => v.ko === a || v.ja === a)) ?? true) &&
     ["ㅎㅎ", "ㅇㅇ", "ㅇㅋ", "ㄴㄴ", "클릭", "눌러"].every((q) => first(q, "ko") === q) &&
