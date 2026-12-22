@@ -63,6 +63,7 @@ import { createWakeLock } from "./wakelock";
 import { createHud, type ActKind } from "./hud";
 import { createInput } from "./input";
 import { createLife } from "./life";
+import { createMap } from "./mapui";
 import { createPanels } from "./panels";
 import { draw } from "./render";
 import { createLanding } from "./landing";
@@ -217,7 +218,7 @@ export function startFish(gc: GameContext): () => void {
 
   const hud = createHud(v);
   const wake = createWakeLock();
-  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.featPanel, v.supplyPanel, v.digShopPanel, v.detGuidePanel, v.cratePanel, v.slotPanel, v.bjPanel], (sheet, visible) => {
+  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.featPanel, v.supplyPanel, v.digShopPanel, v.detGuidePanel, v.cratePanel, v.slotPanel, v.bjPanel, v.mapPanel], (sheet, visible) => {
     if (!visible) {
       if (sheet === v.cratePanel) crateWin.closed();
       if (sheet === v.slotPanel) slot.closed();
@@ -228,6 +229,7 @@ export function startFish(gc: GameContext): () => void {
       sheet === v.shopPanel || sheet === v.costumePanel || sheet === v.boatShopPanel ||
       sheet === v.petShopPanel || sheet === v.supplyPanel || sheet === v.digShopPanel || sheet === v.cratePanel || sheet === v.slotPanel || sheet === v.bjPanel) sound.play("click");
   });
+  const map = createMap(v, panels);
   const farm = createFarmUI(v, save, panels, () => myColor, toWorld);
 
   const fisher = createFisher({
@@ -817,6 +819,7 @@ export function startFish(gc: GameContext): () => void {
   const boatNo: Partial<Record<NoWhy, "noCoins" | "noBerth" | "tooFar" | "hasBoat">> = { bad: "noCoins", full: "noBerth", far: "tooFar", gone: "tooFar", own: "hasBoat" };
   v.bagBtn.onclick = () => { if (!indoors) bag.open(); };
   v.dexBtn.onclick = () => dex.open();
+  v.mapBtn.onclick = () => map.open();
   v.meBtn.onclick = () => meCard.open();
   v.featBtn.onclick = () => feats.open();
   const input = createInput(v.canvas, {
@@ -852,6 +855,7 @@ export function startFish(gc: GameContext): () => void {
     slot.refreshLang();
     bj.refreshLang();
     farm.refresh();
+    map.refresh();
     nickPop.refresh();
     say.refresh();
     boatBar = "";
@@ -1489,6 +1493,13 @@ export function startFish(gc: GameContext): () => void {
       bj: bj.look(),
     });
     hud.update(day, save, shownCoins());
+    // 지도 (열려 있을 때만): 선실 안이면 따라가던 자리가 선실 좌표라, 남은 받은 자리 · 탄 배 자리로
+    map.frame(() => ({
+      me: { seat: me, pos: myPos, color: myColor, look: save },
+      others: players.flatMap((p, s) => p && s !== me
+        ? [{ seat: s, pos: (inCabin ? boats.rider(s, p.on)?.pos : crowd.pos(s)) ?? p, color: colorOf(s), look: p }] : []),
+      boat: shownBoats.find((b) => b.owner === me && !b.riders.includes(me)) ?? null,
+    }));
     collector.tick();
   });
 
@@ -1507,6 +1518,7 @@ export function startFish(gc: GameContext): () => void {
     removeEventListener("pointerdown", closeSpeechOutside);
     removeEventListener("keydown", closeSpeechOnEscape);
     panels.destroy();
+    map.destroy();
     offLang();
   };
 }

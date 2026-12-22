@@ -1,5 +1,6 @@
-import { Backpack, Bone, House, BookOpen, ChevronDown, ChevronLeft, CircleQuestionMark, Coins, Fish, Hand, HandHeart, MessageCircle, PackageOpen, PawPrint, ShipWheel, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
+import { Backpack, Bone, House, BookOpen, ChevronDown, ChevronLeft, CircleQuestionMark, Coins, Fish, Hand, HandHeart, MessageCircle, Minus, PackageOpen, PawPrint, Plus, ShipWheel, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
 import { iconEl, mountIcons } from "@party/ui";
+import { MAP_ICON } from "./mapart";
 import "./style.css";
 
 /** 창 하나 (가방·상점·옷가게·도감 같은 모양). fixed: 내용이 바뀌는 창은 크기 고정 (공용 .fixed) */
@@ -15,7 +16,7 @@ const sheet = (cls: string, title: string, body: string, fixed = true) => `
   </section>`;
 
 /**
- * 게임 화면 DOM: 캔버스, 위 시계·돈·미끼, 오른쪽 아래 말풍선·감정(접기)·가방·행동 버튼, 배에 타면 아래 가운데 배 버튼 (순서: 배 · 뿅망치 · 파티 · 펫, 같은 것끼리 붙고 나가기·그만이 왼쪽, 쓰다듬기가 맨 오른쪽), 알림 카드, 창들.
+ * 게임 화면 DOM: 캔버스, 위 시계·지도·돈·미끼, 오른쪽 아래 말풍선·감정(접기)·가방·행동 버튼, 배에 타면 아래 가운데 배 버튼 (순서: 배 · 뿅망치 · 파티 · 펫, 같은 것끼리 붙고 나가기·그만이 왼쪽, 쓰다듬기가 맨 오른쪽), 알림 카드, 창들.
  * menu: 오른쪽 위 메뉴의 게임 자리 (내 정보 · 도감 · 업적)
  */
 export function buildView(root: HTMLElement, menu: HTMLElement) {
@@ -28,6 +29,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     </div>
     <div class="hud">
       <button class="pill clock" data-t-label="clock" aria-expanded="false"><span class="clock-icon"><i data-icon="sun"></i></span><span class="clock-text" hidden></span></button>
+      <button class="pill map-btn" data-t-label="map">${MAP_ICON}</button>
       <div class="hud-right">
         <div class="pill coins"><i data-icon="coins"></i><span class="coins-num">0</span></div>
         <div class="pill bait" hidden><i data-icon="worm"></i><span class="bait-num">0</span></div>
@@ -208,8 +210,18 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     ${sheet("me-panel", `<span class="me-head" data-t="me"></span><span class="me-head" data-t="titles" hidden></span>`, `<div class="panel-content me-box"></div>`, false)}
     ${sheet("feat-panel", `<span data-t="feats"></span>`, `<div class="panel-content feat-list"></div>`)}
     ${sheet("slot-panel", `<span data-t="slot"></span><button type="button" class="dig-help" data-t-label="slotRules"><i data-icon="circle-question-mark"></i></button>`, "", false)}
-    ${sheet("bj-panel", `<span data-t="bj"></span><button type="button" class="dig-help" data-t-label="bjRules"><i data-icon="circle-question-mark"></i></button>`, "", false)}`;
-  mountIcons(root, { Backpack, Bone, House, ChevronDown, CircleQuestionMark, Coins, Fish, Hand, HandHeart, MessageCircle, PackageOpen, PawPrint, ShipWheel, Shuffle, Smile, Sun, Worm, X });
+    ${sheet("bj-panel", `<span data-t="bj"></span><button type="button" class="dig-help" data-t-label="bjRules"><i data-icon="circle-question-mark"></i></button>`, "", false)}
+    <section class="overlay under panel-overlay map-panel" hidden>
+      <div class="panel panel-window" role="dialog" data-t-label="map">
+        <button class="icon-btn panel-close" data-t-label="shut"><i data-icon="x"></i></button>
+        <div class="map-box">
+          <canvas></canvas>
+          <div class="map-pins"></div>
+          <div class="map-zoom"><button data-t-label="mapOut"><i data-icon="minus"></i></button><button data-t-label="mapIn"><i data-icon="plus"></i></button></div>
+        </div>
+      </div>
+    </section>`;
+  mountIcons(root, { Backpack, Bone, House, ChevronDown, CircleQuestionMark, Coins, Fish, Hand, HandHeart, MessageCircle, Minus, PackageOpen, PawPrint, Plus, ShipWheel, Shuffle, Smile, Sun, Worm, X });
   const meBtn = document.createElement("button");
   meBtn.className = "menu-item";
   meBtn.innerHTML = `<i data-icon="user"></i><span data-t="me"></span>`;
@@ -245,6 +257,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     clock: q<HTMLButtonElement>(".hud .clock"),
     clockIcon: q(".clock-icon"),
     clockText: q(".clock-text"),
+    mapBtn: q<HTMLButtonElement>(".map-btn"),
     coins: q(".coins-num"),
     coinsPill: q(".hud .coins"),
     bait: q(".hud .bait"),
@@ -371,6 +384,8 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     featList: q(".feat-list"),
     slotPanel: q(".slot-panel"),
     bjPanel: q(".bj-panel"),
+    mapPanel: q(".map-panel"),
+    mapBox: q(".map-box"),
   };
 }
 

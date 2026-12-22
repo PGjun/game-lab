@@ -1,0 +1,35 @@
+/* ---------- 지도 창 (mapui.ts): 그림만 꽉 차게, 닫기는 그림 위에 ---------- */
+.g-fish .hud .map-btn.pill { pointer-events: auto; align-self: stretch; padding: 2px 9px; }
+.g-fish .hud .map-btn:active { transform: translateY(2px); }
+.g-fish .map-btn svg { display: block; width: 28px; height: 28px; }
+
+.g-fish .map-panel .panel-window { max-height: 100%; border: 0; border-radius: 18px; box-shadow: 0 0 0 4px var(--cream), 0 0 0 6px var(--line), 0 10px 24px rgba(60, 40, 10, 0.35); }
+.g-fish .map-panel .panel-close { position: absolute; top: 8px; right: 8px; z-index: 5; width: 44px; height: 44px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 3px var(--line) inset, 0 4px 0 rgba(120, 80, 40, 0.25); }
+.g-fish .map-box { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.g-fish .map-box > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* 표시 (자리는 transform 으로만 옮긴다) */
+.g-fish .map-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; background: none; }
+.g-fish .map-pin > * { position: absolute; translate: -50% -50%; }
+/* 손가락으로 누를 넉넉한 자리 */
+.g-fish .map-shop::before { content: ""; position: absolute; inset: -16px; border-radius: 50%; }
+.g-fish .map-shop.on { z-index: 4; }
+.g-fish .map-glyph { width: 20px; height: 20px; }
+.g-fish .map-glyph svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.g-fish .map-glyph svg:first-child { stroke: #fff; stroke-width: 6; }
+.g-fish .map-name { width: max-content; padding: 6px 10px; border-radius: 999px; background: var(--cream); color: #4b3320; box-shadow: 0 0 0 2px var(--line), 0 3px 6px rgba(60, 40, 10, 0.3); font-size: 14px; line-height: 1; pointer-events: none; }
+/* 친구 얼굴은 나보다 작게, 테두리는 그 사람 색 */
+.g-fish .map-friend { z-index: 2; pointer-events: none; }
+.g-fish .map-face { width: 20px; height: 20px; border-radius: 50%; background: #fff8e6; box-shadow: 0 0 0 2px var(--c), 0 1px 3px rgba(60, 40, 10, 0.45); }
+.g-fish .map-me { z-index: 3; pointer-events: none; }
+.g-fish .map-me .map-face { width: 26px; height: 26px; box-shadow: 0 0 0 2.5px #ee5d58, 0 2px 4px rgba(60, 20, 10, 0.5); }
+.g-fish .map-ring { width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 110, 90, 0.35); animation: map-ping 1.8s ease-out infinite; }
+@keyframes map-ping { from { scale: 0.6; opacity: 1; } to { scale: 1.9; opacity: 0; } }
+
+/* 축소·확대 (오른쪽 아래, 엄지 닿는 곳) */
+.g-fish .map-zoom { position: absolute; right: 10px; bottom: 10px; z-index: 5; display: flex; border-radius: 20px; background: color-mix(in srgb, var(--cream) 55%, transparent); }
+.g-fish .map-zoom button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; background: none; color: var(--wood-dark); font-size: 17px; }
+.g-fish .map-zoom button + button { box-shadow: 1px 0 0 var(--line) inset; }
+.g-fish .map-zoom button:disabled { cursor: default; }
+.g-fish .map-zoom button:disabled svg { opacity: 0.35; }
+@media (prefers-reduced-motion: reduce) { .g-fish .map-ring { animation: none; } }
