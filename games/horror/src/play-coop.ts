@@ -35,7 +35,7 @@ export function play(ctx: GameContext): Live {
     live: () => !!game, frame,
   });
   const { get, sound } = sh;
-  const panels = createCoopPanels(sh.root, { close: T.close, erase: T.erase, pull: T.pull }, ja, sh.signal, {
+  const panels = createCoopPanels(sh.root, T, ja, sh.signal, {
     click: () => sound.click(),
     beep: (n) => sound.beep(n),
     deed: (d) => game?.deed(d),
@@ -44,7 +44,7 @@ export function play(ctx: GameContext): Live {
     closed: () => sh.input.release(),
   });
   const meet = createMeet<Shared>(ctx, sh, T.wait, {
-    fresh: (seats) => newShared(seats), begin,
+    fresh: (seats) => newShared(seats, game?.s.start), begin,
     receive: (d, from) => game?.receive(d, from),
     left: (w) => game?.left(w),
   });
@@ -69,7 +69,11 @@ export function play(ctx: GameContext): Live {
       showFuses: () => open(() => panels.fuses(g.s)),
       showSafe: () => open(() => panels.safe(g.s)),
       closePanel: () => panels.close(),
-      changed: () => { panels.refresh(g.s, g.power); status(g); },
+      changed: (n) => {
+        panels.refresh(g.s, g.power);
+        if (n === "wrong" && g.s.open < 0) panels.mutter(T.wrong);
+        status(g);
+      },
       caught: (first) => {
         view?.caught(first);
         if (first) sound.caught(); else sound.lampOut(0);

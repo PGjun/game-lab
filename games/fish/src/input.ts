@@ -15,7 +15,8 @@ export function createInput(canvas: HTMLCanvasElement, on: { tap(event: PointerE
   let down: { id: number; x: number; y: number; at: number } | null = null;
 
   const onDown = (e: PointerEvent) => {
-    if (!down) down = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() };
+    // 첫 손가락이면 앞서 뗐다는 신호가 빠진 것이 남아 있어도 새로 잰다 (joystick.ts 와 같다)
+    if (!down || e.isPrimary) down = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() };
   };
   const onUp = (e: PointerEvent) => {
     if (!down || e.pointerId !== down.id) return;

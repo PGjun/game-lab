@@ -63,7 +63,7 @@ export function houseText(): { shell: ShellText; say: Record<SoloSay, string>; a
   };
 }
 
-export function coopText(): { shell: ShellText; say: Record<CoopSay, string>; act: Record<HouseSpot, string>; t: ReturnType<typeof both> & Record<"leave" | "hold" | "release" | "save" | "none" | "stayed" | "pull", string> } {
+export function coopText(): { shell: ShellText; say: Record<CoopSay, string>; act: Record<HouseSpot, string>; t: ReturnType<typeof both> & Record<"leave" | "hold" | "release" | "save" | "none" | "stayed" | "pull" | "switches" | "wrong", string> & { candles: string[] } } {
   const b = both();
   return {
     shell: { ...b, ...coopIntro(), look: pick("손전등", "懐中電灯") },
@@ -76,8 +76,13 @@ export function coopText(): { shell: ShellText; say: Record<CoopSay, string>; ac
       { torch: "見る", draw: "見る", search: "探す", hide: "隠れる", fuse: "見る", safe: "見る", exit: "開ける", lock: "開ける" },
     ),
     t: { ...b, ...pick(
-      { leave: "나오기", hold: "당기기", release: "놓기", save: "구하기", none: "다 찾았다", stayed: "남음", pull: "올리기" },
-      { leave: "出る", hold: "引く", release: "放す", save: "助ける", none: "みんなみつけた", stayed: "残った", pull: "上げる" },
+      { leave: "나오기", hold: "당기기", release: "놓기", save: "구하기", none: "다 찾았다", stayed: "남음", pull: "올리기",
+        // 꺼진 촛불이 하나 · 둘 · 셋
+        candles: ["촛불이 하나만 꺼져 있다…\n무슨 의미일까?", "촛불이 두 개만 꺼져 있다…\n무슨 의미일까?", "촛불이 세 개나 꺼져 있다…\n무슨 의미일까?"],
+        switches: "스위치가 다섯 개…\n뭘 보고 맞추지?", wrong: "이게 아니다…\n친구는 뭔가 봤을까?" },
+      { leave: "出る", hold: "引く", release: "放す", save: "助ける", none: "みんなみつけた", stayed: "残った", pull: "上げる",
+        candles: ["ろうそくが一本だけ消えている…\nどういう意味だろう？", "ろうそくが二本だけ消えている…\nどういう意味だろう？", "ろうそくが三本も消えている…\nどういう意味だろう？"],
+        switches: "スイッチが五つ…\n何を見て合わせるんだろう？", wrong: "違う…\n友だちは何か見たかな？" },
     ) },
   };
 }

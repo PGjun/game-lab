@@ -1,5 +1,10 @@
 /* 메인 화면 (첫 화면·기다리기·게임 목록). 공용 모양은 @party/ui theme.css */
 
+/* 아이폰은 페이지의 확대 금지(user-scalable=no)를 무시한다: 끌기·스크롤만 두고 두 번 탭·두 손가락 확대를 끈다. 아이폰·아이패드에만 걸린다 */
+@supports (-webkit-touch-callout: none) {
+  html { touch-action: pan-x pan-y; }
+}
+
 .screen {
   position: fixed;
   inset: 0;

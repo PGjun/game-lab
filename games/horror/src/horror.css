@@ -126,4 +126,5 @@ body:has(.hr.seized) :is(.corner, .corner-left), body:has(.hr) .party-bar { visi
 .hr-fuses b { font: 15px ui-monospace, Consolas, monospace; color: #8d918b; }
 .hr-pull { width: 100%; height: 48px; margin-top: 10px; border-radius: 4px; background: #4a2925; font-size: 18px; }
 .hr-pull:active { background: #6a3831; }
+.hr-note { margin: 14px 0 2px; font: 17px/1.5 var(--serif); color: #b9beb8; text-align: center; white-space: pre-line; }
 .hr-slots.off b { background: #050606; }

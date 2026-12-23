@@ -18,8 +18,8 @@ export const WAKE_AFTER = 9;
 export const RAGE_AFTER = 4.4;
 
 export type Shared = {
-  /** 시작할 때 있던 자리들 (순서 = 모습, 짝수 번째는 아이 방 · 홀수 번째는 창고에서 깬다) · 끊긴 자리 */
-  seats: number[]; left: number[];
+  /** 시작할 때 있던 자리들 (순서 = 모습) · 끊긴 자리 · 저마다 깨어난 곳 (seats 순서, START 번호: 짝수는 아이 방 · 홀수는 창고) */
+  seats: number[]; left: number[]; start: number[];
   /** 아이 방 그림의 촛불 = 창고 스위치 답 · 지금 스위치 */
   candles: boolean[]; fuses: boolean[];
   drawings: Record<string, Drawing>; slots: Mark[]; code: number[];
@@ -39,16 +39,26 @@ export type Pose = P & { ang: number; light: boolean; running: boolean; moving: 
 /** 갇힐 수 있는 곳 (옷장들) */
 export const CELLS: readonly Spot[] = SPOTS.filter((s) => ["hide-child", "hide-hall", "hide-bed", "hide-living", "hide-store"].includes(s.id));
 const START: readonly P[] = [{ x: 112, y: 196 }, { x: 936, y: 632 }, { x: 156, y: 240 }, { x: 960, y: 672 }];
-export const startOf = (i: number): P => ({ ...START[i % START.length] });
+/** 깨어난 쪽 (0 아이 방 · 1 창고) */
+const sideOf = (s: Pick<Shared, "seats" | "start">, seat: number): number => s.start[s.seats.indexOf(seat)] % 2;
+export const startOf = (s: Shared, seat: number): P => ({ ...START[s.start[s.seats.indexOf(seat)]] });
+/** 두 방에 반씩 무작위로 나눈다. 앞 판이 있으면 파티장(첫째)은 이번엔 반대쪽 방에서 깬다 */
+function scatter(n: number, last: number[] | null, rnd: () => number): number[] {
+  const order = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  // 셋이면 어느 방에 둘이 갈지도 바뀐다
+  const flip = last ? (order[0] % 2 === last[0] % 2 ? 1 : 0) : rnd() < 0.5 ? 1 : 0;
+  return order.map((k) => k ^ flip);
+}
 
-export function newShared(seats: number[], rnd: () => number = Math.random): Shared {
+export function newShared(seats: number[], last: number[] | null = null, rnd: () => number = Math.random): Shared {
   const run = newRun(rnd);
   // 2~4개 켜진 무늬
   let candles: boolean[];
   do candles = Array.from({ length: SWITCHES }, () => rnd() < 0.55);
   while (candles.filter(Boolean).length < 2 || candles.every(Boolean));
   return {
-    seats, left: [], candles, fuses: candles.map(() => false),
+    seats, left: [], start: scatter(seats.length, last, rnd), candles, fuses: candles.map(() => false),
     drawings: run.drawings, slots: run.slots, code: run.code, handleAt: run.keyAt, opened: [], handle: false,
     open: -1, key: -1, door: -1, tv: false, latch: -1, cells: [], out: [], over: false,
   };
@@ -133,7 +143,7 @@ export function settle(s: Shared, clock: number, power: boolean, hold: boolean):
   if (s.over) return null;
   const here = present(s);
   // 한쪽 방에 아무도 안 남으면 (끊김) 알려 줄 사람이 없으니 그냥 열린다
-  if (s.open < 0 && [0, 1].some((side) => !here.some((w) => s.seats.indexOf(w) % 2 === side))) { s.open = clock; return "open"; }
+  if (s.open < 0 && [0, 1].some((side) => !here.some((w) => sideOf(s, w) === side))) { s.open = clock; return "open"; }
   if (power && !s.tv) { s.tv = true; return "power"; }
   if (hold && here.length === 1 && s.handle && s.key < 0 && s.latch < clock + LATCH - 5) { s.latch = clock + LATCH; return "ok"; }
   if (!loose(s).length || (s.door >= 0 && clock > s.door + DOOR_STAY)) { s.over = true; return "over"; }

@@ -91,12 +91,12 @@ export function createCoop(wire: Wire, hooks: Hooks, round: number, first: Share
   const seat = wire.seat;
   const house: House = createHouse();
   const me: Me = {
-    ...startOf(first.seats.indexOf(seat)), ang: Math.PI / 2, step: 0, stride: 0, crouch: 0, light: true, running: false, moving: false, energy: 1, tired: false,
+    ...startOf(first, seat), ang: Math.PI / 2, step: 0, stride: 0, crouch: 0, light: true, running: false, moving: false, energy: 1, tired: false,
     hidden: null, busy: null, eyes: false,
   };
   /** 남들의 받은 모습 (이음새 없이 보이게 잇는 것은 그리기 쪽) */
   const friends = new Map<number, Pose>();
-  first.seats.forEach((w, i) => { if (w !== seat) friends.set(w, { ...startOf(i), ang: Math.PI / 2, light: true, running: false, moving: false, hidden: null, busy: null }); });
+  first.seats.forEach((w) => { if (w !== seat) friends.set(w, { ...startOf(first, w), ang: Math.PI / 2, light: true, running: false, moving: false, hidden: null, busy: null }); });
   const gv: GhostView = { x: 700, y: 590, face: { x: 0, y: 1 }, mode: "away", sus: 0, target: -1, angry: false, moving: false };
 
   let map: Field = house.field(me);

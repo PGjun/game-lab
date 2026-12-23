@@ -38,7 +38,7 @@ export const markIcon = (m: Mark, size: number): HTMLCanvasElement => {
   return cv;
 };
 
-export function createCoopPanels(root: HTMLElement, label: { close: string; erase: string; pull: string }, ja: boolean, signal: AbortSignal, on: PanelHooks) {
+export function createCoopPanels(root: HTMLElement, label: { close: string; erase: string; pull: string; candles: readonly string[]; switches: string }, ja: boolean, signal: AbortSignal, on: PanelHooks) {
   const box = root.querySelector<HTMLElement>(".hr-panel")!;
   const body = root.querySelector<HTMLElement>(".hr-panel-body")!;
   const x = root.querySelector<HTMLButtonElement>(".hr-close")!;
@@ -70,6 +70,14 @@ export function createCoopPanels(root: HTMLElement, label: { close: string; eras
     box.hidden = false;
   }
 
+  /** 창 아래 혼잣말 한 줄 */
+  const note = (words: string): HTMLElement => {
+    const p = document.createElement("p");
+    p.className = "hr-note";
+    p.textContent = words;
+    return p;
+  };
+
   /** 무전 창에서 먼저 고른 앞말 */
   let head: Word | null = null;
 
@@ -78,7 +86,9 @@ export function createCoopPanels(root: HTMLElement, label: { close: string; eras
     get kind() { return kind; },
     close,
     refresh(s: Shared, power: boolean): void { refresh?.(s, power); },
-    plan(candles: readonly boolean[]): void { show("drawing", canvasOf(PLAN.w, PLAN.h, (c) => paintPlan(c, candles))); },
+    plan(candles: readonly boolean[]): void { show("drawing", canvasOf(PLAN.w, PLAN.h, (c) => paintPlan(c, candles)), note(label.candles[candles.filter((v) => !v).length - 1])); },
+    /** 두꺼비집 창의 혼잣말을 바꾼다 (열려 있을 때만) */
+    mutter(words: string): void { if (kind === "fuse") body.querySelector(".hr-note")!.textContent = words; },
     drawing(d: Drawing, gone: boolean): void { show("drawing", canvasOf(PAPER.w, PAPER.h, (c) => paintDrawing(c, d.mark, d.count, d.near, gone, d.seed))); },
     fuses(s: Shared): void {
       const row = document.createElement("div");
@@ -99,7 +109,7 @@ export function createCoopPanels(root: HTMLElement, label: { close: string; eras
         on.deed({ a: "lever" });
       });
       row.append(...btns);
-      show("fuse", row, lever);
+      show("fuse", row, lever, note(label.switches));
       refresh = (q) => btns.forEach((b, i) => {
         b.classList.toggle("on", q.fuses[i]);
         b.setAttribute("aria-label", String(i + 1));
