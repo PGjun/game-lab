@@ -6,7 +6,8 @@ export function startLoop(update: (dt: number) => void): () => void {
   let last = performance.now();
   let id = 0;
   const tick = (now: number) => {
-    const dt = Math.min((now - last) / 1000, 0.1);
+    // 첫 장면의 시각은 performance.now() 보다 조금 앞설 수 있다: dt 는 음수가 안 되게
+    const dt = Math.max(0, Math.min((now - last) / 1000, 0.1));
     const gap = now - last;
     last = now;
     if (perfOn()) {

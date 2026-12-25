@@ -37,10 +37,12 @@ function start(canvas: HTMLCanvasElement, p: Place): () => void {
   };
   const area = { x0: p.at.x - p.dx - ROAM.x, x1: p.at.x + p.dx + ROAM.x, y0: p.at.y - p.dy - ROAM.y, y1: p.at.y + p.dy + ROAM.y };
   const cast = createTitleCast(area, randomLooks(p.people, p.fishers, p.sets, p.fishSets), p.fishers);
-  const begin = performance.now();
-  let last = begin;
+  /** 첫 장면의 시각 (장면 시각은 performance.now() 보다 조금 앞설 수 있어서, 첫 장면에서 정해야 t 가 0 부터다) */
+  let begin = -1;
+  let last = 0;
   let id = 0;
   const frame = (ms: number) => {
+    if (begin < 0) begin = last = ms;
     const dt = Math.min(0.1, (ms - last) / 1000);
     last = ms;
     const t = (ms - begin) / 1000;
