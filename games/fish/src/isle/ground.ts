@@ -39,8 +39,11 @@ function sea(c: C, k: Cutter) {
   const { x0, y0, x1, y1 } = k.box;
   c.fillStyle = SEA.open;
   c.fillRect(x0, y0, x1 - x0, y1 - y0);
-  fillPath(c, k("deep"), SEA.deep);
-  fillPath(c, k("shallow"), SEA.near);
+  // 얕은 쪽 둘레에 중간 색 띠를 먼저 긋는다 (안쪽 절반은 얕은 바다가 덮어 바깥 28px 만 보인다)
+  for (const [zone, col, edge] of [["deep", SEA.deep, SEA.openEdge], ["shallow", SEA.near, SEA.deepEdge]] as const) {
+    line(c, k(zone), edge, 56);
+    fillPath(c, k(zone), col);
+  }
   // 물가의 거품 한 줄 (밀려왔다 빠지는 물결은 water.ts)
   c.save();
   c.clip(k.not("quay"), "evenodd");

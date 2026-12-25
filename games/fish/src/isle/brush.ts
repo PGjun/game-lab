@@ -10,7 +10,8 @@ export const away = (r: Rnd, k: number) => (r() * 2 - 1) * k;
 
 export const SNOW = { base: "#edf6fc", soft: "#e3f0f9", dent: "#cfe1ef", hi: "#fbfeff", side: "#b9d3e6" };
 export const FRESH = { base: "#9fe0ea", deep: "#7fd0e0", hi: "#d6f4f8" };
-export const SEA = { open: "#4a9fd0", deep: "#67bbe0", near: "#8bd6ec", foam: "#f1fbfd" };
+/** openEdge · deepEdge: 깊이 경계를 부드럽게 잇는 띠 (먼바다와 깊은 바다 · 깊은 바다와 가까운 바다 사이) */
+export const SEA = { open: "#2d64a3", deep: "#3f86c4", near: "#6cbbe8", openEdge: "#3675b4", deepEdge: "#559fd6", foam: "#f1fbfd" };
 export const SAND = { base: "#f4e3bd", soft: "#edd8ac", wet: "#dfc593" };
 export const GRASS = { base: "#b4d98c", soft: "#a6cf7d", blade: "#86b765", edge: "#d6e6bd" };
 export const TOWN = { edge: "#e0bd8c", base: "#f6dcb0", stone: ["#efcf9d", "#fbe8c6", "#f1d4a6"] };

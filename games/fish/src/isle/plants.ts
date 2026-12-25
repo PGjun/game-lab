@@ -79,7 +79,7 @@ export function drawStump(c: C, x: number, y: number, snowy: boolean): void {
 
 /** 바위. wet: 물에 잠긴 갯바위 (밑에 거품) */
 function rock(c: C, a: number, b: number, wet: boolean) {
-  if (wet) { oval(c, 0, b * 0.5, a * 1.16, b * 0.66, "#f1fbfd"); oval(c, 0, b * 0.46, a * 1.06, b * 0.58, "#7ccbe2"); } else oval(c, 5, b * 0.6, a * 1.05, b * 0.42, SHADE.snow);
+  if (wet) { oval(c, 0, b * 0.5, a * 1.16, b * 0.66, "#f1fbfd"); oval(c, 0, b * 0.46, a * 1.06, b * 0.58, "#5db0de"); } else oval(c, 5, b * 0.6, a * 1.05, b * 0.42, SHADE.snow);
   const part = (col: string, x: number, y: number, ...q: number[]) => {
     c.fillStyle = col;
     c.beginPath();

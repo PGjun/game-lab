@@ -74,7 +74,7 @@ export function drawSunk(c: C, b: ShownBoat, t: number): void {
   c.save();
   c.translate(b.x, b.y);
   c.scale(b.f, 1);
-  c.fillStyle = "rgba(84,166,214,0.74)";
+  c.fillStyle = "rgba(50,110,173,0.74)";
   c.beginPath();
   for (let x = h.stern - 1; x <= h.bow; x += 3) c.lineTo(x, h.line(x));
   c.lineTo(h.bow, h.line(h.bow));
