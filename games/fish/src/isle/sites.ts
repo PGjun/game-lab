@@ -13,20 +13,20 @@ export const SUPPLY = shop(1840, 685, 144, 96, 34);
 export const SHOP = shop(2038, 649, 160, 65, 28);
 export const COSTUME = shop(2257, 649, 190, 110, 45);
 export const PETSHOP = shop(2484, 685, 180, 110, 45);
-// ---------- 남쪽 항구 ----------
+// ---------- 항구 (배 가게는 북동쪽, 유물가게는 남쪽 부두) ----------
 /** 배 가게 (뱃사공) · 유물가게 */
-export const BOATSHOP = shop(1960, 2305, 160, 56, 24);
+export const BOATSHOP = shop(2549, 1206, 160, 56, 24);
 export const DIGSHOP = shop(1715, 2227, 130, 56, 26);
-/** 빌린 배가 나오는 자리 (배 가게 뒤 항구, 잔교 둘레. 앞에서부터 빈 자리) */
-export const BERTHS: Vec[] = [{ x: 1978, y: 2105 }, { x: 2200, y: 2090 }, { x: 1980, y: 1960 }, { x: 1720, y: 2040 }];
+/** 빌린 배가 나오는 자리 (배 가게 앞 항구 물가. 앞에서부터 빈 자리) */
+export const BERTHS: Vec[] = [{ x: 2380, y: 1370 }, { x: 2480, y: 1490 }, { x: 2200, y: 1290 }, { x: 2520, y: 1610 }];
 
 // ---------- 광장 ----------
 /** 모닥불 (막히는 반너비 · 반높이) 과 둘러앉는 통나무 토막 의자 여섯 */
 export const CAMPFIRE = { x: PLAN.fire.x, y: PLAN.fire.y, a: 60, b: 34 };
 export const STOOLS: Vec[] = ([[-51, -64], [51, -64], [-118, 7], [118, 7], [-51, 78], [51, 78]] as const)
   .map(([x, y]) => ({ x: CAMPFIRE.x + x, y: CAMPFIRE.y + y }));
-/** 개인 창고 상자 (모닥불 오른쪽) */
-export const STASH: Vec = { x: 2336, y: 822 };
+/** 개인 창고 상자 (모닥불 아래, 오른쪽 등불 곁) */
+export const STASH: Vec = { x: 2235, y: 974 };
 /** 수집가와 가방 (몸 가운데 · 가방 밑) */
 export const COLLECTOR: Vec = { x: 1865, y: 830 };
 export const COLLECTOR_BAG: Vec = { x: COLLECTOR.x + 43, y: COLLECTOR.y + BLOB_R };

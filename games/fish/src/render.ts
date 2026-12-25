@@ -204,7 +204,7 @@ const STILL_LIGHTS: readonly LightSpot[] = [
   [LIGHTHOUSE_LAMP, 120, 0.4],
   ...(CHRISTMAS.enabled ? ([[0, -101, 124, 0.24], [-48, -42, 95, 0.17], [48, -42, 95, 0.17], [0, 8, 195, 0.28]] as const).map(([dx, dy, r, k]): LightSpot => [{ x: OLD_TREE.x + dx, y: TREE_FOOT + dy }, r, k]) : []),
   ...[...petWindows(), ...costumeWindows(), ...supplyWindows()].map((w): LightSpot => [w, 60, 0.3]),
-  ...LAMPS.map((l): LightSpot => [l.light, 95, 0.34]),
+  ...LAMPS.map((l): LightSpot => [l.light, 150, 0.34]),
   ...LIGHT_ROPES.map((p): LightSpot => [p, 110, 0.2]),
   ...LANTERN_LIGHTS.map((p): LightSpot => [p, 70, 0.3]),
 ];
@@ -371,7 +371,8 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
   if (seen(cam, LIGHTHOUSE, 280)) items.push({ y: LIGHTHOUSE.y + 8, draw: () => drawLighthouse(ctx, night, t) });
   if (seen(cam, CAMPFIRE, 140)) items.push({ y: CAMPFIRE.y, draw: () => drawCampfire(ctx, t) });
   for (const s of STOOLS) if (seen(cam, s)) items.push({ y: s.y, draw: () => drawStool(ctx, s.x, s.y) });
-  for (const { p: [x, y], snowy } of LAMPS) if (seen(cam, { x, y }, 130)) items.push({ y, draw: () => drawLamp(ctx, x, y, snowy) });
+  // 가로등은 어두워지는 만큼 켜져 저녁부터 밤까지 다 켜 있고, 날이 새면 꺼진다
+  for (const { p: [x, y], snowy } of LAMPS) if (seen(cam, { x, y }, 130)) items.push({ y, draw: () => drawLamp(ctx, x, y, snowy, Math.min(1, night / NIGHT[2])) });
   items.push(...bridgeRails(ctx, boxSeen(cam)));
   for (const d of sc.decos) {
     if (d.kind === GARDEN_DECO) continue;
@@ -491,7 +492,9 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
   const flicker = 1 + Math.sin(t * 11) * 0.05 + Math.sin(t * 7) * 0.04;
   const spots: LightSpot[] = [[{ x: CAMPFIRE.x, y: CAMPFIRE.y - 10 }, 190 * flicker, 0.1 + 0.3 * night]];
   if (night > 0.02) {
-    for (const c of sc.chars) spots.push([c.pos, 90, 0.22 * night]);
+    for (const c of sc.chars) spots.push([c.pos, 60, 0.15 * night]);
+    // 배: 가로등만큼, 큰 배는 더 넓게
+    for (const b of sc.boats) { const { hw, hh } = kindOf(b); spots.push([{ x: b.x, y: b.y - hh }, 60 + hw * 1.5, 0.34 * night]); }
     // 트리 별은 숨 쉬듯
     if (CHRISTMAS.enabled) spots.push([TREE_STAR, 100, (0.45 + 0.05 * (sc.reducedMotion ? 0 : Math.sin(t * 1.25))) * night]);
     for (const d of sc.decos) {
@@ -500,6 +503,8 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
       spots.push([lanternLight({ x: p.x - 4, y: p.y }), 80, 0.32 * night]);
     }
   }
+  // 눈은 밤빛보다 먼저: 밤에는 같이 어두워지고 불빛 곁에서만 밝다
+  if (!sc.reducedMotion) snowfall(ctx, t, cam);
   drawNight(ctx, tint, spots, night > 0.02 ? { spots: STILL_LIGHTS, night } : undefined);
   if (hauntSeen) drawHauntGlow(ctx, sc.reducedMotion ? 0 : t, night);
   ctx.save();
@@ -511,8 +516,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
   }
   ctx.restore();
 
-  lap("글자·눈");
-  if (!sc.reducedMotion) snowfall(ctx, t, cam);
+  lap("글자");
   drawNames(ctx, sc.chars, sc.bubbles, sc.names, fx.font);
   for (const { p } of pets) {
     if (!seen(cam, p)) continue;

@@ -67,33 +67,46 @@ export function drawLighthouse(c: C, night: number, t: number): void {
 
 /** 가로등 등 자리 (기둥 밑에서) */
 export const lampLight = ([x, y]: readonly [number, number]): Vec => ({ x: x + 21, y: y - 70 });
-/** 가로등: 굽은 팔에 등 하나. 눈밭에서는 위에 눈이 앉는다 */
-export function drawLamp(c: C, x: number, y: number, snowy: boolean): void {
+const LAMP_BOX = { x: -26, y: -118, w: 94, h: 128 };
+const LAMP_WOOD = "#8a6550", LAMP_DARK = "#745241";
+/** 등 머리: 유리 · 갓 · 받침 (켜진 유리와 꺼진 유리만 다르다) */
+function lampHead(k: C, lit: boolean, snowy: boolean) {
+  const { x, y } = lampLight([0, 0]);
+  slab(k, lit ? "#ffe7a3" : "#dfe6e4", x - 8, y - 10, 16, 20, [3, 3, 6, 6]);
+  oval(k, x, y + 1, 4, 6, lit ? "#ffbe52" : "#bfc9c8");
+  if (lit) oval(k, x, y + 2, 2, 3.6, "#fff6cf");
+  k.fillStyle = LAMP_DARK;
+  k.beginPath(); k.moveTo(x - 12, y - 8); k.quadraticCurveTo(x - 9, y - 18, x, y - 18); k.quadraticCurveTo(x + 9, y - 18, x + 12, y - 8); k.closePath(); k.fill();
+  slab(k, LAMP_DARK, x - 6, y + 8, 12, 4, 2);
+  if (snowy) oval(k, x, y - 15.5, 9, 4.2, SNOW.hi);
+}
+/** 가로등: 굽은 팔에 등 하나. 눈밭에서는 위에 눈이 앉는다. on: 켜진 만큼 (0 꺼짐 ~ 1), 꺼진 그림 위에 켜진 등만 덧그린다 */
+export function drawLamp(c: C, x: number, y: number, snowy: boolean, on: number): void {
   c.save();
   c.translate(x, y);
-  drawBaked(c, `lamp${+snowy}`, { x: -26, y: -118, w: 94, h: 128 }, (k) => {
-    const wood = "#8a6550", dark = "#745241", lx = 21, ly = -70;
-    const g = k.createRadialGradient(lx, ly, 3, lx, ly, 46);
-    g.addColorStop(0, "rgba(255,208,110,0.5)");
-    g.addColorStop(1, "rgba(255,215,130,0)");
-    k.fillStyle = g;
-    k.fillRect(lx - 46, ly - 46, 92, 92);
+  drawBaked(c, `lamp${+snowy}`, LAMP_BOX, (k) => {
     oval(k, 4, 1, 15, 5, snowy ? "rgba(96,140,184,0.24)" : "rgba(84,90,60,0.26)");
-    slab(k, dark, -8, -9, 16, 10, 3);
-    slab(k, wood, -4, -98, 8, 92, 4);
-    k.fillStyle = dark; k.fillRect(1, -92, 3, 84);
-    k.strokeStyle = wood; k.lineWidth = 5; k.lineCap = "round";
+    slab(k, LAMP_DARK, -8, -9, 16, 10, 3);
+    slab(k, LAMP_WOOD, -4, -98, 8, 92, 4);
+    k.fillStyle = LAMP_DARK; k.fillRect(1, -92, 3, 84);
+    k.strokeStyle = LAMP_WOOD; k.lineWidth = 5; k.lineCap = "round";
     k.beginPath(); k.moveTo(0, -94); k.quadraticCurveTo(19, -100, 21, -88); k.stroke();
-    slab(k, "#ffe7a3", lx - 8, ly - 10, 16, 20, [3, 3, 6, 6]);
-    oval(k, lx, ly + 1, 4, 6, "#ffbe52");
-    oval(k, lx, ly + 2, 2, 3.6, "#fff6cf");
-    k.fillStyle = dark;
-    k.beginPath(); k.moveTo(lx - 12, ly - 8); k.quadraticCurveTo(lx - 9, ly - 18, lx, ly - 18); k.quadraticCurveTo(lx + 9, ly - 18, lx + 12, ly - 8); k.closePath(); k.fill();
-    slab(k, dark, lx - 6, ly + 8, 12, 4, 2);
+    lampHead(k, false, snowy);
     if (!snowy) return;
     oval(k, -1, -98, 7.5, 4, SNOW.hi);
-    oval(k, lx, ly - 15.5, 9, 4.2, SNOW.hi);
     oval(k, -6, 1, 9, 3.4, SNOW.hi);
   });
+  if (on > 0) {
+    c.globalAlpha *= on;
+    drawBaked(c, `lamplit${+snowy}`, LAMP_BOX, (k) => {
+      const l = lampLight([0, 0]);
+      const g = k.createRadialGradient(l.x, l.y, 3, l.x, l.y, 46);
+      g.addColorStop(0, "rgba(255,208,110,0.5)");
+      g.addColorStop(1, "rgba(255,215,130,0)");
+      k.fillStyle = g;
+      k.fillRect(l.x - 46, l.y - 46, 92, 92);
+      lampHead(k, true, snowy);
+    });
+  }
   c.restore();
 }

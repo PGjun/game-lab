@@ -18,9 +18,11 @@ const W = 4050, TOP = -400, H = 3300;
 const [stream, pond] = p.fresh;
 /** 연못 가운데 (지도에서 옮기면 그림도 따라간다) */
 const POND = { x: pond.reduce((s, v) => s + v.x, 0) / pond.length, y: pond.reduce((s, v) => s + v.y, 0) / pond.length };
-const fillPath = (c: C, path: Path2D, col: string) => { c.fillStyle = col; c.fill(path, "evenodd"); };
+const fillPath = (c: C, path: Path2D, col: string | CanvasGradient) => { c.fillStyle = col; c.fill(path, "evenodd"); };
 const line = (c: C, path: Path2D, col: string, w: number) => { c.lineCap = c.lineJoin = "round"; c.strokeStyle = col; c.lineWidth = w; c.stroke(path); };
 const down = (c: C, path: Path2D, dy: number, col: string) => { c.save(); c.translate(0, dy); fillPath(c, path, col); c.restore(); };
+/** 항구 안 물빛: 가운데에서 inner 까지는 고르게, 물길을 지나 outer 에서 섬 둘레 바다색이 된다 */
+const HARBOR = { x: 2000, y: 1690, inner: 760, outer: 1140 };
 /** 둘레 네 점까지 다 ok 인가 */
 const around = (x: number, y: number, dx: number, dy: number, ok: (x: number, y: number) => boolean) =>
   ok(x, y) && ok(x + dx, y) && ok(x - dx, y) && ok(x, y + dy) && ok(x, y - dy);
@@ -44,6 +46,12 @@ function sea(c: C, k: Cutter) {
     line(c, k(zone), edge, 56);
     fillPath(c, k(zone), col);
   }
+  if (Math.hypot(Math.max(x0 - HARBOR.x, 0, HARBOR.x - x1), Math.max(y0 - HARBOR.y, 0, HARBOR.y - y1)) < HARBOR.outer) {
+    const g = c.createRadialGradient(HARBOR.x, HARBOR.y, HARBOR.inner, HARBOR.x, HARBOR.y, HARBOR.outer);
+    g.addColorStop(0, SEA.harbor);
+    g.addColorStop(1, SEA.near);
+    fillPath(c, k("shallow"), g);
+  }
   // 물가의 거품 한 줄 (밀려왔다 빠지는 물결은 water.ts)
   c.save();
   c.clip(k.not("quay"), "evenodd");
@@ -52,10 +60,10 @@ function sea(c: C, k: Cutter) {
 }
 function fresh(c: C, k: Cutter) {
   if (k.hits(stream)) {
-    // 항구에 가까워지면 바다 색으로
-    const g = c.createLinearGradient(1400, 1140, 1580, 1330);
+    // 항구에 닿기 전에 항구 물빛으로 (항구와 만나는 곳에 경계가 안 보이게)
+    const g = c.createLinearGradient(1300, 1030, 1480, 1220);
     g.addColorStop(0, FRESH.base);
-    g.addColorStop(1, SEA.near);
+    g.addColorStop(1, SEA.harbor);
     clipped(c, k("streamInk"), () => {
       c.fillStyle = c.strokeStyle = g;
       c.lineWidth = 70;
