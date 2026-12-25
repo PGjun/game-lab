@@ -2,7 +2,7 @@ import { BLOB_R } from "@party/art/size";
 import { onTownVolumeChange, townVolume } from "@party/ui";
 import { campfire, scatterPops, shore } from "./ambience";
 import { onDeck, onPier } from "./decks";
-import { groundAt, shoreDist } from "./island";
+import { groundAt, inVillage, shoreDist } from "./island";
 import { openSea, softSwing } from "./soundTextures";
 import { speedOf } from "./boats";
 import { groups, stepGain, synthCue, type Cue } from "./soundCues";
@@ -302,11 +302,12 @@ export function createTownSound(root: HTMLElement, view: FishView) {
           (!buffers.has("fireB") || !buffers.has("pops"))) void loadFire(context);
       const warmth = outside ? Math.max(0, Math.min(1, (180-fireDistance)/105)) : 0;
       targets.fire = warmth*warmth*(3-2*warmth);
-      // 내륙의 가청 범위는 유지하고 긴 잔교 끝까지 파도가 닿게 한다.
-      const waveRange = !aboard && onPier(world) ? 720 : 265;
+      // 파도 · 먼 물결은 섬 바깥에서만 (항구 · 물길은 잔잔하다). 바다로 나간 잔교는 끝까지 파도가 닿게 한다.
+      const atSea = !inVillage(world);
+      const waveRange = atSea && !aboard && onPier(world) ? 720 : 265;
       const shoreMix = outside ? Math.max(0, 1-shoreDist(world)/waveRange) : 0;
       targets.waves = .48*shoreMix;
-      targets.sea = outside && aboard ? .48*(1-shoreMix) : 0;
+      targets.sea = outside && aboard && atSea ? .48*(1-shoreMix) : 0;
       // 동승자와 주변 배도 화면에 표시된 이동량으로 물살 세기를 구한다.
       const elapsed = context.currentTime - lastMix;
       lastMix = context.currentTime;

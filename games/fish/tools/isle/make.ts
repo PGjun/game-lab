@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DEAD_TREES, FENCE_GAP, FENCES, GRAVES, HAUNT, HAUNT_AT, SIGN } from "../../src/hauntsite";
+import { BRIDGE_HW, PIER_HW } from "../../src/decks";
 import { areaOf, type Area } from "../../src/isle/area";
 import { PLAN as p } from "../../src/isle/plan";
 import { BLOCKS, BOATSHOP, BRIDGES, COSTUME, DIGSHOP, LIGHTHOUSE, PETSHOP, PIERS, SHOP, STEPS, SUPPLY, TABLE_BLOCK, type Rect } from "../../src/isle/sites";
@@ -13,8 +14,10 @@ import { outline, Plate, type Frame } from "./raster";
  */
 /** 물가에서 이만큼까지 얕은 바다, 그다음 깊은 바다, 그 밖은 먼바다 */
 const DEEP_AT = 260, OPEN_AT = 580;
-const ISLE: Frame = { x: 0, y: 0, w: 3700, h: 3050 };
-const AROUND: Frame = { x: -700, y: -600, w: 5000, h: 4300 };
+/** 두 물가에서 잰 띠가 만나 꺾이는 안쪽 모서리를 이만큼 둥글게 */
+const SOFT = 300;
+const ISLE: Frame = { x: 0, y: -400, w: 4050, h: 3700 };
+const AROUND: Frame = { x: -860, y: -1300, w: 5300, h: 5340 };
 
 const shapes: [string, Area][] = [];
 function shape(name: string, round: number, paint: (c: Plate) => void, f = ISLE): Area {
@@ -24,6 +27,9 @@ function shape(name: string, round: number, paint: (c: Plate) => void, f = ISLE)
   shapes.push([name, a]);
   return a;
 }
+const REACH = OPEN_AT + SOFT;
+for (const v of p.coast) if (v.x - REACH < AROUND.x || v.y - REACH < AROUND.y || v.x + REACH > AROUND.x + AROUND.w || v.y + REACH > AROUND.y + AROUND.h)
+  throw new Error(`섬이 바다 틀(AROUND)보다 크다: ${Math.round(v.x)}, ${Math.round(v.y)}`);
 const seas = [...p.basins, ...p.waters];
 const erase = (c: Plate, draw: () => void) => { c.ink = 0; draw(); c.ink = 1; };
 const trails = (c: Plate, w: number) => { for (const v of p.ways) if (v.kind === "trail") c.line(v.pts, w); };
@@ -101,14 +107,22 @@ shape("streamInk", 20, (c) => { c.poly(p.coast); notSea(c, 60); });
 const lake = shape("lake", 16, (c) => c.poly(p.lake));
 /** 산 위에서 흐르는 물 (폭포 비탈은 빼고) */
 shape("brook", 4, (c) => {
-  c.line(p.brook.filter((v) => v.y < 860), 54, false, false);
+  c.line(p.brook.filter((v) => v.y < p.falls[p.falls.length - 1][2] + 14), 54, false, false);
   erase(c, () => { for (const [x, y0, y1] of p.falls) c.box(x - 60, y0, 120, y1 - y0); c.poly(...lake.rings); });
 });
 const tiers = p.hill.map(({ top, drop }, i) => ({ drop, z: shape(`tier${i}`, 26, (c) => c.poly(top)) }));
 /** 섬 겉테두리 (안쪽 물은 모두 얕은 바다) · 얕은 바다 · 깊은 바다 끝 */
 shape("hull", 2, (c) => c.poly(p.coast));
-shape("shallow", 4, (c) => { c.poly(p.coast); c.line(p.coast, DEEP_AT * 2, true); }, AROUND);
-shape("deep", 4, (c) => { c.poly(p.coast); c.line(p.coast, OPEN_AT * 2, true); }, AROUND);
+/** 물가에서 at 까지: SOFT 만큼 더 불렸다가 도로 깎는다 (볼록한 곳은 그대로, 뾰족하게 파인 곳만 둥글어진다) */
+const band = (name: string, at: number) => {
+  const big = new Plate(AROUND);
+  big.poly(p.coast);
+  big.line(p.coast, (at + SOFT) * 2, true);
+  const rings = outline(big, 4);
+  shape(name, 4, (c) => { c.poly(...rings); erase(c, () => { for (const r of rings) c.line(r, SOFT * 2, true); }); }, AROUND);
+};
+band("shallow", DEEP_AT);
+band("deep", OPEN_AT);
 
 // ---------- 걷는 곳 (발이 닿는 자리) ----------
 const way = (c: Plate, kinds: string, w: number) => { for (const v of p.ways) if (kinds.includes(v.kind)) c.line(v.pts, w, false, false); };
@@ -136,9 +150,9 @@ shape("walk", 5, (c) => {
   for (const [x, y] of STEPS) c.oval(x, y, 19, 13);
   way(c, "stairs", 46);
   way(c, "climb", 30);
-  for (const { a, b } of BRIDGES) c.line([a, b], 34);
+  for (const { a, b } of BRIDGES) c.line([a, b], BRIDGE_HW * 2 - 16);
   // 잔교는 물러난 물가를 지나 뭍 안쪽까지 잇는다
-  for (const { a, b } of PIERS) { const d = 34 / Math.hypot(b.x - a.x, b.y - a.y); c.line([{ x: a.x - (b.x - a.x) * d, y: a.y - (b.y - a.y) * d }, b], 30, false, false); }
+  for (const { a, b } of PIERS) { const d = 34 / Math.hypot(b.x - a.x, b.y - a.y); c.line([{ x: a.x - (b.x - a.x) * d, y: a.y - (b.y - a.y) * d }, b], PIER_HW * 2 - 12, false, false); }
 });
 
 // ---------- 적기 ----------

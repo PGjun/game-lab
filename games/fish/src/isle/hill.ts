@@ -81,12 +81,13 @@ function water(c: C, k: Cutter) {
     for (const v of FLAT) { if (last && Math.hypot(v.x - last.x, v.y - last.y) < 40) stroke(c, col, w, last.x, last.y, v.x, v.y); last = v; }
   };
   c.lineWidth = 14; c.strokeStyle = SNOW.dent; c.stroke(lake);
-  run(66, SNOW.dent);
+  // 눈 테두리는 땅 위에만 (강에 닿는 끝이 물속에 띠로 남지 않게)
+  clipped(c, k("land"), () => run(66, SNOW.dent));
   c.fillStyle = FRESH.base; c.fill(lake);
   run(54, FRESH.base);
-  clipped(c, lake, () => { blob(c, lump(dice(211), 1145, 448, 128, 46, 12, 0.07), FRESH.deep); c.lineWidth = 9; c.strokeStyle = "#d8f1f6"; c.stroke(lake); });
+  clipped(c, lake, () => { blob(c, lump(dice(211), 1085, 248, 128, 46, 12, 0.07), FRESH.deep); c.lineWidth = 9; c.strokeStyle = "#d8f1f6"; c.stroke(lake); });
   run(46, FRESH.base);
-  for (const [x, y] of [[1080, 425], [1200, 445], [1130, 480], [1240, 410]]) stroke(c, "rgba(238,250,252,0.75)", 2.4, x, y, x + 22, y);
+  for (const [x, y] of [[1020, 225], [1140, 245], [1070, 280], [1180, 210]]) stroke(c, "rgba(238,250,252,0.75)", 2.4, x, y, x + 22, y);
   for (const [x, y] of STEPS) {
     oval(c, x, y + 5, 18, 9.5, "rgba(241,251,253,0.8)");
     oval(c, x, y + 4, 16, 9, "#b98e70");

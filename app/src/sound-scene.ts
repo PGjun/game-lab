@@ -13,12 +13,12 @@ import { drawIsle } from "./isle-scene";
 
 const ctx = document.querySelector("canvas")!.getContext("2d")!;
 /** 동쪽 모래사장 물가 */
-const beach = { x: 3330, y: 1700 };
+const beach = { x: 3365, y: 1790 };
 const shell = FINDS.findIndex(f => f.name.ko === "소라");
 const shellReward = holdItem({sp: shell, size: 9, find: true}, pickupEnd-PICK_TIME);
 const mackerel = { sp: SPECIES.findIndex(f => f.name.ko === "고등어"), size: 42 };
 const reward = holdItem(mackerel, fishing.end - fishing.catch);
-const pier = PIERS[2].b;
+const pier = PIERS[0].b;
 
 export function drawScene(id: number, t: number) {
   const { clientWidth: w, clientHeight: h } = ctx.canvas;

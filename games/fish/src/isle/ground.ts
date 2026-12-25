@@ -1,4 +1,5 @@
 import type { Vec } from "../types";
+import { BRIDGE_HW, PIER_HW } from "../decks";
 import { area } from "./area";
 import { along, away, blob, clipped, dice, fill, FRESH, GRASS, lump, oval, pick, SAND, SEA, slab, SNOW, stroke, TOWN, type C, type Rnd } from "./brush";
 import { marks, type Cutter } from "./cut";
@@ -12,8 +13,10 @@ import { BRIDGES, PIERS } from "./sites";
  */
 const QUAY = { gap: "#d3bfa3", cols: ["#e6d6be", "#e9dac4", "#e3d2b9"], side: "#b99c7c", brick: ["#c9ad8c", "#c2a583", "#d0b596"], rim: ["#f3e7d3", "#efe2cc"] };
 const land = area("land"), sand = area("sand"), quay = area("quay"), thaw = area("thaw"), trail = area("trail"), plaza = area("plaza");
-const W = 3700, H = 3050;
+const W = 4050, TOP = -400, H = 3300;
 const [stream, pond] = p.fresh;
+/** 연못 가운데 (지도에서 옮기면 그림도 따라간다) */
+const POND = { x: pond.reduce((s, v) => s + v.x, 0) / pond.length, y: pond.reduce((s, v) => s + v.y, 0) / pond.length };
 const fillPath = (c: C, path: Path2D, col: string) => { c.fillStyle = col; c.fill(path, "evenodd"); };
 const line = (c: C, path: Path2D, col: string, w: number) => { c.lineCap = c.lineJoin = "round"; c.strokeStyle = col; c.lineWidth = w; c.stroke(path); };
 const down = (c: C, path: Path2D, dy: number, col: string) => { c.save(); c.translate(0, dy); fillPath(c, path, col); c.restore(); };
@@ -57,8 +60,8 @@ function fresh(c: C, k: Cutter) {
   if (!k.hits(pond)) return;
   fillPath(c, k(pond), FRESH.base);
   line(c, k(pond), FRESH.base, 70);
-  blob(c, lump(dice(23), 1482, 2425, 112, 82, 12, 0.06), FRESH.deep);
-  for (const [x, y] of [[1420, 2360], [1540, 2400], [1460, 2470], [1570, 2480]]) wave(c, x, y, 14, "rgba(238,250,252,0.6)");
+  blob(c, lump(dice(23), POND.x, POND.y + 10, 112, 82, 12, 0.06), FRESH.deep);
+  for (const [x, y] of [[-62, -55], [58, -15], [-22, 55], [88, 65]]) wave(c, POND.x + x, POND.y + y, 14, "rgba(238,250,252,0.6)");
 }
 
 /** 부두 벽: 벽돌 두 줄 */
@@ -106,7 +109,7 @@ const grassy = (x: number, y: number) => land.has(x, y) && thaw.has(x, y) && ![s
 const snowSoft = marks((add) => {
   const r = dice(53);
   for (let i = 0; i < 60; i++) {
-    const [x, y, a, b] = [100 + r() * 3300, 260 + r() * 2450, 90 + r() * 130, 34 + r() * 40];
+    const [x, y, a, b] = [100 + r() * 3650, -320 + r() * 3200, 90 + r() * 130, 34 + r() * 40];
     const q = lump(r, x, y, a, b, 9, 0.14);
     add(x, y, 260, (c) => blob(c, q, SNOW.soft));
   }
@@ -114,7 +117,7 @@ const snowSoft = marks((add) => {
 const dents = marks((add) => {
   const r = dice(54);
   for (let i = 0; i < 260; i++) {
-    const x = 80 + r() * 3300, y = 240 + r() * 2500;
+    const x = 80 + r() * 3650, y = -340 + r() * 3330;
     if (!around(x, y, 26, 20, open)) continue;
     const s = 0.8 + r() * 0.5;
     add(x, y, 14, (c) => dent(c, x, y, s));
@@ -131,7 +134,7 @@ function snow(c: C, k: Cutter) {
 const meadowSoft = marks((add) => {
   const r = dice(89);
   for (let i = 0; i < 34; i++) {
-    const [x, y, a, b] = [400 + r() * 2150, 1840 + r() * 860, 70 + r() * 100, 26 + r() * 30];
+    const [x, y, a, b] = [450 + r() * 2350, 1920 + r() * 1020, 70 + r() * 100, 26 + r() * 30];
     const q = lump(r, x, y, a, b, 9, 0.14);
     add(x, y, 200, (c) => blob(c, q, GRASS.soft));
   }
@@ -145,7 +148,7 @@ function flower(c: C, col: string, x: number, y: number) {
 const sprouts = marks((add) => {
   const r = dice(90);
   for (let i = 0; i < 520; i++) {
-    const x = 400 + r() * 2150, y = 1840 + r() * 860;
+    const x = 450 + r() * 2350, y = 1920 + r() * 1020;
     if (around(x, y, 16, 14, grassy)) add(x, y, 14, (c) => blade(c, x, y));
   }
   for (const [u, v] of p.flowers) for (let i = 0; i < 4; i++) {
@@ -166,7 +169,7 @@ function meadow(c: C, k: Cutter) {
     // 연못가 모래
     c.save();
     c.beginPath();
-    c.rect(1230, 2210, 510, 400);
+    c.rect(POND.x - 255, POND.y - 205, 510, 400);
     c.clip();
     line(c, k("land"), "#ead9b4", 16);
     c.restore();
@@ -178,7 +181,7 @@ function meadow(c: C, k: Cutter) {
 /** 어긋나게 깐 돌: 네모 안에 줄줄이, 한 장씩 색이 다르다 */
 const paving = marks((add) => {
   const r = dice(101), w = 46, h = 27, gap = 1.5;
-  for (let y = 1030, j = 0; y < 2130; y += h, j++) for (let x = 1180 - (j % 2) * w * 0.5 - r() * 8; x < 2480;) {
+  for (let y = quay.box.y0 - 10, j = 0; y < quay.box.y1; y += h, j++) for (let x = quay.box.x0 - 40 - (j % 2) * w * 0.5 - r() * 8; x < quay.box.x1;) {
     const ww = w * (0.72 + r() * 0.6), col = pick(r, QUAY.cols), sk = away(r, 1.3), t = away(r, 1), at = x;
     const mx = x + ww / 2, my = y + h / 2;
     if (quay.has(mx, my) || quay.has(mx + 20, my) || quay.has(mx - 20, my)) add(mx, my, 40, (c) => slab(c, col, at + gap / 2, y + gap / 2 + t, ww - gap, h - gap, [4 + sk, 5, 4, 5 - sk]));
@@ -230,7 +233,7 @@ const onSand = (x: number, y: number) => sand.has(x, y) && land.has(x, y);
 const sandSoft = marks((add) => {
   const r = dice(71);
   for (let i = 0; i < 170; i++) {
-    const x = 380 + r() * 3000, y = 260 + r() * 2460, a = 40 + r() * 50, b = 12 + r() * 12;
+    const x = 380 + r() * 3350, y = -320 + r() * 3210, a = 40 + r() * 50, b = 12 + r() * 12;
     if (!Array.from({ length: 16 }, (_, j) => j * 0.393).every((t) => onSand(x + Math.cos(t) * a * 1.2, y + Math.sin(t) * b * 1.2))) continue;
     const q = lump(r, x, y, a, b, 9, 0.15);
     add(x, y, 110, (c) => blob(c, q, SAND.soft));
@@ -250,7 +253,7 @@ function shell(c: C, col: string) {
 const grains = marks((add) => {
   const r = dice(72);
   for (let i = 0; i < 800; i++) {
-    const x = 380 + r() * 3000, y = 260 + r() * 2460;
+    const x = 380 + r() * 3350, y = -320 + r() * 3210;
     if (!around(x, y, 14, 14, onSand)) continue;
     if (r() < 0.8) { add(x, y, 3, (c) => oval(c, x, y, 1.7, 1.3, "#d9c08f")); continue; }
     const a = away(r, 1.2), col = pick(r, ["#fff6ec", "#ffd9cf", "#fbe6d2"]);
@@ -279,7 +282,7 @@ const scuffs = marks((add) => {
 });
 const pavers = marks((add) => {
   const r: Rnd = dice(151), { x: fx, y: fy } = p.fire;
-  for (let y = 690, j = 0; y < 1140; y += 38, j++) for (let x = 1590 + (j % 2) * 36; x < 2450; x += 72) {
+  for (let y = plaza.box.y0 + 14, j = 0; y < plaza.box.y1; y += 38, j++) for (let x = plaza.box.x0 + (j % 2) * 36; x < plaza.box.x1 - 40; x += 72) {
     if (Math.hypot(x - fx, (y - fy) * 1.35) <= 170) continue;
     const u = x + away(r, 12), v = y + away(r, 7), col = pick(r, TOWN.stone), w = (12 + r() * 5) * 1.5;
     add(u, v, 26, (c) => slab(c, col, u - 10.5, v - 6.75, w, 13.5, 6));
@@ -314,7 +317,7 @@ function square(c: C, k: Cutter) {
 }
 /** 물에 진 다리 · 잔교 그림자 */
 const deckShade = marks((add) => {
-  for (const [list, w, dx, dy] of [[BRIDGES, 46, 10, 18], [PIERS, 40, 3, 20]] as const) for (const { a, b } of list) {
+  for (const [list, w, dx, dy] of [[BRIDGES, BRIDGE_HW * 2 - 4, 10, 18], [PIERS, PIER_HW * 2 - 2, 3, 20]] as const) for (const { a, b } of list) {
     const r = Math.hypot(b.x - a.x, b.y - a.y) / 2 + 50;
     add((a.x + b.x) / 2, (a.y + b.y) / 2, r, (c) => {
       c.lineCap = "butt";
@@ -332,7 +335,7 @@ const deckShade = marks((add) => {
 export function bakeGround(c: C, k: Cutter): void {
   const { x0, y0, x1, y1 } = k.box;
   sea(c, k);
-  if (x1 < 0 || y1 < 0 || x0 > W || y0 > H) return;
+  if (x1 < 0 || y1 < TOP || x0 > W || y0 > H) return;
   fresh(c, k);
   banks(c, k);
   snow(c, k);

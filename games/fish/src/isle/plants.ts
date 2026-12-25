@@ -30,12 +30,12 @@ export function pine(c: C, green: number, snowy: boolean) {
     c.restore();
   });
 }
-/** 둥근 나무. 과수원은 눈이 소복하고, 풀밭에서는 눈이 거의 녹았다 */
-function round(c: C, fruit: boolean, snowy: boolean) {
-  oval(c, 5, 1, 38, 11, snowy ? SHADE.snow : SHADE.grass);
+/** 둥근 나무 · 사과나무 (풀밭에만 선다: 눈이 거의 녹았다) */
+function round(c: C, fruit: boolean) {
+  oval(c, 5, 1, 38, 11, SHADE.grass);
   slab(c, "#a06a43", -7, -34, 14, 36, 4);
   for (const [u, v, a, col] of [[-19, -46, 23, "#5aa75c"], [19, -45, 22, "#5aa75c"], [0, -39, 22, "#5aa75c"], [0, -63, 27, "#6fbb68"], [-18, -52, 17, "#6fbb68"], [15, -52, 16, "#7cc573"]] as const) oval(c, u, v, a, a * 0.92, col);
-  for (const [u, v, a, b] of snowy ? [[-3, -82, 20, 9], [-22, -65, 13, 6], [21, -62, 12, 5.5]] : [[-5, -84, 12, 5]]) oval(c, u, v, a, b, SNOW.hi);
+  oval(c, -5, -84, 12, 5, SNOW.hi);
   if (fruit) for (const [u, v] of [[-24, -42], [-6, -34], [12, -50], [27, -38], [-10, -58]]) {
     oval(c, u, v, 5.4, 5.4, "#ee6a5c");
     oval(c, u - 1.6, v - 1.8, 1.6, 1.6, "#ffd9cd");
@@ -50,7 +50,7 @@ export function drawTree(c: C, o: Tree, t: number): void {
   if (o.kind === 1) {
     const green = o.v & 2 ? 1 : 0;
     drawBaked(c, `pine${green}${+o.snowy}`, { x: -58, y: -128, w: 118, h: 146 }, (x) => pine(x, green, o.snowy), 1.25 / o.s);
-  } else drawBaked(c, `tree${o.kind}${+o.snowy}`, { x: -46, y: -98, w: 96, h: 114 }, (x) => round(x, o.kind === 2, o.snowy), 1.25 / o.s);
+  } else drawBaked(c, `tree${o.kind}`, { x: -46, y: -98, w: 96, h: 114 }, (x) => round(x, o.kind === 2), 1.25 / o.s);
   c.restore();
 }
 

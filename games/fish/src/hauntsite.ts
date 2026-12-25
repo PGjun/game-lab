@@ -1,10 +1,10 @@
 import type { Vec } from "./types";
 
 /**
- * 귀신의 집 자리 (동쪽 외진 눈밭, 놀이 거리 끝). 서버도 쓴다: 그림은 haunthouse.ts, 막히는 곳은 걷는 곳 모양에 들어 있다 (자리를 바꾸면 `pnpm map`)
+ * 귀신의 집 자리 (북쪽 끝 외진 눈밭). 서버도 쓴다: 그림은 haunthouse.ts, 막히는 곳은 걷는 곳 모양에 들어 있다 (자리를 바꾸면 `pnpm map`)
  */
 /** 문 가운데 발밑. 아래 자리들은 모두 여기서 잰 것 */
-export const HAUNT_AT: Vec = { x: 3120, y: 1262 };
+export const HAUNT_AT: Vec = { x: 2340, y: 15 };
 /** 건물 (막힘)과 문 앞 */
 const BODY = { x: -104, y: -112, w: 208, h: 112 };
 export const HAUNT = {

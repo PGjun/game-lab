@@ -11,15 +11,15 @@ import { PLAN } from "./plan";
 const seen = (c: Cam, x: number, y: number, m = 40) => x > c.x0 - m && x < c.x0 + c.w + m && y > c.y0 - m && y < c.y0 + c.h + m;
 
 type Shore = { pts: (Vec & { nx: number; ny: number })[]; box: { x0: number; y0: number; x1: number; y1: number } };
-/** 물가를 짧은 토막으로 나눈 것 (보이는 토막만 그린다). 부두 벽은 뺀다 */
+/** 물가를 짧은 토막으로 나눈 것 (보이는 토막만 그린다). 부두 벽과 강기슭은 뺀다 (강은 흐르는 물살만) */
 let shore: Shore[] | null = null;
 function shoreRuns(): Shore[] {
-  const out: Shore[] = [], sand = area("sand"), quay = area("quay");
+  const out: Shore[] = [], sand = area("sand"), quay = area("quay"), stream = area("stream");
   for (const ring of area("land").rings) {
     let run: Shore["pts"] | null = null;
     along(ring, 12, (v, o) => {
       const inx = v.x - o.x * 14, iny = v.y - o.y * 14;
-      if (quay.has(inx, iny)) return void (run = null);
+      if (quay.has(inx, iny) || stream.has(v.x + o.x * 14, v.y + o.y * 14)) return void (run = null);
       // 눈땅 · 풀밭은 아래로 두께가 있어 그 밑에서 물결이 친다
       const p = { x: v.x, y: v.y + (o.y > 0 && !sand.has(inx, iny) ? 15 * o.y : 0), nx: o.x, ny: o.y };
       const last: Shore["pts"][number] | undefined = run?.at(-1);
@@ -109,7 +109,7 @@ function flow(c: C, cam: Cam, t: number) {
 const MIST = [[0, "rgba(255,255,255,0.75)"], [0.5, "rgba(255,255,255,0.3)"], [1, "rgba(255,255,255,0)"]] as const;
 /** 폭포: 떨어지는 물줄기 · 밑의 물거품과 물안개. 산 위 물길도 살랑살랑 흐른다 */
 function falls(c: C, cam: Cam, t: number) {
-  if (!seen(cam, 1150, 660, 260)) return;
+  if (!seen(cam, 1090, 460, 260)) return;
   for (const [x, y0, y1] of PLAN.falls) {
     const h = y1 - y0;
     for (let k = 0; k < 11; k++) {

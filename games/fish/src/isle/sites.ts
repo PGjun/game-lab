@@ -9,16 +9,16 @@ const shop = (x: number, y: number, w: number, h: number, reach: number) => ({ x
 
 // ---------- 북쪽 상점가 ----------
 /** 잡화점 · 고양이 상점 · 옷가게 · 펫샵 */
-export const SUPPLY = shop(1730, 825, 144, 96, 34);
-export const SHOP = shop(1928, 789, 160, 65, 28);
-export const COSTUME = shop(2147, 789, 190, 110, 45);
-export const PETSHOP = shop(2374, 825, 180, 110, 45);
+export const SUPPLY = shop(1840, 685, 144, 96, 34);
+export const SHOP = shop(2038, 649, 160, 65, 28);
+export const COSTUME = shop(2257, 649, 190, 110, 45);
+export const PETSHOP = shop(2484, 685, 180, 110, 45);
 // ---------- 남쪽 항구 ----------
 /** 배 가게 (뱃사공) · 유물가게 */
-export const BOATSHOP = shop(1810, 2065, 160, 56, 24);
-export const DIGSHOP = shop(1565, 1987, 130, 56, 26);
-/** 빌린 배가 나오는 자리 (배 가게 뒤 항구, 잔교 사이. 앞에서부터 빈 자리) */
-export const BERTHS: Vec[] = [{ x: 1832, y: 1872 }, { x: 2020, y: 1900 }, { x: 1808, y: 1808 }, { x: 1624, y: 1780 }];
+export const BOATSHOP = shop(1960, 2305, 160, 56, 24);
+export const DIGSHOP = shop(1715, 2227, 130, 56, 26);
+/** 빌린 배가 나오는 자리 (배 가게 뒤 항구, 잔교 둘레. 앞에서부터 빈 자리) */
+export const BERTHS: Vec[] = [{ x: 1978, y: 2105 }, { x: 2200, y: 2090 }, { x: 1980, y: 1960 }, { x: 1720, y: 2040 }];
 
 // ---------- 광장 ----------
 /** 모닥불 (막히는 반너비 · 반높이) 과 둘러앉는 통나무 토막 의자 여섯 */
@@ -26,31 +26,31 @@ export const CAMPFIRE = { x: PLAN.fire.x, y: PLAN.fire.y, a: 60, b: 34 };
 export const STOOLS: Vec[] = ([[-51, -64], [51, -64], [-118, 7], [118, 7], [-51, 78], [51, 78]] as const)
   .map(([x, y]) => ({ x: CAMPFIRE.x + x, y: CAMPFIRE.y + y }));
 /** 개인 창고 상자 (모닥불 오른쪽) */
-export const STASH: Vec = { x: 2226, y: 962 };
+export const STASH: Vec = { x: 2336, y: 822 };
 /** 수집가와 가방 (몸 가운데 · 가방 밑) */
-export const COLLECTOR: Vec = { x: 1755, y: 970 };
+export const COLLECTOR: Vec = { x: 1865, y: 830 };
 export const COLLECTOR_BAG: Vec = { x: COLLECTOR.x + 43, y: COLLECTOR.y + BLOB_R };
 
-// ---------- 동쪽 놀이 거리 ----------
+// ---------- 상점 뒤 놀이 거리 ----------
 /** 빙고 슬롯 · 블랙잭 탁자 (앞 가장자리 가운데: 딜러는 뒤쪽, 손님은 앞쪽) · 뽑기 기계. 곁 자리가 서로 안 겹치게 (겹치면 한쪽 버튼만 뜬다) */
-export const SLOT: Vec = { x: 2740, y: 1500 };
-export const BLACKJACK: Vec = { x: 2855, y: 1500 };
-export const GACHA: Vec = { x: 2965, y: 1500 };
+export const SLOT: Vec = { x: 1950, y: 340 };
+export const BLACKJACK: Vec = { x: 2065, y: 340 };
+export const GACHA: Vec = { x: 2175, y: 340 };
 
 // ---------- 크리스마스 장식 ----------
 /** 광장 장식: 전구 줄 기둥 (이웃한 기둥끼리 줄을 잇는다) · 작은 트리 (크기) · 선물 [x, y, 크기, 상자 색, 띠 색] · 눈사람 */
-export const POLES: [number, number][] = [[1632, 815], [1829, 779], [2036, 779], [2261, 779], [2490, 815]];
-export const LITTLE_TREE = { x: 1662, y: 985, s: 1.06 };
-export const GIFTS: [number, number, number, string, string][] = [[1702, 1004, 25, "#ef7a6d", "#fff3d6"], [1628, 1010, 20, "#6bbf8b", "#ffe08a"]];
-export const SNOWMAN: Vec = { x: 2454, y: 937 };
+export const POLES: [number, number][] = [[1742, 675], [1939, 639], [2146, 639], [2371, 639], [2600, 675]];
+export const LITTLE_TREE = { x: 1772, y: 845, s: 1.06 };
+export const GIFTS: [number, number, number, string, string][] = [[1812, 864, 25, "#ef7a6d", "#fff3d6"], [1738, 870, 20, "#6bbf8b", "#ffe08a"]];
+export const SNOWMAN: Vec = { x: 2564, y: 797 };
 /** 작은 장식: 발이 막히는 반너비 a · 반높이 b, s 크기 */
 export type Trinket = Vec & { kind: "logs" | "cocoa" | "sled" | "duck" | "lantern" | "flower"; a: number; b: number; s: number };
 export const TRINKETS: Trinket[] = [
-  { kind: "logs", x: 1832, y: 803, a: 38, b: 12, s: 1 },
-  { kind: "cocoa", x: 1822, y: 1112, a: 28, b: 10, s: 1 },
-  { kind: "sled", x: 1712, y: 1106, a: 44, b: 8, s: 1 },
-  ...([[2413, 943, 0.95], [2394, 948, 0.78], [2379, 943, 0.64]] as const).map(([x, y, s]): Trinket => ({ kind: "duck", x, y, a: 11, b: 5, s })),
-  ...[1905, 2185].map((x): Trinket => ({ kind: "lantern", x, y: 1116, a: 12, b: 6, s: 1 })),
+  { kind: "logs", x: 1942, y: 663, a: 38, b: 12, s: 1 },
+  { kind: "cocoa", x: 1932, y: 972, a: 28, b: 10, s: 1 },
+  { kind: "sled", x: 1822, y: 966, a: 44, b: 8, s: 1 },
+  ...([[2523, 803, 0.95], [2504, 808, 0.78], [2489, 803, 0.64]] as const).map(([x, y, s]): Trinket => ({ kind: "duck", x, y, a: 11, b: 5, s })),
+  ...[2015, 2295].map((x): Trinket => ({ kind: "lantern", x, y: 976, a: 12, b: 6, s: 1 })),
   // 문 있는 가게 앞 양옆
   ...[SUPPLY, COSTUME, PETSHOP].flatMap((r) => [-1, 1].map((k): Trinket => ({ kind: "flower", x: r.x + r.w / 2 + k * (r.w / 2 - 10), y: r.y + r.h + 5, a: 9, b: 5, s: 1 }))),
 ];
@@ -64,7 +64,7 @@ export const TREES: Tree[] = [
   // 전나무는 크리스마스트리 둘레를 비운다
   ...PLAN.pines.filter(([x, y]) => (x - OLD_TREE.x) ** 2 + (y - OLD_TREE.y) ** 2 > 100 * 100)
     .map(([x, y], i): Tree => ({ x, y: y + 16, kind: 1, s: 0.92 + ((i * 37) % 31) / 100, snowy: true, v: (i * 5) % 8 })),
-  ...PLAN.trees.map(([x, y], i): Tree => ({ x, y: y + 34, kind: 2, s: 1, snowy: true, v: i % 2 })),
+  ...PLAN.trees.map(([x, y], i): Tree => ({ x, y: y + 34, kind: 2, s: 1, snowy: false, v: i % 2 })),
   ...PLAN.shade.map(([x, y, fruit], i): Tree => ({ x, y, kind: fruit ? 2 : 0, s: [1.25, 1.05, 1.15][i % 3], snowy: false, v: i % 2 })),
 ];
 /** 사과가 떨어지는 나무 */
@@ -73,7 +73,7 @@ export const FRUIT_TREES = TREES.filter((t) => t.kind === 2);
 /** 등대: 둥근 콘크리트 받침 (반너비 · 반높이) 위에 선다 */
 export const LIGHTHOUSE = { ...PLAN.light, a: 94, b: 54 };
 /** 산 위 물길을 건너는 디딤돌 */
-export const STEPS: [number, number][] = [[1138, 706], [1170, 702], [1202, 706]];
+export const STEPS: [number, number][] = [[1078, 506], [1110, 502], [1142, 506]];
 
 /** 발이 막히는 둥근 것들 [x, y, 반너비, 반높이] (건물 네모 · 귀신의 집은 따로) */
 export const BLOCKS: Oval[] = [
@@ -96,10 +96,10 @@ export const BLOCKS: Oval[] = [
 /** 막히는 네모 (블랙잭 탁자) */
 export const TABLE_BLOCK: Rect = { x: BLACKJACK.x - 43, y: BLACKJACK.y - 44, w: 86, h: 50 };
 
-/** 다리: 양 끝과 가운데가 솟는 높이. 배가 지나는 바닷길은 높은 아치, 폭포 강은 평평하게 (0) */
+/** 다리: 양 끝과 가운데가 솟는 높이. 배가 지나는 바닷길(arch)은 높은 아치, 폭포 강(bridge)은 평평하게 (0) */
 export type Bridge = { a: Vec; b: Vec; lift: number };
-export const BRIDGES: Bridge[] = PLAN.ways.filter((v) => v.kind === "bridge").map(({ pts }) => {
+export const BRIDGES: Bridge[] = PLAN.ways.filter((v) => v.kind === "bridge" || v.kind === "arch").map(({ kind, pts }) => {
   const a = pts[0], b = pts[pts.length - 1];
-  return { a, b, lift: a.y < 1200 && a.x < 1500 ? 0 : 74 };
+  return { a, b, lift: kind === "arch" ? 74 : 0 };
 });
 export const PIERS = PLAN.piers.map(([x, y, u, v]) => ({ a: { x, y }, b: { x: u, y: v } }));

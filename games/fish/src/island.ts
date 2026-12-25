@@ -8,7 +8,7 @@ import type { Vec } from "./types";
  * 섬 겉테두리 안쪽 물(항구 · 물길)은 모두 얕은 바다, 겉테두리에서 멀어지면 깊은 바다 · 먼바다
  */
 /** 배가 다닐 수 있는 끝 */
-export const MAP = { x0: -1300, x1: 4800, y0: -1150, y1: 4150 };
+export const MAP = { x0: -1300, x1: 4790, y0: -1740, y1: 4390 };
 export const inMap = (p: Vec) => p.x >= MAP.x0 && p.x <= MAP.x1 && p.y >= MAP.y0 && p.y <= MAP.y1;
 
 /** 물 위로 나온 돌: 등대 받침 (비탈까지) · 갯바위. 땅 모양에는 없지만 물도 아니다 */
@@ -32,12 +32,11 @@ export function groundAt({ x, y }: Vec): Ground | null {
   return area("thaw").has(x, y) ? "grass" : "snow";
 }
 
-/** 바다 물가 점들 (연못 · 강가는 빼고) */
+/** 파도가 치는 물가 점들: 섬 바깥 바다를 보는 곳만 (항구 · 물길 · 강 · 연못가는 잔잔하다) */
 let shore: Vec[] | null = null;
-/** 바다 물가까지 거리 (소리 크기용) */
+/** 섬 바깥 물가까지 거리 (파도 소리 크기용) */
 export function shoreDist(p: Vec): number {
-  const fresh = (v: Vec) => (["pond", "stream"] as const).some((n) => [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].some(([dx, dy]) => area(n).has(v.x + dx, v.y + dy)));
-  shore ??= area("land").rings.flat().filter((v) => !fresh(v));
+  shore ??= area("land").rings.flat().filter((v) => [[24, 0], [-24, 0], [0, 24], [0, -24]].some(([dx, dy]) => !inVillage({ x: v.x + dx, y: v.y + dy })));
   let best = Infinity;
   for (const v of shore) best = Math.min(best, (v.x - p.x) * (v.x - p.x) + (v.y - p.y) * (v.y - p.y));
   return Math.sqrt(best);

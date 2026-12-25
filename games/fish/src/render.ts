@@ -257,8 +257,11 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
     chars: scene.chars.map((c) => {
       const pos = riding.has(c.seat) ? c.pos : up(c.pos, BLOB_R);
       if (pos === c.pos) return c;
-      rise.set(c.seat, c.pos.y - pos.y);
-      return { ...c, pos };
+      const h = c.pos.y - pos.y;
+      rise.set(c.seat, h);
+      // 손에 든 탐지기 머리 · 따라다니는 효과도 몸과 같은 높이로 (땅 자리에 두면 자루가 늘어난다)
+      const tool = c.tool?.k === "det" ? { ...c.tool, coil: { x: c.tool.coil.x, y: c.tool.coil.y - h } } : c.tool;
+      return { ...c, pos, tool, rise: h };
     }),
     kept: scene.kept.map((k) => up(k)), foods: scene.foods.map((f) => up(f)),
   };

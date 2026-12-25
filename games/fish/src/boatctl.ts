@@ -8,6 +8,8 @@ import { SEND_HZ, type Vec, type WorldIn } from "./types";
 const JUMP = 300;
 /** 내가 모는 배: 빨라지고 느려지는 정도 */
 const ACCEL = 2.2;
+/** 벽을 따라 미끄러질 때 벽과 나란한 만큼보다 조금 더 빠르게 (걸리는 느낌이 덜하다) */
+const GLIDE = 1.3;
 /** 내가 모는 배가 서버 자리와 이만큼 넘게 다르면 서버 자리로 (말이 안 된다고 되돌려 보냄) */
 const SNAP = 30;
 
@@ -169,11 +171,21 @@ export function createBoats(me: number) {
       const free = (p: Vec) => boatFits(my.kind, p) && others.every((o) => boatClear(my, my, p, o));
       const sx = my.vx * dt;
       const sy = my.vy * dt;
-      const slid = (sx || sy) && !free({ x: my.x + sx, y: my.y + sy }) ? slideStep(my, sx, sy, free, Math.hypot(sx, sy) + 6) : null;
-      if (slid) {
-        // 물가·선착장을 따라 미끄러진다 (벽 쪽 빠르기만 없앤다)
-        my.vx = (slid.x - my.x) / dt;
-        my.vy = (slid.y - my.y) / dt;
+      const next = { x: my.x + sx, y: my.y + sy };
+      // 갈 수 있으면 그대로 (가로·세로를 따로 재면 비스듬한 벽 곁에서 한쪽이 막힌 것으로 보여 멈칫거린다)
+      const open = !(sx || sy) || free(next);
+      const slid = open ? null : slideStep(my, sx, sy, free, Math.hypot(sx, sy) + 6);
+      if (open) {
+        my.x = next.x;
+        my.y = next.y;
+      } else if (slid) {
+        // 물가·선착장을 따라 미끄러진다: 이번에 조금밖에 못 갔어도 빠르기는 잃지 않는다 (울퉁불퉁한 벽에서 멈칫거리지 않게).
+        // 벽과 나란히 밀수록 제 빠르기에 가깝고, 곧장 밀수록 느리다
+        const d = Math.hypot(slid.x - my.x, slid.y - my.y) || 1, ux = (slid.x - my.x) / d, uy = (slid.y - my.y) / d;
+        const now = Math.max(0, my.vx * ux + my.vy * uy), want = speed * Math.max(0, dir.x * ux + dir.y * uy) * GLIDE;
+        const v = Math.min(speed, want > now ? now + (want - now) * a : now);
+        my.vx = ux * v;
+        my.vy = uy * v;
         my.x = slid.x;
         my.y = slid.y;
       } else {

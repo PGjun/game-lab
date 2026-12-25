@@ -77,21 +77,28 @@ export function bridgeRails(c: C, seen: (r: Box) => boolean): { y: number; draw:
   }))));
 }
 
-function pier(c: C, a: Vec, b: Vec) {
+function pier(c: C, a: Vec, b: Vec, joins: (p: Vec) => boolean) {
   const d = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / d, uy = (b.y - a.y) / d, n = Math.round(d / 12);
   const q = (t: number, s: number, dy = 0): [number, number] => [a.x + ux * d * t - uy * PIER_HW * s, a.y + uy * d * t + ux * PIER_HW * s + dy];
   for (const dy of [9, 6, 3]) fill(c, WOOD.side, ...q(0, -1, dy), ...q(1, -1, dy), ...q(1, 1, dy), ...q(0, 1, dy));
   for (let i = 0; i < n; i++) { const g = 0.9 / d; fill(c, WOOD.plank[(i * 7) % 3], ...q(i / n + g, -1), ...q((i + 1) / n - g, -1), ...q((i + 1) / n - g, 1), ...q(i / n + g, 1)); }
   for (const t of d > 200 ? [0.35, 0.68, 0.98] : [0.96]) for (const s of [-1, 1]) {
     const [x, y] = q(t, s);
+    if (joins({ x, y })) continue;
     slab(c, WOOD.post, x - 5, y - 16, 10, 26, 3);
     oval(c, x, y - 16, 6.6, 3.8, SNOW.hi);
   }
 }
+/** 다른 잔교와 이어지는 자리인가 (기둥이 지나는 길을 막지 않게 뺀다) */
+function onLine({ a, b }: (typeof PIERS)[number], p: Vec) {
+  const d = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / d, uy = (b.y - a.y) / d, dx = p.x - a.x, dy = p.y - a.y;
+  const t = dx * ux + dy * uy;
+  return t > -8 && t < d + 8 && Math.abs(dy * ux - dx * uy) < PIER_HW + 8;
+}
 /** 잔교 (물고기 그림자 위에) */
 export function drawPiers(c: C, seen: (r: Box) => boolean): void {
   PIERS.forEach(({ a, b }, i) => {
-    const m = PIER_HW + 8, box = { x: Math.min(a.x, b.x) - m, y: Math.min(a.y, b.y) - m, w: Math.abs(a.x - b.x) + m * 2, h: Math.abs(a.y - b.y) + m * 2 + 10 };
-    if (seen(box)) drawBaked(c, `pier${i}`, box, (k) => pier(k, a, b));
+    const m = PIER_HW + 8, box = { x: Math.min(a.x, b.x) - m, y: Math.min(a.y, b.y) - m - 14, w: Math.abs(a.x - b.x) + m * 2, h: Math.abs(a.y - b.y) + m * 2 + 24 };
+    if (seen(box)) drawBaked(c, `pier${i}`, box, (k) => pier(k, a, b, (p) => PIERS.some((o, j) => j !== i && onLine(o, p))));
   });
 }

@@ -1,6 +1,6 @@
 import { BLOB_R } from "@party/art/size";
 import type { Habitat } from "./bugs";
-import { onDeck } from "./decks";
+import { followArch, onDeck } from "./decks";
 import type { Zone } from "./fishes";
 import { groundAt, inMap, MAP, onIsland, seaDepth } from "./island";
 import { area } from "./isle/area";
@@ -146,9 +146,17 @@ export function fishStep(z: Zone, anchor: Vec, from: Vec, rnd: () => number): Ve
 /** 걸어갈 수 있나 (걷는 곳 모양은 발이 닿는 자리라서, 몸 가운데 p 에서 발까지 내려 본다). extra: 더 막는 것 (놓인 장식품) */
 export const walkable = (p: Vec, extra?: (p: Vec) => boolean): boolean => area("walk").has(p.x, p.y + BLOB_R) && !extra?.(p);
 
+/** 아치 다리 난간은 다리를 따라 (발 자리로 본다). 나란히 가다 걸리면 조금 안쪽으로, 어귀에서 빗나갔으면 다리로 */
+const alongArch = (p: Vec, _next: Vec, sx: number, sy: number): Vec | null => {
+  for (const back of [0, 0.25, 1]) {
+    const q = followArch({ x: p.x, y: p.y + BLOB_R }, sx, sy, back);
+    if (q && walkable({ x: q.x, y: q.y - BLOB_R })) return { x: q.x, y: q.y - BLOB_R };
+  }
+  return null;
+};
 /** 섬 걷기 (사람 공용 걷기 walkOn 에 섬의 땅을 넘긴다): 물가 · 나무 · 건물 벽은 둘레를 재서 미끄러진다 */
 export function walk(p: Vec, dir: Vec, speed: number, dt: number, extra?: (p: Vec) => boolean): void {
-  walkOn(p, dir, speed, dt, (q) => walkable(q, extra));
+  walkOn(p, dir, speed, dt, (q) => walkable(q, extra), alongArch);
 }
 
 /**

@@ -51,10 +51,10 @@ export const SWING_TIME = 0.4;
  * 곳마다 물고기 자리 수. 자리마다 물길·띠 둘레를 나눠 맡아서 (`world.ts`의 `fishStart`), 화면 크기 835×470 에
  * 바닷가에 서너 마리, 깊은 바다·먼바다에 두 마리쯤 보인다. 한 마리 둘레 140 안에 같은 곳 물고기는 많아야 5마리 (연못은 좁아서 8)
  */
-export const FISH_COUNT: Record<Zone, number> = { river: 5, pond: 12, sea: 100, deep: 44, open: 140 };
+export const FISH_COUNT: Record<Zone, number> = { river: 7, pond: 12, sea: 115, deep: 54, open: 152 };
 /**
  * 떼 크기: 아주 성긴 곳(물고기 한 마리당 넓이가 넓은 곳)만 뭉친다. 한 마리당 넓이(100×100 칸) ÷ 5 를 버림 (1 이면 안 뭉침).
- * 강 0.9 · 연못 1.6 · 바닷가 3.9 · 깊은 바다 7.7 · 먼바다 14.1. 곳 모양·물고기 수를 바꾸면 tools/check-map.ts 가 다시 맞는지 본다
+ * 강 1.3 · 연못 1.1 · 바닷가 4.0 · 깊은 바다 7.9 · 먼바다 14.7. 곳 모양·물고기 수를 바꾸면 tools/check-map.ts 가 다시 맞는지 본다
  */
 export const FISH_SCHOOL: Record<Zone, number> = { river: 1, pond: 1, sea: 1, deep: 1, open: 2 };
 /** 떼 크기 규칙: 한 마리당 넓이(100×100 칸)를 이만큼으로 나눠 버림 (표·검사가 쓴다) */

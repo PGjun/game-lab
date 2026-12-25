@@ -85,8 +85,8 @@ function kid(ctx: CanvasRenderingContext2D, x: number, feet: number, look: { x: 
 }
 
 function seascape(ctx: CanvasRenderingContext2D, docked = false) {
-  const x0 = PIERS[4].b.x - 5;
-  const y0 = PIERS[4].b.y + (docked ? -65 : 20);
+  const x0 = PIERS[PIERS.length - 1].b.x - 5;
+  const y0 = PIERS[PIERS.length - 1].b.y + (docked ? -65 : 20);
   const camera = { x0, y0, w: 540, h: 276, ox: -x0, oy: -y0, scale: 1 };
   ctx.save();
   ctx.translate(-x0, -y0);

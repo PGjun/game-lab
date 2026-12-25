@@ -57,8 +57,8 @@ function scene(id: string, draw: (ctx: CanvasRenderingContext2D) => void, shadow
   const canvas = document.querySelector<HTMLCanvasElement>(id)!;
   const ctx = canvas.getContext("2d")!;
   ctx.scale(2, 2);
-  const x0 = PIERS[4].b.x - 5;
-  const y0 = PIERS[4].b.y + 20;
+  const x0 = PIERS[PIERS.length - 1].b.x - 5;
+  const y0 = PIERS[PIERS.length - 1].b.y + 20;
   ctx.save();
   ctx.translate(-x0, -y0);
   drawGround(ctx, { x0, y0, w: 360, h: 220, ox: -x0, oy: -y0, scale: 1 }, 0);

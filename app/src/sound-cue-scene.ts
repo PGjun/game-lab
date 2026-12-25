@@ -23,7 +23,7 @@ export function previewWalk(interval: number, duration: number) {
 }
 
 const beach = {x:3330,y:1700}
-const pier = PIERS[4].b
+const pier = PIERS[PIERS.length - 1].b
 const butterfly = holdItem({bug:true,sp:0,size:5},2.28)
 const icons = {
   open: Backpack, click: MousePointerClick, buy: ShoppingBasket, shop: ShoppingBasket,
@@ -38,7 +38,7 @@ export function drawCue(ctx: CanvasRenderingContext2D, [key,name,ja,duration,int
   const shop = key==="shop" || key==="buy" || key==="sell"
   const center = key==="snow" ? {x:OLD_TREE.x,y:OLD_TREE.y+130} :
     key==="sand" ? beach : fire ? CAMPFIRE : shop ? SHOP.front :
-    key==="deck" ? {x:(PIERS[4].a.x+pier.x)/2,y:(PIERS[4].a.y+pier.y)/2} :
+    key==="deck" ? {x:(PIERS[PIERS.length - 1].a.x+pier.x)/2,y:(PIERS[PIERS.length - 1].a.y+pier.y)/2} :
     key==="boat" ? {x:pier.x+300+(stillBoat ? 0 : t*74)%1600,y:pier.y+180} : null
   const cx = center?.x ?? 0, cy = center?.y ?? 0
   const x0=Math.round(cx-w/2), y0=Math.round(cy-h/2)

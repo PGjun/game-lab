@@ -1,15 +1,17 @@
+import { BLOB_R } from "@party/art/size";
 import { fishesAt } from "../src/ambient";
 import { findsAt } from "../src/finds";
 import { BOAT_LANDING, boatFits, boatsTouch, canBoard, underBridge } from "../src/boats";
+import { createBoats } from "../src/boatctl";
 import { liftAt, onDeck } from "../src/decks";
 import { freshSave } from "../src/economy";
 import { canPlace, CELL } from "../src/decos";
 import { HAUNT, nearHaunt } from "../src/hauntsite";
-import { groundAt, inVillage, MAP, onIsland, seaDepth } from "../src/island";
+import { groundAt, inVillage, MAP, onIsland, seaDepth, shoreDist } from "../src/island";
 import { area } from "../src/isle/area";
 import { PLAN } from "../src/isle/plan";
-import { BERTHS, BRIDGES, COLLECTOR_BAG, LIGHTHOUSE, OLD_TREE, PIERS, STOOLS, TREES, TRINKETS } from "../src/isle/sites";
-import { CAST_THROW, type Vec } from "../src/types";
+import { BERTHS, BRIDGES, CAMPFIRE, COLLECTOR_BAG, LIGHTHOUSE, OLD_TREE, PIERS, STOOLS, TREES, TRINKETS } from "../src/isle/sites";
+import { CAST_THROW, WALK_SPEED, type Vec } from "../src/types";
 import { createVillage } from "../src/village";
 import {
   BJ_GUEST, BLACKJACK, BOATSHOP, castTarget, COLLECTOR, COSTUME, DIGSHOP, GACHA, nearBlackjack, nearBoatShop, nearCollector, nearCostume, nearDigShop,
@@ -88,7 +90,12 @@ export function checkIsle(check: Check): void {
   const stuck: string[] = [];
   for (const [x, y, dx, dy] of [[400, 900, -0.8, -0.6], [700, 1500, -0.6, 0.8], [1300, 400, -0.6, -0.8], [2500, 500, 0.6, -0.8], [3200, 1700, 0.8, 0.6], [900, 2300, -0.8, 0.6], [1500, 2500, 0.6, 0.8]] as const) {
     const p = { ...reached.reduce((b, q) => (Math.hypot(q.x - x, q.y - y) < Math.hypot(b.x - x, b.y - y) ? q : b)) };
-    for (let f = 0; f < 600; f++) walk(p, { x: dx, y: dy }, 160, 1 / 60);
+    // 처음 막히는 데까지 (계속 밀면 물가를 타고 잔교 끝 모서리까지 가 버린다)
+    for (let f = 0, free = true; f < 600 && free; f++) {
+      const { x: ox, y: oy } = p;
+      walk(p, { x: dx, y: dy }, 160, 1 / 60);
+      free = Math.hypot(p.x - ox, p.y - oy) > 2.6;
+    }
     // 막힌 데서 벽을 따라 양옆으로 살짝 틀면 다시 움직인다
     const from = { ...p };
     const moved = Math.max(...[1, -1].map((k) => {
@@ -118,7 +125,7 @@ export function checkIsle(check: Check): void {
     }
     const mouths: Vec[] = [];
     for (const p of out) if (mouths.every((m) => Math.hypot(m.x - p.x, m.y - p.y) > 500)) mouths.push(p);
-    check(`${name}: 항구에서 물길 셋으로 바다까지 나간다`, mouths.length === 3, mouths.map(at).join(" "));
+    check(`${name}: 항구에서 물길마다 바다까지 나간다`, mouths.length === PLAN.waters.length, mouths.map(at).join(" "));
   }
   const rent = (p: Vec) => ({ id: 1, kind: 0, owner: 0, ...p, f: 1 as const, helm: -1, riders: [] });
   const noRide = BERTHS.filter((p) => !boatFits(0, p) || underBridge(0, p) || !reached.some((q) => canBoard(rent(p), 0, q)));
@@ -154,6 +161,31 @@ export function checkIsle(check: Check): void {
     check("예전 섬 자리로 돌아와도 멀쩡한 곳에 선다", walked > 100 && sailed > 100 && !lost.length, `걷기 ${walked} 배 ${sailed}, 틀린 곳 ${lost.length}: ${lost.slice(0, 4).join(" ")}`);
   }
   check("배 가게 앞은 내리는 자리", walkable(BOAT_LANDING));
+  // 배로 물길 벽에 비스듬히 대고 밀면 멈칫거리지 않고 벽을 따라간다 [배 종류, 시작 자리, 미는 각도]
+  const jam: string[] = [];
+  for (const [kind, x, y, deg] of [[0, 1200, 1800, 202.5], [0, 2520, 2070, 0], [1, 1200, 1800, 202.5], [3, 2560, 2190, 0]] as const) {
+    const fleet = createBoats(0), dir = { x: Math.cos((deg / 180) * Math.PI), y: Math.sin((deg / 180) * Math.PI) };
+    fleet.set([{ id: 1, kind, x, y, f: 1, owner: 0, helm: 0, riders: [0] }]);
+    for (let f = 0; f < 240; f++) fleet.update(1 / 60, dir);
+    const b = fleet.mine()!, gone = Math.hypot(b.x - x, b.y - y);
+    if (gone < 280) jam.push(`배 ${kind} ${at({ x, y })} ${Math.round(gone)}px`);
+  }
+  check("배가 물길 벽을 따라 미끄러진다", !jam.length, jam.join(" "));
+  // 아치 다리: 물 위로 나온 데부터 다리 쪽에서 45도까지 비껴 눌러도 난간에 안 걸리고 제 빠르기로 건넌다
+  const slow: string[] = [];
+  for (const { a, b, lift } of BRIDGES) if (lift) for (const [from, to] of [[a, b], [b, a]]) for (const turn of [-45, -25, 0, 25, 45]) {
+    const len = Math.hypot(to.x - from.x, to.y - from.y), ux = (to.x - from.x) / len, uy = (to.y - from.y) / len, r = (turn / 180) * Math.PI;
+    let out = 0;
+    while ([-32, 32].some((k) => onIsland({ x: from.x + ux * out - uy * k, y: from.y + uy * out + ux * k }))) out += 5;
+    const p = { x: from.x + ux * out, y: from.y + uy * out - BLOB_R }, dir = { x: ux * Math.cos(r) - uy * Math.sin(r), y: ux * Math.sin(r) + uy * Math.cos(r) };
+    let n = 0;
+    for (const most = (len / WALK_SPEED) * 60 * 1.1; n < most && (p.x - from.x) * ux + (p.y + BLOB_R - from.y) * uy < len - 10; n++) walk(p, dir, WALK_SPEED, 1 / 60);
+    if ((p.x - from.x) * ux + (p.y + BLOB_R - from.y) * uy < len - 10) slow.push(`${at(from)} ${turn}도`);
+  }
+  check("아치 다리를 비스듬히 눌러도 안 걸린다", !slow.length, slow.slice(0, 4).join(" "));
+  // 파도 소리 (townSound.ts 의 가청 범위 265): 항구 둘레는 조용하고 바깥 물가 · 등대는 들린다
+  const calm = [CAMPFIRE, BOAT_LANDING, SHOP, BOATSHOP, DIGSHOP, ...PIERS.filter((d) => inVillage(d.b)).map((d) => d.b)];
+  check("파도 소리는 섬 바깥 물가에서만", calm.every((p) => shoreDist(p) > 265) && shoreDist(LIGHTHOUSE) < 60);
 
   // ---------- 요소에서 나오는 것 ----------
   const hopeless: string[] = [];

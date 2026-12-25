@@ -47,6 +47,8 @@ export type Char = {
   rs?: number;
   fx?: Follower;
   lift?: number;
+  /** 아치 다리 위라서 올려 그린 높이 (render.ts) */
+  rise?: number;
 };
 
 /** 사람 그리기에 쓰는 장면 값: 시각, 글꼴, 움직임 줄이기, 내 자리, 파티 요청할 사람 (발밑 고리), 내 손의 씨앗, 물 주는 사람들, 내 찌가 잠긴 정도, 내가 던지기 버튼을 누르는 중 */
@@ -123,11 +125,18 @@ export function drawChar(ctx: CanvasRenderingContext2D, c: Char, s: CharStage): 
   } : heldItem ? {
     ...c, look: { x: heldItem.oneHand ? 0.8 : 0, y: -0.8 }, heldItem,
   } : net ? { ...c, heldItem: net } : rod ? { ...c, heldItem: rod } : packet ? { ...c, heldItem: packet } : c;
-  c.fx?.draw(ctx, false);
+  const follow = (front: boolean) => {
+    if (!c.fx) return;
+    ctx.save();
+    ctx.translate(0, -(c.rise ?? 0));
+    c.fx.draw(ctx, front);
+    ctx.restore();
+  };
+  follow(false);
   const paint = (o: KidLook) => drawKid(ctx, c.pos, c.color, t, o);
   const head = c.hit !== undefined && !s.reducedMotion ? squashed(ctx, c.pos, c.hit, look, paint) : paint(look);
   tool?.after();
-  c.fx?.draw(ctx, true);
+  follow(true);
   if (bobber) drawBobberOf(ctx, c.rs ?? -1, bobber, t, mine ? s.dip : 0);
   if (hold && hold.gauge !== null && rod) drawCastGauge(ctx, head, hold.gauge, c.hat >= 0);
   else if (mine && !c.held) drawMeMark(ctx, head, c.hat >= 0, t);

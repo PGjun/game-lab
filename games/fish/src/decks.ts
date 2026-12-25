@@ -5,8 +5,8 @@ import type { Vec } from "./types";
  * 물 위의 판자: 잔교 · 다리 (서버도 쓴다). 배가 지나는 바닷길 다리는 가운데가 높이 솟은 아치라서 배가 밑으로 지나고,
  * 배는 그 밑에 서지 못한다 (키 놓기 · 띄우기 금지)
  */
-export const PIER_HW = 21;
-export const BRIDGE_HW = 25;
+export const PIER_HW = 35;
+export const BRIDGE_HW = 40;
 /** 다리는 양 끝이 뭍으로 이만큼 더 올라간다 */
 export const BRIDGE_IN = 16;
 type Deck = { a: Vec; b: Vec; hw: number; len: number; ux: number; uy: number; lift: number };
@@ -39,6 +39,25 @@ export const archRise = (lift: number, t: number) => (t <= 0 || t >= 1 ? 0 : lif
 export function liftAt(feet: Vec): number {
   for (const d of arches) if (on(d, feet, 0)) return archRise(d.lift, along(d, feet).t);
   return 0;
+}
+/** 다리 어귀에서 옆으로 이만큼 빗나가도 다리로 들어선다 */
+const MOUTH = 14;
+/**
+ * 아치 다리 난간에 막혔을 때 다리를 따라가는 자리. 걷는 바닥은 곧은데 그림은 휘어 있어서, 보이는 다리 방향으로 눌러도
+ * 난간에 걸린다: 누른 쪽이 바닥 방향이나 그 자리에서 보이는 방향과 비슷하면 느려지지 않고 다리를 따라간다. 난간 쪽으로 곧장 밀면 null.
+ * back: 난간에서 떨어지며 (가운데 쪽으로) 가는 몫 0~1. 1 은 다리 어귀 옆 물가에서 다리로 들어설 때 (다리 쪽을 보고 누를 때만)
+ */
+export function followArch(feet: Vec, sx: number, sy: number, back: number): Vec | null {
+  const d = arches.find((o) => on(o, feet, back === 1 ? MOUTH : 0));
+  if (!d) return null;
+  const { t } = along(d, feet), e = 0.02, climb = (archRise(d.lift, t + e) - archRise(d.lift, t - e)) / (2 * e * d.len);
+  const step = Math.sqrt(sx * sx + sy * sy), sight = Math.sqrt(d.ux * d.ux + (d.uy - climb) * (d.uy - climb)) || 1;
+  const flat = (sx * d.ux + sy * d.uy) / step, seen = (sx * d.ux + sy * (d.uy - climb)) / (step * sight);
+  const push = Math.abs(seen) > Math.abs(flat) ? seen : flat;
+  if (Math.abs(push) < (back === 1 ? 0.7 : 0.2)) return null;
+  const go = step * Math.min(1, Math.abs(push) * 1.6), side = (feet.y - d.a.y) * d.ux - (feet.x - d.a.x) * d.uy;
+  const inward = side > 0 ? go * back : -go * back, k = Math.sqrt(go * go - inward * inward) * (push > 0 ? 1 : -1);
+  return { x: feet.x + d.ux * k + d.uy * inward, y: feet.y + d.uy * k - d.ux * inward };
 }
 
 type Edges = { x0: number; x1: number; y0: number; y1: number };
