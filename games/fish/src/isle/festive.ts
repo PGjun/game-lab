@@ -80,9 +80,11 @@ export function gift(c: C, x: number, y: number, s: number, box: string, band: s
   c.fillStyle = band; c.fillRect(x - s * 0.1, y - h - 2, s * 0.2, s * 0.26);
   for (const k of [-1, 1]) oval(c, x + k * s * 0.17, y - h - s * 0.15, s * 0.19, s * 0.12, band, k * -0.5);
 }
-export function snowman(c: C, x: number, y: number) {
+function snowman(c: C, x: number, y: number) {
   oval(c, x + 5, y + 1, 33, 10, SHADE.snow);
   stroke(c, "#a06a43", 3.6, x - 20, y - 36, x - 38, y - 48); stroke(c, "#a06a43", 3.6, x + 20, y - 36, x + 38, y - 50);
+  // 손가락 가지
+  stroke(c, "#a06a43", 2.6, x - 31, y - 43, x - 33, y - 54); stroke(c, "#a06a43", 2.6, x + 31, y - 44.5, x + 33, y - 56);
   const ball = (v: number, a: number, b: number) => { oval(c, x, v, a, b, "#d6e6f4"); c.save(); c.beginPath(); c.ellipse(x, v, a, b, 0, 0, 7); c.clip(); oval(c, x - a * 0.16, v - b * 0.14, a, b, "#fdfeff"); c.restore(); };
   ball(y - 23, 28, 25); ball(y - 61, 21, 20);
   for (const v of [-20, -31]) oval(c, x, y + v, 2.8, 2.8, "#6b5a55");

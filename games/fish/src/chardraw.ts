@@ -1,5 +1,6 @@
 import { BLOB_R } from "@party/art";
 import { bonkPose, squashed } from "./bonkart";
+import { cocoaPose } from "./cocoa";
 import { toolPose, type Tool } from "./detectorart";
 import { drawSeedPacket, drawWatering, type Watering } from "./gardenart";
 import { floatOf, intoFloat } from "./floating";
@@ -49,6 +50,8 @@ export type Char = {
   /** 눈덩이 (snowctl.ts): 손에 들었나 · 맞은 지 지난 초 */
   snow?: boolean;
   hitSnow?: number;
+  /** 코코아 (cocoa.ts): 마시기 시작하고 지난 초 */
+  cocoa?: number;
   /** 낚싯대 모습 (rodart.ts, 없으면 처음 것) · 따라다니는 효과 (fxart.ts) · 떠다니는 옷이 뜨는 높이 (머리 위 이름을 올린다) */
   rs?: number;
   fx?: Follower;
@@ -119,6 +122,7 @@ export function drawChar(ctx: CanvasRenderingContext2D, c: Char, s: CharStage): 
     draw: (_bob: number, x: number, y: number) => drawSeedPacket(ctx, seed, x, y),
   };
   const snow = c.snow ? { oneHand: true, spread: 11, handY: c.pos.y - 2, draw: (_bob: number, x: number, y: number) => drawFlake(ctx, x, y - 5) } : undefined;
+  const cocoa = c.cocoa === undefined ? null : cocoaPose(ctx, c, c.cocoa);
   const pour = s.watering.get(c.seat);
   const tool = c.tool && !heldItem && !bonk && pour === undefined ? toolPose(ctx, c.pos, c.tool) : null;
   const look: KidLook = bonk ? { ...c, ...bonk } : tool ? {
@@ -131,7 +135,7 @@ export function drawChar(ctx: CanvasRenderingContext2D, c: Char, s: CharStage): 
     },
   } : heldItem ? {
     ...c, look: { x: heldItem.oneHand ? 0.8 : 0, y: -0.8 }, heldItem,
-  } : net ? { ...c, heldItem: net } : rod ? { ...c, heldItem: rod } : packet ? { ...c, heldItem: packet } : snow ? { ...c, heldItem: snow } : c;
+  } : net ? { ...c, heldItem: net } : rod ? { ...c, heldItem: rod } : packet ? { ...c, heldItem: packet } : cocoa ? { ...c, ...cocoa } : snow ? { ...c, heldItem: snow } : c;
   const follow = (front: boolean) => {
     if (!c.fx) return;
     ctx.save();

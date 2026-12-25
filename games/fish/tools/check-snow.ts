@@ -1,7 +1,7 @@
 import { BLOB_R } from "@party/art/size";
 import { freshSave } from "../src/economy";
 import { groundAt } from "../src/island";
-import { BALL_MAX, ballFits, BIG, loadSnow, MAN_MAX, merges, PICK_MAX, rolled, SMALL, snowSpawns, TOP, type SnowBall, type SnowState } from "../src/snowballs";
+import { BALL_MAX, ballFits, BIG, loadSnow, MAN_KINDS, MAN_MAX, merges, PICK_MAX, rolled, SMALL, snowSpawns, TOP, type SnowBall, type SnowState } from "../src/snowballs";
 import type { Player, Vec } from "../src/types";
 import { createVillage, type Out } from "../src/village";
 
@@ -49,17 +49,21 @@ export function checkSnow(check: (name: string, ok: boolean, detail?: string) =>
   check("눈덩이: 바뀐 것만 한 번 저장한다", w.takeSnow()?.balls.length === 1 && w.takeSnow() === null);
 
   const big = (id: string, x: number, r: number): SnowBall => ({ id, x: b0.x + x, y: b0.y, r });
-  const men = Array.from({ length: MAN_MAX }, (_, i) => ({ x: i, y: 0, r: BIG }));
+  const men = Array.from({ length: MAN_MAX }, (_, i) => ({ x: i, y: 0, r: BIG, h: BIG, k: 2 }));
   const pair = world({ balls: [big("s:0:1", 0, 24), big("s:0:2", 50, 21)], men });
   const made = pair.take(0, { k: "snow-roll", id: "s:0:1", x: b0.x + 16, y: b0.y }, now0 + 500).map((o) => o.m).find((m) => m.k === "snow");
-  check("눈사람: 다 큰 둘이 부딪히면 생기고, 10개를 넘으면 가장 오래된 것이 사라진다", !!made && !made.balls.length && made.men.length === MAN_MAX && made.men[0].x === 1 && made.men[MAN_MAX - 1].r > 24);
+  check("눈사람: 다 큰 둘이 부딪히면 생기고, 10개를 넘으면 가장 오래된 것이 사라진다", !!made && !made.balls.length && made.men.length === MAN_MAX && made.men[0].x === 1);
+  const man = made?.men.at(-1);
+  check("눈사람: 서 있던 것이 몸통·굴려 온 것이 머리, 크기 그대로, 차림은 앞의 것과 다르게", man?.r === 21 && man.h > 24 && man.k !== 2 && man.k >= 0 && man.k < MAN_KINDS);
   const small = world({ balls: [big("s:0:1", 0, 24), big("s:0:2", 30, BIG - 1)], men: [] });
-  check("눈사람: 덜 크면 안 생긴다", kinds(small.take(0, { k: "snow-roll", id: "s:0:1", x: b0.x + 16, y: b0.y }, now0 + 500)) === "snow-ball" && !merges(big("a", 0, TOP), big("b", 90, TOP)));
+  check("눈사람: 덜 크면 안 생긴다", kinds(small.take(0, { k: "snow-roll", id: "s:0:1", x: b0.x + 16, y: b0.y }, now0 + 500)) === "snow-ball" && !merges(big("a", 0, TOP), big("b", TOP * 3, TOP)));
   check("눈덩이: 커지면 못 줍는다", !small.take(0, { k: "snow-pick", id: "s:0:1" }, now0 + 900).length && PICK_MAX < BIG);
 
   const full = world({ balls: Array.from({ length: BALL_MAX }, (_, i) => big(`s:1:${i}`, 0, 10)), men: [] });
   const over = full.take(0, { k: "snow-roll", id: b0.id, x: b0.x + 5, y: b0.y }, now0 + 500).map((o) => o.m).find((m) => m.k === "snow");
   check("눈덩이: 상한을 넘으면 오래된 것부터 사라진다", over?.balls.length === BALL_MAX && over.balls.at(-1)?.id === b0.id);
   const bad = loadSnow({ balls: [{ id: 3, x: 0, y: 0, r: 10 }, { id: "s:1:1", x: NaN, y: 0, r: 10 }, big("s:1:2", 0, 12)], men: [null, { x: 0, y: 0, r: 999 }] });
+  const old = loadSnow({ balls: [], men: [{ x: 0, y: 0, r: 25 }] }).men[0];
+  check("눈사람: 크기·차림을 안 적던 저장도 읽는다", old?.h === 19 && old.k === 0);
   check("눈덩이: 저장이 틀리면 버린다", bad.balls.length === 1 && !bad.men.length && !loadSnow(undefined).balls.length);
 }

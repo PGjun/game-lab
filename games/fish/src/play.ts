@@ -69,6 +69,7 @@ import { createInput } from "./input";
 import { createLife } from "./life";
 import { createMap } from "./mapui";
 import { createPanels } from "./panels";
+import { createCocoa, nearCocoa } from "./cocoa";
 import { createSnow } from "./snowctl";
 import { createSitting } from "./sitting";
 import { draw } from "./render";
@@ -644,15 +645,22 @@ export function startFish(gc: GameContext): () => void {
   const sitting = createSitting(me, players);
   v.sitBtn.onclick = () => sitting.toggle();
 
-  /** 눈덩이 줍기 · 던지기 버튼, 밀 수 있는 때 (손이 비었고 땅에 있을 때) */
+  /** 눈덩이 줍기 · 던지기 버튼, 밀기 */
   const snow = createSnow({
     me, send: toWorld, sweep: sound.sweep,
     tell: (m) => gc.send(m satisfies NetMsg),
     burst: (x, y, colors, n) => { if (!inCabin && !indoors) fx.burst(x, y, colors, n); },
   });
-  const snowOk = () => ready && !boats.mine() && !indoors && !inCabin && !editing && !watering.has(me) && !detector.on() && !fisher.busy() && !crowd.picking(me) && !panels.current();
+  /** 손이 비었고 땅에 있을 때 */
+  const handsFree = () => ready && !boats.mine() && !indoors && !inCabin && !editing && !watering.has(me) && !detector.on() && !fisher.busy() && !crowd.picking(me) && !panels.current();
   v.snowBtn.onclick = () => {
-    if (snowOk()) snow.act(myPos, lastDir);
+    if (handsFree()) snow.act(myPos, lastDir);
+  };
+
+  const cocoa = createCocoa(sound.sweep);
+  const canDrink = () => handsFree() && nearCocoa(myPos) && !cocoa.busy(me);
+  v.cocoaBtn.onclick = () => {
+    if (canDrink() && cocoa.drink(me)) gc.send({ k: "cocoa" } satisfies NetMsg);
   };
 
   const askBoat = (m: WorldIn) => {
@@ -839,12 +847,14 @@ export function startFish(gc: GameContext): () => void {
     const patBtn = patSeat >= 0;
     const sat = sitting.seat() !== undefined;
     const sitBtn = sat || sitting.canSit();
-    const snowBtn = snow.button(myPos, snowOk());
-    const key = (b ? `${helm},${helmBtn},${lifeBtn},${off},${cabinBtn},${crate}` : `${launch},${recall}`) + `|${petKey}|${bonk}|${board}|${party}|${patBtn}|${sitBtn}|${sat}|${snowBtn}`;
+    const snowBtn = snow.button(myPos, handsFree());
+    const drinkBtn = canDrink();
+    const key = (b ? `${helm},${helmBtn},${lifeBtn},${off},${cabinBtn},${crate}` : `${launch},${recall}`) + `|${petKey}|${bonk}|${board}|${party}|${patBtn}|${sitBtn}|${sat}|${snowBtn}|${drinkBtn}`;
     if (key === boatBar) return;
     boatBar = key;
     v.bonkBtn.hidden = !bonk;
     v.sitBtn.hidden = !sitBtn;
+    v.cocoaBtn.hidden = !drinkBtn;
     v.snowBtn.hidden = !snowBtn;
     v.snowBtn.textContent = t()[snowBtn === "throw" ? "act_cast" : "act_pick"];
     v.sitBtn.classList.toggle("ghost", sat);
@@ -857,7 +867,7 @@ export function startFish(gc: GameContext): () => void {
     v.petFree.hidden = !pet?.free;
     v.petCall.hidden = !pet?.call;
     const petAny = !!pet && (pet.feed || pet.wait || pet.free || pet.call);
-    v.boatBar.hidden = !(party || patBtn || crate || board || helmBtn || lifeBtn || off || cabinBtn || launch || recall || petAny || bonk || sitBtn || snowBtn);
+    v.boatBar.hidden = !(party || patBtn || crate || board || helmBtn || lifeBtn || off || cabinBtn || launch || recall || petAny || bonk || sitBtn || snowBtn || drinkBtn);
     v.partyBtn.hidden = !party;
     v.petPat.hidden = !patBtn;
     v.crateOpen.hidden = !crate;
@@ -1311,6 +1321,7 @@ export function startFish(gc: GameContext): () => void {
     if (m.k === "pat" && Number.isInteger(m.s)) pets.pat(m.s, crowd.pos(from));
     if (m.k === "bonk") bonks.hear(from, m.s);
     if (m.k === "snow") snow.hear(from, m);
+    if (m.k === "cocoa" && from !== me) cocoa.hear(from);
     if (m.k === "order" && (m.o === 0 || m.o === 1 || m.o === 2)) {
       const tx = t();
       bubble(from, m.o === 0 ? tx.petSayCall : m.o === 1 ? tx.petSayWait : tx.petSayFree);
@@ -1376,7 +1387,7 @@ export function startFish(gc: GameContext): () => void {
     sitting.update(myPos, ready && !boat && !moving && !indoors && !inCabin && !editing && !wateringNow && !detector.on() && !fisher.busy() && !crowd.picking(me));
     // 찌가 물에 있는 동안은 화면이 꺼지지 않게
     wake.set(!!fisher.bob());
-    snow.push(dt, myPos, moving && snowOk() ? dir : null, life.seedOf(), life.clock());
+    snow.push(dt, myPos, moving && handsFree() ? dir : null, life.seedOf(), life.clock());
     showBoatBar();
 
     // 마을: 같이 보는 물고기·곤충 + 내 화면에서만 생기는 일 (내 찌를 문 물고기)
@@ -1498,6 +1509,7 @@ export function startFish(gc: GameContext): () => void {
     const visibleChars = inCabin ? chars : chars.filter(c => c.seat === me ? !indoors : players[c.seat]?.tent === undefined && !players[c.seat]?.cabin);
     bonks.update(dt, visibleChars);
     snow.update(dt, visibleChars);
+    cocoa.update(dt, visibleChars, me);
     const names = nameTags.step(dt, me, visibleChars, (s) => players[s]?.nick ?? "", (s) => titleName(players[s]?.title ?? -1));
     const shownBoats = boats.all();
     if (ready) sound.update(dt, me, myPos, inCabin ? cabinRoom.pos() : null, indoors, boat,

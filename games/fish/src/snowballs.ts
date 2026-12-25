@@ -14,20 +14,22 @@ import { seeded, walkable, zoneAt } from "./world";
 
 /** 눈덩이: 이름표 (생긴 자리 "s:칸:번째"), 바닥 자리, 반지름 */
 export type SnowBall = Vec & { id: string; r: number };
-/** 만든 눈사람: 바닥 자리, 몸통 반지름 */
-export type Snowman = Vec & { r: number };
+/** 만든 눈사람: 바닥 자리, 몸통 · 머리 반지름 (굴린 두 눈덩이 크기 그대로), 차림 번호 (snowart.ts) */
+export type Snowman = Vec & { r: number; h: number; k: number };
 export type SnowState = { balls: SnowBall[]; men: Snowman[] };
 
 /** 처음 크기 · 주울 수 있는 크기 · 눈사람이 되는 크기 · 가장 큰 크기 */
 export const SMALL = 9;
 export const PICK_MAX = 13;
-export const BIG = 20;
-export const TOP = 28;
+export const BIG = 18;
+export const TOP = 34;
 /** 눈밭에서 1px 구를 때 커지는 만큼 */
 const GROW = 0.008;
 /** 굴린 눈덩이 · 눈사람은 이만큼까지: 넘으면 오래된 것부터 사라진다 */
 export const BALL_MAX = 12;
 export const MAN_MAX = 10;
+/** 눈사람 차림 가짓수 */
+export const MAN_KINDS = 5;
 /** 줍기 버튼이 뜨는 거리 (발에서) */
 export const SNOW_REACH = 46;
 
@@ -76,5 +78,8 @@ export function loadSnow(v: unknown): SnowState {
   const s = v as Partial<SnowState> | undefined;
   const ok = (o: Vec & { r: number }) => !!o && [o.x, o.y, o.r].every(Number.isFinite) && inMap(o) && o.r >= SMALL && o.r <= TOP;
   const list = <T extends Vec & { r: number }>(l: T[] | undefined, max: number) => (Array.isArray(l) ? l.filter(ok).slice(-max) : []);
-  return { balls: list(s?.balls, BALL_MAX).filter((b) => typeof b.id === "string"), men: list(s?.men, MAN_MAX) };
+  return { balls: list(s?.balls, BALL_MAX).filter((b) => typeof b.id === "string"), men: list(s?.men, MAN_MAX).map((m) => ({
+    // 머리 크기·차림을 안 적던 저장은 예전 모습에 가깝게
+    x: m.x, y: m.y, r: m.r, h: m.h >= SMALL && m.h <= TOP ? m.h : m.r * 0.76, k: Number.isInteger(m.k) && m.k >= 0 && m.k < MAN_KINDS ? m.k : 0,
+  })) };
 }

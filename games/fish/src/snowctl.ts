@@ -285,7 +285,7 @@ export function createSnow(o: {
       };
       for (const b of spawns) add(b, spawnDents);
       for (const s of balls.values()) add(s.ball, s.dents);
-      for (const m of men) if (seen(m)) out.push({ y: m.y, draw: () => drawSnowman(ctx, { x: m.x, y: m.y - liftAt(m) }, m.r, time - m.born) });
+      for (const m of men) if (seen(m)) out.push({ y: m.y, draw: () => drawSnowman(ctx, { x: m.x, y: m.y - liftAt(m) }, m, time - m.born) });
       for (const f of flights) {
         const k = f.e / f.time, x = f.from.x + (f.to.x - f.from.x) * k, y = f.from.y + (f.to.y - f.from.y) * k;
         const land = f.s >= 0 ? 26 : 0;

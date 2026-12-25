@@ -372,7 +372,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ] as const;
   for (const [s, paint] of shops) if (seen(cam, { x: s.x + s.w / 2, y: s.y }, 200)) items.push({ y: s.y + s.h, draw: () => { paint(); drawDress(ctx, s, still); } });
   for (const o of festive(ctx, still)) if (seen(cam, o, 260)) items.push(o);
-  if (sc.snow) items.push(...sc.snow(ctx, (p) => seen(cam, p, 120)));
+  if (sc.snow) items.push(...sc.snow(ctx, (p) => seen(cam, p, 170)));
   for (const o of TRINKETS) if (seen(cam, o)) items.push({ y: o.y, draw: () => drawTrinket(ctx, o, still) });
   if (seen(cam, LIGHTHOUSE, 280)) items.push({ y: LIGHTHOUSE.y + 8, draw: () => drawLighthouse(ctx, night, t) });
   if (seen(cam, CAMPFIRE, 140)) items.push({ y: CAMPFIRE.y, draw: () => drawCampfire(ctx, t) });

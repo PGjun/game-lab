@@ -299,6 +299,8 @@ export type NetMsg =
   | { k: "emote"; e: number }
   | { k: "pat"; s: number }
   | { k: "bonk"; s: number }
+  /** 광장 탁자에서 코코아를 마신다 (cocoa.ts) */
+  | { k: "cocoa" }
   /** 눈 던지기: 맞을 사람 자리 (없으면 -1), 떨어질 곳 (snowctl.ts) */
   | { k: "snow"; s: number; x: number; y: number }
   /** 내 펫에게 지시 (머리 위 말풍선, 펫의 답 표시): o 0 이리 와 · 1 기다려 · 2 산책해, r 0 따름 · 1 배고파서 안 들음 · 2 친밀도가 낮아 안 따름 */

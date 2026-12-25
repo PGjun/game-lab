@@ -15,26 +15,23 @@ function logs(c: C) {
   const cap = (up: number, col: string) => { c.fillStyle = col; c.beginPath(); c.moveTo(-25, -33 + up); c.quadraticCurveTo(-24, -43 + up, -11, -43 + up); c.quadraticCurveTo(0, -39 + up, 12, -43 + up); c.quadraticCurveTo(25, -43 + up, 25, -33 + up); c.quadraticCurveTo(18, -36 + up, 11, -35 + up); c.quadraticCurveTo(0, -29 + up, -11, -35 + up); c.quadraticCurveTo(-19, -36 + up, -25, -33 + up); c.fill(); };
   cap(2.5, SNOW.side); cap(0, SNOW.hi);
 }
-function mug(c: C, x: number, y: number, col: string) {
+export function mug(c: C, x: number, y: number, col: string) {
   c.strokeStyle = col; c.lineWidth = 2.6; c.beginPath(); c.arc(x + 7, y - 6, 3.4, 0, 7); c.stroke();
   c.fillStyle = col; c.beginPath(); c.roundRect(x - 7, y - 12, 14, 13, [2, 2, 5, 5]); c.fill();
   oval(c, x, y - 12, 7, 2.8, "#fffaf0"); oval(c, x, y - 11.8, 5.6, 2, "#8d5a3c");
   oval(c, x - 1.8, y - 12.6, 2.2, 1.6, "#ffffff"); oval(c, x + 2, y - 12.1, 2, 1.5, "#fff1e6");
 }
-const MUGS = [[-14, -33, "#5bb07f"], [12, -36, "#6db0e0"]] as const;
-/** 코코아 김: 컵마다 두 가닥이 번갈아 구불구불 올라가며 옅어진다 */
-function steam(c: C, t: number) {
-  const base = c.globalAlpha;
+export const MUGS = [[-14, -33, "#5bb07f"], [12, -36, "#6db0e0"]] as const;
+/** 김 한 가닥: 구불구불 올라가며 옅어진다 (k 0~1 로 어긋나게) */
+function wisp(c: C, x: number, y: number, t: number, k: number) {
+  const base = c.globalAlpha, u = (t * 0.32 + k) % 1, v = y - u * 18, w = 3.4 * Math.sin(t * 2 + k * 6);
   c.strokeStyle = "#ffffff"; c.lineWidth = 2.2; c.lineCap = "round";
-  MUGS.forEach(([x, y], m) => {
-    for (const k of [0, 0.5]) {
-      const u = (t * 0.32 + k + m * 0.27) % 1, v = y - 15 - u * 18, w = 3.4 * Math.sin(t * 2 + k * 6 + m * 2);
-      c.globalAlpha = base * 0.85 * Math.sin(Math.PI * u);
-      c.beginPath(); c.moveTo(x, v); c.bezierCurveTo(x - w, v - 4, x + w, v - 7, x + w * 0.4, v - 11); c.stroke();
-    }
-  });
+  c.globalAlpha = base * 0.85 * Math.sin(Math.PI * u);
+  c.beginPath(); c.moveTo(x, v); c.bezierCurveTo(x - w, v - 4, x + w, v - 7, x + w * 0.4, v - 11); c.stroke();
   c.globalAlpha = base;
 }
+/** 코코아 김: 컵마다 두 가닥이 번갈아 */
+const steam = (c: C, t: number) => MUGS.forEach(([x, y], m) => { for (const k of [0, 0.5]) wisp(c, x, y - 15, t, k + m * 0.27); });
 function cocoa(c: C) {
   oval(c, 4, 1, 34, 10, WARM);
   c.fillStyle = "#a06a43"; c.beginPath(); c.roundRect(-5, -24, 10, 24, 2); c.fill(); oval(c, 0, -1, 15, 5, "#a06a43");

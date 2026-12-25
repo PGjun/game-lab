@@ -1,5 +1,5 @@
 import { BLOB_R } from "@party/art/size";
-import { BALL_MAX, ballFits, ballSinks, MAN_MAX, merges, PICK_MAX, rolled, SNOW_KEEP, SNOW_REACH, snowByKey, type SnowBall, type SnowState } from "./snowballs";
+import { BALL_MAX, ballFits, ballSinks, MAN_KINDS, MAN_MAX, merges, PICK_MAX, rolled, SNOW_KEEP, SNOW_REACH, snowByKey, type SnowBall, type SnowState } from "./snowballs";
 import { WALK_SPEED, type Vec } from "./types";
 import type { Mate, Out } from "./village";
 import { gait, NEAR_SLACK, num, stride } from "./villagemove";
@@ -56,9 +56,11 @@ export function createSnowJudge(o: { seed: number; clock: (now: number) => numbe
       const next: SnowBall = { id: b.id, ...at, r: Math.round(rolled(b.r, b, at) * 100) / 100 };
       const hit = balls.find((q) => merges(next, q));
       if (hit) {
-        const body = hit.r > next.r ? hit : next;
+        // 서 있던 것이 몸통, 굴려 온 것이 머리 (머리가 더 클 수도 있다). 차림은 바로 앞에 만든 것과 다르게
+        const was = men.at(-1)?.k ?? -1;
+        const k = was < 0 ? Math.floor(Math.random() * MAN_KINDS) : (was + 1 + Math.floor(Math.random() * (MAN_KINDS - 1))) % MAN_KINDS;
         balls = balls.filter((q) => q !== hit);
-        men = [...men, { x: body.x, y: body.y, r: body.r }].slice(-MAN_MAX);
+        men = [...men, { x: hit.x, y: hit.y, r: hit.r, h: next.r, k }].slice(-MAN_MAX);
         return [state("all")];
       }
       // 막 굴린 것이 맨 뒤: 자리가 모자라면 가장 오래 안 만진 것이 사라진다

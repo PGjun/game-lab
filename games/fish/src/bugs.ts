@@ -43,7 +43,7 @@ export const BUGS: BugSpecies[] = [
   // 밤: 나방은 불빛 둘레, 반딧불이는 숲
   { name: { ko: "나방", ja: "ガ" }, kind: "moth", home: "light", rarity: 0, min: 3, max: 6, when: [3], wing: "#c9b99a", mark: "#7d6d55" },
   { name: { ko: "반딧불이", ja: "ホタル" }, kind: "firefly", home: "forest", rarity: 1, min: 1, max: 2, when: [3], wing: "#4a3a2a", mark: "#e8ff7a" },
-  { name: { ko: "산누에나방", ja: "ヤママユ" }, kind: "moth", home: "light", rarity: 2, min: 11, max: 15, when: [3], wing: "#e0b46b", mark: "#8a5a2e" },
+  { name: { ko: "산누에나방", ja: "ヤママユ" }, kind: "moth", home: "light", rarity: 3, min: 11, max: 15, when: [3], wing: "#e0b46b", mark: "#8a5a2e" },
   { name: { ko: "별빛 반딧불", ja: "ほしあかりホタル" }, kind: "firefly", home: "forest", rarity: 4, min: 2, max: 3, when: [3], wing: "#3a3f6a", mark: "#bfe0ff" },
   // 숲에서만: 딱정벌레 (하루 종일. 밤 숲이 반딧불이만으로 차면 별빛 반딧불이 너무 자주 나온다. 비단벌레는 낮, 달빛사슴벌레는 밤에만)
   { name: { ko: "무당벌레", ja: "テントウムシ" }, kind: "beetle", home: "forest", rarity: 0, min: 1, max: 2, when: [0, 1, 2, 3], wing: "#e8463c", mark: "#2a2420", look: "dots" },
