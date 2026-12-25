@@ -1,5 +1,6 @@
 import { fill, line, oval, round } from "./shiputil";
 import { CHRISTMAS } from "./personalLoot";
+import { bulbsAt, glowBulbs, type Bulb } from "./isle/bulbglow";
 
 export function christmasHat(c: CanvasRenderingContext2D, id: number) {
   const white = "#fffdf5", red = "#e84449", coal = "#433b45";
@@ -58,8 +59,12 @@ export function christmasHat(c: CanvasRenderingContext2D, id: number) {
   }
 }
 
+const BASE_BULBS = [[-56,12],[-48,15],[-18,11],[-8,14],[3,14],[14,13],[26,11],[39,16],[53,15]] as const;
+const BASE_GLOW = BASE_BULBS.map(([x, y]): Bulb => [x, y, 15, "#ffd35c"]);
+/** 빛나는 전구 자리 (밤 불빛) */
+export const TREE_BASE_BULBS = bulbsAt(BASE_GLOW, CHRISTMAS.at.x, CHRISTMAS.at.y - 13);
 // 트리 밑에 항상 남는 장식은 수령 버튼과 별도로 그린다.
-export function treeDecorations(c: CanvasRenderingContext2D) {
+export function treeDecorations(c: CanvasRenderingContext2D, t: number) {
   c.save();
   c.translate(CHRISTMAS.at.x, CHRISTMAS.at.y - 13);
   function box(x: number, base: number, w: number, h: number, paper: string, ribbon: string) {
@@ -118,7 +123,7 @@ export function treeDecorations(c: CanvasRenderingContext2D) {
   sprig(32, 15, -.05, "#388259");
   sprig(38, 16, 2.95, "#4b995d");
   line(c, "M-60 8 Q-54 18 -43 14 M-23 9 Q0 20 24 9 Q44 25 59 11", "#d8a248", 1.5);
-  for (const [x,y] of [[-56,12],[-48,15],[-18,11],[-8,14],[3,14],[14,13],[26,11],[39,16],[53,15]]) {
+  for (const [x,y] of BASE_BULBS) {
     oval(c,x,y,3.2,3.2,"#ffcf604d");
     oval(c,x,y,1.8,1.8,"#fff5ac");
   }
@@ -136,6 +141,7 @@ export function treeDecorations(c: CanvasRenderingContext2D) {
   }
   oval(c,-45,18,8,2,"#f7fcff");
   oval(c,53,20,7,2,"#f7fcff");
+  glowBulbs(c, BASE_GLOW, t);
   c.restore();
 }
 

@@ -265,25 +265,12 @@ const sandSoft = marks((add) => {
     add(x, y, 110, (c) => blob(c, q, SAND.soft));
   }
 });
-function shell(c: C, col: string) {
-  oval(c, 1, 3, 6, 2.4, "rgba(170,130,80,0.3)");
-  c.fillStyle = col;
-  c.beginPath();
-  c.moveTo(0, 4);
-  c.quadraticCurveTo(-7, 0, -5, -4);
-  c.quadraticCurveTo(0, -7, 5, -4);
-  c.quadraticCurveTo(7, 0, 0, 4);
-  c.fill();
-  for (const u of [-2.6, 0, 2.6]) stroke(c, "rgba(214,150,130,0.7)", 0.8, 0, 3, u, -4);
-}
 const grains = marks((add) => {
   const r = dice(72);
-  for (let i = 0; i < 800; i++) {
+  for (let i = 0; i < 640; i++) {
     const x = 380 + r() * 3350, y = -320 + r() * 3210;
     if (!around(x, y, 14, 14, onSand)) continue;
-    if (r() < 0.8) { add(x, y, 3, (c) => oval(c, x, y, 1.7, 1.3, "#d9c08f")); continue; }
-    const a = away(r, 1.2), col = pick(r, ["#fff6ec", "#ffd9cf", "#fbe6d2"]);
-    add(x, y, 10, (c) => { c.save(); c.translate(x, y); c.rotate(a); shell(c, col); c.restore(); });
+    add(x, y, 3, (c) => oval(c, x, y, 1.7, 1.3, "#d9c08f"));
   }
 });
 function beach(c: C, k: Cutter) {

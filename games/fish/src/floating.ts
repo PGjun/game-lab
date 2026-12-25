@@ -39,9 +39,9 @@ export const floatTop = (o: Floater): number => {
 /** 떠 있는 만큼: 높이 · 기울기 (걷는 쪽으로 더 기운다) */
 export type Float = { lift: number; tilt: number };
 /** 지금 뜬 만큼 (앉으면 앉은 만큼 내려온다) */
-export function floatOf(o: Floater & { crouch?: number; look: Vec; stride: number }, t: number): Float | null {
+export function floatOf(o: Floater & { crouch?: number; sit?: { k: number }; look: Vec; stride: number }, t: number): Float | null {
   const f = artOf(o);
-  const k = 1 - (o.crouch ?? 0);
+  const k = 1 - Math.max(o.crouch ?? 0, o.sit?.k ?? 0);
   if (!f || k <= 0) return null;
   return { lift: (f.lift + Math.sin(t * 1.7) * f.bob) * k, tilt: (Math.sin(t * 1.1) * f.tilt + o.look.x * o.stride * 0.1) * k };
 }

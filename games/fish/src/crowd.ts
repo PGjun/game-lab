@@ -8,6 +8,7 @@ import { COIL } from "./digfield";
 import type { Tool } from "./detectorart";
 import type { Held } from "./sprites";
 import { SWING_TIME, type Player, type Vec } from "./types";
+import { SEATS } from "./world";
 
 /** 한 사람의 보이는 모습 (내 화면에서만): 부드럽게 따라가는 위치, 눈, 걸음, 든 것, 잠자리채, 감정 */
 type Mate = {
@@ -24,6 +25,8 @@ type Mate = {
   emote: { e: number; age: number } | null;
   /** 앉아서 줍는 중: 지난 시간, 주운 쪽 */
   pick: { t: number; dir: Vec } | null;
+  /** 모닥불 의자: 번호와 앉은 정도 (0~1, 일어나면 0 이 될 때까지 남는다) */
+  sit: { i: number; k: number } | null;
   /** 배에 탔으면 보이는 갑판 자리 (마을 쪽 방향, 다른 사람은 받은 자리로 부드럽게) */
   deck: Vec | null;
   /** 금속탐지기: 쥔 손 (1 오른손 · -1 왼손, 옆으로 걸을 때만 바뀐다), 삽으로 판 지 지난 초 (안 파면 null) */
@@ -45,6 +48,8 @@ const PICK_DOWN = 0.18;
 const PICK_GRAB = 0.22;
 const PICK_UP = 0.2;
 export const PICK_TIME = PICK_DOWN + PICK_GRAB + PICK_UP;
+/** 의자에 앉기 · 일어나기 (초) */
+const SIT_TIME = 0.22;
 const ease = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 /** 줍는 중 자세: 쪼그려 앉은 정도 · 손 뻗은 정도 */
 function pickPose(t: number): { crouch: number; reach: number } {
@@ -64,7 +69,7 @@ function othersTool(m: Mate, dg: Player["dg"]): Tool | null {
 /** 내가 보는 곳(섬 또는 선실)에 있는 사람들 (자리 번호마다) */
 export function createCrowd() {
   const mates = new Map<number, Mate>();
-  const make = (p: Vec): Mate => ({ shown: { ...p }, trail: createTrail(p, JUMP), deckTrail: null, prev: { ...p }, look: { x: 0, y: 1 }, step: 0, stride: 0, held: null, swing: null, emote: null, deck: null, pick: null, f: 1, digT: null, fx: null });
+  const make = (p: Vec): Mate => ({ shown: { ...p }, trail: createTrail(p, JUMP), deckTrail: null, prev: { ...p }, look: { x: 0, y: 1 }, step: 0, stride: 0, held: null, swing: null, emote: null, deck: null, pick: null, sit: null, f: 1, digT: null, fx: null });
 
   return {
     /** 그 자리 사람 (없으면 null) */
@@ -111,6 +116,7 @@ export function createCrowd() {
         /** 이번에 걸은 만큼 (배 위면 갑판에서, 아니면 마을에서) */
         let step: Vec;
         if (on) {
+          m.sit = null;
           const from = m.deck ?? on.deck;
           let to = on.deck;
           if (seat !== me) {
@@ -131,11 +137,18 @@ export function createCrowd() {
             m.trail.hear(p.x, p.y);
             m.shown = m.trail.pos();
           }
+          // 의자에 앉기: 걸어온 자리에서 의자로 옮겨 앉고, 일어나면 그 자리로
+          if (p.sit !== undefined) m.sit = { i: p.sit, k: Math.min(1, (m.sit?.i === p.sit ? m.sit.k : 0) + dt / SIT_TIME) };
+          else if (m.sit && (m.sit.k -= dt / SIT_TIME) <= 0) m.sit = null;
+          if (m.sit) {
+            const k = ease(m.sit.k), s = SEATS[m.sit.i];
+            m.shown = { x: m.shown.x + (s.x - m.shown.x) * k, y: m.shown.y + (s.y - m.shown.y) * k };
+          }
           step = { x: m.shown.x - m.prev.x, y: m.shown.y - m.prev.y };
         }
         const bob = seat === me ? myBob : p.bob;
         // 낚는 중에는 찌를, 휘두를 때는 채를 본다
-        m.look = m.pick ? { x: m.pick.dir.x * 0.6, y: 0.9 } : m.swing ? m.swing.dir : bob ? updateLook(m.look, m.shown, bob) : updateLook(m.look, { x: 0, y: 0 }, step);
+        m.look = m.pick ? { x: m.pick.dir.x * 0.6, y: 0.9 } : m.swing ? m.swing.dir : m.sit && p.sit !== undefined ? SEATS[m.sit.i].face : bob ? updateLook(m.look, m.shown, bob) : updateLook(m.look, { x: 0, y: 0 }, step);
         const moved = Math.hypot(step.x, step.y);
         m.step += moved * STEP;
         // 남의 금속탐지기: 옆으로 걸을 때 쥔 손을 바꾸고, 파는 동안 (dg 2) 시간을 잰다
@@ -172,6 +185,7 @@ export function createCrowd() {
           bob,
           held: (seat === me ? myHeld : null) ?? m.held,
           ...(m.pick ? pickPose(m.pick.t) : {}),
+          ...(m.sit ? { sit: { k: ease(m.sit.k), side: SEATS[m.sit.i].face.x < 0 ? -1 as const : 1 as const } } : {}),
           swing: m.swing ? { k: m.swing.t / SWING_TIME, dir: m.swing.dir } : null,
           emote: m.emote ? { e: m.emote.e, age: m.emote.age, left: EMOTE_TIME - m.emote.age } : null,
           tool,

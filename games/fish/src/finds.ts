@@ -60,7 +60,7 @@ export type Find = Vec & { key: string; sp: number; size: number; age: number; l
  */
 const HOMES: FindHome[] = ["orchard", "beach", "shore", "palm", "rock"];
 /** 해변은 자리마다 모래사장 한 구간을 맡는다: 놓여 있는 몫 0.5 라 동시에 12개쯤. 야자수가 없는 동안 코코넛은 안 나온다 (심으면 자리를 다시 준다) */
-const SLOTS: Record<FindHome, number> = { orchard: 3, beach: 24, shore: 2, palm: 0, rock: 4 };
+const SLOTS: Record<FindHome, number> = { orchard: 3, beach: 18, shore: 2, palm: 0, rock: 4 };
 /** 한 생 길이 (초), 그중 놓여 있는 몫 */
 const LIFE: [number, number] = [165, 264];
 const STAY: Record<FindHome, number> = { orchard: 0.45, beach: 0.5, shore: 0.45, palm: 0.45, rock: 0.5 };

@@ -69,9 +69,13 @@ function outfitColors(outfit: number, body: string): { top: string; sleeve: stri
 
 /** 쪼그려 앉을 때 몸이 내려가는 만큼 (crouch 1 일 때) */
 const CROUCH_DROP = 8;
+/** 의자에 앉은 정도 (0~1) · 다리를 살짝 트는 쪽 (-1 왼쪽, 1 오른쪽) */
+export type Sit = { k: number; side: -1 | 1 };
+/** 앉은 다리 끝이 옆으로 가는 만큼 */
+const SIT_LEAN = 5;
 
 /** 몸 (다리 · 윗옷 · 팔). t: 시각 (움직이는 옷 그림), b: 걸을 때 들썩(앉으면 내려감은 음수), step·stride: 걸음, c: 쪼그려 앉은 정도 (0~1, 무릎이 양옆으로 굽는다) */
-function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, step: number, stride: number, outfit: number, col: [string, string], draft: OutfitArt | undefined, c: number, t: number) {
+function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, step: number, stride: number, outfit: number, col: [string, string], draft: OutfitArt | undefined, c: number, t: number, sit: Sit | undefined) {
   const { top, legs } = draft ?? outfitColors(outfit, col[0]);
   const a = Math.sin(step) * 3.5 * stride * (1 - c);
   const hip = gy - 8 + CROUCH_DROP * c;
@@ -81,12 +85,20 @@ function body(ctx: CanvasRenderingContext2D, x: number, gy: number, b: number, s
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.beginPath();
-  ctx.moveTo(x - 4, hip);
-  if (c > 0) ctx.lineTo(x - knee, gy - 5 - 2 * c);
-  ctx.lineTo(x - 4 + a * 0.3, gy - 1 - Math.max(0, a) * 0.5);
-  ctx.moveTo(x + 4, hip);
-  if (c > 0) ctx.lineTo(x + knee, gy - 5 - 2 * c);
-  ctx.lineTo(x + 4 - a * 0.3, gy - 1 - Math.max(0, -a) * 0.5);
+  if (sit) {
+    // 앉은 다리: 짧게 쭉 펴고, 불 쪽으로 살짝만 튼다
+    for (const s of [-1, 1]) {
+      ctx.moveTo(x + s * 4, hip);
+      ctx.lineTo(x + s * 4 + SIT_LEAN * sit.side * sit.k, gy - 1);
+    }
+  } else {
+    ctx.moveTo(x - 4, hip);
+    if (c > 0) ctx.lineTo(x - knee, gy - 5 - 2 * c);
+    ctx.lineTo(x - 4 + a * 0.3, gy - 1 - Math.max(0, a) * 0.5);
+    ctx.moveTo(x + 4, hip);
+    if (c > 0) ctx.lineTo(x + knee, gy - 5 - 2 * c);
+    ctx.lineTo(x + 4 - a * 0.3, gy - 1 - Math.max(0, -a) * 0.5);
+  }
   ctx.stroke();
   const ty = gy - 21 - b;
   ctx.fillStyle = top;
@@ -243,6 +255,8 @@ export type KidLook = {
   /** 쪼그려 앉은 정도 (0 서 있음 ~ 1), 바닥으로 뻗은 손 (0~1, 앉아서 줍기) */
   crouch?: number;
   reach?: number;
+  /** 의자에 앉은 정도 (0~1) · 다리를 살짝 트는 쪽 (-1 왼쪽, 1 오른쪽) */
+  sit?: Sit;
   /** 뜨는 효과 · 땅에 닿는 도구: 떠다니는지만 본다 (floating.ts) */
   fx?: Floater["fx"];
   tool?: Floater["tool"];
@@ -313,12 +327,13 @@ function bodyShadow(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: num
     stride: snap(o.stride, 0.25),
     crouch: snap(o.crouch ?? 0, 0.125),
     reach: snap(o.reach ?? 0, 0.125),
+    sit: o.sit && { k: snap(o.sit.k, 0.25), side: o.sit.side },
     heldItem: held,
   };
   const tq = o.hat === CROWN ? snap(t, 1 / 8) : 0;
   const key = o.draft || o.faceSkin || o.softShadowAlpha || o.faceShadowAlpha ? null : [
     res, color, alpha, o.hair, o.eye, o.blush, o.shape, o.outfit, o.hat, tq,
-    pose.look.x, pose.look.y, step, pose.stride, pose.crouch, pose.reach,
+    pose.look.x, pose.look.y, step, pose.stride, pose.crouch, pose.reach, pose.sit ? pose.sit.k * pose.sit.side : 0,
     held ? `${held.spread}/${held.handY}/${held.oneHand ? 1 : 0}/${held.left ? 1 : 0}` : "",
   ].join();
   let img = key === null ? undefined : shadows.get(key);
@@ -360,7 +375,7 @@ export function drawKid(ctx: CanvasRenderingContext2D, p: Vec, color: number, t:
     return { x: p.x + Math.sin(f.tilt) * up, y: gy - f.lift - Math.cos(f.tilt) * up };
   }
   if (alpha > 0) bodyShadow(ctx, p, color, t, o, alpha);
-  E(ctx, p.x, gy + 1, 14, 3.5, GROUND_SHADOW);
+  if (!o.sit) E(ctx, p.x, gy + 1, 14, 3.5, GROUND_SHADOW);
   return drawFigure(ctx, p, color, t, o);
 }
 
@@ -392,7 +407,7 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: num
     ctx.restore();
     hairBack(ctx, x, hy, o.hair, col[1]);
   }
-  body(ctx, x, gy, b, o.step, o.stride, o.outfit, col, outfit, c, t);
+  body(ctx, x, gy, b, o.step, o.stride, o.outfit, col, outfit, c, t, o.sit);
   const sleeve = (outfit ?? outfitColors(o.outfit, col[0])).sleeve;
   if (!o.heldItem) arms(ctx, x, gy - 21 - b, o, sleeve, b);
   const head = { x, y: hy };

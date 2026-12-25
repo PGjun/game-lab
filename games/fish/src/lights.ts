@@ -1,7 +1,7 @@
 import type { Vec } from "./types";
 
-/** 불빛 하나: 자리, 반지름, 세기 (0~1, 밤일수록 크다) */
-export type LightSpot = readonly [p: Vec, r: number, k: number];
+/** 불빛 하나: 자리, 반지름, 세기 (0~1, 밤일수록 크다). plain: 노랗게 물들이지 않고 어둠만 걷는다 (색 전구) */
+export type LightSpot = readonly [p: Vec, r: number, k: number, plain?: true];
 /** 하루 빛 색과 진하기 (r, g, b 0~255, a 0~1) */
 export type Tint = readonly [r: number, g: number, b: number, a: number];
 /** 늘 그 자리에 고르게 켜 있는 불빛 (세기는 한밤 기준) 과 지금 밤 정도 (0~1) */
@@ -47,9 +47,9 @@ function clear({ w, h, v }: Field): void {
   for (let i = 0, n = w * h * 4; i < n; i += 4) { v[i] = v[i + 1] = v[i + 2] = 1; v[i + 3] = 0; }
 }
 /** 불빛 하나를 얹는다 (k: 세기에 곱할 것) */
-function put(f: Field, [p, r, k0]: LightSpot, k = 1): void {
+function put(f: Field, [p, r, k0, plain]: LightSpot, k = 1): void {
   const R = (r * LIGHT_SPREAD) / CELL, cx = p.x / CELL - f.x, cy = p.y / CELL - f.y, power = k0 * k;
-  const hole = Math.min(1, power * HOLE), warm = Math.min(1, power * HOLE * WARM), g = warm * WARM_G, b = warm * WARM_B, glow = power * GLOW;
+  const hole = Math.min(1, power * HOLE), warm = plain ? 0 : Math.min(1, power * HOLE * WARM), g = warm * WARM_G, b = warm * WARM_B, glow = plain ? 0 : power * GLOW;
   const x0 = Math.max(0, Math.ceil(cx - R)), x1 = Math.min(f.w - 1, Math.floor(cx + R)), y1 = Math.min(f.h - 1, Math.floor(cy + R)), scale = FALL_N / (R * R), v = f.v;
   for (let y = Math.max(0, Math.ceil(cy - R)); y <= y1; y++) {
     const dy = (y - cy) * (y - cy);

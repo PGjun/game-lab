@@ -24,6 +24,7 @@ import { checkDig } from "./check-dig";
 import { checkIsle } from "./check-isle";
 import { checkGacha } from "./check-gacha";
 import { checkSlot } from "./check-slot";
+import { checkSnow } from "./check-snow";
 import { checkBlackjack } from "./check-blackjack";
 import { hullDesigns } from "../src/shiphull";
 import { DOOR_X, WHALE_HULL } from "../src/shipgeom";
@@ -920,6 +921,7 @@ if (CHRISTMAS.enabled) {
 checkDig(check);
 checkGacha(check);
 checkSlot(check);
+checkSnow(check);
 checkBlackjack(check);
 
 console.log(failed ? `\n실패 ${failed}개` : "\n모두 통과");

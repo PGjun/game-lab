@@ -9,6 +9,7 @@ import type { Zone } from "./fishes";
 import type { GearSlot } from "./gacha";
 import type { Pet, PetOrder } from "./pets";
 import type { QuestMessage } from "./quests";
+import type { SnowBall, SnowState } from "./snowballs";
 import type { Furn, Look } from "./ships";
 
 export type Vec = { x: number; y: number };
@@ -128,6 +129,8 @@ export type Player = Vec & { on: Vec | null; bob: Vec | null; hat: number; hair:
   title?: number;
   /** 금속탐지기: 1 들고 있음 · 2 삽으로 파는 중 (남에게 보이는 모습만) */
   dg?: 1 | 2;
+  /** 앉은 모닥불 의자 번호 (world.ts 의 SEATS, 자리 x·y 는 걸어온 곳 그대로) */
+  sit?: number;
   /** 낚싯대 모습 (rodart.ts) · 따라다니는 효과 (fxart.ts) 번호, 없으면 안 적는다 */
   rs?: number;
   fx?: number };
@@ -222,6 +225,9 @@ export type WorldIn =
   /** 키 잡은 사람이 배를 몬다 (움직일 때만, 초당 SEND_HZ 번까지) */
   | { k: "sail"; x: number; y: number; f: number }
   /** 꾸미기: 가진 장식품을 칸에 놓기 · 놓인 것 치우기 (치운 사람 가방으로) */
+  /** 눈덩이 줍기 · 굴리기 (민 자리, 움직일 때만, 초당 SEND_HZ 번까지, snowballs.ts) */
+  | { k: "snow-pick"; id: string }
+  | { k: "snow-roll"; id: string; x: number; y: number }
   | { k: "place"; kind: number; cx: number; cy: number }
   | { k: "lift"; id: number }
   | { k: "plant"; id: number; slot: number; crop: number }
@@ -235,7 +241,7 @@ export type NoWhy = "gone" | "far" | "full" | "fast" | "bad" | "own" | "taken";
 /** 방 서버의 마을 → 내 화면 */
 export type WorldOut =
   /** 들어왔을 때: 마을 씨앗·태어난 때, 서버 시각, 내 저장, 내 자리, 내 색 (고른 색을 누가 쓰면 다른 색), 다른 사람들, 잡혀서 없는 것, 배들 */
-  | { k: "hello"; seed: number; born: number; now: number; save: Save; fresh: boolean; p: Vec; color: number; players: { s: number; p: Player }[]; caught: string[]; crates: OpenCrate[]; boats: Boat[]; decos: Deco[]; bob: Vec | null }
+  | { k: "hello"; seed: number; born: number; now: number; save: Save; fresh: boolean; p: Vec; color: number; players: { s: number; p: Player }[]; caught: string[]; crates: OpenCrate[]; boats: Boat[]; decos: Deco[]; snow: SnowState; bob: Vec | null }
   | { k: "me"; s: number; p: Player }
   | { k: "out"; s: number }
   /** 내가 보낸 위치가 말이 안 됨 → 여기로 */
@@ -278,6 +284,10 @@ export type WorldOut =
   | { k: "decos"; decos: Deco[] }
   | { k: "garden"; deco: Deco; water?: { who: number; slot: number } }
   | { k: "tent"; id: number | null }
+  /** 굴린 눈덩이 · 눈사람 전부 (눈사람이 생기거나 오래된 것이 사라질 때) · 구른 눈덩이 하나 (who: 민 사람, -1 은 안 받아 준 자리) · 없어진 눈덩이 (who: 주운 사람, 없으면 -1, x·y 물에 빠진 자리) */
+  | ({ k: "snow" } & SnowState)
+  | { k: "snow-ball"; b: SnowBall; who: number }
+  | { k: "snow-gone"; id: string; who: number; x?: number; y?: number }
   /** 서버가 잠들었다 깨서 마을을 잊음 → 다시 들어와 달라 */
   | { k: "rejoin" }
   | { k: "no"; why: NoWhy; key?: string };
@@ -289,6 +299,8 @@ export type NetMsg =
   | { k: "emote"; e: number }
   | { k: "pat"; s: number }
   | { k: "bonk"; s: number }
+  /** 눈 던지기: 맞을 사람 자리 (없으면 -1), 떨어질 곳 (snowctl.ts) */
+  | { k: "snow"; s: number; x: number; y: number }
   /** 내 펫에게 지시 (머리 위 말풍선, 펫의 답 표시): o 0 이리 와 · 1 기다려 · 2 산책해, r 0 따름 · 1 배고파서 안 들음 · 2 친밀도가 낮아 안 따름 */
   | { k: "order"; o: 0 | 1 | 2; r: 0 | 1 | 2 }
   | { k: "say"; phrase: number }

@@ -9,8 +9,10 @@ import { bagFull, buy, toggleLock, useFull, COINS_MAX, DROP_BACK, DROP_BACK_MAX,
 import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
+import { createSnowJudge } from "./villagesnow";
+import type { SnowState } from "./snowballs";
 import { COLOR_COUNT, MAX_PLAYERS, NET_R, PICK_R, WALK_SPEED, isFish, type Catch, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
-import { nearBoatShop, nearCollector, nearDigShop, nearGacha, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
+import { nearBoatShop, nearCollector, nearDigShop, nearGacha, nearSeat, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SEATS, SPAWN, zoneAt } from "./world";
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { addBond, BOND_MINUTE, BOND_ORDER, BOND_ORDER_GAP, BOND_PAT, BOND_PAT_GAP, cleanName, type Pet, type PetOrder } from "./pets";
 import { cleanNick, nickKey } from "./nick";
@@ -73,7 +75,9 @@ export type Mate = Gait & { p: Player; cabinAt?: Vec; cabinTick?: number; save: 
   /** 빙고 슬롯: 마지막으로 돌린 때 (서버 시각 ms, 방 메모리만) */
   slotAt?: number;
   /** 블랙잭: 마지막으로 새 판을 시작한 때 (서버 시각 ms, 방 메모리만) */
-  bjAt?: number };
+  bjAt?: number;
+  /** 눈덩이: 마지막으로 주운 · 굴린 때, 굴린 거리 셈 (방 메모리만) */
+  snowAt?: number; rollAt?: number; roll?: Gait };
 /** 방금 버린 것: 버린 사람만 DROP_BACK 초 안에 다시 주울 수 있다 (방 메모리만, 저장 안 함) */
 type Kept = { id: number; at: number; x: number; y: number; item: Catch | StockSlot };
 /** 다시 줍기: 늦게 온 메시지를 봐주는 시간 (ms), 버린 자리에서 닿는 거리 (화면은 발 앞에 놓는다) */
@@ -89,9 +93,9 @@ const petOf = (s: Save): Pet | null => {
 };
 
 /**
- * caught: 잡혀서 없는 이름표 → 잊을 때, decos: 놓인 장식품 (둘 다 방이 저장해 두었다가 넘긴다)
+ * caught: 잡혀서 없는 이름표 → 잊을 때, decos: 놓인 장식품, snow: 굴린 눈덩이·눈사람 (모두 방이 저장해 두었다가 넘긴다)
  */
-export function createVillage(data: VillageData, caught: Map<string, number>, decos: Deco[] = []) {
+export function createVillage(data: VillageData, caught: Map<string, number>, decos: Deco[] = [], snowState: SnowState = { balls: [], men: [] }) {
   const mates = new Map<number, Mate>();
   /** 버린 것 번호 (방 메모리, 다시 줍기에 쓴다) */
   let dropSeq = 0;
@@ -176,6 +180,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     caughtChanged = true;
   };
   const crates = createCrateJudge({ seed: data.seed, clock, caught, remember, mates, no, changed, boatOf });
+  const snow = createSnowJudge({ seed: data.seed, clock, caught, remember, start: snowState });
   /** 곳마다 전설 쉼이 끝나는 때 (잡힌 것 목록의 쉼 이름표, ambient.ts) */
   const restsNow = () => {
     const r = noRests();
@@ -205,7 +210,10 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     // 색·닉네임·칭호는 서버가 정한 것 그대로 (기기가 보낸 값은 안 믿는다)
     // 금속탐지기를 든 모습 · 파는 모습 (가진 사람만)
     const dg = m.save.detector === 1 && (p.dg === 1 || p.dg === 2) ? p.dg : undefined;
-    return { x: p.x, y: p.y, on, bob, hat, hair: style("hair"), eye: style("eye"), blush: style("blush"), shape: style("shape"), outfit, color: m.p.color, fk, pet, po, nick: m.p.nick, title: m.p.title, cabin: m.p.cabin, dg, rs: gearOn(m.save.rodSkins, p.rs), fx: gearOn(m.save.fxs, p.fx) };
+    // 모닥불 의자: 곁에서, 땅에 있을 때, 한 의자에 한 명
+    const sit = Number.isInteger(p.sit) && p.sit! >= 0 && p.sit! < SEATS.length && !on && !bob && !dg && nearSeat(p, p.sit!, 4)
+      && ![...mates.values()].some((o) => o !== m && o.p.sit === p.sit) ? p.sit : undefined;
+    return { x: p.x, y: p.y, on, sit, bob, hat, hair: style("hair"), eye: style("eye"), blush: style("blush"), shape: style("shape"), outfit, color: m.p.color, fk, pet, po, nick: m.p.nick, title: m.p.title, cabin: m.p.cabin, dg, rs: gearOn(m.save.rodSkins, p.rs), fx: gearOn(m.save.fxs, p.fx) };
   }
 
   function claimFish(seat: number, m: Mate, key: unknown, now: number): Out[] {
@@ -419,6 +427,10 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         return crates.take(seat, m, msg.key, msg.i, now);
       case "crate-close":
         return crates.close(seat, msg.key, now);
+      case "snow-pick":
+        return snow.pick(seat, m, msg.id, now);
+      case "snow-roll":
+        return snow.roll(seat, m, msg, now);
       case "dig":
         return digs.dig(seat, m, msg, now);
       case "appraise":
@@ -643,7 +655,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       const bob = cast ? { x: cast.x, y: cast.y } : null;
       return [
         ...late,
-        { to: seat, m: { k: "hello", seed: data.seed, born: data.born, now, save, fresh, p: { x: p.x, y: p.y }, color: p.color, players, caught: [...caught.keys()], crates: crates.list(now), boats: boats.list(), decos: board.list(), bob } },
+        { to: seat, m: { k: "hello", seed: data.seed, born: data.born, now, save, fresh, p: { x: p.x, y: p.y }, color: p.color, players, caught: [...caught.keys()], crates: crates.list(now), boats: boats.list(), decos: board.list(), snow: snow.list(), bob } },
         { to: "others", m: { k: "me", s: seat, p } },
         ...(boat ? [{ to: "others" as const, m: { k: "boats" as const, boats: boats.list() } }] : []),
         ...tables.join(seat, now),
@@ -717,6 +729,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     markDirty: (seat: number) => void dirty.add(seat),
     /** 놓인 장식품이 바뀌었으면 저장할 목록 (가져가면 비움) */
     takeDecos: () => board.take(),
+    /** 굴린 눈덩이·눈사람이 바뀌었으면 저장할 것 (가져가면 비움) */
+    takeSnow: () => snow.take(),
     /** 잡힌 목록이 바뀌었나 (가져가면 비움) */
     takeCaught(): [string, number][] | null {
       if (!caughtChanged) return null;

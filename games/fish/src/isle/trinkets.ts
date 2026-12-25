@@ -20,7 +20,20 @@ function mug(c: C, x: number, y: number, col: string) {
   c.fillStyle = col; c.beginPath(); c.roundRect(x - 7, y - 12, 14, 13, [2, 2, 5, 5]); c.fill();
   oval(c, x, y - 12, 7, 2.8, "#fffaf0"); oval(c, x, y - 11.8, 5.6, 2, "#8d5a3c");
   oval(c, x - 1.8, y - 12.6, 2.2, 1.6, "#ffffff"); oval(c, x + 2, y - 12.1, 2, 1.5, "#fff1e6");
-  c.strokeStyle = "rgba(255,255,255,0.85)"; c.lineWidth = 2.2; c.lineCap = "round"; c.beginPath(); c.moveTo(x, y - 18); c.bezierCurveTo(x - 5, y - 22, x + 5, y - 26, x, y - 31); c.stroke();
+}
+const MUGS = [[-14, -33, "#5bb07f"], [12, -36, "#6db0e0"]] as const;
+/** 코코아 김: 컵마다 두 가닥이 번갈아 구불구불 올라가며 옅어진다 */
+function steam(c: C, t: number) {
+  const base = c.globalAlpha;
+  c.strokeStyle = "#ffffff"; c.lineWidth = 2.2; c.lineCap = "round";
+  MUGS.forEach(([x, y], m) => {
+    for (const k of [0, 0.5]) {
+      const u = (t * 0.32 + k + m * 0.27) % 1, v = y - 15 - u * 18, w = 3.4 * Math.sin(t * 2 + k * 6 + m * 2);
+      c.globalAlpha = base * 0.85 * Math.sin(Math.PI * u);
+      c.beginPath(); c.moveTo(x, v); c.bezierCurveTo(x - w, v - 4, x + w, v - 7, x + w * 0.4, v - 11); c.stroke();
+    }
+  });
+  c.globalAlpha = base;
 }
 function cocoa(c: C) {
   oval(c, 4, 1, 34, 10, WARM);
@@ -30,7 +43,7 @@ function cocoa(c: C) {
   for (let i = 0; i < 6; i++) { const x = -31 + i * 10.33, dip = 7 * Math.sin(((i + 0.5) / 6) * Math.PI); c.quadraticCurveTo(x + 5.2, -11 + dip, x + 10.33, -20 + 7 * Math.sin(((i + 1) / 6) * Math.PI)); }
   c.lineTo(33, -34); c.closePath(); c.fill();
   oval(c, 0, -34, 33, 12, "#f28177"); oval(c, 0, -34.5, 27, 9.2, "#fff6e4");
-  mug(c, -14, -33, "#5bb07f"); mug(c, 12, -36, "#6db0e0");
+  for (const [x, y, col] of MUGS) mug(c, x, y, col);
   oval(c, 2, -28.5, 9, 3.4, "#ffffff"); oval(c, -1.5, -30, 3.8, 2.4, "#d99a58"); oval(c, 4.5, -29.6, 3.8, 2.4, "#e4ab6a");
 }
 function sled(c: C) {
@@ -84,11 +97,12 @@ const ART: Record<Trinket["kind"], { box: Box; paint: (c: C) => void }> = {
 };
 /** 등불 불빛 자리 */
 export const LANTERN_LIGHTS = TRINKETS.filter((o) => o.kind === "lantern").map((o) => ({ x: o.x, y: o.y - 18 }));
-export function drawTrinket(c: C, o: Trinket): void {
+export function drawTrinket(c: C, o: Trinket, t: number): void {
   const { box, paint } = ART[o.kind];
   c.save();
   c.translate(o.x, o.y);
   c.scale(o.s, o.s);
   drawBaked(c, o.kind, box, paint, 1 / o.s);
+  if (o.kind === "cocoa") steam(c, t);
   c.restore();
 }

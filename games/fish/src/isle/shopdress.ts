@@ -1,6 +1,7 @@
 import { drawBaked } from "../bake";
 import { oval, SNOW, type C } from "./brush";
 import { bow, bulb, BULBS } from "./festive";
+import { bulbsAt, glowBulbs, type Bulb } from "./bulbglow";
 import { BOATSHOP, COSTUME, DIGSHOP, PETSHOP, SHOP, SUPPLY, type Rect } from "./sites";
 
 /** 가게에 덧입히는 크리스마스 장식 (가게 그림은 그대로): 지붕 눈 · 전나무 줄 · 문에 리스 · 좌판 간판에 산타모자. 좌표는 건물 밑변 가운데가 0 */
@@ -22,6 +23,8 @@ function snowcap(c: C, crest: Pt[], r: number) {
   };
   layer(3, SNOW.side); layer(0, SNOW.hi);
 }
+/** 전나무 줄 방울 자리와 색 */
+const garlandBulbs = (half: number, y: number, n = 4): Bulb[] => Array.from({ length: n }, (_, i) => [-half + (i + 0.5) * ((half * 2) / n), y + 11, 24, BULBS[i % 4]] as const);
 /** 전나무 줄: 처마를 따라 매끈하게 늘어지고, 늘어진 자리마다 방울 하나. 양 끝에 리본 */
 function garland(c: C, half: number, y: number, n: number) {
   const w = (half * 2) / n, sag = 14;
@@ -31,7 +34,7 @@ function garland(c: C, half: number, y: number, n: number) {
     c.stroke();
   };
   run(LEAF, 6, 0); run(TIP, 2, 1.4);
-  for (let i = 0; i < n; i++) bulb(c, -half + (i + 0.5) * w, y + sag / 2 + 4, 4.2, BULBS[i % 4]);
+  for (const [bx, by, , col] of garlandBulbs(half, y, n)) bulb(c, bx, by, 4.2, col);
   for (const s of [-1, 1]) bow(c, s * half, y, 0.72, RED);
 }
 function wreath(c: C, x: number, y: number) {
@@ -64,19 +67,25 @@ function stall(c: C, w: number, h: number) {
   garland(c, w / 2 + 8, top + 21, 4);
   santaHat(c, -25, top - 44);
 }
-const DRESS: { at: Rect; paint: (c: C) => void }[] = [
-  { at: SUPPLY, paint: (c) => house(c, [mirror([0.5, 0.6, 0.7, 0.8, 0.9, 1].map((t) => quad([-81, -68], [-63, -101], [-10, -124], t)).concat([[0, -127]]))], 9, [-24, -115, 48, 40], 74, -70) },
-  { at: COSTUME, paint: (c) => house(c, [-1, 1].map((s) => [...line([s * 74, -108], [s * 38, -140], 5), ...line([s * 38, -140], [s * 16, -112], 4).slice(1)]), 7.5, [-29, -129, 58, 40], 99, -82) },
-  { at: PETSHOP, paint: (c) => house(c, [mirror([0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map((t) => quad([-100, -78], [-86, -136], [0, -142], t)))], 9, [-28, -136, 56, 38], 94, -80) },
-  { at: SHOP, paint: (c) => stall(c, 160, 65) },
-  { at: BOATSHOP, paint: (c) => stall(c, 160, 56) },
-  { at: DIGSHOP, paint: (c) => stall(c, 130, 56) },
+/** 빛나는 곳: 줄 방울, 문 있는 가게는 리스도 */
+const houseBulbs = (half: number, eave: number): Bulb[] => [...garlandBulbs(half, eave), [0, -25, 22, "#ffb066"]];
+const stallBulbs = (w: number, h: number): Bulb[] => garlandBulbs(w / 2 + 8, -h - 37);
+const DRESS: { at: Rect; paint: (c: C) => void; bulbs: Bulb[] }[] = [
+  { at: SUPPLY, bulbs: houseBulbs(74, -70), paint: (c) => house(c, [mirror([0.5, 0.6, 0.7, 0.8, 0.9, 1].map((t) => quad([-81, -68], [-63, -101], [-10, -124], t)).concat([[0, -127]]))], 9, [-24, -115, 48, 40], 74, -70) },
+  { at: COSTUME, bulbs: houseBulbs(99, -82), paint: (c) => house(c, [-1, 1].map((s) => [...line([s * 74, -108], [s * 38, -140], 5), ...line([s * 38, -140], [s * 16, -112], 4).slice(1)]), 7.5, [-29, -129, 58, 40], 99, -82) },
+  { at: PETSHOP, bulbs: houseBulbs(94, -80), paint: (c) => house(c, [mirror([0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map((t) => quad([-100, -78], [-86, -136], [0, -142], t)))], 9, [-28, -136, 56, 38], 94, -80) },
+  { at: SHOP, bulbs: stallBulbs(160, 65), paint: (c) => stall(c, 160, 65) },
+  { at: BOATSHOP, bulbs: stallBulbs(160, 56), paint: (c) => stall(c, 160, 56) },
+  { at: DIGSHOP, bulbs: stallBulbs(130, 56), paint: (c) => stall(c, 130, 56) },
 ];
-/** 가게 그림 위에 덧입힌다 (한 장 구워 붙인다) */
-export function drawDress(c: C, shop: Rect): void {
+/** 빛나는 전구 자리 (밤 불빛) */
+export const DRESS_BULBS: readonly Bulb[] = DRESS.flatMap(({ at, bulbs }) => bulbsAt(bulbs, at.x + at.w / 2, at.y + at.h));
+/** 가게 그림 위에 덧입힌다 (한 장 구워 붙이고 전구 빛만 매 프레임) */
+export function drawDress(c: C, shop: Rect, t: number): void {
   const i = DRESS.findIndex((o) => o.at === shop);
   c.save();
   c.translate(shop.x + shop.w / 2, shop.y + shop.h);
   drawBaked(c, `dress${i}`, { x: -120, y: -190, w: 240, h: 200 }, DRESS[i].paint);
+  glowBulbs(c, DRESS[i].bulbs, t);
   c.restore();
 }

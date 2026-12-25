@@ -1,4 +1,4 @@
-import { drawParcel, treeDecorations } from "./christmasArt";
+import { drawParcel, TREE_BASE_BULBS, treeDecorations } from "./christmasArt";
 import { CHRISTMAS } from "./personalLoot";
 import { lap } from "@party/core";
 import { Bone, Ellipsis, Fish, Hand, Heart, Shuffle } from "lucide";
@@ -41,16 +41,17 @@ import { drawWorldGacha } from "./gachamachine";
 import { drawBubble, drawCastMark, drawNames, drawNameTag, drawShadow, drawTalk, type Bubble, type NameTag } from "./sprites";
 import { boxSeen, drawGround, drawWaterStructures } from "./terrain";
 import { drawWakeOver, drawWakes } from "./wake";
-import { christmasTree, snowfall, type createSnowTracks } from "./winter";
+import { BALL_BULBS, christmasTree, snowfall, type createSnowTracks } from "./winter";
 import { liftAt, underArch } from "./decks";
 import { area } from "./isle/area";
 import { bridgeRails, drawBridges } from "./isle/bridges";
-import { festive, LIGHT_ROPES } from "./isle/festive";
+import { bulbsAt } from "./isle/bulbglow";
+import { festive, FESTIVE_BULBS, LIGHT_ROPES } from "./isle/festive";
 import { drawCampfire, drawStool } from "./isle/fire";
 import { drawLamp, drawLighthouse, lampLight, LIGHTHOUSE_LAMP } from "./isle/lights";
 import { PLAN } from "./isle/plan";
 import { drawRock, drawStump, drawTree } from "./isle/plants";
-import { drawDress } from "./isle/shopdress";
+import { DRESS_BULBS, drawDress } from "./isle/shopdress";
 import { COLLECTOR_BAG, LIGHTHOUSE, OLD_TREE, STOOLS, TREES, TRINKETS } from "./isle/sites";
 import { drawTrinket, LANTERN_LIGHTS } from "./isle/trinkets";
 import type { Food, ShownPet } from "./petctl";
@@ -139,6 +140,8 @@ export type Scene = {
   lift: number;
   /** 금속탐지기 (detector.ts): 판 구멍 (바닥) · 예고 반짝임 (사람 위) */
   dig?: { ground(ctx: CanvasRenderingContext2D): void; top(ctx: CanvasRenderingContext2D): void } | null;
+  /** 눈덩이 · 눈사람 · 날아가는 눈 (snowctl.ts, 앞뒤로 줄 세운다) */
+  snow?: (ctx: CanvasRenderingContext2D, seen: (p: Vec) => boolean) => { y: number; draw: () => void }[];
   /** 광장 빙고 슬롯 기계의 지금 모습 (내 창의 릴, slotui.ts look) */
   slot?: { grid: number[][]; spinning: boolean[]; hot: boolean };
   /** 블랙잭 탁자에 놓인 내 카드 (내 창의 탁자, blackjackui.ts look, 없으면 null) */
@@ -207,6 +210,8 @@ const STILL_LIGHTS: readonly LightSpot[] = [
   ...LAMPS.map((l): LightSpot => [l.light, 150, 0.34]),
   ...LIGHT_ROPES.map((p): LightSpot => [p, 110, 0.2]),
   ...LANTERN_LIGHTS.map((p): LightSpot => [p, 70, 0.3]),
+  // 크리스마스 전구 하나하나: 둘레 어둠을 걷어 제 색으로 빛나 보이게
+  ...[...FESTIVE_BULBS, ...DRESS_BULBS, ...bulbsAt(BALL_BULBS, OLD_TREE.x, TREE_FOOT), ...(CHRISTMAS.enabled ? TREE_BASE_BULBS : [])].map(([x, y, r]): LightSpot => [{ x, y }, r, 0.5, true]),
 ];
 const seen = (c: Cam, p: Vec, m = 80) => p.x > c.x0 - m && p.x < c.x0 + c.w + m && p.y > c.y0 - m && p.y < c.y0 + c.h + m;
 
@@ -285,7 +290,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
 
   drawGround(ctx, cam, t);
   for (const c of sc.chars) {
-    if (!aloft(c) && seen(cam, c.pos) && !riding.has(c.seat) && !rise.has(c.seat)) sc.snowTracks.step(c.seat, c.pos, t);
+    if (!aloft(c) && !c.sit && seen(cam, c.pos) && !riding.has(c.seat) && !rise.has(c.seat)) sc.snowTracks.step(c.seat, c.pos, t);
   }
   sc.snowTracks.draw(ctx, t);
   for (const d of sc.decos) {
@@ -347,7 +352,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
   const items: { y: number; draw: () => void }[] = [];
   if (CHRISTMAS.enabled && seen(cam, CHRISTMAS.at, 100)) {
     const { x, y } = CHRISTMAS.at;
-    items.push({ y: y + 5, draw: () => treeDecorations(ctx) });
+    items.push({ y: y + 5, draw: () => treeDecorations(ctx, still) });
     items.push({ y: y + 14, draw: () => {
       ctx.save();
       ctx.translate(x, y);
@@ -365,9 +370,10 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
     [SHOP, () => drawShop(ctx, t)], [SUPPLY, () => drawSupply(ctx, night)], [PETSHOP, () => drawPetShop(ctx, t, night)],
     [COSTUME, () => drawCostumeShop(ctx, t, night)], [BOATSHOP, () => drawBoatShop(ctx, t)], [DIGSHOP, () => drawDigShop(ctx, t)],
   ] as const;
-  for (const [s, paint] of shops) if (seen(cam, { x: s.x + s.w / 2, y: s.y }, 200)) items.push({ y: s.y + s.h, draw: () => { paint(); drawDress(ctx, s); } });
-  for (const o of festive(ctx)) if (seen(cam, o, 260)) items.push(o);
-  for (const o of TRINKETS) if (seen(cam, o)) items.push({ y: o.y, draw: () => drawTrinket(ctx, o) });
+  for (const [s, paint] of shops) if (seen(cam, { x: s.x + s.w / 2, y: s.y }, 200)) items.push({ y: s.y + s.h, draw: () => { paint(); drawDress(ctx, s, still); } });
+  for (const o of festive(ctx, still)) if (seen(cam, o, 260)) items.push(o);
+  if (sc.snow) items.push(...sc.snow(ctx, (p) => seen(cam, p, 120)));
+  for (const o of TRINKETS) if (seen(cam, o)) items.push({ y: o.y, draw: () => drawTrinket(ctx, o, still) });
   if (seen(cam, LIGHTHOUSE, 280)) items.push({ y: LIGHTHOUSE.y + 8, draw: () => drawLighthouse(ctx, night, t) });
   if (seen(cam, CAMPFIRE, 140)) items.push({ y: CAMPFIRE.y, draw: () => drawCampfire(ctx, t) });
   for (const s of STOOLS) if (seen(cam, s)) items.push({ y: s.y, draw: () => drawStool(ctx, s.x, s.y) });
@@ -445,7 +451,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
   }
   const stage: CharStage = { t, font: fx.font, reducedMotion: sc.reducedMotion, me: sc.me, pick: sc.pick, seedInHand: sc.seedInHand, watering: sc.watering, dip: sc.dip, cast: sc.cast };
   for (const c of sc.chars) {
-    if (seen(cam, c.pos)) (aboard.get(c.seat) ?? items).push({ y: c.pos.y + BLOB_R + (rise.get(c.seat) ?? 0), draw: () => drawChar(ctx, c, stage) });
+    if (seen(cam, c.pos)) (aboard.get(c.seat) ?? items).push({ y: c.pos.y + BLOB_R + (rise.get(c.seat) ?? 0) + 10 * (c.sit?.k ?? 0), draw: () => drawChar(ctx, c, stage) });
   }
   below.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
   drawBridges(ctx, true, boxSeen(cam));

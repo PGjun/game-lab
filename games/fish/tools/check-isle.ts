@@ -1,4 +1,5 @@
 import { BLOB_R } from "@party/art/size";
+import { SEATS, seatNear } from "../src/world";
 import { fishesAt } from "../src/ambient";
 import { findsAt } from "../src/finds";
 import { BOAT_LANDING, boatFits, boatsTouch, canBoard, underBridge } from "../src/boats";
@@ -159,6 +160,26 @@ export function checkIsle(check: Check): void {
       else { walked++; if (!walkable(p) || !reach(p)) lost.push(at({ x, y })); }
     }
     check("예전 섬 자리로 돌아와도 멀쩡한 곳에 선다", walked > 100 && sailed > 100 && !lost.length, `걷기 ${walked} 배 ${sailed}, 틀린 곳 ${lost.length}: ${lost.slice(0, 4).join(" ")}`);
+  }
+  // 모닥불 의자: 의자마다 걸어가 앉을 자리가 있고, 서버는 곁에서만 · 한 의자에 한 명만 받는다
+  {
+    const beside = SEATS.map((_, i) => {
+      for (let a = 0; a < 6.28; a += 0.2) {
+        const q = { x: Math.round(STOOLS[i].x + Math.cos(a) * 40), y: Math.round(STOOLS[i].y - BLOB_R + Math.sin(a) * 40) };
+        if (walkable(q) && reach(q) && seatNear(q, []) === i) return q;
+      }
+      return null;
+    });
+    check("모닥불 의자마다 곁에 서서 앉을 수 있다", beside.every(Boolean), beside.map((q) => !!q).join());
+    const v = createVillage({ seed: 1, born: 0 }, new Map()), q = beside[0]!;
+    for (const s of [0, 1]) v.join(s, freshSave(), false, 0, q);
+    const me = { on: null, bob: null, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, outfit: -1, color: 0, fk: null, pet: null };
+    const got = (seat: number, sit: number | undefined, now: number) => {
+      const o = v.take(seat, { k: "me", p: { ...me, ...q, sit } }, now).find((x) => x.m.k === "me")?.m;
+      return o?.k === "me" ? o.p.sit : "없음";
+    };
+    const r = [got(0, 3, 1000), got(0, 99, 2000), got(0, 0, 3000), got(1, 0, 4000), got(0, undefined, 5000), got(1, 0, 6000)];
+    check("서버: 먼 의자 · 없는 의자 · 남이 앉은 의자에는 못 앉고, 비면 앉는다", JSON.stringify(r) === JSON.stringify([undefined, undefined, 0, undefined, undefined, 0]), JSON.stringify(r));
   }
   check("배 가게 앞은 내리는 자리", walkable(BOAT_LANDING));
   // 배로 물길 벽에 비스듬히 대고 밀면 멈칫거리지 않고 벽을 따라간다 [배 종류, 시작 자리, 미는 각도]

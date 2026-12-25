@@ -68,6 +68,8 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       <button class="btn small sky boat-cabin" data-t="cabin" hidden></button>
       <button class="btn small mint crate-open" hidden><i data-icon="package-open"></i><span data-t="act_crate"></span></button>
       <button class="btn small boat-launch" data-t="launchBoat" hidden></button>
+      <button class="btn small sit-btn" data-t="sit" hidden></button>
+      <button class="btn small snow-btn" data-t="act_pick" hidden></button>
       <button class="btn small bar-icon bonk-btn" data-t-label="bonk" hidden></button>
       <button class="btn small pink party-btn" data-t="act_party" hidden></button>
       <button class="btn small bar-icon pet-feed" data-t-label="petFeed" hidden><i data-icon="bone" class="pet-feed-dog"></i><i data-icon="fish" class="pet-feed-cat"></i></button>
@@ -296,6 +298,8 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     actLabel: q(".act-label"),
     boatBar: q(".boat-bar:not(.place-bar)"),
     bonkBtn: q<HTMLButtonElement>(".bonk-btn"),
+    sitBtn: q<HTMLButtonElement>(".sit-btn"),
+    snowBtn: q<HTMLButtonElement>(".snow-btn"),
     partyBtn: q<HTMLButtonElement>(".party-btn"),
     petPat: q<HTMLButtonElement>(".pet-pat"),
     crateOpen: q<HTMLButtonElement>(".crate-open"),

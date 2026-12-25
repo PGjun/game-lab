@@ -8,6 +8,7 @@
     "./economy": "./src/economy.ts",
     "./types": "./src/types.ts",
     "./decos": "./src/decos.ts",
+    "./snowballs": "./src/snowballs.ts",
     "./boats": "./src/boats.ts",
     "./bake": "./src/bake.ts",
     "./camera": "./src/camera.ts",

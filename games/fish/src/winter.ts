@@ -4,6 +4,7 @@ import { onDeck } from "./decks";
 import { drawGlowImage, glowImage } from "./glow";
 import { groundAt } from "./island";
 import { area } from "./isle/area";
+import { glowBulbs, type Bulb } from "./isle/bulbglow";
 import { fill, line, oval, round } from "./shiputil";
 import type { Vec } from "./types";
 import { seeded } from "./world";
@@ -22,6 +23,15 @@ function twinkle(ctx: CanvasRenderingContext2D, x: number, y: number, light: num
   fill(ctx, "M0 -8 Q1 -1 6 0 Q1 1 0 8 Q-1 1 -6 0 Q-1 -1 0 -8Z", "#fffef0");
   ctx.restore();
 }
+
+/** 큰 트리에 단 구슬 */
+const BALLS = [
+  [-7,-148,"#e95449"], [16,-117,"#f5b543"], [-21,-114,"#e65350"],
+  [-36,-83,"#ffd16a"], [-6,-77,"#e95449"], [30,-83,"#fff4d4"],
+  [-48,-49,"#ee6658"], [-22,-43,"#fff4d4"], [14,-45,"#ffc94f"], [48,-51,"#e95449"],
+] as const;
+/** 구슬 빛 (트리 밑동에서) */
+export const BALL_BULBS = BALLS.map(([x, y, col]): Bulb => [x, y, 24, col]);
 
 export function christmasTree(ctx: CanvasRenderingContext2D, old: Vec & { s: number }, t: number) {
   ctx.save();
@@ -51,14 +61,11 @@ export function christmasTree(ctx: CanvasRenderingContext2D, old: Vec & { s: num
       if (light > 0.04) twinkle(ctx, bx, by, light, 14);
     }
   }
-  for (const [x, y, color] of [
-    [-7,-148,"#e95449"], [16,-117,"#f5b543"], [-21,-114,"#e65350"],
-    [-36,-83,"#ffd16a"], [-6,-77,"#e95449"], [30,-83,"#fff4d4"],
-    [-48,-49,"#ee6658"], [-22,-43,"#fff4d4"], [14,-45,"#ffc94f"], [48,-51,"#e95449"],
-  ] as const) {
+  for (const [x, y, color] of BALLS) {
     oval(ctx, x, y, 6, 6, color);
     oval(ctx, x - 2, y - 2, 1.7, 1.7, "#fff7dc");
   }
+  glowBulbs(ctx, BALL_BULBS, t);
   ctx.translate(0, -193);
   const pulse = 0.5 + 0.5 * Math.sin(t * 1.25);
   twinkle(ctx, 0, 0, 0.55 + 0.45 * pulse, 39);

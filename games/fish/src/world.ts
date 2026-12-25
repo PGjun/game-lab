@@ -27,11 +27,10 @@ export const nearGacha = (p: Vec, slack = 0) => Math.hypot(p.x - GACHA.x, p.y - 
 export const BJ_GUEST = { x: BLACKJACK.x, y: BLACKJACK.y + 26 };
 export const nearBlackjack = (p: Vec, slack = 0) => Math.hypot(p.x - BJ_GUEST.x, p.y - BJ_GUEST.y) <= 52 + slack;
 
-/** 앉는 자리 (모닥불 통나무 토막마다 하나): 자리, 보는 쪽 (불), 일어서면 설 곳 (불 반대쪽) */
+/** 앉는 자리 (모닥불 통나무 토막마다 하나): 앉은 몸 가운데, 보는 쪽 (불) */
 export const SEATS = STOOLS.map((s) => {
   const dx = CAMPFIRE.x - s.x, dy = CAMPFIRE.y - s.y, d = Math.sqrt(dx * dx + dy * dy);
-  const face = { x: dx / d, y: dy / d };
-  return { x: s.x, y: s.y - 14, face, stand: { x: s.x - face.x * 34, y: s.y - 14 - face.y * 34 } };
+  return { x: s.x, y: s.y - 24, face: { x: dx / d, y: dy / d } };
 });
 
 /** 처음 서는 자리 (자리 번호마다): 모닥불 아래 두 등불 사이에 여섯 명씩 */
@@ -341,16 +340,15 @@ export const nearPetShop = (p: Vec) => Math.hypot(p.x - PETSHOP.front.x, p.y - P
 export const nearSupply = (p: Vec) => Math.hypot(p.x - SUPPLY.front.x, p.y - SUPPLY.front.y) < 55 && p.y >= SUPPLY.y + SUPPLY.h;
 export const nearCostume = (p: Vec) => Math.hypot(p.x - COSTUME.front.x, p.y - COSTUME.front.y) < NEAR_R;
 
-/** 곁에 비어 있는 앉을 자리 (설 곳이 가까운 것). taken: 누가 앉은 자리들. 없으면 -1 */
+/** 선 사람 발에서 의자까지 */
+const toSeat = (p: Vec, i: number) => Math.hypot(p.x - STOOLS[i].x, p.y + BLOB_R - STOOLS[i].y);
+/** 이 의자에 앉을 만큼 가까운가 */
+export const nearSeat = (p: Vec, i: number, slack = 0) => toSeat(p, i) < 50 + slack;
+/** 곁에 비어 있는 가장 가까운 의자. taken: 누가 앉은 의자들. 없으면 -1 */
 export function seatNear(p: Vec, taken: number[]): number {
   let best = -1;
-  let bd = 40;
-  SEATS.forEach((s, i) => {
-    const d = Math.hypot(p.x - s.stand.x, p.y - s.stand.y);
-    if (d < bd && !taken.includes(i)) {
-      bd = d;
-      best = i;
-    }
+  SEATS.forEach((_, i) => {
+    if (nearSeat(p, i) && !taken.includes(i) && (best < 0 || toSeat(p, i) < toSeat(p, best))) best = i;
   });
   return best;
 }

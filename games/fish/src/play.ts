@@ -69,6 +69,8 @@ import { createInput } from "./input";
 import { createLife } from "./life";
 import { createMap } from "./mapui";
 import { createPanels } from "./panels";
+import { createSnow } from "./snowctl";
+import { createSitting } from "./sitting";
 import { draw } from "./render";
 import { createLanding } from "./landing";
 import { holdItem, type Bubble, type Held } from "./sprites";
@@ -639,6 +641,20 @@ export function startFish(gc: GameContext): () => void {
     if (s >= 0 && bonks.swing(me, s)) gc.send({ k: "bonk", s } satisfies NetMsg);
   };
 
+  const sitting = createSitting(me, players);
+  v.sitBtn.onclick = () => sitting.toggle();
+
+  /** 눈덩이 줍기 · 던지기 버튼, 밀 수 있는 때 (손이 비었고 땅에 있을 때) */
+  const snow = createSnow({
+    me, send: toWorld, sweep: sound.sweep,
+    tell: (m) => gc.send(m satisfies NetMsg),
+    burst: (x, y, colors, n) => { if (!inCabin && !indoors) fx.burst(x, y, colors, n); },
+  });
+  const snowOk = () => ready && !boats.mine() && !indoors && !inCabin && !editing && !watering.has(me) && !detector.on() && !fisher.busy() && !crowd.picking(me) && !panels.current();
+  v.snowBtn.onclick = () => {
+    if (snowOk()) snow.act(myPos, lastDir);
+  };
+
   const askBoat = (m: WorldIn) => {
     boatAsk = true;
     toWorld(m);
@@ -821,10 +837,18 @@ export function startFish(gc: GameContext): () => void {
     const board = !!boardNear();
     const party = mate >= 0;
     const patBtn = patSeat >= 0;
-    const key = (b ? `${helm},${helmBtn},${lifeBtn},${off},${cabinBtn},${crate}` : `${launch},${recall}`) + `|${petKey}|${bonk}|${board}|${party}|${patBtn}`;
+    const sat = sitting.seat() !== undefined;
+    const sitBtn = sat || sitting.canSit();
+    const snowBtn = snow.button(myPos, snowOk());
+    const key = (b ? `${helm},${helmBtn},${lifeBtn},${off},${cabinBtn},${crate}` : `${launch},${recall}`) + `|${petKey}|${bonk}|${board}|${party}|${patBtn}|${sitBtn}|${sat}|${snowBtn}`;
     if (key === boatBar) return;
     boatBar = key;
     v.bonkBtn.hidden = !bonk;
+    v.sitBtn.hidden = !sitBtn;
+    v.snowBtn.hidden = !snowBtn;
+    v.snowBtn.textContent = t()[snowBtn === "throw" ? "act_cast" : "act_pick"];
+    v.sitBtn.classList.toggle("ghost", sat);
+    v.sitBtn.textContent = t()[sat ? "sitUp" : "sit"];
     v.petFeed.hidden = !pet?.feed;
     v.petFeed.disabled = !pet?.food;
     v.petFeed.querySelector<SVGElement>(".pet-feed-dog")!.style.display = pet?.dog ? "" : "none";
@@ -833,7 +857,7 @@ export function startFish(gc: GameContext): () => void {
     v.petFree.hidden = !pet?.free;
     v.petCall.hidden = !pet?.call;
     const petAny = !!pet && (pet.feed || pet.wait || pet.free || pet.call);
-    v.boatBar.hidden = !(party || patBtn || crate || board || helmBtn || lifeBtn || off || cabinBtn || launch || recall || petAny || bonk);
+    v.boatBar.hidden = !(party || patBtn || crate || board || helmBtn || lifeBtn || off || cabinBtn || launch || recall || petAny || bonk || sitBtn || snowBtn);
     v.partyBtn.hidden = !party;
     v.petPat.hidden = !patBtn;
     v.crateOpen.hidden = !crate;
@@ -965,6 +989,7 @@ export function startFish(gc: GameContext): () => void {
       indoors = leavingTent = false;
       life.sync(m, fisher.bob());
       crates.sync(m.caught, m.crates);
+      snow.sync(m.caught, m.snow);
       pets.clear();
       landing.clear();
       boats.clear();
@@ -1062,6 +1087,7 @@ export function startFish(gc: GameContext): () => void {
       tellColors();
     } else if (m.k === "out") {
       watering.delete(m.s);
+      snow.out(m.s);
       players[m.s] = null;
       cabinRoom.other(m.s, null);
       tellColors();
@@ -1071,6 +1097,7 @@ export function startFish(gc: GameContext): () => void {
       myPos.y = m.p.y;
     } else if (m.k === "dropped") pets.dropped(m);
     else if (m.k === "kept") dropBack.add(m);
+    else if (m.k === "snow" || m.k === "snow-ball" || m.k === "snow-gone") snow.onWorld(m);
     else if (m.k === "spot") spot.got(m.t);
     else if (m.k === "save") {
       if (!importing) {
@@ -1283,6 +1310,7 @@ export function startFish(gc: GameContext): () => void {
     if (m.k === "emote") crowd.emote(from, m.e);
     if (m.k === "pat" && Number.isInteger(m.s)) pets.pat(m.s, crowd.pos(from));
     if (m.k === "bonk") bonks.hear(from, m.s);
+    if (m.k === "snow") snow.hear(from, m);
     if (m.k === "order" && (m.o === 0 || m.o === 1 || m.o === 2)) {
       const tx = t();
       bubble(from, m.o === 0 ? tx.petSayCall : m.o === 1 ? tx.petSayWait : tx.petSayFree);
@@ -1342,10 +1370,13 @@ export function startFish(gc: GameContext): () => void {
     if (boat && boat.helm !== me && fisher.canWalk(moving)) boats.walk(dir, WALK_SPEED, dt);
     const deck = boats.stand(myPos);
     if (deck) Object.assign(myPos, deck);
-    else if (fisher.canWalk(moving) && !crowd.picking(me)) walk(myPos, dir, WALK_SPEED, dt, decos.blocker(myPos));
+    else if (fisher.canWalk(moving) && !crowd.picking(me)) walk(myPos, dir, WALK_SPEED * snow.drag(), dt, decos.blocker(myPos));
     fisher.update(dt);
+    // 모닥불 의자: 걷거나 다른 일을 시작하면 일어난다
+    sitting.update(myPos, ready && !boat && !moving && !indoors && !inCabin && !editing && !wateringNow && !detector.on() && !fisher.busy() && !crowd.picking(me));
     // 찌가 물에 있는 동안은 화면이 꺼지지 않게
     wake.set(!!fisher.bob());
+    snow.push(dt, myPos, moving && snowOk() ? dir : null, life.seedOf(), life.clock());
     showBoatBar();
 
     // 마을: 같이 보는 물고기·곤충 + 내 화면에서만 생기는 일 (내 찌를 문 물고기)
@@ -1433,7 +1464,7 @@ export function startFish(gc: GameContext): () => void {
     const on = boats.myOn();
     // 지시를 받은 펫을 바꾸거나 맡겼으면 지시는 없던 일로
     if (myPo && save.pet !== poKind) myPo = null;
-    const mine: Player = { ...(boats.sentPos() ?? roundWalkable(myPos)), on: on && { x: Math.round(on.x), y: Math.round(on.y) }, bob, hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor, fk: life.target(), pet: null, po: myPo ?? undefined, dg: detector.dg(), rs: save.rodSkin < 0 ? undefined : save.rodSkin, fx: save.fx < 0 ? undefined : save.fx };
+    const mine: Player = { ...(boats.sentPos() ?? roundWalkable(myPos)), on: on && { x: Math.round(on.x), y: Math.round(on.y) }, bob, hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor, fk: life.target(), pet: null, po: myPo ?? undefined, dg: detector.dg(), sit: sitting.seat(), rs: save.rodSkin < 0 ? undefined : save.rodSkin, fx: save.fx < 0 ? undefined : save.fx };
     sendIn -= dt;
     if (ready && !indoors && !inCabin && sendIn <= 0) {
       const key = JSON.stringify(mine);
@@ -1466,6 +1497,7 @@ export function startFish(gc: GameContext): () => void {
       : crowd.update(players, me, { ...mine, x: myPos.x, y: myPos.y }, fisher.shownBob(), myHeld, (s) => boats.rider(s, s === me ? boats.myOn() : (players[s]?.on ?? null)), dt, detector.tool());
     const visibleChars = inCabin ? chars : chars.filter(c => c.seat === me ? !indoors : players[c.seat]?.tent === undefined && !players[c.seat]?.cabin);
     bonks.update(dt, visibleChars);
+    snow.update(dt, visibleChars);
     const names = nameTags.step(dt, me, visibleChars, (s) => players[s]?.nick ?? "", (s) => titleName(players[s]?.title ?? -1));
     const shownBoats = boats.all();
     if (ready) sound.update(dt, me, myPos, inCabin ? cabinRoom.pos() : null, indoors, boat,
@@ -1506,6 +1538,7 @@ export function startFish(gc: GameContext): () => void {
       crates: seaCrates,
       kept: inCabin ? [] : dropBack.all(),
       cam,
+      snow: snow.items,
       chars: visibleChars,
       now: life.now(),
       color: myColor,

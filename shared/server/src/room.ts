@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { BOAT_WAIT } from "@party/fish/boats";
 import { freshSave, loadedSave } from "@party/fish/economy";
 import { loadDecos } from "@party/fish/decos";
+import { loadSnow } from "@party/fish/snowballs";
 import type { Vec, WorldIn } from "@party/fish/types";
 import { createVillage, type Cast, type Out, type Village, type VillageData } from "@party/fish/village";
 import { PING, PING_DEAD, PONG, ROOM_SEATS, ROOM_SIZE, type ClientMsg, type ServerMsg } from "@party/net/protocol";
@@ -229,7 +230,7 @@ export class Room extends DurableObject<Env> {
         : { seed: crypto.getRandomValues(new Uint32Array(1))[0], born: Date.now() };
       const caught = new Map(await this.ctx.storage.get<[string, number][]>("caught") ?? []);
       // 새 섬(2026-12)부터 "decos2": 예전 섬 자리에 놓인 "decos" 는 읽지 않고 그대로 남겨 둔다 (되돌릴 수 있게)
-      const v = createVillage(data, caught, loadDecos(await this.ctx.storage.get("decos2")));
+      const v = createVillage(data, caught, loadDecos(await this.ctx.storage.get("decos2")), loadSnow(await this.ctx.storage.get("snow")));
       this.village = v;
       // 잊은 마을: 들어와 있던 사람들은 다시 들어와 달라 (처음이면 아무도 마을에 없어서 무시된다)
       for (const m of this.members()) send(m, { t: "world", data: { k: "rejoin" } });
@@ -498,6 +499,8 @@ export class Room extends DurableObject<Env> {
     if (caught) await this.ctx.storage.put("caught", caught);
     const decos = v.takeDecos();
     if (decos) await this.ctx.storage.put("decos2", decos);
+    const snow = v.takeSnow();
+    if (snow) await this.ctx.storage.put("snow", snow);
   }
 
   /**
