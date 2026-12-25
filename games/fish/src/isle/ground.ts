@@ -3,7 +3,8 @@ import { BRIDGE_HW, PIER_HW } from "../decks";
 import { area } from "./area";
 import { along, away, blob, clipped, dice, fill, FRESH, GRASS, lump, oval, pick, SAND, SEA, slab, SNOW, stroke, TOWN, type C, type Rnd } from "./brush";
 import { marks, type Cutter } from "./cut";
-import { bakeHill } from "./hill";
+import { bankEnds, skipEnds, THICK } from "./bank";
+import { bakeHill, stepStones } from "./hill";
 import { PLAN as p } from "./plan";
 import { BRIDGES, PIERS } from "./sites";
 
@@ -41,7 +42,10 @@ function sea(c: C, k: Cutter) {
   fillPath(c, k("deep"), SEA.deep);
   fillPath(c, k("shallow"), SEA.near);
   // 물가의 거품 한 줄 (밀려왔다 빠지는 물결은 water.ts)
+  c.save();
+  c.clip(k.not("quay"), "evenodd");
   line(c, k("land"), "rgba(241,251,253,0.55)", 16);
+  c.restore();
 }
 function fresh(c: C, k: Cutter) {
   if (k.hits(stream)) {
@@ -64,6 +68,12 @@ function fresh(c: C, k: Cutter) {
   for (const [x, y] of [[-62, -55], [58, -15], [-22, 55], [88, 65]]) wave(c, POND.x + x, POND.y + y, 14, "rgba(238,250,252,0.6)");
 }
 
+/** 부두 물가인가. 다리 곁에서는 다리 밑까지 조금 더 잇는다 (벽 끝이 다리 옆에 드러나지 않게) */
+function quayside(v: Vec, o: Vec): boolean {
+  const x = v.x - o.x * 14, y = v.y - o.y * 14;
+  if (quay.has(x, y)) return true;
+  return BRIDGES.some(({ a, b }) => [a, b].some((e) => Math.hypot(e.x - v.x, e.y - v.y) < 90)) && [-34, 34].some((d) => quay.has(x - o.y * d, y + o.x * d));
+}
 /** 부두 벽: 벽돌 두 줄 */
 const walls = marks((add) => {
   const r = dice(37);
@@ -71,17 +81,23 @@ const walls = marks((add) => {
     const list: { v: Vec; u: Vec }[] = [];
     let last: Vec | null = null;
     along(ring, 15, (v, o) => {
-      if (last && o.y > 0 && quay.has(v.x - o.x * 14, v.y - o.y * 14)) list.push({ v: last, u: v });
+      if (last && o.y > 0 && quayside(v, o)) list.push({ v: last, u: v });
       last = v;
     });
     for (const { v, u } of list) add(v.x, v.y, 45, (c) => stroke(c, QUAY.side, 4, v.x, v.y, u.x, u.y, u.x, u.y + 22, v.x, v.y + 22, v.x, v.y));
     for (const { v, u } of list) add(v.x, v.y, 45, (c) => fill(c, QUAY.side, v.x, v.y, u.x, u.y, u.x, u.y + 22, v.x, v.y + 22));
     list.forEach(({ v, u }, i) => {
-      const x = (v.x + u.x) / 2, y = (v.y + u.y) / 2, w = Math.abs(u.x - v.x);
+      const x = (v.x + u.x) / 2, y = (v.y + u.y) / 2, w = Math.abs(u.x - v.x), lean = (u.y - v.y) / (u.x - v.x);
       if (w < 5) return;
       for (let j = 0; j < 2; j++) if ((i + j) % 2) {
         const col = pick(r, QUAY.brick);
-        add(x, y, 45, (c) => slab(c, col, x - w + 1, y + 2 + j * 10.5, w * 2 - 2, 9, 2.5));
+        // 벽이 기운 만큼 벽돌도 기울인다 (비스듬한 벽 밑으로 계단처럼 삐져나오지 않게)
+        add(x, y, 45, (c) => {
+          c.save();
+          c.transform(1, lean, 0, 1, x, y);
+          slab(c, col, 1 - w, 2 + j * 10.5, w * 2 - 2, 9, 2.5);
+          c.restore();
+        });
       }
     });
   }
@@ -91,13 +107,15 @@ function banks(c: C, k: Cutter) {
   const edge = k("land");
   c.save();
   c.clip(k.not("beach"), "evenodd");
+  skipEnds(c);
   down(c, edge, 22, "rgba(48,120,150,0.2)");
-  for (let d = 15; d > 0; d -= 3) down(c, edge, d, SNOW.side);
+  for (let d = THICK; d > 0; d -= 3) down(c, edge, d, SNOW.side);
   if (k.hits("thaw")) {
     c.clip(k("thaw"), "evenodd");
-    for (let d = 15; d > 0; d -= 3) down(c, edge, d, d > 9 ? "#c79f72" : "#d9b688");
+    for (let d = THICK; d > 0; d -= 3) down(c, edge, d, d > 9 ? "#c79f72" : "#d9b688");
   }
   c.restore();
+  bankEnds(c, k);
   walls(c, k);
 }
 
@@ -164,8 +182,6 @@ function meadow(c: C, k: Cutter) {
       meadowSoft(c, k);
       line(c, k("land"), GRASS.edge, 7);
     });
-    // 남은 눈은 풀 위에 도톰하게 얹힌다
-    for (const [dy, col] of [[9, "rgba(84,128,60,0.22)"], [5, SNOW.side], [0, SNOW.hi]] as const) down(c, k("drift"), dy, col);
     // 연못가 모래
     c.save();
     c.beginPath();
@@ -192,7 +208,7 @@ const paving = marks((add) => {
 const rim = marks((add) => {
   const r = dice(102);
   for (const ring of land.rings) along(ring, 30, (v, o) => {
-    if (!quay.has(v.x - o.x * 16, v.y - o.y * 16)) return;
+    if (!quayside(v, o)) return;
     const x = v.x - o.x * 6, y = v.y - o.y * 6, a = Math.atan2(o.y, o.x) + Math.PI / 2, col = pick(r, QUAY.rim);
     add(x, y, 24, (c) => {
       c.save();
@@ -264,6 +280,8 @@ function beach(c: C, k: Cutter) {
   if (!k.hits("dirt")) return;
   surf(c, k);
   clipped(c, k("land"), () => {
+    // 흙길은 부두 돌바닥 밑으로 들어간다
+    c.clip(k.not("quay"), "evenodd");
     fillPath(c, k("dirt"), SAND.base);
     clipped(c, k("dirt"), () => {
       sandSoft(c, k);
@@ -272,10 +290,15 @@ function beach(c: C, k: Cutter) {
     });
   });
 }
+/** 덜 녹고 남은 눈: 풀과 흙길 위에 도톰하게 얹힌다 */
+function drifts(c: C, k: Cutter) {
+  if (!k.hits("drift")) return;
+  clipped(c, k("land"), () => { for (const [dy, col] of [[9, "rgba(84,128,60,0.22)"], [5, SNOW.side], [0, SNOW.hi]] as const) down(c, k("drift"), dy, col); });
+}
 const scuffs = marks((add) => {
   const r = dice(131);
   for (const w of p.ways) if (w.kind === "trail") w.pts.forEach((v, i) => {
-    if (i % 3 !== 1 || sand.has(v.x, v.y)) return;
+    if (i % 3 !== 1 || sand.has(v.x, v.y) || !around(v.x, v.y, 14, 10, (x, y) => !quay.has(x, y))) return;
     const x = v.x + away(r, 6), y = v.y + away(r, 6), a = 6 + r() * 3, b = 3 + r() * 1.5;
     add(x, y, 10, (c) => oval(c, x, y, a, b, SAND.soft));
   });
@@ -343,7 +366,9 @@ export function bakeGround(c: C, k: Cutter): void {
   wharf(c, k);
   beach(c, k);
   clipped(c, k("land"), () => scuffs(c, k));
+  drifts(c, k);
   square(c, k);
   bakeHill(c, k);
+  stepStones(c, k);
   clipped(c, k.not("land"), () => deckShade(c, k));
 }

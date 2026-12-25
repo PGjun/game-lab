@@ -4,7 +4,7 @@ import { DEAD_TREES, FENCE_GAP, FENCES, GRAVES, HAUNT, HAUNT_AT, SIGN } from "..
 import { BRIDGE_HW, PIER_HW } from "../../src/decks";
 import { areaOf, type Area } from "../../src/isle/area";
 import { PLAN as p } from "../../src/isle/plan";
-import { BLOCKS, BOATSHOP, BRIDGES, COSTUME, DIGSHOP, LIGHTHOUSE, PETSHOP, PIERS, SHOP, STEPS, SUPPLY, TABLE_BLOCK, type Rect } from "../../src/isle/sites";
+import { BLOCKS, BOATSHOP, BRIDGES, COSTUME, DIGSHOP, LIGHTHOUSE, PETSHOP, PIERS, SHOP, STEP_ROWS, STEPS, SUPPLY, TABLE_BLOCK, type Rect } from "../../src/isle/sites";
 import type { Vec } from "../../src/types";
 import { outline, Plate, type Frame } from "./raster";
 
@@ -148,6 +148,8 @@ shape("walk", 5, (c) => {
   c.oval(LIGHTHOUSE.x, LIGHTHOUSE.y + 6, LIGHTHOUSE.a - 8, LIGHTHOUSE.b - 6);
   erase(c, () => c.oval(LIGHTHOUSE.x, LIGHTHOUSE.y - 6, 52, 20));
   for (const [x, y] of STEPS) c.oval(x, y, 19, 13);
+  // 디딤돌 줄 양 끝은 물러난 물가를 지나 뭍까지 잇는다
+  for (const row of STEP_ROWS) for (const [[x, y], out] of [[row[0], -18], [row[row.length - 1], 18]] as const) c.oval(x + out, y, 19, 13);
   way(c, "stairs", 46);
   way(c, "climb", 30);
   for (const { a, b } of BRIDGES) c.line([a, b], BRIDGE_HW * 2 - 16);

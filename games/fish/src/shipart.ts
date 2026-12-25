@@ -12,7 +12,7 @@ const DECK_FINISH = ["", "dark", "striped"];
  * 배 기준 좌표 (0,0) = 가운데 물 높이. 사람은 이 위에 그려진다 (선실 앞에 선다).
  * only: 목록 그림용으로 갑판·선실·돛 한 부분만 그린다. fold: 돛을 접은 정도 (0~1)
  */
-export function drawShip(ctx: CanvasRenderingContext2D, look: Look, ship: number, moving: boolean, t: number, only?: "deck" | "cabin" | "sail", fold = 0) {
+export function drawShip(ctx: CanvasRenderingContext2D, look: Look, ship: number, t: number, only?: "deck" | "cabin" | "sail", fold = 0) {
   const { hull: hullScale, drop, originY } = SHIP_SIZES[ship];
   const hull = hullDesigns[look.hull];
   const cabin = cabinDesigns[look.cabin];
@@ -29,7 +29,6 @@ export function drawShip(ctx: CanvasRenderingContext2D, look: Look, ship: number
     ctx.translate(-270, -153);
     // 옆판과 수면을 함께 내려 높이를 유지하고 갑판 안쪽만 넓힌다.
     ctx.translate(0, drop);
-    const { waterY } = hull;
     const deck = () => {
       ctx.save();
       if (ship === 1) {
@@ -43,9 +42,6 @@ export function drawShip(ctx: CanvasRenderingContext2D, look: Look, ship: number
     };
     if (only === "deck") deck();
     else {
-      oval(ctx, 268, waterY, 164, 20, "#263f593b");
-      const sway = moving ? 0 : Math.sin(t * 2) * 2;
-      line(ctx, `M104 ${waterY + 4} q40 ${17 + sway} 165 19 q128 -3 166 -30`, "#d9f4f6a6", 2);
       fill(ctx, hull.bottom, color.bottom);
       fill(ctx, hull.side, color.side);
       // 꼬리자루가 선미 아래로 이어지고 두 갈래 꼬리는 갑판 밖으로 뻗는다.

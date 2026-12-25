@@ -40,6 +40,7 @@ import { decoFoot, decoRect, GARDEN_DECO, LANTERN_DECO, type Deco } from "./deco
 import { drawWorldGacha } from "./gachamachine";
 import { drawBubble, drawCastMark, drawNames, drawNameTag, drawShadow, drawTalk, type Bubble, type NameTag } from "./sprites";
 import { boxSeen, drawGround, drawWaterStructures } from "./terrain";
+import { drawWakeOver, drawWakes } from "./wake";
 import { christmasTree, snowfall, type createSnowTracks } from "./winter";
 import { liftAt, underArch } from "./decks";
 import { area } from "./isle/area";
@@ -284,6 +285,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
   const flockSeen = (p: Vec) => seen(cam, p, 140);
   if (sc.flocks) drawFlockWater(ctx, sc.flocks, t, flockSeen);
   if (sc.crates) for (const c of sc.crates) if (seen(cam, c)) drawSeaCrate(ctx, c, t);
+  drawWakes(ctx, cam, sc.boats, t);
   drawWaterStructures(ctx, cam);
   // 곤충 그림자 (땅)
   ctx.fillStyle = "rgba(60,40,20,0.16)";
@@ -394,6 +396,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
       riders.sort((a, c) => a.y - c.y).forEach((it) => it.draw());
       ctx.globalAlpha = alpha;
       drawBoatFront(ctx, b, t);
+      drawWakeOver(ctx, b, t);
       ctx.globalAlpha = 1;
     } });
   }

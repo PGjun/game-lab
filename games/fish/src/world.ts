@@ -5,7 +5,7 @@ import type { Zone } from "./fishes";
 import { groundAt, inMap, MAP, onIsland, seaDepth } from "./island";
 import { area } from "./isle/area";
 import { PLAN, type Oval } from "./isle/plan";
-import { BLACKJACK, BOATSHOP, CAMPFIRE, COLLECTOR, COSTUME, DIGSHOP, FRUIT_TREES, GACHA, PETSHOP, SHOP, SLOT, STASH, STOOLS, SUPPLY } from "./isle/sites";
+import { BLACKJACK, BOATSHOP, CAMPFIRE, COLLECTOR, COSTUME, DIGSHOP, FRUIT_TREES, GACHA, PETSHOP, SHOP, SLOT, STASH, STEPS, STOOLS, SUPPLY } from "./isle/sites";
 import { walkOn } from "./slide";
 import { CAST_REACH, MAX_PLAYERS, PICK_R, type Vec } from "./types";
 
@@ -66,9 +66,11 @@ const EDGE: Record<Zone, number> = { sea: 24, deep: 24, open: 24, pond: 20, rive
 const WALL: Record<Zone, number> = { sea: 26, deep: 26, open: 26, pond: 16, river: 26 };
 /** 마른 땅인가 (산 위 호수 · 개울은 아니다) */
 const dry = (p: Vec) => onIsland(p) && !area("lake").has(p.x, p.y) && !area("brook").has(p.x, p.y);
-/** 물고기 그림자가 있을 수 있는 곳 (물가 · 옆면 그림 · 잔교 · 다리에서 떨어진 곳. 강은 폭포 아래만) */
+/** 강 디딤돌 곁인가 */
+const byStep = (p: Vec) => STEPS.some(([x, y]) => ((p.x - x) / 42) ** 2 + ((p.y - y - 2) / 34) ** 2 < 1);
+/** 물고기 그림자가 있을 수 있는 곳 (물가 · 옆면 그림 · 잔교 · 다리 · 디딤돌에서 떨어진 곳. 강은 폭포 아래만) */
 export function insideZone(z: Zone, p: Vec): boolean {
-  if (zoneAt(p) !== z || (z === "river" && !area("stream").has(p.x, p.y)) || onDeck(p, 30)) return false;
+  if (zoneAt(p) !== z || (z === "river" && (!area("stream").has(p.x, p.y) || byStep(p))) || onDeck(p, 30)) return false;
   const d = EDGE[z], s = d * 0.7, up = WALL[z];
   if (![[d, 0], [-d, 0], [0, d], [0, -d]].every(([dx, dy]) => zoneAt({ x: p.x + dx, y: p.y + dy }) === z)) return false;
   return [[s, s], [-s, s], [d, -up], [-d, -up], [s, -s - up], [-s, -s - up], [0, -d - up]].every(([dx, dy]) => !dry({ x: p.x + dx, y: p.y + dy }));

@@ -8,10 +8,10 @@ const TAU = Math.PI * 2;
 
 /**
  * 배 (위에서 비스듬히 본 모양, 뱃머리가 f 쪽). 탄 사람이 배 안에 서 있게 두 번 나눠 그린다:
- * back = 물 그림자 · 물결 · 갑판 · 뒤 기관실 · 키 (사람보다 먼저), front = 앞 옆판 (사람 다리를 가린다).
+ * back = 갑판 · 뒤 기관실 · 키 (사람보다 먼저), front = 앞 옆판 (사람 다리를 가린다).
  * 모양은 종류의 style (통통배 · 쾌속선 · 요트, 구명보트는 lifeboatart.ts), 색은 종류의 colors. 그림은 배율(art) 1 기준 좌표로 그리고 키운다 (갑판·키 자리는 boats.ts 에 키운 뒤 좌표로)
  */
-const bobOf = (b: ShownBoat, t: number) => Math.sin(t * 1.3 + b.id) * 1;
+export const bobOf = (b: ShownBoat, t: number) => Math.sin(t * 1.3 + b.id) * 1;
 
 function frame(ctx: CanvasRenderingContext2D, b: ShownBoat, t: number) {
   ctx.save();
@@ -321,45 +321,17 @@ function yachtFront(ctx: CanvasRenderingContext2D, b: ShownBoat) {
 }
 
 export function drawBoatBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: number, showYachtHelm = true): void {
-  if (isLifeboat(b)) return drawLifeboatBack(ctx, b, bobOf(b, t), b.moving, t);
+  if (isLifeboat(b)) return drawLifeboatBack(ctx, b, bobOf(b, t));
   const ship = shipIndex(b.kind);
   if (ship >= 0) {
     // 중형·대형: 한 번에 그린다 (사람은 그 위에 선다)
     ctx.save();
     ctx.translate(b.x, b.y + bobOf(b, t));
     ctx.scale(b.f, 1);
-    drawShip(ctx, (b.ship?.look ?? freshShip().look), ship, b.moving, t, undefined, b.fold);
+    drawShip(ctx, (b.ship?.look ?? freshShip().look), ship, t, undefined, b.fold);
     ctx.restore();
     return;
   }
-  // 물결 (가면 뒤로 하얀 줄, 서 있으면 둘레에 살랑)
-  ctx.save();
-  ctx.translate(b.x, b.y);
-  const s = kindOf(b).art;
-  ctx.scale(b.f * s, s);
-  ctx.fillStyle = "rgba(30,60,90,0.25)";
-  ctx.beginPath();
-  ctx.ellipse(2, 14, 54, 12, 0, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.55)";
-  ctx.lineWidth = 2;
-  if (b.moving) {
-    for (let i = 0; i < 3; i++) {
-      const k = (t * 1.6 + i / 3) % 1;
-      ctx.globalAlpha = 1 - k;
-      ctx.beginPath();
-      ctx.moveTo(-46 - k * 34, 2 - k * 10);
-      ctx.quadraticCurveTo(-40 - k * 30, 10, -46 - k * 34, 18 + k * 10);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-  } else {
-    ctx.beginPath();
-    ctx.ellipse(0, 12, 58 + Math.sin(t * 2 + b.id) * 2, 15, 0, 0.15, Math.PI - 0.15);
-    ctx.stroke();
-  }
-  ctx.restore();
-
   frame(ctx, b, t);
   const style = kindOf(b).style;
   if (style !== "tug") {
@@ -412,7 +384,7 @@ export function drawBoatBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: num
   }
   // 키 (배 키 자리 바로 뒤에 선 기둥과 바퀴)
   const h = kindOf(b).helm;
-  const hx = (h.x - 14) / s;
+  const hx = (h.x - 14) / kindOf(b).art;
   ctx.fillStyle = "#8f5f35";
   ctx.fillRect(hx - 1.5, -26, 3, 20);
   wheel(ctx, b, t, hx, -28, 6);

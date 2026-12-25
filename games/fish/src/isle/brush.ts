@@ -96,3 +96,15 @@ export function at(c: C, x: number, y: number, draw: () => void, sx = 1, sy = sx
   draw();
   c.restore();
 }
+/** 가늘고 양 끝이 뾰족한 물줄기를 길에 넣는다 (칠은 부르는 쪽에서 한 번에). fat: 가운데 굵기의 절반 */
+export function sliver(c: C, pts: readonly Vec[], fat: number): void {
+  const n = pts.length - 1;
+  const side = (i: number, w: number) => {
+    const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], d = Math.hypot(b.x - a.x, b.y - a.y) || 1, e = (i / n) * 2 - 1, h = w * fat * (1 - e * e);
+    c.lineTo(p.x - ((b.y - a.y) / d) * h, p.y + ((b.x - a.x) / d) * h);
+  };
+  c.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i <= n; i++) side(i, 1);
+  for (let i = n - 1; i > 0; i--) side(i, -1);
+  c.closePath();
+}

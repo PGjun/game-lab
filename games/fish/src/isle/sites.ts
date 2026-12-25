@@ -72,8 +72,9 @@ export const FRUIT_TREES = TREES.filter((t) => t.kind === 2);
 
 /** 등대: 둥근 콘크리트 받침 (반너비 · 반높이) 위에 선다 */
 export const LIGHTHOUSE = { ...PLAN.light, a: 94, b: 54 };
-/** 산 위 물길을 건너는 디딤돌 */
-export const STEPS: [number, number][] = [[1078, 506], [1110, 502], [1142, 506]];
+/** 물을 건너는 디딤돌 줄 (왼쪽부터): 산 위 물길 · 폭포 바로 아래 강 */
+export const STEP_ROWS: [number, number][][] = [[[1078, 506], [1110, 502], [1142, 506]], [[1076, 714], [1108, 710], [1140, 714]]];
+export const STEPS = STEP_ROWS.flat();
 
 /** 발이 막히는 둥근 것들 [x, y, 반너비, 반높이] (건물 네모 · 귀신의 집은 따로) */
 export const BLOCKS: Oval[] = [

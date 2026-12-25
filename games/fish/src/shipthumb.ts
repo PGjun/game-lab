@@ -76,7 +76,7 @@ function onlyPart(kind: number, look: Look, part: "deck" | "cabin" | "sail") {
   off.width = off.height = S * BIG * 2;
   const octx = off.getContext("2d", { willReadFrequently: true })!;
   octx.setTransform(BIG, 0, 0, BIG, S * BIG, S * BIG);
-  drawShip(octx, look, kind - SHIP_FIRST, false, 0, part);
+  drawShip(octx, look, kind - SHIP_FIRST, 0, part);
   const box = inkBox(octx, off.width, off.height);
   const { c, dpr, ctx } = blank();
   if (!box) return c;

@@ -36,7 +36,7 @@ function raft(ctx: CanvasRenderingContext2D) {
 /** 3. 튜브형 모터 (게임에 쓰는 것: lifeboatart.ts 그대로, 사람은 boats.ts 의 구명보트 자리) */
 function lifeboat(ctx: CanvasRenderingContext2D) {
   const at = { x: 0, y: 0, f: 1 as const };
-  drawLifeboatBack(ctx, at, 0, false, 0);
+  drawLifeboatBack(ctx, at, 0);
   passenger(ctx, 4.5, -6.3);
   drawLifeboatFront(ctx, at, 0);
 }

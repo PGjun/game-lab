@@ -1,28 +1,34 @@
 import type { Vec } from "../types";
 import { area } from "./area";
-import { along, away, blob, clipped, dice, fill, FRESH, lump, oval, pick, SAND, slab, SNOW, stroke, type C } from "./brush";
+import { along, away, blob, clipped, dice, fill, FRESH, lump, oval, SAND, slab, sliver, SNOW, stroke, type C } from "./brush";
 import { marks, type Cutter } from "./cut";
 import { dent } from "./ground";
 import { PLAN as p } from "./plan";
 import { STEPS } from "./sites";
 
 /** 오르는 산: 눈 덮인 두 단, 낮은 벼랑, 꼭대기 호수, 폭포 바탕 (흐르는 물은 water.ts), 나무 계단 */
-const ROCK = { base: "#d0aa8c", face: ["#deba9c", "#d8b294"], crack: "#b98e70" };
+const ROCK = { base: "#d0aa8c", grain: ["#e2c1a5", "#bd9576"] };
 const WOOD = { base: "#a87850", hi: "#c39467", dim: "#8a5f3d" };
 
 const TIERS = p.hill.map(({ drop }, i) => {
   const name = `tier${i}` as "tier0" | "tier1", { rings } = area(name);
   /** 벼랑이 보이는 (아래쪽을 보는) 가장자리 */
   const edge = () => { const out: Vec[] = []; for (const ring of rings) along(ring, 42, (v, o) => { if (o.y > 0.55) out.push(v); }); return out; };
+  /** 바위 결: 벼랑이 휜 대로 따라가는 가늘고 끝이 뾰족한 줄 */
   const face = marks((add) => {
     const r = dice(191 + i);
-    for (const v of edge()) {
-      const y = v.y + 22 + r() * (drop - 42), w = 15 + r() * 11, h = (9 + r() * 7) * 1.7, col = pick(r, ROCK.face), x = v.x - w + away(r, 6);
-      add(v.x, y, 60, (c) => slab(c, col, x, y, w * 2, h, 8));
-      if (r() < 0.4) {
-        const u = v.x + away(r, 14), d1 = away(r, 5), d2 = away(r, 6);
-        add(u, v.y + 37, 20, (c) => stroke(c, ROCK.crack, 2, u, v.y + 26, u + d1, v.y + 38, u + d2, v.y + 48));
-      }
+    for (const ring of rings) {
+      const pts: (Vec & { on: boolean })[] = [];
+      along(ring, 8, (v, o) => { pts.push({ x: v.x, y: v.y, on: o.y > 0.5 }); });
+      [0.48, 0.72].forEach((d, row) => {
+        for (let j = Math.floor(r() * 12); j < pts.length;) {
+          const n = 5 + Math.floor(r() * 4), seg = pts.slice(j, j + n), dy = drop * d + away(r, 5), fat = 1.2 + r() * 0.8, col = ROCK.grain[(row + (r() < 0.3 ? 1 : 0)) % 2];
+          j += n + 7 + Math.floor(r() * 12);
+          if (seg.length < 5 || !seg.every((v) => v.on)) continue;
+          const m = seg[seg.length >> 1], q = seg.map((v) => ({ x: v.x, y: v.y + dy }));
+          add(m.x, m.y + dy, 80, (c) => { c.fillStyle = col; c.beginPath(); sliver(c, q, fat); c.fill(); });
+        }
+      });
     }
   });
   /** 벼랑 끝에 걸린 눈 */
@@ -80,25 +86,37 @@ function water(c: C, k: Cutter) {
     let last: Vec | null = null;
     for (const v of FLAT) { if (last && Math.hypot(v.x - last.x, v.y - last.y) < 40) stroke(c, col, w, last.x, last.y, v.x, v.y); last = v; }
   };
-  c.lineWidth = 14; c.strokeStyle = SNOW.dent; c.stroke(lake);
   // 눈 테두리는 땅 위에만 (강에 닿는 끝이 물속에 띠로 남지 않게)
   clipped(c, k("land"), () => run(66, SNOW.dent));
   c.fillStyle = FRESH.base; c.fill(lake);
   run(54, FRESH.base);
-  clipped(c, lake, () => { blob(c, lump(dice(211), 1085, 248, 128, 46, 12, 0.07), FRESH.deep); c.lineWidth = 9; c.strokeStyle = "#d8f1f6"; c.stroke(lake); });
   run(46, FRESH.base);
-  for (const [x, y] of [[1020, 225], [1140, 245], [1070, 280], [1180, 210]]) stroke(c, "rgba(238,250,252,0.75)", 2.4, x, y, x + 22, y);
-  for (const [x, y] of STEPS) {
+  // 아래 연못처럼: 가운데가 깊고, 위쪽 물가는 눈이 두툼하게 내려온 둑
+  clipped(c, lake, () => {
+    blob(c, lump(dice(211), 1085, 254, 122, 42, 12, 0.07), FRESH.deep);
+    const shore = k.not("lake");
+    for (const [d, col] of [[22, "rgba(48,120,150,0.2)"], [15, SNOW.side], [12, SNOW.side], [9, SNOW.side], [6, SNOW.side], [3, SNOW.side]] as const) {
+      c.save(); c.translate(0, d); c.fillStyle = col; c.fill(shore, "evenodd"); c.restore();
+    }
+  });
+  for (const [x, y0, y1] of p.falls) {
+    fill(c, FRESH.deep, x - 26, y0 - 2, x + 26, y0 - 2, x + 30, y1 + 6, x - 30, y1 + 6);
+    // 물이 넘어가는 턱
+    c.fillStyle = "#e4f6fa";
+    c.beginPath();
+    sliver(c, [-1, -0.6, -0.2, 0.2, 0.6, 1].map((e) => ({ x: x + e * 26, y: y0 + e * e * 2 })), 2.2);
+    c.fill();
+  }
+}
+/** 디딤돌 */
+export const stepStones = marks((add) => {
+  for (const [x, y] of STEPS) add(x, y, 24, (c) => {
     oval(c, x, y + 5, 18, 9.5, "rgba(241,251,253,0.8)");
     oval(c, x, y + 4, 16, 9, "#b98e70");
     oval(c, x, y, 16, 9, "#e2c1a5");
     oval(c, x - 3, y - 2, 9, 4, "#eed4bd");
-  }
-  for (const [x, y0, y1] of p.falls) {
-    fill(c, FRESH.deep, x - 26, y0 - 2, x + 26, y0 - 2, x + 30, y1 + 6, x - 30, y1 + 6);
-    stroke(c, "#e4f6fa", 5, x - 22, y0, x + 22, y0);
-  }
-}
+  });
+});
 function stairs(c: C, a: Vec, b: Vec) {
   const top = Math.min(a.y, b.y) - 4, end = Math.max(a.y, b.y) + 4, x = a.x, w = 27, n = Math.round((end - top) / 13), h = (end - top) / n;
   fill(c, "#c9dcea", x - w, end - 8, x + w + 14, end - 8, x + w + 12, end + 8, x - w + 4, end + 8);

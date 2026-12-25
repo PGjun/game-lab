@@ -1,5 +1,5 @@
 import type { Boat } from "./boats";
-import { cream, fill, line, oval, round } from "./shiputil";
+import { cream, fill, line, round } from "./shiputil";
 
 const orange = "#ed9560";
 const shade = "#c7774d";
@@ -10,28 +10,12 @@ const S = 0.9;
 /**
  * 구명보트 (튜브형 모터 구명정, 시안 app/lifeboat-preview.ts 3번). 배 자리가 가운데, 뱃머리가 +x (모터가 뒤).
  * 탄 사람은 핸들 뒤 한 자리 (boats.ts LIFEBOAT 갑판 자리)에 서서 두 번 나눠 그린다:
- * back = 물 그림자 · 모터 · 튜브 · 바닥 · 핸들 (사람보다 먼저), front = 앞 튜브 (사람 다리를 가린다)
+ * back = 모터 · 튜브 · 바닥 · 핸들 (사람보다 먼저), front = 앞 튜브 (사람 다리를 가린다)
  */
-export function drawLifeboatBack(ctx: CanvasRenderingContext2D, b: Pick<Boat, "x" | "y" | "f">, bob: number, moving: boolean, t: number): void {
+export function drawLifeboatBack(ctx: CanvasRenderingContext2D, b: Pick<Boat, "x" | "y" | "f">, bob: number): void {
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.scale(b.f * S, S);
-  oval(ctx, 0, 13, 48, 12, "#263f593b");
-  line(ctx, "M-48 14 Q0 37 48 14", "#d9f4f6a6", 2);
-  // 가면 뒤로 하얀 물결
-  if (moving) {
-    ctx.strokeStyle = "rgba(255,255,255,0.55)";
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 3; i++) {
-      const k = (t * 1.6 + i / 3) % 1;
-      ctx.globalAlpha = 1 - k;
-      ctx.beginPath();
-      ctx.moveTo(-54 - k * 26, 0 - k * 8);
-      ctx.quadraticCurveTo(-48 - k * 22, 8, -54 - k * 26, 16 + k * 8);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-  }
   ctx.translate(0, bob / S);
   round(ctx, -51, -19, 13, 26, 4, "#59616a");
   round(ctx, -53, -24, 15, 12, 4, "#777d82");
