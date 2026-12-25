@@ -19,9 +19,9 @@ const JUMP = 90, PAUSE = 0.5;
 const COLOR = "#f4fafd";
 
 /** 뱃머리가 지나간 자리: 번호 · 때 · 배 빠르기 (px/초) · 왼쪽·오른쪽으로 밀려나는지 (땅에 막히면 아님) · 뱃머리 쪽 (1 오른쪽·-1 왼쪽) */
-type Mark = { n: number; x: number; y: number; t: number; v: number; w: [boolean, boolean]; go: number };
+type Mark = { n: number; x: number; y: number; t: number; v: number; w: [boolean, boolean]; go: number; /** 줄마다 정해진 굵기 굽이 (roughOf) */ rough: number[] };
 /** 서 있을 때 퍼지는 둥근 물결: 번호 · 가운데 · 때 · 자리마다 그려도 되는지 (땅에 닿으면 아님) */
-type Lap = { n: number; x: number; y: number; t: number; wet: boolean[] };
+type Lap = { n: number; x: number; y: number; t: number; wet: boolean[]; /** 자리마다 정해진 굵기 굽이 */ rough: number[] };
 /** calm: 둥근 물결이 보이는 정도 (서 있으면 1, 가면 곧 0) */
 type Track = { x: number; y: number; t: number; n: number; rest: number; lapN: number; lapRest: number; calm: number; slid: number; marks: Mark[]; laps: Lap[] };
 const tracks = new Map<number, Track>();
@@ -29,6 +29,12 @@ const tracks = new Map<number, Track>();
 const odd = (n: number, k: number) => { const v = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
 /** 번호를 따라 부드럽게 오르내리는 0~1. every: 몇 자리마다 한 굽이 */
 const wave = (n: number, k: number, every: number) => { const a = n / every, i = Math.floor(a), f = a - i, s = f * f * (3 - 2 * f); return odd(i, k) * (1 - s) + odd(i + 1, k) * s; };
+
+/** 줄 (한쪽 3줄 × 양쪽) 마다 끊김 · 바깥 · 안쪽 굽이 셋. 자리 번호로 정해져 안 바뀌니 자리가 생길 때 한 번만 셈한다 */
+const seedOf = (side: number, strand: number) => side * 500 + strand * 1300;
+const roughOf = (n: number): number[] => [0, 1].flatMap((side) => [0, 1, 2].flatMap((strand) => { const s = n + seedOf(side, strand); return [wave(s, 1, 6), wave(s, 2, 3), wave(s, 3, 7)]; }));
+/** 둥근 물결 한 바퀴의 방향 (round 의 자리마다) */
+const TURN = Array.from({ length: ROUND + 1 }, (_, i) => { const a = (Math.PI * 2 * i) / ROUND - Math.PI / 2; return [Math.cos(a), Math.sin(a)] as const; });
 
 /** 배 밑: 가장 낮은 곳 y · 길이 · 배 옆구리가 벌어지는 정도 */
 function foot(b: ShownBoat): { y: number; size: number; deep: number } {
@@ -49,14 +55,15 @@ function far(m: Mark, size: number, deep: number, age: number): number {
   return deep * Math.sqrt(1 - (1 - Math.min(1, q)) ** 2) + more;
 }
 
-/** 둥근 물결의 한 자리 (가운데 기준). 물 닿는 선에서 시작한다. band: 잠긴 깊이 i: 몇 째 자리 (맨 뒤에서 한 바퀴), u: 퍼진 정도 0~1 */
+/** 둥근 물결의 한 자리 (가운데 기준). 물 닿는 선에서 시작한다. band: 잠긴 깊이, i: 몇 째 자리 (맨 뒤에서 한 바퀴), u: 퍼진 정도 0~1 */
 function round(n: number, size: number, deep: number, band: number, i: number, u: number): [number, number] {
-  const a = (Math.PI * 2 * i) / ROUND - Math.PI / 2, off = (size * (0.2 + 0.08 * odd(n, 1)) + band * 2) * u ** 1.15 - band * 2 + (wave(i, n + 0.1, 5) - 0.5) * (1.5 + 5.5 * u);
-  return [Math.cos(a) * (size * 0.46 + Math.max(off, off * 0.5)), Math.sin(a) * (deep + off * 0.5)];
+  const [cos, sin] = TURN[i], off = (size * (0.2 + 0.08 * odd(n, 1)) + band * 2) * u ** 1.15 - band * 2 + (wave(i, n + 0.1, 5) - 0.5) * (1.5 + 5.5 * u);
+  return [cos * (size * 0.46 + Math.max(off, off * 0.5)), sin * (deep + off * 0.5)];
 }
 function ripple(n: number, b: ShownBoat, t: number): Lap {
-  const { y: low, size, deep } = foot(b), band = hullLine(b).depth, l: Lap = { n, x: b.x, y: b.y + low - deep, t, wet: [] };
+  const { y: low, size, deep } = foot(b), band = hullLine(b).depth, l: Lap = { n, x: b.x, y: b.y + low - deep, t, wet: [], rough: [] };
   for (let i = 0; i <= ROUND; i++) {
+    l.rough.push(wave(i, n + 0.7, 4.5));
     const [x, y] = round(n, size, deep, band, i, 1), p = { x: l.x + x, y: l.y + y };
     l.wet.push(!onIsland(p) && !onIsland({ x: p.x, y: p.y - 14 }));
   }
@@ -78,7 +85,7 @@ function step(b: ShownBoat, t: number): Track {
     const more = gone / GAP, all = tr.rest + more;
     for (let k = 1; k <= all; k++) {
       const age = dt * (1 - (k - tr.rest) / more), v = gone / dt;
-      tr.marks.push(dry({ n: tr.n++, x: b.x + go * (size * 0.44 - v * age), y, t: t - age, v, w: [true, true], go }, size, deep, [LIFE / 4, LIFE]));
+      tr.marks.push(dry({ n: tr.n++, x: b.x + go * (size * 0.44 - v * age), y, t: t - age, v, w: [true, true], go, rough: roughOf(tr.n - 1) }, size, deep, [LIFE / 4, LIFE]));
     }
     tr.rest = all - Math.floor(all);
     if (tr.marks.length > MAX) tr.marks.splice(0, tr.marks.length - MAX);
@@ -99,7 +106,7 @@ function step(b: ShownBoat, t: number): Track {
 const STRANDS = [[1, 1, 1.15, 0], [0.74, 0.5, 1.6, 0.12], [0.45, 0.34, 2.6, 0.18]] as const;
 /** 물결 한 줄 (side 0 왼쪽·1 오른쪽). 굵기가 0이 되는 곳에서 끊기고 이어진 줄의 양끝은 뾰족하다. 앞쪽 바깥 줄은 배의 물 닿는 선에 매달려 배를 타고 흐른다. over: 배 위에 덮을 때 */
 function ribbon(c: C, b: ShownBoat, marks: readonly Mark[], side: 0 | 1, strand: number, t: number, over = false): void {
-  const { size, deep } = foot(b), s = side ? 1 : -1, [wide, thin, torn, born] = STRANDS[strand], thick = (3 + size * 0.045) * thin, seed = side * 500 + strand * 1300, h = hullLine(b);
+  const { size, deep } = foot(b), s = side ? 1 : -1, [wide, thin, torn, born] = STRANDS[strand], thick = (3 + size * 0.045) * thin, at = (side * 3 + strand) * 3, last = 9 * odd(seedOf(side, strand), 4), h = hullLine(b);
   let out: [number, number][] = [], back: [number, number][] = [], tip: [number, number] | undefined;
   const flush = () => {
     if (out.length > 2) {
@@ -117,17 +124,20 @@ function ribbon(c: C, b: ShownBoat, marks: readonly Mark[], side: 0 | 1, strand:
   let from = 0, to = 0;
   for (let i = 0; i < marks.length; i++) {
     if (cut(i)) { flush(); from = i; to = i + 1; while (!cut(to)) to++; }
-    const m = marks[i], age = t - m.t, u = age / LIFE, d = far(m, size, deep, age) * wide * s, hang = !strand && m.go * s > 0, hx = (m.x - b.x) * b.f;
+    const m = marks[i], hx = (m.x - b.x) * b.f;
+    // 배 위에 덮을 때는 물에 잠긴 곳만 보인다: 배를 지난 자리는 셈하지 않는다 (잘린 끝이 안 보이게 조금 넉넉히)
+    if (over && (hx < h.stern - 20 || hx > h.bow + 20)) { flush(); continue; }
+    const age = t - m.t, u = age / LIFE, d = far(m, size, deep, age) * wide * s, hang = !strand && m.go * s > 0, gaps = m.rough[at], outer = m.rough[at + 1], inner = m.rough[at + 2];
     // 배 곁에서는 물 닿는 선에 붙어 있다가 뱃고물을 지나며 벌어진다
     const y = hang ? m.y + deep + 4 - h.base + h.flow(hx) + far(m, size, 0, age) * Math.min(1, Math.max(0, (h.bow - hx) / (h.bow - h.stern))) ** 2 : m.y + m.go * d;
     // 뱃머리에서 가늘게 나와 배 곁에서 가장 굵고, 뒤로 갈수록 가늘어지다 군데군데 끊긴다
-    let w = m.w[side] ? thick * (Math.min(1, Math.max(0, u - born) * 7) * (1 - u * 0.6) - torn * u * wave(m.n + seed, 1, 6) - 0.4 * u ** 4) : 0;
+    let w = m.w[side] ? thick * (Math.min(1, Math.max(0, u - born) * 7) * (1 - u * 0.6) - torn * u * gaps - 0.4 * u ** 4) : 0;
     // 뱃머리는 물 위에 들려 있다: 물 닿는 곳부터 굵어진다
     if (hang && m.go === b.f) w = Math.min(w, thick * Math.max(0, (h.bow - hx) / 26));
     // 안쪽 줄은 뱃고물 쪽에서만 잠긴 곳 위로 나온다 (옆은 바깥 줄 하나로 충분하다)
     if (over && !hang) w *= Math.min(1, Math.max(0, (h.stern + (h.bow - h.stern) * 0.4 - hx) / ((h.bow - h.stern) * 0.25)));
     // 줄마다 끝나는 자리를 조금씩 달리한다
-    w *= Math.max(0, Math.min(1, (i - from) / 8, (to - 1 - i - 9 * odd(seed, 4)) / 9));
+    w *= Math.max(0, Math.min(1, (i - from) / 8, (to - 1 - i - last) / 9));
     if (w <= 0.2) {
       if (out.length) out.push([m.x, y]);
       flush();
@@ -136,7 +146,7 @@ function ribbon(c: C, b: ShownBoat, marks: readonly Mark[], side: 0 | 1, strand:
     }
     if (!out.length && tip) out.push(tip);
     // 바깥은 부서지는 물마루라 울퉁불퉁, 안쪽은 매끈
-    const a = w * (0.45 + 1.1 * wave(m.n + seed, 2, 3)) * s, z = w * (0.4 + 0.4 * wave(m.n + seed, 3, 7)) * s;
+    const a = w * (0.45 + 1.1 * outer) * s, z = w * (0.4 + 0.4 * inner) * s;
     out.push([m.x, hang ? y + w * 0.6 + Math.abs(a) : y + m.go * a]);
     back.push([m.x, hang ? y : y - m.go * z]);
   }
@@ -158,10 +168,10 @@ function laps(c: C, b: ShownBoat, tr: Track, t: number, over = false): void {
       out.length = back.length = 0;
     };
     for (let i = 0; i <= ROUND; i++) {
-      const [dx, dy] = round(l.n, size, deep, h.depth, i, u), hx = dx * b.f, x = l.x + dx, a = (Math.PI * 2 * i) / ROUND, front = Math.cos(a) < 0, stay = front ? Math.max(0, 1 - u * 3) : 0;
+      const [dx, dy] = round(l.n, size, deep, h.depth, i, u), hx = dx * b.f, x = l.x + dx, front = i > ROUND / 4 && i < (ROUND * 3) / 4, stay = front ? Math.max(0, 1 - u * 3) : 0;
       // 갓 나온 앞쪽 물결은 배의 물 닿는 선 모양이다
       const y = l.y + dy + (h.line(Math.min(h.bow, Math.max(h.stern, hx))) + deep - low - dy) * stay;
-      const show = over ? (front ? Math.min(1, Math.max(0, Math.min(h.bow - 6 - hx, hx - h.stern) / 14)) : 0) : 1, w = l.wet[i] && i && i < ROUND ? fat * Math.min(0.55, 2.2 * (wave(i, l.n + 0.7, 4.5) - 0.3 - 0.2 * u)) * show : 0;
+      const show = over ? (front ? Math.min(1, Math.max(0, Math.min(h.bow - 6 - hx, hx - h.stern) / 14)) : 0) : 1, w = l.wet[i] && i && i < ROUND ? fat * Math.min(0.55, 2.2 * (l.rough[i] - 0.3 - 0.2 * u)) * show : 0;
       if (w <= 0) { if (out.length) out.push([x, y]); flush(); out.push([x, y]); continue; }
       out.push([x, y - w]);
       back.push([x, y + w * 0.7]);
@@ -170,6 +180,13 @@ function laps(c: C, b: ShownBoat, tr: Track, t: number, over = false): void {
   }
 }
 
+/** 배와 지나온 자리가 화면에 걸치나 (물살이 옆으로 벌어지는 만큼 넉넉히) */
+function inView(cam: Cam, b: ShownBoat, tr: Track): boolean {
+  const m = foot(b).size + 60;
+  let x0 = b.x, x1 = b.x, y0 = b.y, y1 = b.y;
+  for (const p of tr.marks) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  return x1 + m > cam.x0 && x0 - m < cam.x0 + cam.w && y1 + m > cam.y0 && y0 - m < cam.y0 + cam.h;
+}
 /** 배보다 먼저: 바다에 남은 물살 */
 export function drawWakes(c: C, cam: Cam, boats: readonly ShownBoat[], t: number): void {
   for (const id of tracks.keys()) if (!boats.some((b) => b.id === id)) tracks.delete(id);
@@ -178,6 +195,7 @@ export function drawWakes(c: C, cam: Cam, boats: readonly ShownBoat[], t: number
   for (const b of boats) {
     if (b.x < cam.x0 - 600 || b.x > cam.x0 + cam.w + 600 || b.y < cam.y0 - 600 || b.y > cam.y0 + cam.h + 600) continue;
     const tr = step(b, t);
+    if (!inView(cam, b, tr)) continue;
     laps(c, b, tr, t);
     for (let i = 0; i < STRANDS.length; i++) { ribbon(c, b, tr.marks, 0, i, t); ribbon(c, b, tr.marks, 1, i, t); }
   }

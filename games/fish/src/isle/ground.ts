@@ -1,10 +1,10 @@
 import type { Vec } from "../types";
 import { BRIDGE_HW, PIER_HW } from "../decks";
 import { area } from "./area";
-import { along, away, blob, clipped, dice, fill, FRESH, GRASS, lump, oval, pick, SAND, SEA, slab, SNOW, stroke, TOWN, type C, type Rnd } from "./brush";
+import { along, away, blob, clipped, dent, dice, fill, FRESH, GRASS, lump, oval, pick, SAND, SEA, slab, SNOW, stroke, TOWN, type C, type Rnd } from "./brush";
 import { marks, type Cutter } from "./cut";
 import { bankEnds, skipEnds, THICK } from "./bank";
-import { bakeHill, stepStones } from "./hill";
+import { HILL, stepStones } from "./hill";
 import { PLAN as p } from "./plan";
 import { BRIDGES, PIERS } from "./sites";
 
@@ -109,10 +109,11 @@ function banks(c: C, k: Cutter) {
   c.clip(k.not("beach"), "evenodd");
   skipEnds(c);
   down(c, edge, 22, "rgba(48,120,150,0.2)");
-  for (let d = THICK; d > 0; d -= 3) down(c, edge, d, SNOW.side);
+  // 옆면은 같은 모양을 내려 겹친다: 섬 둘레가 완만해 이만큼 띄엄띄엄 겹쳐도 틈이 안 보인다
+  for (const d of [THICK, THICK / 2]) down(c, edge, d, SNOW.side);
   if (k.hits("thaw")) {
     c.clip(k("thaw"), "evenodd");
-    for (let d = THICK; d > 0; d -= 3) down(c, edge, d, d > 9 ? "#c79f72" : "#d9b688");
+    for (const [d, col] of [[THICK, "#c79f72"], [9, "#d9b688"], [4.5, "#d9b688"]] as const) down(c, edge, d, col);
   }
   c.restore();
   bankEnds(c, k);
@@ -120,8 +121,6 @@ function banks(c: C, k: Cutter) {
 }
 
 // ---------- 눈 · 풀 ----------
-/** 눈밭에 살짝 팬 자국 하나 */
-export const dent = (c: C, x: number, y: number, s = 1) => { oval(c, x, y, 8 * s, 2.8 * s, SNOW.dent); oval(c, x - 1, y - 1.6 * s, 8 * s, 2.8 * s, SNOW.hi); };
 const open = (x: number, y: number) => land.has(x, y) && ![sand, thaw, quay, plaza, trail].some((z) => z.has(x, y));
 const grassy = (x: number, y: number) => land.has(x, y) && thaw.has(x, y) && ![sand, quay, trail].some((z) => z.has(x, y));
 const snowSoft = marks((add) => {
@@ -354,21 +353,10 @@ const deckShade = marks((add) => {
   }
 });
 
-/** 조각 하나를 그린다 (c 는 마을 좌표로 맞춰 둔다) */
-export function bakeGround(c: C, k: Cutter): void {
-  const { x0, y0, x1, y1 } = k.box;
-  sea(c, k);
-  if (x1 < 0 || y1 < TOP || x0 > W || y0 > H) return;
-  fresh(c, k);
-  banks(c, k);
-  snow(c, k);
-  meadow(c, k);
-  wharf(c, k);
-  beach(c, k);
-  clipped(c, k("land"), () => scuffs(c, k));
-  drifts(c, k);
-  square(c, k);
-  bakeHill(c, k);
-  stepStones(c, k);
-  clipped(c, k.not("land"), () => deckShade(c, k));
-}
+/** 조각 하나를 그리는 차례 (terrain.ts 가 몇 프레임에 나눠 부른다). 하나하나는 그리기 상태를 남기지 않고, c 는 마을 좌표로 맞춰 둔다 */
+type Step = (c: C, k: Cutter) => void;
+const LAND: Step[] = [
+  sea, fresh, banks, snow, meadow, wharf, beach, (c, k) => clipped(c, k("land"), () => scuffs(c, k)), drifts, square,
+  ...HILL, stepStones, (c, k) => clipped(c, k.not("land"), () => deckShade(c, k)),
+];
+export const groundSteps = ({ box: b }: Cutter): readonly Step[] => (b.x1 < 0 || b.y1 < TOP || b.x0 > W || b.y0 > H ? [sea] : LAND);

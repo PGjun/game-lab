@@ -57,7 +57,7 @@ import type { Food, ShownPet } from "./petctl";
 import { drawKept, type KeptDrop } from "./dropback";
 import { drawHauntGlow, hauntThings } from "./haunthouse";
 import { HAUNT_AT } from "./hauntsite";
-import { drawNight, LIGHT_SPREAD, type LightSpot, type Tint } from "./lights";
+import { drawNight, type LightSpot, type Tint } from "./lights";
 import { drawPet, petLen, petTop } from "./petart";
 import { drawBowl } from "./petfoodart";
 import { PET_KINDS } from "./pets";
@@ -196,6 +196,18 @@ function drawPetMark(ctx: CanvasRenderingContext2D, p: ShownPet, t: number) {
 const LAMPS = PLAN.lamps.map((p) => ({ p, light: lampLight(p), snowy: !melted(p) }));
 const STUMPS = PLAN.stumps.map(([x, y]) => ({ x, y, snowy: !melted([x, y]) }));
 function melted([x, y]: readonly [number, number]) { return area("thaw").has(x, y); }
+const TREE_FOOT = OLD_TREE.y + 28 * OLD_TREE.s;
+const TREE_STAR: Vec = { x: OLD_TREE.x, y: TREE_FOOT - 193 };
+/** 밤에 늘 고르게 켜 있는 불빛 (세기는 한밤 기준): 가게 · 등대 · 트리 전구와 눈밭에 번지는 빛 · 가게 창 · 가로등 · 전구 줄 · 등불 */
+const STILL_LIGHTS: readonly LightSpot[] = [
+  ...[SHOP, BOATSHOP, DIGSHOP].map((s): LightSpot => [{ x: s.x + s.w / 2, y: s.y }, 150, 0.22]),
+  [LIGHTHOUSE_LAMP, 120, 0.4],
+  ...(CHRISTMAS.enabled ? ([[0, -101, 124, 0.24], [-48, -42, 95, 0.17], [48, -42, 95, 0.17], [0, 8, 195, 0.28]] as const).map(([dx, dy, r, k]): LightSpot => [{ x: OLD_TREE.x + dx, y: TREE_FOOT + dy }, r, k]) : []),
+  ...[...petWindows(), ...costumeWindows(), ...supplyWindows()].map((w): LightSpot => [w, 60, 0.3]),
+  ...LAMPS.map((l): LightSpot => [l.light, 95, 0.34]),
+  ...LIGHT_ROPES.map((p): LightSpot => [p, 110, 0.2]),
+  ...LANTERN_LIGHTS.map((p): LightSpot => [p, 70, 0.3]),
+];
 const seen = (c: Cam, p: Vec, m = 80) => p.x > c.x0 - m && p.x < c.x0 + c.w + m && p.y > c.y0 - m && p.y < c.y0 + c.h + m;
 
 /** 곤충: 보이는 위치 (나비는 하늘하늘, 딱정벌레는 땅에서 엉금엉금), 보는 쪽, 투명도 */
@@ -476,44 +488,19 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
 
   lap("빛");
   // 하루 빛 + 밤에는 불빛 자리만 어둠이 걷힌다 (모닥불은 낮에도 조금), 반딧불이가 반짝
-  const spots: LightSpot[] = [];
-  const glow = (p: Vec, r: number, k: number) => {
-    if (seen(cam, p, r * LIGHT_SPREAD)) spots.push([p, r, k]);
-  };
   const flicker = 1 + Math.sin(t * 11) * 0.05 + Math.sin(t * 7) * 0.04;
-  glow({ x: CAMPFIRE.x, y: CAMPFIRE.y - 10 }, 190 * flicker, 0.1 + 0.3 * night);
+  const spots: LightSpot[] = [[{ x: CAMPFIRE.x, y: CAMPFIRE.y - 10 }, 190 * flicker, 0.1 + 0.3 * night]];
   if (night > 0.02) {
-    sc.chars.forEach((c) => glow(c.pos, 90, 0.22 * night));
-    glow({ x: SHOP.x + SHOP.w / 2, y: SHOP.y }, 150, 0.22 * night);
-    glow({ x: BOATSHOP.x + BOATSHOP.w / 2, y: BOATSHOP.y }, 150, 0.22 * night);
-    glow({ x: DIGSHOP.x + DIGSHOP.w / 2, y: DIGSHOP.y }, 150, 0.22 * night);
-    glow(LIGHTHOUSE_LAMP, 120, 0.4 * night);
-    if (CHRISTMAS.enabled) {
-      // 트리 별과 전구, 눈밭에 번지는 빛
-      const { x, y, s } = OLD_TREE;
-      const foot = y + 28 * s;
-      const pulse = sc.reducedMotion ? 0 : Math.sin(t * 1.25);
-      glow({ x, y: foot - 193 }, 100, (0.45 + 0.05 * pulse) * night);
-      glow({ x, y: foot - 101 }, 124, 0.24 * night);
-      for (const side of [-1, 1]) {
-        glow({ x: x + side * 48, y: foot - 42 }, 95, 0.17 * night);
-      }
-      glow({ x, y: foot + 8 }, 195, 0.28 * night);
-    }
-    for (const w of petWindows()) glow(w, 60, 0.3 * night);
-    for (const w of costumeWindows()) glow(w, 60, 0.3 * night);
-    for (const w of supplyWindows()) glow(w, 60, 0.3 * night);
-    // 가로등 · 광장 전구 줄과 등불 + 놓은 등불
-    for (const { light: p } of LAMPS) glow(p, 95, 0.34 * night);
-    for (const p of LIGHT_ROPES) glow(p, 110, 0.2 * night);
-    for (const p of LANTERN_LIGHTS) glow(p, 70, 0.3 * night);
+    for (const c of sc.chars) spots.push([c.pos, 90, 0.22 * night]);
+    // 트리 별은 숨 쉬듯
+    if (CHRISTMAS.enabled) spots.push([TREE_STAR, 100, (0.45 + 0.05 * (sc.reducedMotion ? 0 : Math.sin(t * 1.25))) * night]);
     for (const d of sc.decos) {
       if (d.kind !== LANTERN_DECO) continue;
       const p = decoFoot(d);
-      glow(lanternLight({ x: p.x - 4, y: p.y }), 80, 0.32 * night);
+      spots.push([lanternLight({ x: p.x - 4, y: p.y }), 80, 0.32 * night]);
     }
   }
-  drawNight(ctx, tint, spots);
+  drawNight(ctx, tint, spots, night > 0.02 ? { spots: STILL_LIGHTS, night } : undefined);
   if (hauntSeen) drawHauntGlow(ctx, sc.reducedMotion ? 0 : t, night);
   ctx.save();
   ctx.globalCompositeOperation = "lighter";

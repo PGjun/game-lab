@@ -1,8 +1,7 @@
 import type { Vec } from "../types";
 import { area } from "./area";
-import { along, away, blob, clipped, dice, fill, FRESH, lump, oval, SAND, slab, sliver, SNOW, stroke, type C } from "./brush";
+import { along, away, blob, clipped, dent, dice, fill, FRESH, lump, oval, SAND, slab, sliver, SNOW, stroke, type C } from "./brush";
 import { marks, type Cutter } from "./cut";
-import { dent } from "./ground";
 import { PLAN as p } from "./plan";
 import { STEPS } from "./sites";
 
@@ -64,8 +63,9 @@ const TIERS = p.hill.map(({ drop }, i) => {
 function tier(c: C, k: Cutter, z: (typeof TIERS)[number]) {
   const top = k(z.name);
   const down = (dx: number, dy: number, col: string) => { c.save(); c.translate(dx, dy); c.fillStyle = col; c.fill(top, "evenodd"); c.restore(); };
-  for (let d = 0; d <= z.drop + 12; d += 6) down(9, d, "#d3e3f0");
-  for (let d = 0; d <= z.drop; d += 6) down(0, d, ROCK.base);
+  // 벼랑은 같은 모양을 내려 겹친다 (둘레가 완만해 틈이 안 보일 만큼만 띄엄띄엄)
+  for (let d = 0; d <= z.drop + 12; d += 12) down(9, d, "#d3e3f0");
+  for (let d = 0; d <= z.drop; d += 12) down(0, d, ROCK.base);
   z.face(c, k);
   c.lineCap = c.lineJoin = "round";
   const run = (path: Path2D, dy: number, w: number, col: string) => { c.save(); c.translate(0, dy); c.strokeStyle = col; c.lineWidth = w; c.stroke(path); c.restore(); };
@@ -95,7 +95,7 @@ function water(c: C, k: Cutter) {
   clipped(c, lake, () => {
     blob(c, lump(dice(211), 1085, 254, 122, 42, 12, 0.07), FRESH.deep);
     const shore = k.not("lake");
-    for (const [d, col] of [[22, "rgba(48,120,150,0.2)"], [15, SNOW.side], [12, SNOW.side], [9, SNOW.side], [6, SNOW.side], [3, SNOW.side]] as const) {
+    for (const [d, col] of [[22, "rgba(48,120,150,0.2)"], [15, SNOW.side], [7.5, SNOW.side]] as const) {
       c.save(); c.translate(0, d); c.fillStyle = col; c.fill(shore, "evenodd"); c.restore();
     }
   });
@@ -132,9 +132,7 @@ function stairs(c: C, a: Vec, b: Vec) {
     for (const y of [top, (top + end) / 2, end]) { slab(c, WOOD.dim, px - 4, y - 22, 8, 25, 3); oval(c, px, y - 22, 5.6, 3.2, SNOW.hi); }
   }
 }
-export function bakeHill(c: C, k: Cutter): void {
-  if (!k.hits("tier0") && !k.hits("tier1")) return;
-  for (const z of TIERS) tier(c, k, z);
+function paths(c: C, k: Cutter) {
   for (const w of p.ways) if (w.kind === "climb") {
     c.beginPath();
     for (const v of w.pts) c.lineTo(v.x, v.y);
@@ -145,3 +143,5 @@ export function bakeHill(c: C, k: Cutter): void {
   for (const w of p.ways) if (w.kind === "stairs") stairs(c, w.pts[0], w.pts[w.pts.length - 1]);
   for (const [x, y] of [[760, 560], [900, 690], [1010, 670], [1290, 640], [1560, 560], [890, 470], [1340, 390], [1390, 470]]) dent(c, x, y);
 }
+/** 산을 그리는 차례 (조각에 산이 걸칠 때만) */
+export const HILL = [...TIERS.map((z) => (c: C, k: Cutter) => tier(c, k, z)), paths].map((step) => (c: C, k: Cutter) => { if (k.hits("tier0") || k.hits("tier1")) step(c, k); });

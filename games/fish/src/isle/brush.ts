@@ -38,6 +38,8 @@ export function oval(c: C, x: number, y: number, rx: number, ry: number, col: st
   c.ellipse(x, y, rx, ry, turn, 0, 7);
   c.fill();
 }
+/** 눈밭에 살짝 팬 자국 하나 */
+export const dent = (c: C, x: number, y: number, s = 1) => { oval(c, x, y, 8 * s, 2.8 * s, SNOW.dent); oval(c, x - 1, y - 1.6 * s, 8 * s, 2.8 * s, SNOW.hi); };
 /** 모서리 둥근 네모 */
 export function slab(c: C, col: string, x: number, y: number, w: number, h: number, r: number | number[]) {
   c.fillStyle = col;
