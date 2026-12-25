@@ -10,9 +10,9 @@ const DECK_FINISH = ["", "dark", "striped"];
 /**
  * 중형·대형 선박 그림 (GPT 시안 customExterior 를 옮김): 선체 → 갑판 → 돛 → 선실 → 조종대.
  * 배 기준 좌표 (0,0) = 가운데 물 높이. 사람은 이 위에 그려진다 (선실 앞에 선다).
- * only: 목록 그림용으로 갑판·선실·돛 한 부분만 그린다
+ * only: 목록 그림용으로 갑판·선실·돛 한 부분만 그린다. fold: 돛을 접은 정도 (0~1)
  */
-export function drawShip(ctx: CanvasRenderingContext2D, look: Look, ship: number, moving: boolean, t: number, only?: "deck" | "cabin" | "sail") {
+export function drawShip(ctx: CanvasRenderingContext2D, look: Look, ship: number, moving: boolean, t: number, only?: "deck" | "cabin" | "sail", fold = 0) {
   const { hull: hullScale, drop, originY } = SHIP_SIZES[ship];
   const hull = hullDesigns[look.hull];
   const cabin = cabinDesigns[look.cabin];
@@ -71,7 +71,7 @@ export function drawShip(ctx: CanvasRenderingContext2D, look: Look, ship: number
   ctx.translate(f.x, 154);
   ctx.scale(f.w, f.h);
   ctx.translate(-230, -154);
-  if (!only || only === "sail") drawSail(ctx, cabin.rightEdge + 1, SAILS[look.sail], roof);
+  if (!only || only === "sail") drawSail(ctx, cabin.rightEdge + 1, SAILS[look.sail], roof, fold);
   // 돛과 캐릭터는 그대로 두고 선실과 조종대만 같은 거리만큼 올린다.
   ctx.translate(0, -lift / f.h);
   if (!only || only === "cabin") drawCabinExterior(ctx, cabin, roof, f.w / f.h);

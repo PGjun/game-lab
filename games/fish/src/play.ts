@@ -85,10 +85,11 @@ import { createDropBack } from "./dropback";
 import { CONDITIONS, DIGS, isDirty, isRelic } from "./digs";
 import { createSpot } from "./spot";
 import { buildView } from "./view";
+import { liftAt } from "./decks";
 import { hauntLift } from "./haunthouse";
 import { keepLook } from "./mylook";
 import { nearHaunt } from "./hauntsite";
-import { castTarget, nearBlackjack, nearBoatShop, nearCollector, nearCostume, nearDigShop, nearGacha, nearHall, nearPetShop, nearShop, nearSlot, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
+import { castTarget, nearBlackjack, nearBoatShop, nearCollector, nearCostume, nearDigShop, nearGacha, nearPetShop, nearShop, nearSlot, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
 
 const BUBBLE_TIME = 2.6;
 const BRAG_GAP = 4;
@@ -241,6 +242,10 @@ export function startFish(gc: GameContext): () => void {
   const map = createMap(v, panels);
   const farm = createFarmUI(v, save, panels, () => myColor, toWorld);
 
+  /** 아치 다리 위에 섰으면 화면에서 올라간 높이 (배에 탔으면 다리 밑이라 0) */
+  const rise = (seat: number, p: Vec) => (boats.all().some((b) => b.riders.includes(seat)) ? 0 : liftAt({ x: p.x, y: p.y + BLOB_R }));
+  /** 내 머리 위 짧은 알림 */
+  const overMe = (text: string, color: string) => fx.float(myPos.x, myPos.y - 40 - rise(me, myPos), text, color);
   const fisher = createFisher({
     sound: sound.play,
     save,
@@ -252,7 +257,7 @@ export function startFish(gc: GameContext): () => void {
       toWorld({ k: "catch", key });
     },
     lost: (key) => life.lost(key, life.clock()),
-    say: (text, color) => fx.float(myPos.x, myPos.y - 40, text, color),
+    say: overMe,
   });
 
   const brag = (c: Catch) => {
@@ -643,11 +648,11 @@ export function startFish(gc: GameContext): () => void {
   function openGift() {
     if (!giftVisible() || fisher.busy() || watering.has(me) || boats.mine()) return;
     if (!nearLoot(CHRISTMAS, myPos)) {
-      fx.float(myPos.x, myPos.y - 40, t().tooFar, "#bfe6ff");
+      overMe(t().tooFar, "#bfe6ff");
       return;
     }
     if (!lootReady(CHRISTMAS, save.lootTimes, life.now())) {
-      fx.float(myPos.x, myPos.y - 40, t().giftTomorrow, "#ffd1e3");
+      overMe(t().giftTomorrow, "#ffd1e3");
       return;
     }
     if (pickWait > 0) return;
@@ -692,11 +697,6 @@ export function startFish(gc: GameContext): () => void {
     if (kind === "loot") return openGift();
     if (kind === "pick") return pick();
     if (kind === "net") return swing();
-    if (kind === "hall") {
-      if (!gc.town) return;
-      sound.play("click");
-      return gc.town.openHall();
-    }
     if (kind === "haunt") {
       if (!gc.town) return;
       sound.play("click");
@@ -806,7 +806,7 @@ export function startFish(gc: GameContext): () => void {
     const raft = !!b && isLifeboat(b);
     const off = !!boats.landing();
     const helm = b ? (b.helm === me ? "me" : b.helm < 0 && boats.atHelm() ? "free" : "no") : "";
-    const helmBtn = !!b && !raft && b.owner === me && helm !== "no"; // 운전은 주인만
+    const helmBtn = !!b && !raft && b.owner === me && helm !== "no" && !boats.bridged(); // 운전은 주인만, 다리 밑에서는 못 놓는다
     const lifeBtn = !!b && !raft && !off && helm !== "me"; // 땅에 내릴 수 있거나 운전 중이면 숨긴다
     const mineOut = b ? undefined : boats.all().find((x) => x.owner === me && !isLifeboat(x));
     const idle = !b && ready && !indoors && !fisher.busy();
@@ -814,7 +814,7 @@ export function startFish(gc: GameContext): () => void {
     // 내 배에 바로 탈 수 있으면 띄우기(옮겨 오기)는 안 보인다
     const launch = idle && !(mineOut && !mineOut.moving && canBoard(mineOut, me, myPos)) && canLaunch(mineOut);
     const myOn = boats.myOn();
-    const cabinBtn = !!b && !raft && rideShip() >= 0 && !!myOn && nearCabinDoor(b, myOn);
+    const cabinBtn = !!b && !raft && !boats.bridged() && rideShip() >= 0 && !!myOn && nearCabinDoor(b, myOn);
     const pet = petButtons();
     const petKey = pet ? `${pet.feed},${pet.food},${pet.dog},${pet.wait},${pet.free},${pet.call}` : "";
     const crate = !!crateHere;
@@ -1177,7 +1177,7 @@ export function startFish(gc: GameContext): () => void {
       if (m.key === "sell") pendingSale = false;
       if (m.key === "garden") pendingCrop = null;
       if (m.key === "loot") {
-        if (m.why === "far") fx.float(myPos.x, myPos.y - 40, t().tooFar, "#bfe6ff");
+        if (m.why === "far") overMe(t().tooFar, "#bfe6ff");
         return;
       }
       if (m.key === "quest") return collector.rejected(m.why === "far");
@@ -1192,40 +1192,40 @@ export function startFish(gc: GameContext): () => void {
       if (m.key === "cabin-in") return setCabin(false);
       if (m.key === "furn") {
         boatShop.refresh();
-        fx.float(myPos.x, myPos.y - 40, m.why === "full" ? t().act_full : t().farmRejected, "#ffd1e3");
+        overMe(m.why === "full" ? t().act_full : t().farmRejected, "#ffd1e3");
         return;
       }
       if (m.key === "sell") {
         shop.refresh();
         boatShop.refresh();
         digShop.rejected();
-        if (!farm.reject(m.key)) fx.float(myPos.x, myPos.y - 40, t().farmRejected, "#ffd1e3");
+        if (!farm.reject(m.key)) overMe(t().farmRejected, "#ffd1e3");
         return;
       }
       if (m.key === "crate") {
         crateWin.refresh();
-        if (m.why === "full") fx.float(myPos.x, myPos.y - 40, t().act_full, "#ffd1e3");
-        else if (m.why === "far") fx.float(myPos.x, myPos.y - 40, t().tooFar, "#bfe6ff");
+        if (m.why === "full") overMe(t().act_full, "#ffd1e3");
+        else if (m.why === "far") overMe(t().tooFar, "#bfe6ff");
         return;
       }
       if (m.key === "stash") {
         stash.rejected();
-        if (m.why === "full") fx.float(myPos.x, myPos.y - 40, t().act_full, "#ffd1e3");
+        if (m.why === "full") overMe(t().act_full, "#ffd1e3");
         return;
       }
       if (m.key === "garden" || m.key === "supply" || m.key === "tent") {
-        if (m.why !== "fast" && !farm.reject(m.key)) fx.float(myPos.x, myPos.y - 40, m.why === "full" ? t().act_full : t().farmRejected, "#ffd1e3");
+        if (m.why !== "fast" && !farm.reject(m.key)) overMe(m.why === "full" ? t().act_full : t().farmRejected, "#ffd1e3");
         return;
       }
       if (m.key === "deco") {
-        if (m.why !== "fast") fx.float(myPos.x, myPos.y - 40, m.why === "full" ? t().act_full : t().placeNo, "#ffd1e3");
+        if (m.why !== "fast") overMe(m.why === "full" ? t().act_full : t().placeNo, "#ffd1e3");
         return;
       }
       // 배: 빌리기·타기·내리기가 안 됨
       if (boatAsk && !m.key) {
         boatAsk = false;
         const why = boatNo[m.why];
-        if (why) fx.float(myPos.x, myPos.y - 40, t()[why], "#bfe6ff");
+        if (why) overMe(t()[why], "#bfe6ff");
         return;
       }
       // 옷가게·상점에서 안 됨 (색을 누가 먼저 가져감 등): 창만 다시
@@ -1237,18 +1237,18 @@ export function startFish(gc: GameContext): () => void {
       // 버린 것 다시 줍기: 안 되면 바닥에 되돌린다 (글자는 가방 꽉일 때만)
       if (m.key?.startsWith("d:")) {
         dropBack.refused(m.key, m.why);
-        if (m.why === "full") fx.float(myPos.x, myPos.y - 40, t().act_full, "#ffd1e3");
+        if (m.why === "full") overMe(t().act_full, "#ffd1e3");
         return;
       }
       // 떨어진 것: 이미 없으면 내 화면에서도 치운다 (도망간 게 아니라 글자는 가방 꽉일 때만)
       if (m.key?.startsWith("p:")) {
         if (m.why === "gone") life.caught(m.key);
-        if (m.why === "full") fx.float(myPos.x, myPos.y - 40, t().act_full, "#ffd1e3");
+        if (m.why === "full") overMe(t().act_full, "#ffd1e3");
         return;
       }
       const b = m.key ? seen.bugs.find((x) => x.key === m.key) : null;
       if (b) life.flee(b, myPos, life.clock());
-      fx.float(myPos.x, myPos.y - 40, m.why === "full" ? t().act_full : t().fled, "#ffd1e3");
+      overMe(m.why === "full" ? t().act_full : t().fled, "#ffd1e3");
     }
   }
 
@@ -1355,7 +1355,7 @@ export function startFish(gc: GameContext): () => void {
     seen = f;
     if (f.bite) fisher.bite(f.bite);
 
-    // 행동 버튼: 가게·게임장·옷가게 앞, 발밑에 떨어진 게 있으면 줍기, 곤충이 곁에 있으면 잡기, 물가면 던지기 (보는 쪽 물)
+    // 행동 버튼: 가게·옷가게 앞, 발밑에 떨어진 게 있으면 줍기, 곤충이 곁에 있으면 잡기, 물가면 던지기 (보는 쪽 물)
     // 배 위에서는 배가 섰을 때 낚시만
     const ashore = !boat;
     // 금속탐지기를 들었으면 메인 버튼은 파기만 (가게 · 낚시 · 줍기 · 밭은 안 된다)
@@ -1368,7 +1368,6 @@ export function startFish(gc: GameContext): () => void {
     const plotAction = !plot ? null : !plant ? (seedInHand !== null ? "plant" : null)
       : !plant.watered ? "water" : cropStage(plant, life.now()) === 3 ? "harvest" : null;
     const shopNear = ashore && nearShop(myPos);
-    const hallNear = ashore && !!gc.town && nearHall(myPos);
     const hauntNear = ashore && !!gc.town && nearHaunt(myPos);
     const costumeNear = ashore && nearCostume(myPos);
     const boatShopNear = ashore && nearBoatShop(myPos);
@@ -1379,10 +1378,10 @@ export function startFish(gc: GameContext): () => void {
     const slotNear = ashore && nearSlot(myPos);
     const bjNear = ashore && nearBlackjack(myPos);
     const digShopNear = ashore && nearDigShop(myPos);
-    const free = ready && !editing && !digging && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hallNear && !hauntNear && !costumeNear && !boatShopNear && !digShopNear && !petShopNear && !collectorNear && !stashNear && !gachaNear && !slotNear && !bjNear && (ashore || !boat.moving);
+    const free = ready && !editing && !digging && !indoors && !inCabin && !structure && !plotAction && !supplyNear && !fisher.busy() && !shopNear && !hauntNear && !costumeNear && !boatShopNear && !digShopNear && !petShopNear && !collectorNear && !stashNear && !gachaNear && !slotNear && !bjNear && (ashore || !boat.moving);
     aim = free ? castTarget(myPos, lastDir, reach()) : null;
     mate = free && ashore ? mateNear() : -1;
-    const spot = shopNear ? "shop" : hallNear ? "hall" : hauntNear ? "haunt" : costumeNear ? "costume" : boatShopNear ? "boatshop" : digShopNear ? "digshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : gachaNear ? "gacha" : slotNear ? (seatedOther("slot") ? "slotSee" : "slot") : bjNear ? (seatedOther("bj") ? "bjSee" : "bj") : null;
+    const spot = shopNear ? "shop" : hauntNear ? "haunt" : costumeNear ? "costume" : boatShopNear ? "boatshop" : digShopNear ? "digshop" : petShopNear ? "petshop" : collectorNear ? "collector" : stashNear ? "stash" : gachaNear ? "gacha" : slotNear ? (seatedOther("slot") ? "slotSee" : "slot") : bjNear ? (seatedOther("bj") ? "bjSee" : "bj") : null;
     const findHere = free && (!!life.findNear(f.finds, myPos) || (ashore && !!dropBack.near(myPos)));
     // 먼바다 나무 상자: 배를 세우고 뱃전 곁이면 열기. 열어 둔 상자에서 멀어지거나 가라앉으면 창을 닫는다
     seaCrates = crates.list(life.seedOf(), clock);
@@ -1484,7 +1483,7 @@ export function startFish(gc: GameContext): () => void {
     bubbles = bubbles.filter((b) => b.t > 0);
 
     fx.update(dt);
-    const focus = bob ? { x: (myPos.x * 2 + bob.x) / 3, y: (myPos.y * 2 + bob.y) / 3 } : { x: myPos.x, y: myPos.y - hauntLift(myPos) };
+    const focus = bob ? { x: (myPos.x * 2 + bob.x) / 3, y: (myPos.y * 2 + bob.y) / 3 } : { x: myPos.x, y: myPos.y - hauntLift(myPos) - rise(me, myPos) };
     const cam = camera(v.canvas, focus, dt);
     lastView = cam;
     const day = dayTime(clock);
@@ -1499,7 +1498,7 @@ export function startFish(gc: GameContext): () => void {
       fish: f.fish,
       reeling: landing.reeling((s) => {
         const p = s === me ? myPos : crowd.pos(s);
-        return p && { x: p.x + 11, y: p.y - 8 };
+        return p && { x: p.x + 11, y: p.y - 8 - rise(s, p) };
       }, time),
       bugs: f.bugs,
       finds: f.finds,

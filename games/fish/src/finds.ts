@@ -1,10 +1,11 @@
 import { dayPart, dayTime, memo, mix, unit } from "./ambient";
 import { RARITY, type Rarity } from "./fishes";
-import { HEAD_SLABS, onLawn, PALMS } from "./island";
+import { onDeck } from "./decks";
+import { groundAt } from "./island";
 import { DAY_LEN, type Vec } from "./types";
-import { FIND_SIDES, findSpot, onPier, seeded, walkable } from "./world";
+import { findSpot, nearRocks, seeded, walkable } from "./world";
 
-/** 줍는 것이 떨어지는 곳: 과수원 나무 밑 · 모래사장 · 밤의 물가 · 야자수 밑 · 북서쪽 갯바위 */
+/** 줍는 것이 떨어지는 곳: 사과나무 밑 · 모래사장 · 밤의 물가 · 야자수 밑 (겨울 섬에는 없다) · 갯바위 곁 */
 export type FindHome = "orchard" | "beach" | "shore" | "palm" | "rock";
 
 /** 그림은 번호 순서대로 findart.ts 에 */
@@ -58,8 +59,8 @@ export type Find = Vec & { key: string; sp: number; size: number; age: number; l
  * 물고기·곤충처럼 마을 씨앗과 시계만으로 정해진다. 이름표: p:곳:자리:생
  */
 const HOMES: FindHome[] = ["orchard", "beach", "shore", "palm", "rock"];
-/** 해변은 동·남·서·북 쪽마다 6자리 (자리 번호 % 4 = 쪽): 놓여 있는 몫 0.5 라 쪽마다 동시에 3개쯤 */
-const SLOTS: Record<FindHome, number> = { orchard: 3, beach: FIND_SIDES * 6, shore: 2, palm: 4, rock: 4 };
+/** 해변은 자리마다 모래사장 한 구간을 맡는다: 놓여 있는 몫 0.5 라 동시에 12개쯤. 야자수가 없는 동안 코코넛은 안 나온다 (심으면 자리를 다시 준다) */
+const SLOTS: Record<FindHome, number> = { orchard: 3, beach: 24, shore: 2, palm: 0, rock: 4 };
 /** 한 생 길이 (초), 그중 놓여 있는 몫 */
 const LIFE: [number, number] = [165, 264];
 const STAY: Record<FindHome, number> = { orchard: 0.45, beach: 0.5, shore: 0.45, palm: 0.45, rock: 0.5 };
@@ -86,38 +87,17 @@ export function rollFindSize(sp: number, rnd: () => number): number {
   return Math.round(f.min + (f.max - f.min) * r * Math.sqrt(r));
 }
 
-/** 야자수 밑동 앞 모래 */
-function palmSpot(rnd: () => number): Vec | null {
-  for (let i = 0; i < 20; i++) {
-    const tr = PALMS[Math.floor(rnd() * PALMS.length)];
-    const p = { x: Math.round(tr.x - 26 + rnd() * 72), y: Math.round(tr.y + 34 + rnd() * 26) };
-    if (walkable(p)) return p;
-  }
-  return null;
-}
-/** 갯바위 넓적한 바위 위 (걸어 들어갈 수 있는 곳만) */
-const onSlab = (p: Vec) => HEAD_SLABS.some((s) => ((p.x - s.x) / s.rx) ** 2 + ((p.y - s.y) / s.ry) ** 2 < 0.8);
-function rockSpot(rnd: () => number): Vec | null {
-  for (let i = 0; i < 20; i++) {
-    const s = HEAD_SLABS[Math.floor(rnd() * HEAD_SLABS.length)];
-    const p = { x: Math.round(s.x + (rnd() * 2 - 1) * s.rx * 0.55), y: Math.round(s.y + (rnd() * 2 - 1) * s.ry * 0.55) };
-    if (walkable(p)) return p;
-  }
-  return null;
-}
-function spotOf(home: FindHome, rnd: () => number, side: number): Vec | null {
-  if (home === "palm") return palmSpot(rnd);
-  if (home === "rock") return rockSpot(rnd);
-  return findSpot(home, rnd, side);
-}
+/** 자리 k 에 놓일 곳 */
+const spotOf = (home: FindHome, rnd: () => number, k: number): Vec | null =>
+  home === "palm" ? null : findSpot(home, rnd, () => (k + rnd()) / SLOTS[home]);
 
 /** 걷는 것의 한 걸음: t0 까지 a 에 서 있다가 t1 까지 b 로 간다. dir: 걸을 때 보는 쪽, rest: 서 있을 때 보는 쪽 */
 type Step = { t0: number; t1: number; a: Vec; b: Vec; dir: number; rest: number };
 /** 처음 자리 둘레에서 서성이는 거리 */
 const ROAM = 45;
-/** 쉬었다 조금 걷기를 놓여 있는 동안 되풀이한다. 갯바위 게는 바위 위, 해변 소라게는 모래 위에서만 */
+/** 쉬었다 조금 걷기를 놓여 있는 동안 되풀이한다. 갯바위 게는 바위 곁, 해변 소라게는 모래 위에서만 */
 function walkPath(home: FindHome, at: Vec, speed: number, stay: number, rnd: () => number): Step[] {
-  const ok = (q: Vec) => walkable(q) && !onPier(q) && (home === "rock" ? onSlab(q) : !onLawn(q));
+  const ok = (q: Vec) => walkable(q) && !onDeck(q) && (home === "rock" ? nearRocks(q) : groundAt(q) === "sand");
   const steps: Step[] = [];
   let from = at;
   let face = 1;
@@ -160,7 +140,7 @@ function lifeOf(seed: number, hi: number, k: number, c: number): FindLife {
       const sp = rollFind(HOMES[a], rnd);
       const f = FINDS[sp];
       const size = rollFindSize(sp, rnd);
-      const at = spotOf(HOMES[a], rnd, HOMES[a] === "beach" ? b % FIND_SIDES : -1);
+      const at = spotOf(HOMES[a], rnd, b);
       if (!at) return null;
       const steps = f.walk ? walkPath(HOMES[a], at, f.walk, slotOf(seed, a, b).L * STAY[HOMES[a]], rnd) : null;
       return { sp, size, at, steps };

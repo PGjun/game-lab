@@ -2,13 +2,12 @@ import { buryDay, COIL, DIG_SPOTS, digZone, hitAt, loadBuried, zoneOf, type Buri
 import { CONDITIONS, DETECTOR_PRICE, DIG_ODDS, DIGS, digPrice, SHINY } from "../src/digs";
 import { buy, freshSave, goodsPrice, itemPrice, loadedSave, sellItems, type Save } from "../src/economy";
 import { createVillage } from "../src/village";
-import { DIGSHOP, nearDigShop, TREES, walkable } from "../src/world";
+import { DIGSHOP, nearDigShop, walkable } from "../src/world";
 
 /** 금속탐지기 검사 (check-map.ts 가 부른다): 가게 자리 · 묻힌 자리 · 서버 심판 (사기 · 파기 · 감정 · 팔기) */
 export function checkDig(check: (name: string, ok: boolean, detail?: string) => void): void {
   const front = { x: DIGSHOP.x + DIGSHOP.w / 2, y: DIGSHOP.y + DIGSHOP.h + 20 };
-  check("유물가게: 앞은 걸을 수 있는 땅이고 나무와 안 겹친다", walkable(front) && nearDigShop(front) &&
-    !TREES.some((t) => t.x > DIGSHOP.x - 30 && t.x < DIGSHOP.x + DIGSHOP.w + 30 && t.y > DIGSHOP.y - 40 && t.y < DIGSHOP.y + DIGSHOP.h + 30));
+  check("유물가게: 앞은 걸을 수 있는 땅이다", walkable(front) && nearDigShop(front));
   check("금속탐지기: 표마다 번호가 있는 물건만 나온다", DIG_ODDS.every((z) => z.every(([sp]) => !!DIGS[sp])));
 
   // 묻힌 자리: 사람마다 하루치, 곳마다 그 곳 땅에만, 저장에서 이상한 자리는 버린다
@@ -19,7 +18,7 @@ export function checkDig(check: (name: string, ok: boolean, detail?: string) => 
     list.every((b, i) => digZone({ x: b[0], y: b[1] }) === zoneOf(i)));
   const days = [list, ...Array.from({ length: 9 }, () => buryDay(rand, null))].flat();
   check("금속탐지기: 묻힌 자리는 섬 전체에 흩어지고, 어디든 사람이 서서 머리를 댈 수 있다",
-    days.some((b) => b[1] < 1200) && days.some((b) => b[1] > 1900) && days.some((b) => b[0] < 300) && days.some((b) => b[0] > 1800) &&
+    days.some((b) => b[1] < 700) && days.some((b) => b[1] > 2300) && days.some((b) => b[0] < 700) && days.some((b) => b[0] > 2800) &&
     days.every((b) => [-1, 1].some((f) => walkable({ x: b[0] - f * COIL.dx, y: b[1] - COIL.dy }))));
   const loaded = loadBuried([list[0], [1, 2, 3], "x"]);
   check("금속탐지기: 저장에서 이상한 자리는 비워 둔다", loaded[0][0] === list[0][0] && loaded[1][2] === 0 && loaded[2][2] === 0);

@@ -328,7 +328,7 @@ export function drawBoatBack(ctx: CanvasRenderingContext2D, b: ShownBoat, t: num
     ctx.save();
     ctx.translate(b.x, b.y + bobOf(b, t));
     ctx.scale(b.f, 1);
-    drawShip(ctx, (b.ship?.look ?? freshShip().look), ship, b.moving, t);
+    drawShip(ctx, (b.ship?.look ?? freshShip().look), ship, b.moving, t, undefined, b.fold);
     ctx.restore();
     return;
   }

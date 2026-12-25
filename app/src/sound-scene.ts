@@ -5,22 +5,20 @@ import { createLanding } from "../../games/fish/src/landing";
 import { fishing, pickupEnd, pickupTime } from "../../games/fish/src/soundEffects";
 import { FINDS } from "../../games/fish/src/finds";
 import { drawFind } from "../../games/fish/src/findart";
-import { LIGHTHOUSE, NORTH_PIER, shoreToward } from "../../games/fish/src/island";
+import { CAMPFIRE, LIGHTHOUSE, PIERS } from "../../games/fish/src/isle/sites";
 import { drawKid } from "../../games/fish/src/kid";
-import { drawLighthouse } from "../../games/fish/src/landmarks";
-import { drawBench, drawCampfire, drawLantern } from "../../games/fish/src/plaza";
-import { drawTree } from "../../games/fish/src/props";
 import { drawBobber, drawRod, drawShadow, heldPose, holdItem } from "../../games/fish/src/sprites";
-import { drawGround, drawWaterStructures } from "../../games/fish/src/terrain";
-import { BENCHES, CAMPFIRE, LANTERNS, TREES } from "../../games/fish/src/world";
+import { HOUR } from "../../games/fish/src/types";
+import { drawIsle } from "./isle-scene";
 
 const ctx = document.querySelector("canvas")!.getContext("2d")!;
-const beach = shoreToward({ x: 1560, y: 4000 }, 38);
+/** 동쪽 모래사장 물가 */
+const beach = { x: 3330, y: 1700 };
 const shell = FINDS.findIndex(f => f.name.ko === "소라");
 const shellReward = holdItem({sp: shell, size: 9, find: true}, pickupEnd-PICK_TIME);
 const mackerel = { sp: SPECIES.findIndex(f => f.name.ko === "고등어"), size: 42 };
 const reward = holdItem(mackerel, fishing.end - fishing.catch);
-const pier = NORTH_PIER.end;
+const pier = PIERS[2].b;
 
 export function drawScene(id: number, t: number) {
   const { clientWidth: w, clientHeight: h } = ctx.canvas;
@@ -30,28 +28,14 @@ export function drawScene(id: number, t: number) {
     id === 2 ? { x: pier.x + 8, y: pier.y + 44 } : beach;
   const x0 = Math.round(center.x - w / 2), y0 = Math.round(center.y - h / 2);
   const cam = { scale: 1, ox: -x0, oy: -y0, x0, y0, w, h };
+  drawIsle(ctx, cam, t, id === 1 ? { time: 19 * HOUR } : {});
   ctx.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
-  drawGround(ctx, cam, t);
-  drawWaterStructures(ctx, cam, t);
   const walk = id === 0 || id === 5;
   const picking = id === 3 || id === 4;
   const showingShell = id === 4 && t >= PICK_TIME;
   const phase = t * (id === 0 ? .54 : .36);
   const x = center.x + (walk ? Math.sin(phase) * 86 : id === 1 ? -43 : id === 2 ? 36 : 0);
   const y = center.y + (id === 0 ? 47 : id === 1 ? 58 : id === 2 ? 12 : -31);
-  if (id === 0) {
-    drawCampfire(ctx, t);
-    for (const b of BENCHES) drawBench(ctx, b);
-    for (const l of LANTERNS) drawLantern(ctx, l, 0);
-  }
-  for (const tr of TREES) {
-    if (Math.abs(tr.x-center.x) < w/2+90 && Math.abs(tr.y-center.y) < h/2+130) drawTree(ctx,tr,t);
-  }
-  if (id === 1) {
-    ctx.fillStyle = "#24205880";
-    ctx.fillRect(x0,y0,w,h);
-    drawLighthouse(ctx, 1, t);
-  }
   const casting = id === 2 && t < fishing.hook;
   const caught = id === 2 && t >= fishing.catch;
   const flight = Math.min(1,t/fishing.splash);

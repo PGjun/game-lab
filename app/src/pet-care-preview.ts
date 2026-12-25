@@ -5,7 +5,8 @@ import { Backpack, Bone, Coins, Ellipsis, Fish, Hand, HandHeart, Heart, LogOut, 
 import "../../games/fish/src/style.css";
 import { drawBoatFront } from "../../games/fish/src/boat";
 import type { ShownBoat } from "../../games/fish/src/boatctl";
-import { BERTHS, boatFits, canBoard, deckWorld, helmOf, kindOf, landingSpot, speedOf } from "../../games/fish/src/boats";
+import { boatFits, canBoard, deckWorld, helmOf, kindOf, landingSpot, speedOf } from "../../games/fish/src/boats";
+import { BERTHS } from "../../games/fish/src/isle/sites";
 import { createCamera } from "../../games/fish/src/camera";
 import type { Char } from "../../games/fish/src/chardraw";
 import { STEP } from "../../games/fish/src/crowd";

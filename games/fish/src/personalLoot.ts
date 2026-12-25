@@ -1,6 +1,6 @@
 import { realMidnightAfter } from "./calendar";
 import type { Save } from "./economy";
-import { OLD_TREE } from "./island";
+import { OLD_TREE } from "./isle/sites";
 import { DAY_LEN, DAY_START_HOUR, CLOCK_OFFSET, HOUR, type Vec } from "./types";
 
 export type LootSource = {
@@ -16,7 +16,7 @@ export type LootSource = {
 
 export const CHRISTMAS: LootSource & { hats: number[] } = {
   id: "christmas-gift", enabled: true,
-  at: { x: OLD_TREE.x, y: OLD_TREE.y + 28 * 2.2 + 13 },
+  at: { x: OLD_TREE.x, y: OLD_TREE.y + 28 * OLD_TREE.s + 13 },
   reach: 85, clock: "real", days: 1, hats: [10, 11, 12, 13, 14],
   grant(save: Save) {
     const pool = this.hats.filter(id => !save.hats.includes(id));

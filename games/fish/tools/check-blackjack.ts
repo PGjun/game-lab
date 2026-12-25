@@ -1,29 +1,12 @@
-import { BLOB_R } from "@party/art";
 import { BJ_BET_WAIT, BJ_BETS, BJ_MAX_CARDS, BJ_SLACK, BJ_TURN, bjBet, bjDealerPlay, bjDealRound, bjHitHand, bjResult, handTotal, isBlackjack, loadBjHand, theory } from "../src/blackjack";
 import { freshSave, loadedSave } from "../src/economy";
 import { createVillage } from "../src/village";
 import { SEAT_IDLE } from "../src/villagetable";
 import { SLOT_BETS } from "../src/slot";
-import { BENCHES, BJ_GUEST, SLOT, onPath, BLACKJACK, HALL, LANTERNS, nearBlackjack, nearHall, nearSlot, nearSupply, SUPPLY, TREES, walkable } from "../src/world";
+import { BJ_GUEST, SLOT } from "../src/world";
 
-/** 블랙잭 검사 (check-map.ts 가 부른다): 탁자·게임장·잡화점 자리 · 규칙 · 서버 심판 (곁에서만 · 건 돈 · 너무 잦음 · 판 이어 하기 · 돈 셈 · 두 자리 · 때) */
+/** 블랙잭 검사 (check-map.ts 가 부른다): 규칙 · 서버 심판 (곁에서만 · 건 돈 · 너무 잦음 · 판 이어 하기 · 돈 셈 · 두 자리 · 때) */
 export function checkBlackjack(check: (name: string, ok: boolean, detail?: string) => void): void {
-  // 사람 자리는 몸 가운데, 발은 BLOB_R 아래
-  check("블랙잭: 손님 자리는 걸을 수 있는 길 위, 탁자·딜러 자리는 못 지나간다",
-    walkable(BJ_GUEST) && onPath({ x: BJ_GUEST.x, y: BJ_GUEST.y + BLOB_R }, 10) && nearBlackjack(BJ_GUEST) &&
-    !walkable({ x: BLACKJACK.x, y: BLACKJACK.y - 10 }) && !walkable({ x: BLACKJACK.x, y: BLACKJACK.y - 34 }));
-  check("블랙잭: 탁자 둘레에 나무·의자·등불이 없다",
-    !TREES.some((t) => Math.hypot(t.x - BLACKJACK.x, t.y - BLACKJACK.y) < 90) &&
-    BENCHES.every((b) => Math.hypot(b.x - BLACKJACK.x, b.y - BLACKJACK.y) > 70) && LANTERNS.every((l) => Math.hypot(l.x - BLACKJACK.x, l.y - BLACKJACK.y) > 60));
-  const ring = (c: { x: number; y: number }) => Array.from({ length: 72 }, (_, i) => [20, 40, 56].map((r) => ({ x: c.x + Math.cos(i / 11.46) * r, y: c.y + Math.sin(i / 11.46) * r }))).flat();
-  check("블랙잭: 곁 자리가 게임장 문 앞·슬롯 곁과 안 겹친다", ring(BJ_GUEST).every((p) => !nearBlackjack(p) || (!nearHall(p) && !nearSlot(p))));
-  check("게임장·잡화점: 문 앞에 설 수 있고, 둘레 나무가 없다",
-    walkable(HALL.front) && nearHall(HALL.front) && walkable(SUPPLY.front) && nearSupply(SUPPLY.front) &&
-    !TREES.some((t) => t.x > HALL.x - 40 && t.x < HALL.x + HALL.w + 40 && t.y > HALL.y - 40 && t.y < HALL.y + HALL.h + 40) &&
-    !TREES.some((t) => t.x > SUPPLY.x - 40 && t.x < SUPPLY.x + SUPPLY.w + 40 && t.y > SUPPLY.y - 40 && t.y < SUPPLY.y + SUPPLY.h + 40));
-  check("게임장: 문까지 길이 닿는다", onPath(HALL.front, 5) && onPath({ x: HALL.front.x, y: HALL.y + HALL.h }, 20));
-  check("잡화점: 건물이 길과 안 겹친다", [0, 0.5, 1].every((fx) => [0, 1].every((fy) => !onPath({ x: SUPPLY.x + SUPPLY.w * fx, y: SUPPLY.y + SUPPLY.h * fy }, 20))));
-
   const th = theory();
   check("블랙잭: 이론 환수율 (가장 잘 칠 때 95~99%, 딜러처럼 칠 때 92~96%)", th.rtp > 0.95 && th.rtp < 0.99 && th.mimic > 0.92 && th.mimic < 0.96,
     `${(th.rtp * 100).toFixed(1)}% · ${(th.mimic * 100).toFixed(1)}%`);

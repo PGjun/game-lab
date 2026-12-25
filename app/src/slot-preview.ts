@@ -5,18 +5,12 @@ import { BLOB_R } from "@party/art";
 import { iconEl } from "@party/ui";
 import { CircleQuestionMark, X } from "lucide";
 import { freshSave } from "../../games/fish/src/economy";
-import { drawWorldTable, WORLD_TABLE } from "../../games/fish/src/blackjackart";
-import { drawHall } from "../../games/fish/src/buildings";
-import { drawDealer } from "../../games/fish/src/dealerart";
-import { drawKid } from "../../games/fish/src/kid";
-import { drawLantern } from "../../games/fish/src/plaza";
 import { evaluate, spinStops, theory } from "../../games/fish/src/slot";
-import { drawWorldMachine } from "../../games/fish/src/slotart";
 import { createSlotSound } from "../../games/fish/src/slotsound";
 import { createSlot } from "../../games/fish/src/slotui";
-import { drawGround } from "../../games/fish/src/terrain";
 import { t } from "../../games/fish/src/texts";
-import { BLACKJACK, HALL, LANTERNS, SLOT } from "../../games/fish/src/world";
+import { SLOT } from "../../games/fish/src/world";
+import { drawIsle, fitCam, standing } from "./isle-scene";
 
 /**
  * 빙고 슬롯 시안: 게임 창(slotui.ts) 그대로 + 광장에 놓인 모습.
@@ -90,33 +84,10 @@ panel.querySelector<HTMLButtonElement>(".panel-close")!.onclick = () => {
 
 const scene = document.querySelector<HTMLCanvasElement>("#plaza")!;
 function drawPlaza(now: number) {
-  const width = 460, height = 300;
-  const ratio = (scene.clientWidth * Math.min(2, devicePixelRatio || 1)) / width;
-  if (scene.width !== Math.round(width * ratio)) {
-    scene.width = Math.round(width * ratio);
-    scene.height = Math.round(height * ratio);
-  }
-  const ctx = scene.getContext("2d")!;
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  const x0 = SLOT.x - 170, y0 = SLOT.y - 200;
-  ctx.translate(-x0, -y0);
-  const time = now / 1000;
-  drawGround(ctx, { x0, y0, w: width, h: height, scale: scene.clientWidth / width, ox: 0, oy: 0 }, time);
-  const items: { y: number; draw: () => void }[] = [];
-  for (const l of LANTERNS) if (Math.abs(l.x - SLOT.x) < 400 && Math.abs(l.y - SLOT.y) < 300) items.push({ y: l.y, draw: () => drawLantern(ctx, l, 0) });
-  items.push({ y: HALL.y + HALL.h, draw: () => drawHall(ctx, time, 0) });
-  // 오른편 블랙잭 탁자와 딜러
-  const feet = { x: BLACKJACK.x, y: BLACKJACK.y - WORLD_TABLE.d + 8 };
-  items.push({ y: feet.y, draw: () => drawDealer(ctx, feet, time, { x: 0, y: 0.6 }) });
-  items.push({ y: BLACKJACK.y + WORLD_TABLE.h, draw: () => drawWorldTable(ctx, BLACKJACK.x, BLACKJACK.y, null) });
-  const look = slot.look();
-  items.push({ y: SLOT.y, draw: () => drawWorldMachine(ctx, SLOT.x, SLOT.y, time, look.grid, look.spinning, look.hot) });
+  const W = 460, H = 300;
   // 기계 왼쪽 옆에서 돌리는 사람 (기계가 가려지지 않게)
-  const kid = { x: SLOT.x - 34, y: SLOT.y + 4 };
-  items.push({ y: kid.y, draw: () => drawKid(ctx, { x: kid.x, y: kid.y - BLOB_R }, 0, time, {
-    hair: 1, eye: 0, blush: 0, shape: 0, outfit: 2, hat: -1, step: 0, stride: 0, look: { x: 1, y: 0 },
-  }) });
-  items.sort((a, b) => a.y - b.y).forEach((item) => item.draw());
+  const kid = standing({ x: SLOT.x - 34, y: SLOT.y + 4 - BLOB_R }, { x: 1, y: 0 });
+  drawIsle(scene.getContext("2d")!, fitCam(scene, { x: SLOT.x - 170, y: SLOT.y - 200 }, W, H), now / 1000, { slot: slot.look(), chars: [kid] });
 }
 
 const th = theory();

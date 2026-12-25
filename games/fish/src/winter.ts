@@ -1,10 +1,12 @@
 import { BLOB_R } from "@party/art";
 import type { Cam } from "./camera";
-import { onLawn } from "./island";
+import { onDeck } from "./decks";
 import { drawGlowImage, glowImage } from "./glow";
+import { groundAt } from "./island";
+import { area } from "./isle/area";
 import { fill, line, oval, round } from "./shiputil";
 import type { Vec } from "./types";
-import { inWinterForest, SNOW_EDGE, onBridge, onPath, onPier, RIVER_PTS, seeded, zoneAt, type Tree } from "./world";
+import { seeded } from "./world";
 
 const tau = 2 * Math.PI;
 
@@ -21,7 +23,7 @@ function twinkle(ctx: CanvasRenderingContext2D, x: number, y: number, light: num
   ctx.restore();
 }
 
-export function christmasTree(ctx: CanvasRenderingContext2D, old: Tree, t: number) {
+export function christmasTree(ctx: CanvasRenderingContext2D, old: Vec & { s: number }, t: number) {
   ctx.save();
   ctx.translate(old.x, old.y + 28 * old.s);
   oval(ctx, 4, 0, 74, 19, "rgba(70,50,20,.22)");
@@ -68,107 +70,60 @@ export function christmasTree(ctx: CanvasRenderingContext2D, old: Tree, t: numbe
   ctx.restore();
 }
 
-const left = Math.min(...SNOW_EDGE.map(p => p.x));
-const top = Math.min(...SNOW_EDGE.map(p => p.y));
-const width = Math.max(...SNOW_EDGE.map(p => p.x)) - left;
-const height = Math.max(...SNOW_EDGE.map(p => p.y)) - top;
-const outside = (x: number, y: number, w: number, h: number) =>
-  x + w < left || y + h < top || x > left + width || y > top + height;
-
-/** 눈송이 밝기 단계: 같은 단계는 한 번에 칠한다 (송이마다 칠하면 숲 모양으로 자르는 일을 송이 수만큼 한다) */
+/** 눈 내리는 곳: CELL 칸마다 얼마나 내리나 (0~1). 눈땅 위에서 내리고, 눈이 걷힌 남쪽으로 갈수록 드물어진다 */
+const CELL = 50;
+let falling: { x0: number; y0: number; w: number; h: number; k: Float32Array } | undefined;
+function snowGrid() {
+  const { x0, y0, x1, y1 } = area("hull").box;
+  const w = Math.ceil((x1 - x0) / CELL), h = Math.ceil((y1 - y0) / CELL), one = new Uint8Array(w * h), k = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL;
+    if (area("hull").has(x, y) && !area("thaw").has(x, y)) one[j * w + i] = 1;
+  }
+  const R = 3;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    let sum = 0;
+    for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) if (i + u >= 0 && i + u < w && j + v >= 0 && j + v < h) sum += one[(j + v) * w + i + u];
+    k[j * w + i] = sum / (2 * R + 1) ** 2;
+  }
+  return { x0, y0, w, h, k };
+}
+/** 눈송이 밝기 단계: 같은 단계는 한 번에 칠한다 */
 const SNOW_LAYERS = 4;
-
+/** 눈송이는 TILE 네모 하나만 정해 두고 마을에 이어 붙인다 */
+const TILE = 900;
 const random = seeded(1225);
-const flakes = Array.from({ length: Math.ceil(width * height / 1950) }, () => {
+const flakes = Array.from({ length: Math.ceil(TILE * TILE / 1950) }, () => {
   const depth = random();
-  return { x: left + random() * width, y: random() * height, phase: random() * tau, depth, layer: Math.min(SNOW_LAYERS - 1, Math.floor(depth * SNOW_LAYERS)) };
+  return { x: random() * TILE, y: random() * TILE, phase: random() * tau, depth, rare: 0.12 + random() * 0.76, layer: Math.min(SNOW_LAYERS - 1, Math.floor(depth * SNOW_LAYERS)) };
 });
 
-let forest: Path2D | undefined;
-let east: Path2D | undefined;
-function clipForest(ctx: CanvasRenderingContext2D) {
-  if (!forest || !east) {
-    forest = new Path2D();
-    for (const p of SNOW_EDGE) forest.lineTo(p.x, p.y);
-    forest.closePath();
-    east = new Path2D();
-    for (const p of RIVER_PTS) east.lineTo(p.x, p.y);
-    east.lineTo(left + width, RIVER_PTS[RIVER_PTS.length - 1].y);
-    east.lineTo(left + width, RIVER_PTS[0].y);
-    east.closePath();
-  }
-  ctx.clip(forest);
-  ctx.clip(east);
-}
-
 export function snowfall(ctx: CanvasRenderingContext2D, t: number, { x0, y0, w, h }: Cam) {
-  if (outside(x0, y0, w, h)) return;
-  // 눈송이는 마을 좌표에서 움직이고 카메라는 화면 밖 눈송이만 걸러낸다.
+  const g = (falling ??= snowGrid());
+  if (x0 + w < g.x0 || y0 + h < g.y0 || x0 > g.x0 + g.w * CELL || y0 > g.y0 + g.h * CELL) return;
   const layers = Array.from({ length: SNOW_LAYERS }, () => new Path2D());
   for (const f of flakes) {
-    if (f.x < x0 - 15 || f.x > x0 + w + 15) continue;
-    const y = top + (f.y + t * (21 + 33 * f.depth)) % height;
-    if (y < y0 - 3 || y > y0 + h + 3) continue;
-    const x = f.x + Math.sin(f.phase + t * 0.8) * 12;
-    const r = 1.1 + f.depth * 1.6;
-    const p = layers[f.layer];
-    p.moveTo(x + r, y);
-    p.arc(x, y, r, 0, tau);
+    const sway = Math.sin(f.phase + t * 0.8) * 12, r = 1.1 + f.depth * 1.6, p = layers[f.layer];
+    // 눈송이는 마을 좌표에서 움직인다: 화면에 걸치는 자리마다 하나씩
+    const fall = f.y + t * (21 + 33 * f.depth);
+    for (let x = f.x + Math.floor((x0 - f.x) / TILE) * TILE; x < x0 + w + 15; x += TILE) {
+      if (x < x0 - 15) continue;
+      for (let y = fall + Math.floor((y0 - fall) / TILE) * TILE; y < y0 + h + 3; y += TILE) {
+        if (y < y0 - 3) continue;
+        const i = Math.floor((x - g.x0) / CELL), j = Math.floor((y - g.y0) / CELL);
+        if (i < 0 || j < 0 || i >= g.w || j >= g.h || g.k[j * g.w + i] < f.rare) continue;
+        p.moveTo(x + sway + r, y);
+        p.arc(x + sway, y, r, 0, tau);
+      }
+    }
   }
   ctx.save();
-  clipForest(ctx);
   ctx.fillStyle = "#fff";
   layers.forEach((p, i) => {
     ctx.globalAlpha = 0.55 + (i + 0.5) / SNOW_LAYERS * 0.43;
     ctx.fill(p);
   });
   ctx.restore();
-}
-
-export function drawSnowfield(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
-  if (outside(x, y, w, h)) return;
-  ctx.save();
-  clipForest(ctx);
-  ctx.fillStyle = "#e6f3fc";
-  ctx.fillRect(x, y, w, h);
-  for (let i = Math.floor(x / 50); i * 50 < x + w; i++) {
-    for (let j = Math.floor(y / 50); j * 50 < y + h; j++) {
-      if ((i + j) % 2) {
-        ctx.fillStyle = "#dfeff9";
-        ctx.fillRect(i * 50, j * 50, 50, 50);
-      }
-      const rand = seeded(i * 811 + j);
-      if (rand() < 0.28) {
-        const sx = (i + rand()) * 50, sy = (j + rand()) * 50;
-        oval(ctx, sx, sy, 7, 2.5, "#cddfee");
-        oval(ctx, sx - 1, sy - 1.5, 7, 2.5, "#f9fdff");
-      }
-    }
-  }
-  ctx.restore();
-}
-
-/** 소나무 눈 모양 (층마다 얹는 눈, 꼭대기 눈): 나무마다 매 프레임 쓰니 한 번만 만든다 */
-let pineCap: Path2D | undefined;
-let pineTip: Path2D | undefined;
-
-export function snowPine(ctx: CanvasRenderingContext2D) {
-  pineCap ??= new Path2D("M-33 11 L-24 2 Q-16 6 -8 4 Q4 2 12 6 Q20 7 25 3 L33 11 Q23 15 16 12 Q8 18 -3 13 Q-15 17 -21 12 Q-27 14 -33 11Z");
-  pineTip ??= new Path2D("M0 -59 l10 18 q-5 3 -10 -2 q-6 4 -10 1Z");
-  ctx.fillStyle = "#f7fcff";
-  for (const [w, y] of [[34, 0], [28, -18], [20, -34]]) {
-    ctx.save();
-    ctx.translate(0, y);
-    ctx.scale(w / 34, 1);
-    ctx.fill(pineCap);
-    ctx.restore();
-  }
-  ctx.fill(pineTip);
-}
-
-/** 눈밭 소나무 줄기 밑 눈 */
-export function snowPineFoot(ctx: CanvasRenderingContext2D) {
-  oval(ctx, 0, 28, 11, 3, "#f7fcff");
 }
 
 /** 방에 있는 동안 화면에 보이는 캐릭터의 걸음만 기록한다. */
@@ -188,10 +143,10 @@ export function createSnowTracks() {
       if (d < 15) return;
       prev.x = pos.x;
       prev.y = pos.y;
-      if (d > 60 || outside(pos.x, pos.y, 0, BLOB_R)) return;
+      if (d > 60) return;
       prev.side *= -1;
       const mark = { x: pos.x - dy / d * prev.side, y: pos.y + BLOB_R + dx / d * prev.side, time: t };
-      if (inWinterForest(mark) && onLawn(mark) && !onPath(mark, 23) && !onBridge(mark) && !onPier(mark) && !zoneAt(mark)) {
+      if (groundAt(mark) === "snow" && !onDeck(mark)) {
         marks.push(mark);
         if (marks.length > 256) marks.shift();
       }

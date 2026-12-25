@@ -16,7 +16,7 @@ import type { Bubble } from "../../games/fish/src/sprites";
 import { t as gameText } from "../../games/fish/src/texts";
 import { COLOR_COUNT, HOUR, WALK_SPEED, type Vec } from "../../games/fish/src/types";
 import { createSnowTracks } from "../../games/fish/src/winter";
-import { PLAZA, SPAWN, walk } from "../../games/fish/src/world";
+import { CAMPFIRE, SPAWN, walk } from "../../games/fish/src/world";
 import { createTitleCast, type Look } from "./title-cast";
 import { randomLooks, TOWN } from "./title-looks";
 
@@ -56,7 +56,7 @@ const ME = NAMES.length;
 /** 나는 처음 들어온 사람: 새 저장의 모습, 색은 서버처럼 자리 번호로 */
 const fresh = freshSave();
 const myLook: Look = { hat: fresh.hat, hair: fresh.hair, eye: fresh.eye, blush: fresh.blush, shape: fresh.shape, outfit: fresh.outfit, color: ME % COLOR_COUNT };
-const area = { x0: PLAZA.x - 380, x1: PLAZA.x + 380, y0: PLAZA.y - 280, y1: PLAZA.y + 300 };
+const area = { x0: CAMPFIRE.x - 380, x1: CAMPFIRE.x + 380, y0: CAMPFIRE.y - 280, y1: CAMPFIRE.y + 300 };
 const cast = createTitleCast(area, randomLooks(NAMES.length, 0, TOWN), 0);
 const camera = createCamera(SPAWN[0]);
 const input = createInput(canvas, { tap() {}, act() {}, actUp() {}, bag() {} });

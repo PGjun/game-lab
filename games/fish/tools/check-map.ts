@@ -3,9 +3,6 @@
  * 화면 모양(그림이 사라짐·어색함)과 속도는 못 본다: 그건 화면으로 확인한다.
  * 새로 지킬 것이 생기면 아래에 check(...) 한 줄을 늘린다.
  */
-import {
-  BOULDERS, BREAKWATER, HEADLAND, inPoly, LAWN, NORTH_PIER, OLD_TREE, onIsland, polyDist, SAFE, WRECK,
-} from "../src/island";
 import { CHRISTMAS, claimLoot, lootReady } from "../src/personalLoot";
 import { CLOCK_OFFSET, DAY_LEN, DAY_START_HOUR, FISH_COUNT, FISH_SCHOOL, HOUR, schoolFor, WALK_SPEED } from "../src/types";
 import { DEX_MOVES, freshDex, noteDex } from "../src/dex";
@@ -24,9 +21,9 @@ import { canPlace, FURN_DECO } from "../src/decos";
 import { BOAT_WAIT, boatFits, boatsTouch, canBoard, deckWorld, freeBerth, hullBox, kindOf, launchSpot, LIFEBOAT, lifeboatSpot, RETIRED_BOATS, RETIRED_BOAT_TO } from "../src/boats";
 import { createVillage } from "../src/village";
 import { checkDig } from "./check-dig";
+import { checkIsle } from "./check-isle";
 import { checkGacha } from "./check-gacha";
 import { checkSlot } from "./check-slot";
-import { checkHaunt } from "./check-haunt";
 import { checkBlackjack } from "./check-blackjack";
 import { hullDesigns } from "../src/shiphull";
 import { DOOR_X, WHALE_HULL } from "../src/shipgeom";
@@ -34,7 +31,9 @@ import { cabinDesigns } from "../src/shipcabin";
 import { furnLift, furnPlace, tankPut, tankTake } from "../src/cabin";
 import { dressShip, FLOOR2_PRICE, FLOOR_DY, FURN, loadShips, lookCost, lookPrice, ROOM_CELL, ROOM_STEPS, shipRoom, SPEED_STEPS, upgradeRoom, upgradeSpeed, type Furn } from "../src/ships";
 import type { Vec } from "../src/types";
-import { nearWalkable, onPier, SPAWN, TREES, walk, walkable, zoneAreas } from "../src/world";
+import { onDeck as onBoards } from "../src/decks";
+import { MAP } from "../src/island";
+import { nearWalkable, SPAWN, walkable, zoneAreas } from "../src/world";
 import { cleanNick, NICK_MAX, NICK_WORDS, nickKey, nickProblem } from "../src/nick";
 import { isBanned } from "../src/nickban";
 import { findWords } from "../src/saysearch";
@@ -47,62 +46,7 @@ function check(name: string, ok: boolean, detail = ""): void {
   console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? ` (${detail})` : ""}`);
 }
 
-// SAFE 네모 (빠른 길): 네 변이 모두 잔디 안, 경계에서 20 이상 떨어져야 한다
-const safeBad: Vec[] = [];
-for (let x = SAFE.x0; x <= SAFE.x1; x += 10) for (const y of [SAFE.y0, SAFE.y1]) safeBad.push({ x, y });
-for (let y = SAFE.y0; y <= SAFE.y1; y += 10) for (const x of [SAFE.x0, SAFE.x1]) safeBad.push({ x, y });
-const outside = safeBad.filter((p) => !inPoly(p, LAWN) || polyDist(p, LAWN) < 20);
-check("SAFE 네모가 잔디 안", outside.length === 0, `밖으로 나간 점 ${outside.length}개, 예: ${JSON.stringify(outside[0])}`);
-
-// 큰 바위·야자는 땅 위
-const wet = BOULDERS.filter((b) => !onIsland(b, 30));
-check(`큰 바위 ${BOULDERS.length}개 모두 땅 위`, wet.length === 0, `물에 빠짐: ${JSON.stringify(wet)}`);
-const palms = TREES.filter((t) => t.kind === 3);
-const wetPalms = palms.filter((p) => !onIsland(p, 20));
-check(`야자 ${palms.length}그루 모두 땅 위`, wetPalms.length === 0, `물가 밖: ${JSON.stringify(wetPalms)}`);
-
-// 걸어서 닿나: 첫 자리에서 20px 칸으로 칠해 본다
-const S = 20;
-const seen = new Set<string>();
-check("처음 들어오는 자리 모두 걸을 수 있는 땅", SPAWN.every((p) => walkable(p)));
-const stack = [[Math.round(SPAWN[0].x / S), Math.round(SPAWN[0].y / S)]];
-while (stack.length) {
-  const [i, j] = stack.pop()!;
-  const k = `${i},${j}`;
-  if (seen.has(k) || !walkable({ x: i * S, y: j * S })) continue;
-  seen.add(k);
-  stack.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
-}
-const reach = (p: Vec) => {
-  for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) if (seen.has(`${Math.round(p.x / S + dx)},${Math.round(p.y / S + dy)}`)) return true;
-  return false;
-};
-const places: [string, Vec][] = [
-  ["북쪽 잔교 끝", { x: NORTH_PIER.end.x + 90, y: NORTH_PIER.end.y + 40 }],
-  ["방파제 가운데", { x: BREAKWATER.stem.x + 200, y: BREAKWATER.stem.y + 32 }],
-  ["방파제 끝(등대 앞)", { x: BREAKWATER.end.x + 30, y: BREAKWATER.end.y + 120 }],
-  ["갯바위 끝", HEADLAND],
-  ["난파선 옆", { x: WRECK.x + 140, y: WRECK.y }],
-  ["깊은 숲 큰 나무", { x: OLD_TREE.x, y: OLD_TREE.y + 80 }],
-  ["북동쪽 끝", { x: 3300, y: -900 }],
-  ["서 집터", { x: -330, y: 1000 }],
-  ["북 집터", { x: 640, y: -300 }],
-  ["동 집터", { x: 2530, y: 980 }],
-];
-for (const [name, p] of places) check(`걸어서 닿음: ${name}`, reach(p), JSON.stringify(p));
-
-// 벽에 비스듬히 밀면 멈추지 않고 미끄러진다 (해안선·강가)
-const slides: [string, Vec, Vec][] = [
-  ["서쪽 해안", { x: -404, y: 700 }, { x: -0.8, y: -0.6 }],
-  ["북동쪽 해안", { x: 2591, y: -691 }, { x: 0.6, y: -0.8 }],
-  ["강가", { x: 1820, y: 480 }, { x: -0.8, y: -0.6 }],
-];
-for (const [name, start, dir] of slides) {
-  const p = { ...start };
-  for (let f = 0; f < 120; f++) walk(p, dir, 160, 1 / 60);
-  const moved = Math.hypot(p.x - start.x, p.y - start.y);
-  check(`벽 따라 미끄러짐: ${name}`, walkable(start) && moved > 200, `시작 ${walkable(start) ? "" : "자리가 막힘, "}2초에 ${Math.round(moved)}px`);
-}
+checkIsle(check);
 
 // 배 꾸미기 (ships.ts): 기본 모양은 공짜 · 산 옵션은 다시 써도 공짜, 색은 바꿀 때마다 값 · 깨진 값은 거절 · 저장 읽기가 깨지지 않음
 const wallet = { coins: 100000, ships: loadShips(null) };
@@ -228,16 +172,16 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
   let shore = false;
   for (let x = 200; x < 3000 && !shore; x += 24) for (let y = 200; y < 3000 && !shore; y += 24) if (walkable({ x, y }) && launchSpot(4, { x, y }, [])) shore = true;
   check("배 띄우기: 해안선에서는 대형 선박도 뜬다", shore);
-  // 상하좌우 물가 끝(바다에서 뭍으로 처음 걸을 수 있는 곳)에서: 어느 배든 뜨고, 띄운 배에 바로 타고, 잔교·방파제 위에는 안 뜬다
+  // 상하좌우 물가 끝(바다에서 뭍으로 처음 걸을 수 있는 곳)에서: 어느 배든 뜨고, 띄운 배에 바로 타고, 잔교·다리 위에는 안 뜬다
   const edge = (x: number, y: number, dx: number, dy: number) => {
     for (let i = 0; i < 900; i++, x += dx * 2, y += dy * 2) if (walkable({ x, y })) return { x, y };
     return null;
   };
   const sides: [string, number[][]][] = [
-    ["오른쪽", [[3600, 800, -1, 0], [3600, 1250, -1, 0], [3600, 1700, -1, 0]]],
-    ["왼쪽", [[-1500, -100, 1, 0], [-1500, 400, 1, 0], [-1500, 900, 1, 0]]],
-    ["위쪽", [[-100, -1500, 0, 1], [500, -1500, 0, 1], [1100, -1500, 0, 1]]],
-    ["아래쪽", [[-100, 3500, 0, -1], [500, 3500, 0, -1], [1100, 3500, 0, -1]]],
+    ["오른쪽", [[4000, 1250, -1, 0], [4000, 1500, -1, 0], [4000, 1700, -1, 0]]],
+    ["왼쪽", [[-600, 900, 1, 0], [-600, 1100, 1, 0], [-600, 2000, 1, 0]]],
+    ["위쪽", [[800, -500, 0, 1], [1300, -500, 0, 1], [2300, -500, 0, 1]]],
+    ["아래쪽", [[1100, 3500, 0, -1], [1500, 3500, 0, -1], [1850, 3500, 0, -1]]],
   ];
   for (const [side, starts] of sides) {
     const bad: string[] = [];
@@ -270,7 +214,7 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
   }
   // 잠깐 나갔다 돌아옴 (자리 쪽지·방이 적어 둔 자리·배, 서버): 배는 주인이 나가도 1분 기다리고, 그 안에 돌아오면 다시 탄다
   {
-    const p = edge(3600, 1250, -1, 0)!;
+    const p = edge(4000, 1500, -1, 0)!;
     const v = createVillage({ seed: 1, born: 0 }, new Map());
     const owner = freshSave();
     owner.boats.push(1);
@@ -308,7 +252,7 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
   }
   // 서버가 잠들었다 깸: 갑판에 서 있던 자리·키 그대로 (처음 서는 자리로 옮겨지면 던져 둔 찌에서 멀어져 낚은 물고기가 도망친다)
   for (const kind of [0, 1, 3]) {
-    const p = edge(3600, 1250, -1, 0)!;
+    const p = edge(4000, 1500, -1, 0)!;
     const v = createVillage({ seed: 1, born: 0 }, new Map());
     const owner = freshSave();
     owner.boats.push(kind);
@@ -331,7 +275,7 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
   }
   // 주인이 구명보트로 떠난 배도 잠들었다 깨면 그대로 (혼자든, 손님이 먼저 깨우든)
   for (const guest of [false, true]) {
-    const p = edge(3600, 1250, -1, 0)!;
+    const p = edge(4000, 1500, -1, 0)!;
     const v = createVillage({ seed: 1, born: 0 }, new Map());
     const owner = freshSave();
     owner.boats.push(3);
@@ -355,7 +299,7 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
   }
   // 주인 자리 하나는 늘 비워 둔다: 주인이 안 탄 동안에도 손님은 한 자리 모자라게만 탄다 (서버)
   for (const [kind, guests] of [[0, 1], [1, 1], [3, 5]]) {
-    const p = edge(3600, 1250, -1, 0)!;
+    const p = edge(4000, 1500, -1, 0)!;
     const v = createVillage({ seed: 1, born: 0 }, new Map());
     const owner = freshSave();
     owner.boats.push(kind);
@@ -379,7 +323,7 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
   }
   // 주인이 내려도 배는 남는다. 회수·옮기기는 주인만, 그때 탄 손님은 곁의 땅에 내린다. 손님은 언제든 구명보트로 (서버)
   {
-    const p = edge(3600, 1250, -1, 0)!;
+    const p = edge(4000, 1500, -1, 0)!;
     const v = createVillage({ seed: 1, born: 0 }, new Map());
     const owner = freshSave();
     owner.boats.push(1);
@@ -430,7 +374,7 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
   // 먼 바다에서 주인이 나가면 배는 1분 기다리고 (선실 손님은 갑판으로), 지나면 남은 손님은 그 자리 구명보트로 (서버)
   {
     let sea: Vec | null = null;
-    for (let x = -1200; x < 3400 && !sea; x += 40) for (let y = -1200; y < 3400 && !sea; y += 40) {
+    for (let x = MAP.x0 + 500; x < MAP.x1 && !sea; x += 40) for (let y = MAP.y0 + 500; y < MAP.y1 && !sea; y += 40) {
       const q = { x, y };
       if (boatFits(3, q) && !nearWalkable(q, 600)) sea = q;
     }
@@ -516,15 +460,15 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
     check("배: 비어 없어진 배도 1분 안에 주인이 오면 그 자리에 다시 띄우고 탄다", again?.id === 1 && again.owner === 4 && again.riders.includes(4) && again.x === mine.x && again.y === mine.y);
   }
   let onDeck = 0;
-  for (let x = -700; x <= 3300; x += 24) for (let y = -1300; y <= 2600; y += 24) {
-    if (!onPier({ x, y })) continue;
+  for (let x = MAP.x0; x <= MAP.x1; x += 24) for (let y = MAP.y0; y <= MAP.y1; y += 24) {
+    if (!onBoards({ x, y })) continue;
     for (const kind of [0, 3, 4]) {
       const at = launchSpot(kind, { x, y }, []);
       const b = at && hullBox(kind, at);
-      if (b) for (let i = 0; i <= 20; i++) for (let j = 0; j <= 6; j++) if (onPier({ x: b.x0 + ((b.x1 - b.x0) * i) / 20, y: b.y0 + ((b.y1 - b.y0) * j) / 6 })) onDeck++;
+      if (b) for (let i = 0; i <= 20; i++) for (let j = 0; j <= 6; j++) if (onBoards({ x: b.x0 + ((b.x1 - b.x0) * i) / 20, y: b.y0 + ((b.y1 - b.y0) * j) / 6 })) onDeck++;
     }
   }
-  check("배 띄우기: 잔교·방파제 위에는 안 뜬다", onDeck === 0, `겹친 점 ${onDeck}`);
+  check("배 띄우기: 잔교·다리 위에는 안 뜬다", onDeck === 0, `겹친 점 ${onDeck}`);
 }
 
 // 선실 가구 (cabin.ts): 장식품 종류로 사고팔고, 가방 ↔ 선실 칸(섬 장식품처럼 칸)·어항 넣고 빼기·치우기
@@ -976,7 +920,6 @@ if (CHRISTMAS.enabled) {
 checkDig(check);
 checkGacha(check);
 checkSlot(check);
-checkHaunt(check);
 checkBlackjack(check);
 
 console.log(failed ? `\n실패 ${failed}개` : "\n모두 통과");

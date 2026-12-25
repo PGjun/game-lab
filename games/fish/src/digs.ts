@@ -41,7 +41,7 @@ export const DIGS: readonly DigItem[] = [
   { name: { ko: "낡은 은화", ja: "古い銀貨" }, kind: "coin", price: 1000, rarity: 1 },
 ];
 
-/** 파는 곳: 0 모래사장 · 1 잔디 */
+/** 파는 곳: 0 모래사장 · 1 잔디 (눈 덮인 땅도) */
 export type DigZone = 0 | 1;
 
 /** 곳마다 나오는 몫 (번호, 몫. 합이 100이 아니어도 된다). 비싼 것일수록 적게 */

@@ -1,7 +1,7 @@
 import { drawBaked, type Box } from "./bake";
 import type { Vec } from "./types";
 import { cropArt, drawPlant } from "./gardenart";
-import { COSTUME, HALL, PETSHOP, SUPPLY } from "./world";
+import { COSTUME, PETSHOP, SUPPLY } from "./world";
 
 const TAU = Math.PI * 2;
 /** 창은 밤(0.3 넘게)에 노랗다: 구운 그림은 낮·밤 두 장 */
@@ -228,138 +228,6 @@ function petShopSign(ctx: CanvasRenderingContext2D, t: number): void {
   paw(ctx, 0, 0, 20);
   ctx.restore();
 }
-
-/**
- * 게임장: 줄무늬 큰 지붕(물결 처마) · 깃발 줄 · 주사위 간판 · 두 짝 문 · 둥근 창.
- * 막히는 칸(HALL)에 맞춰 그린다
- */
-export function drawHall(ctx: CanvasRenderingContext2D, t: number, night: number): void {
-  const n = lit(night);
-  drawBaked(ctx, `hall${n}`, around(HALL, 60), (c) => hallBody(c, n));
-  hallLive(ctx, t);
-}
-
-/** 안 움직이는 부분 (구워 둔다) */
-function hallBody(ctx: CanvasRenderingContext2D, night: number): void {
-  const { x, y, w, h } = HALL;
-  const bottom = y + h;
-  const mid = x + w / 2;
-  ctx.fillStyle = "rgba(70,50,20,0.22)";
-  ctx.beginPath();
-  ctx.ellipse(mid + 8, bottom + 4, w * 0.6, 14, 0, 0, TAU);
-  ctx.fill();
-  // 벽
-  const wallTop = y + 34;
-  ctx.fillStyle = "#fff3dc";
-  ctx.beginPath();
-  ctx.roundRect(x + 4, wallTop, w - 8, bottom - wallTop, 8);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(143,95,53,0.18)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let px = x + 22; px < x + w - 8; px += 18) {
-    ctx.moveTo(px, wallTop + 30);
-    ctx.lineTo(px, bottom - 4);
-  }
-  ctx.stroke();
-  // 둥근 창 둘
-  for (const sx of [-1, 1]) windowBox(ctx, { x: mid + sx * 66, y: bottom - 44 }, night, 13);
-  // 두 짝 문 (위 둥근)
-  ctx.fillStyle = "#c0504d";
-  ctx.beginPath();
-  ctx.roundRect(mid - 24, bottom - 48, 48, 48, [24, 24, 2, 2]);
-  ctx.fill();
-  ctx.strokeStyle = "#8f3a38";
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(mid, bottom - 46);
-  ctx.lineTo(mid, bottom);
-  ctx.stroke();
-  ctx.fillStyle = "#f2b53a";
-  circle(ctx, mid - 6, bottom - 20, 2.4);
-  circle(ctx, mid + 6, bottom - 20, 2.4);
-  // 지붕: 줄무늬 + 물결 처마
-  const ey = wallTop + 18;
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(x - 14, ey);
-  ctx.quadraticCurveTo(x, y - 36, mid, y - 48);
-  ctx.quadraticCurveTo(x + w, y - 36, x + w + 14, ey);
-  for (let px = x + w + 14; px > x - 14; px -= 22) ctx.arc(px - 11, ey, 11, 0, Math.PI);
-  ctx.closePath();
-  ctx.clip();
-  for (let k = 0, px = x - 14; px < x + w + 14; px += 22, k++) {
-    ctx.fillStyle = k % 2 ? "#fff8e6" : "#7fcfa8";
-    ctx.fillRect(px, y - 52, 22, ey - y + 66);
-  }
-  ctx.fillStyle = "rgba(255,255,255,0.25)";
-  ctx.beginPath();
-  ctx.ellipse(x + w * 0.32, y - 18, w * 0.2, 8, -0.2, 0, TAU);
-  ctx.fill();
-  ctx.restore();
-}
-
-/** 움직이는 부분 (매 프레임) */
-function hallLive(ctx: CanvasRenderingContext2D, t: number): void {
-  const { x, y, w } = HALL;
-  const mid = x + w / 2;
-  const ey = y + 34 + 18;
-  // 꼭대기 깃발 (펄럭)
-  ctx.fillStyle = "#8f5f35";
-  ctx.fillRect(mid - 2, y - 82, 4, 38);
-  const wave = Math.sin(t * 4) * 4;
-  ctx.fillStyle = "#ff8fa3";
-  ctx.beginPath();
-  ctx.moveTo(mid + 2, y - 82);
-  ctx.quadraticCurveTo(mid + 14, y - 78 + wave, mid + 28, y - 74 + wave);
-  ctx.lineTo(mid + 2, y - 64);
-  ctx.fill();
-  // 깃발 줄 (처마 아래로 늘어짐)
-  const flags = ["#ff8fa3", "#ffd84d", "#7cc8ff", "#86dbad", "#d9a8ff"];
-  ctx.strokeStyle = "rgba(143,95,53,0.6)";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(x - 6, ey + 4);
-  ctx.quadraticCurveTo(mid, ey + 30, x + w + 6, ey + 4);
-  ctx.stroke();
-  for (let k = 1; k < 10; k++) {
-    const u = k / 10;
-    const fx = x - 6 + (w + 12) * u;
-    const fy = ey + 4 + 4 * 26 * u * (1 - u) * 1.0;
-    ctx.fillStyle = flags[k % flags.length];
-    ctx.beginPath();
-    ctx.moveTo(fx - 6, fy);
-    ctx.lineTo(fx + 6, fy);
-    ctx.lineTo(fx, fy + 11 + Math.sin(t * 3 + k) * 1.5);
-    ctx.fill();
-  }
-  // 간판: 주사위
-  const sy = y - 6;
-  ctx.fillStyle = "#fff8e6";
-  ctx.strokeStyle = "#c48b55";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.roundRect(mid - 30, sy - 22, 60, 40, 10);
-  ctx.fill();
-  ctx.stroke();
-  ctx.save();
-  ctx.translate(mid, sy - 2);
-  ctx.rotate(Math.sin(t * 1.5) * 0.08);
-  ctx.fillStyle = "#ffffff";
-  ctx.strokeStyle = "#e85d6a";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.roundRect(-13, -13, 26, 26, 6);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#e85d6a";
-  for (const [dx, dy] of [[-6, -6], [6, 6], [0, 0], [6, -6], [-6, 6]]) circle(ctx, dx, dy, 2.6);
-  ctx.restore();
-}
-
-/** 게임장 창 (밤 불빛) */
-export const hallWindows = (): Vec[] => [-1, 1].map((sx) => ({ x: HALL.x + HALL.w / 2 + sx * 66, y: HALL.y + HALL.h - 44 }));
 
 /** 옷가게 진열창 자리 (문 양옆, 밤에 불빛) */
 export const costumeWindows = (): Vec[] => [-1, 1].map((sx) => ({ x: COSTUME.x + COSTUME.w / 2 + sx * 58, y: COSTUME.y + COSTUME.h - 40 }));

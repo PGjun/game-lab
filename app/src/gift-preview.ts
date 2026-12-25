@@ -1,17 +1,14 @@
 import { applyTexts, getLang } from "@party/ui/lang";
 import { discoveryNotice } from "../../games/fish/src/discovery";
 import "../../games/fish/src/style.css";
-import { OLD_TREE } from "../../games/fish/src/island";
 import { drawKid } from "../../games/fish/src/kid";
-import { drawTree } from "../../games/fish/src/props";
-import { drawParcel, treeDecorations } from "../../games/fish/src/christmasArt";
+import { OLD_TREE } from "../../games/fish/src/isle/sites";
+import { drawParcel } from "../../games/fish/src/christmasArt";
 import { CHRISTMAS } from "../../games/fish/src/personalLoot";
 import { HATS } from "../../games/fish/src/shop";
-import { drawGround } from "../../games/fish/src/terrain";
 import { Fx } from "@party/art";
 import { realDay } from "../../games/fish/src/calendar";
-import { snowfall } from "../../games/fish/src/winter";
-import { TREES } from "../../games/fish/src/world";
+import { drawIsle, standing } from "./isle-scene";
 
 const ja = getLang() === "ja";
 const labels = ja ? {
@@ -36,7 +33,7 @@ const ctx = scene.getContext("2d")!;
 const gift = get("#gift");
 const dialog = get<HTMLDialogElement>("dialog");
 const player = get<HTMLSelectElement>("#player");
-const tree = TREES.find(p => p.x === OLD_TREE.x && p.y === OLD_TREE.y)!;
+const tree = OLD_TREE;
 const foot = tree.y + 28 * tree.s;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -154,7 +151,6 @@ get("#reset").onclick = () => {
   refresh();
 };
 
-const trees = [...TREES].sort((a,b) => a.y + 28*a.s - b.y - 28*b.s);
 function layout() {
   const dpr = devicePixelRatio || 1;
   const scale = Math.min(scene.clientHeight / 360, scene.clientWidth / 230);
@@ -166,7 +162,6 @@ function layout() {
   gift.style.width = 64 * scale + "px";
   gift.style.left = (tree.x - x0) * scale + "px";
   gift.style.top = (foot + 13 - y0) * scale + "px";
-  ctx.setTransform(scale*dpr,0,0,scale*dpr,ox*dpr,oy*dpr);
   return { x0, y0, w, h, ox, oy, scale };
 }
 let cam = layout();
@@ -174,13 +169,8 @@ new ResizeObserver(() => { cam = layout(); }).observe(scene);
 function draw(ms: number) {
   tick();
   const t = reduced.matches ? 0 : ms / 1000;
-  drawGround(ctx, cam, t);
-  for (const tr of trees) {
-    if (tr.x > cam.x0-100 && tr.x < cam.x0+cam.w+100 && tr.y > cam.y0-100 && tr.y < cam.y0+cam.h+180) drawTree(ctx,tr,t);
-  }
-  treeDecorations(ctx);
-  character(ctx,tree.x+79,foot+16,me().worn);
-  snowfall(ctx,t,cam);
+  const kid = standing({ x: tree.x + 79, y: foot + 16 }, { x: 0, y: 0.3 }, { color: player.selectedIndex, hair: 2, outfit: -1, hat: CHRISTMAS.hats[me().worn] ?? -1 });
+  drawIsle(ctx, cam, t, { chars: [kid], reducedMotion: reduced.matches });
   parcel(t);
   fx.update((ms - lastFrame) / 1000);
   lastFrame = ms;

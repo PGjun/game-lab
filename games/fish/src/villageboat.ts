@@ -1,4 +1,4 @@
-import { BOAT_KINDS, BOAT_LANDING, BOAT_WAIT, boatFits, boatsTouch, canBoard, canRecall, deckLocal, deckWorld, freeBerth, hasRoom, isLifeboat, kindAt, landingSpot, LAUNCH_SLACK, launchSpot, LIFEBOAT, lifeboatSpot, nearHelm, onDeck, RENT_PRICE, shipIndex, speedOf, spotOf, type Boat } from "./boats";
+import { BOAT_KINDS, BOAT_LANDING, BOAT_WAIT, boatClash, boatClear, boatFits, canBoard, canRecall, deckLocal, deckWorld, freeBerth, hasRoom, isLifeboat, kindAt, landingSpot, LAUNCH_SLACK, launchSpot, LIFEBOAT, lifeboatSpot, nearHelm, onDeck, RENT_PRICE, shipIndex, speedOf, spotOf, underBridge, type Boat } from "./boats";
 import { furnLift, furnPlace, tankPut, tankTake } from "./cabin";
 import type { Save } from "./economy";
 import { dressShip, floorAt, shipRoom, upgradeRoom, upgradeSpeed } from "./ships";
@@ -159,7 +159,7 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
     let b = boats.get(snap.id);
     if (b && b.kind !== snap.kind) return null;
     if (!b) {
-      if (list().some((o) => boatsTouch(snap, snap, o))) return null;
+      if (boatClash(snap, snap, boats.values())) return null;
       b = { ...snap, riders: [] };
       boats.set(b.id, b);
       lastId = Math.max(lastId, b.id);
@@ -188,7 +188,7 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
     let b = boats.get(snap.id);
     if (b && b.kind !== snap.kind) return null;
     if (!b) {
-      if ((!mine && !rider) || !boatFits(snap.kind, snap) || list().some((o) => boatsTouch(snap, snap, o))) return null;
+      if ((!mine && !rider) || !boatFits(snap.kind, snap) || boatClash(snap, snap, boats.values())) return null;
       if (mine && !isLifeboat(snap) && ownBoat(seat)) return null;
       b = mine
         ? { ...snap, owner: seat, helm: -1, riders: [] }
@@ -343,7 +343,7 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
       case "off": {
         // 갑판에 선 자리 곁의 땅 (보낸 자리가 조금 늦어도 봐준다). 구명보트는 내리면 없어진다
         const spot = mine ? landingSpot(m.p, NEAR_SLACK) : null;
-        if (!mine || !spot || m.p.cabin) return no(seat, "far");
+        if (!mine || !spot || m.p.cabin || (mine.helm === seat && !isLifeboat(mine) && underBridge(mine.kind, mine))) return no(seat, "far");
         unseat(mine, seat);
         if (isLifeboat(mine)) remove(mine);
         else dropEmpty(mine);
@@ -364,10 +364,12 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
         return [boatList(), ...out];
       }
       case "helm": {
-        // 키는 주인만 (구명보트는 늘 잡은 채)
+        // 키는 주인만 (구명보트는 늘 잡은 채). 아치 다리 밑에서는 못 놓는다
         if (!mine || isLifeboat(mine)) return no(seat, "bad");
-        if (mine.helm === seat) mine.helm = -1;
-        else if (mine.helm === -1 && mine.owner === seat && m.p.on && nearHelm(mine, m.p.on, 12)) mine.helm = seat;
+        if (mine.helm === seat) {
+          if (underBridge(mine.kind, mine)) return no(seat, "bad");
+          mine.helm = -1;
+        } else if (mine.helm === -1 && mine.owner === seat && m.p.on && nearHelm(mine, m.p.on, 12)) mine.helm = seat;
         else return no(seat, "bad");
         return [boatList()];
       }
@@ -380,7 +382,7 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
         sailAt.set(b.id, g);
         const p = { x: msg.x, y: msg.y };
         const f = msg.f === -1 ? -1 : 1;
-        const fits = num(p.x) && num(p.y) && boatFits(b.kind, p) && list().every((o) => o === b || !boatsTouch(b, p, o));
+        const fits = num(p.x) && num(p.y) && boatFits(b.kind, p) && list().every((o) => o === b || boatClear(b, b, p, o));
         const ok = stride(g, fits ? dist(p, b) : Infinity, speedOf(b), now);
         // 말이 안 되면 서버가 아는 자리로 되돌린다
         if (!ok) return [{ to: seat, m: { k: "boats", boats: list() } }];

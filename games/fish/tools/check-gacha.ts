@@ -1,18 +1,13 @@
 import { buy, freshSave, importSave, loadedSave, parseGoods, type Save } from "../src/economy";
 import { COSTS, costOf, GEAR_COUNT, GEAR_OWNED, odds, ownsPrize, pullPrize, THEMES, TICKET_GIFT, TICKET_PRICE, TICKETS_MAX, type Prize } from "../src/gacha";
-import { onLawn } from "../src/island";
 import { FX_NAMES, ROD_SKINS } from "../src/shop";
 import { createVillage } from "../src/village";
-import { GACHA, nearBlackjack, nearBoatShop, nearCollector, nearCostume, nearDigShop, nearGacha, nearHall, nearPetShop, nearShop, nearSlot, nearStash, nearSupply, SPAWN, TREES, walkable } from "../src/world";
+import { GACHA, nearGacha, SPAWN, walkable } from "../src/world";
 
 /** 테마 뽑기 검사 (check-map.ts 가 부른다): 기계 자리 · 확률·뽑기권 · 서버 심판 · 옷가게와 옛 저장으로는 못 얻음 · 저장 복원 */
 export function checkGacha(check: (name: string, ok: boolean, detail?: string) => void): void {
   const front = { x: GACHA.x, y: GACHA.y + 26 };
-  check("뽑기: 기계 앞은 걸을 수 있고 기계는 못 지나간다, 나무와 안 겹친다", walkable(front) && nearGacha(front) &&
-    !walkable({ x: GACHA.x, y: GACHA.y - 8 }) && onLawn(GACHA, 20) && !TREES.some((t) => Math.hypot(t.x - GACHA.x, t.y - GACHA.y) < 60));
-  const ring = Array.from({ length: 72 }, (_, i) => [20, 40, 56].map((r) => ({ x: GACHA.x + Math.cos(i / 11.46) * r, y: GACHA.y - 10 + Math.sin(i / 11.46) * r }))).flat();
-  const others = [nearShop, nearHall, nearCostume, nearBoatShop, nearPetShop, nearDigShop, nearCollector, nearStash, nearSupply, nearSlot, nearBlackjack];
-  check("뽑기: 곁 자리가 다른 가게와 안 겹친다", ring.every((p) => !others.some((near) => near(p))));
+  check("뽑기: 기계 앞은 걸을 수 있다", walkable(front) && nearGacha(front));
 
   const has = (s: Save, p: Prize) => (p.slot === "outfit" ? s.outfits : p.slot === "hat" ? s.hats : p.slot === "rodSkin" || p.slot === "fx" ? s[GEAR_OWNED[p.slot]] : s.styles[p.slot]).filter((id) => id === p.id).length;
   const cost = COSTS.reduce((a, b) => a + b, 0);

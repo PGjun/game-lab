@@ -36,3 +36,13 @@ Cloudflare는 기기→서버 메시지 20개를 요청 1번으로 센다. 계�
 **지금:** 뽑기권은 뽑기 기계에서 냥으로만 사고(`games/fish/src/gacha.ts`의 `TICKET_PRICE` 5,000냥, 시험 기간 값) 하루 제한이 없다.
 
 **할 것:** 정식 출시 때 뽑기권을 돈 받고 팔고 하루 제한을 건다. 붙이기 전에 한국·일본의 확률 표시와 유료 재화 규칙을 그때 기준으로 다시 확인한다.
+
+## 게임장 다시 넣기
+
+**지금:** 미완성 미니게임뿐이라 새 섬에 게임장 건물이 없다. 고르는 창(`app/src/hall.ts`)·미니게임 코드·연결(`shared/ui/src/game.ts`의 `openHall`)은 그대로 있고 아무도 안 부른다.
+**할 것:** `games/fish/src/isle/sites.ts`에 자리, `buildings.ts`에 그림, `play.ts`·`hud.ts`에 행동 버튼, `mapui.ts`의 `SHOPS`에 한 줄.
+
+## 계절
+
+**지금:** 겨울로 고정이다. 눈 녹은 곳은 `isle/plan.ts`의 `thaw`, 눈송이는 `winter.ts`, 야자수·코코넛은 없다(`finds.ts`의 `SLOTS.palm`).
+**할 것:** 계절마다 땅 색·나무·나오는 것을 바꾼다. 가게 그림도 그때 새로 그린다.

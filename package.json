@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "pnpm -r typecheck",
-    "check": "pnpm typecheck && tsx games/fish/tools/check-map.ts",
+    "map": "tsx games/fish/tools/isle/make.ts",
+    "check": "pnpm typecheck && pnpm map --check && tsx games/fish/tools/check-map.ts",
     "balance": "tsx games/fish/tools/balance/index.ts",
     "fish-data": "tsx games/fish/tools/data/index.ts",
     "dev": "pnpm --filter @party/app dev",

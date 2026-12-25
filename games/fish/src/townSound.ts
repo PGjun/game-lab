@@ -1,6 +1,8 @@
+import { BLOB_R } from "@party/art/size";
 import { onTownVolumeChange, townVolume } from "@party/ui";
 import { campfire, scatterPops, shore } from "./ambience";
-import { COAST, onLawn, polyDist } from "./island";
+import { onDeck, onPier } from "./decks";
+import { groundAt, shoreDist } from "./island";
 import { openSea, softSwing } from "./soundTextures";
 import { speedOf } from "./boats";
 import { groups, stepGain, synthCue, type Cue } from "./soundCues";
@@ -11,12 +13,17 @@ import { aloft } from "./floating";
 import { CAST_TIME } from "./fishing";
 import { WALK_SPEED, type Vec } from "./types";
 import type { FishView } from "./view";
-import { CAMPFIRE, inWinterForest, onBridge, onPath, onPier } from "./world";
+import { CAMPFIRE } from "./world";
 
 const RATE = 24000;
 const fishingParts = { cast: 0, splash: splashPart, tap: 2, tap2: 3, bite: 4, hook: 5, reel: 6, catch: 7 };
 export type FishingSound = keyof typeof fishingParts;
 type Step = "grass" | "sand" | "snow" | "deck";
+/** 발밑 소리 (흙길 · 돌바닥은 풀밭 소리) */
+const floorOf = (p: Vec): Step => {
+  const g = groundAt({ x: p.x, y: p.y + BLOB_R });
+  return g === "sand" || g === "snow" ? g : "grass";
+};
 type Action = FishingSound | "pick" | "net" | "water" | "plant" | "harvest" |
   "click" | "notice" | "buy" | "sell";
 type Loop = "fire" | "waves" | "sea" | "boat";
@@ -210,8 +217,7 @@ export function createTownSound(root: HTMLElement, view: FishView) {
     prev.cycle = cycle;
     if (!landed || aloft(c) || dt <= 0 || distance <= 20*dt || distance > 40) return;
     const fast = distance > dt * 120;
-    const floor = deck || onPier(pos) || onBridge(pos) ? "deck" : !onLawn(pos) ? "sand" :
-      inWinterForest(pos) && !onPath(pos, 23) ? "snow" : "grass";
+    const floor = deck || onDeck(pos) ? "deck" : floorOf(pos);
     const pace = Math.max(0, Math.min(1, (distance/dt - 90)/(WALK_SPEED - 90)));
     play(floor, fast, mine ? undefined : c.pos, stepGain(floor === "deck", pace));
   }
@@ -296,9 +302,9 @@ export function createTownSound(root: HTMLElement, view: FishView) {
           (!buffers.has("fireB") || !buffers.has("pops"))) void loadFire(context);
       const warmth = outside ? Math.max(0, Math.min(1, (180-fireDistance)/105)) : 0;
       targets.fire = warmth*warmth*(3-2*warmth);
-      // 내륙의 가청 범위는 유지하고 긴 잔교와 등대 방파제 끝까지 파도가 닿게 한다.
+      // 내륙의 가청 범위는 유지하고 긴 잔교 끝까지 파도가 닿게 한다.
       const waveRange = !aboard && onPier(world) ? 720 : 265;
-      const shoreMix = outside ? Math.max(0, 1-polyDist(world,COAST)/waveRange) : 0;
+      const shoreMix = outside ? Math.max(0, 1-shoreDist(world)/waveRange) : 0;
       targets.waves = .48*shoreMix;
       targets.sea = outside && aboard ? .48*(1-shoreMix) : 0;
       // 동승자와 주변 배도 화면에 표시된 이동량으로 물살 세기를 구한다.

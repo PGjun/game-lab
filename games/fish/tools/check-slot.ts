@@ -1,18 +1,12 @@
 import { freshSave } from "../src/economy";
 import { evaluate, SLOT_BETS, STRIPS, theory } from "../src/slot";
 import { createVillage } from "../src/village";
-import { onLawn } from "../src/island";
-import { BENCHES, nearHall, nearSlot, PLAZA, SLOT, TREES, walkable } from "../src/world";
+import { nearSlot, SLOT, walkable } from "../src/world";
 
 /** 빙고 슬롯 검사 (check-map.ts 가 부른다): 기계 자리 · 띠 · 서버 심판 (곁에서만 · 건 돈 · 너무 잦음 · 돈 셈) */
 export function checkSlot(check: (name: string, ok: boolean, detail?: string) => void): void {
   const front = { x: SLOT.x - 34, y: SLOT.y + 4 };
-  check("빙고 슬롯: 곁은 걸을 수 있고 기계는 못 지나간다, 나무·의자와 안 겹친다",
-    walkable(front) && nearSlot(front) && !walkable({ x: SLOT.x, y: SLOT.y - 8 }) &&
-    !TREES.some((t) => Math.hypot(t.x - SLOT.x, t.y - SLOT.y) < 60) && BENCHES.every((b) => Math.hypot(b.x - SLOT.x, b.y - SLOT.y) > 45));
-  check("빙고 슬롯: 광장 돌바닥 밖 풀밭에 있다", onLawn(SLOT, 20) && Math.hypot(SLOT.x - PLAZA.x, SLOT.y - PLAZA.y) > PLAZA.r + 20);
-  const ring = Array.from({ length: 72 }, (_, i) => [20, 40, 52].map((r) => ({ x: SLOT.x + Math.cos(i / 11.46) * r, y: SLOT.y - 10 + Math.sin(i / 11.46) * r }))).flat();
-  check("빙고 슬롯: 곁 자리가 게임장 문 앞과 안 겹친다", ring.every((p) => !nearSlot(p) || !nearHall(p)));
+  check("빙고 슬롯: 곁은 걸을 수 있다", walkable(front) && nearSlot(front));
   check("빙고 슬롯: 띠는 그림 번호만, 줄마다 같은 길이", STRIPS.every((s) => s.length === 32 && s.every((x) => x >= 0 && x < 6)));
   const th = theory();
   check("빙고 슬롯: 이론 환수율 85~98%", th.rtp > 0.85 && th.rtp < 0.98, `${(th.rtp * 100).toFixed(1)}%`);

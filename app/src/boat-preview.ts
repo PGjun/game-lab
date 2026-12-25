@@ -9,7 +9,7 @@ import { drawFish } from "../../games/fish/src/fishart";
 import { drawKid } from "../../games/fish/src/kid";
 import { drawGround, drawWaterStructures } from "../../games/fish/src/terrain";
 import type { Vec } from "../../games/fish/src/types";
-import { PIER } from "../../games/fish/src/world";
+import { PIERS } from "../../games/fish/src/isle/sites";
 
 const teal = "#4f847b";
 const darkTeal = "#386761";
@@ -85,13 +85,13 @@ function kid(ctx: CanvasRenderingContext2D, x: number, feet: number, look: { x: 
 }
 
 function seascape(ctx: CanvasRenderingContext2D, docked = false) {
-  const x0 = PIER.end.x - 5;
-  const y0 = PIER.end.y + (docked ? -65 : 20);
+  const x0 = PIERS[4].b.x - 5;
+  const y0 = PIERS[4].b.y + (docked ? -65 : 20);
   const camera = { x0, y0, w: 540, h: 276, ox: -x0, oy: -y0, scale: 1 };
   ctx.save();
   ctx.translate(-x0, -y0);
   drawGround(ctx, camera, 0);
-  if (docked) drawWaterStructures(ctx, camera, 0);
+  if (docked) drawWaterStructures(ctx, camera);
   ctx.restore();
 }
 

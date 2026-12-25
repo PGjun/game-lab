@@ -9,7 +9,7 @@ import { bagFull, buy, toggleLock, useFull, COINS_MAX, DROP_BACK, DROP_BACK_MAX,
 import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
-import { COLOR_COUNT, H, MAX_PLAYERS, NET_R, PICK_R, WALK_SPEED, isFish, type Catch, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
+import { COLOR_COUNT, MAX_PLAYERS, NET_R, PICK_R, WALK_SPEED, isFish, type Catch, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
 import { nearBoatShop, nearCollector, nearDigShop, nearGacha, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SPAWN, zoneAt } from "./world";
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { addBond, BOND_MINUTE, BOND_ORDER, BOND_ORDER_GAP, BOND_PAT, BOND_PAT_GAP, cleanName, type Pet, type PetOrder } from "./pets";
@@ -18,7 +18,7 @@ import { GEAR_OWNED, pullPrize } from "./gacha";
 import { BOAT_LANDING, shipIndex, type Boat } from "./boats";
 import { hasCabinStash } from "./cabin";
 import { createTableJudge } from "./villagetable";
-import { MAP } from "./island";
+import { inMap } from "./island";
 import { createBoatJudge } from "./villageboat";
 import { createDigJudge } from "./villagedig";
 import { createCrateJudge } from "./villagecrate";
@@ -80,7 +80,6 @@ type Kept = { id: number; at: number; x: number; y: number; item: Catch | StockS
 const DROP_LATE = 1000;
 const DROP_REACH = PICK_REACH + 40;
 
-const inMap = (p: Vec) => p.x >= MAP.x0 && p.x <= MAP.x1 && p.y >= MAP.y0 && p.y <= H;
 /** 낚싯대 모습·효과: 가진 것이면 그 번호, 아니면 없음 */
 const gearOn = (owned: readonly number[], id: unknown): number | undefined => (owned.includes(id as number) ? (id as number) : undefined);
 /** 데리고 다니는 펫 (다른 사람 화면에 보낼 것) */

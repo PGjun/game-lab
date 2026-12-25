@@ -18,7 +18,7 @@ import { BIG_FROM, RARE_FROM, sizeUp, SKILLS, tierUpTo, type Skill } from "../..
 import { MAP } from "../../src/island";
 import { APPROACH, BAIT_NOTICE, GIVE_UP, HOVER, HOVER_R, MIN_LEFT, NOTICE_DELAY, NOTICE_RATE, SHY } from "../../src/life";
 import { quietFish, QUIET_GAP, QUIET_WAIT } from "../../src/quietbite";
-import { CAST_THROW, DAY_LEN, H, NOTICE_R, PART_START, shadowLen, WALK_SPEED, type Shadow, type Vec } from "../../src/types";
+import { CAST_THROW, DAY_LEN, NOTICE_R, PART_START, shadowLen, WALK_SPEED, type Shadow, type Vec } from "../../src/types";
 import { castTarget, seeded, walkable, zoneAt } from "../../src/world";
 
 /** 한 번에 흉내 내는 시간 간격 (초) · 쑥에 반응하는 시간 · 원이 돌기 시작해 칸에 닿기까지 (바늘 0도 → 칸 가운데 평균 200도) */
@@ -46,7 +46,7 @@ export function allSpots(): Record<Zone, Spot[]> {
   if (spotsMemo) return spotsMemo;
   const all: Record<Zone, Spot[]> = { river: [], pond: [], sea: [], deep: [], open: [] };
   for (let x = MAP.x0; x <= MAP.x1; x += STAND_STEP) {
-    for (let y = MAP.y0; y <= H; y += STAND_STEP) {
+    for (let y = MAP.y0; y <= MAP.y1; y += STAND_STEP) {
       const p = { x, y };
       if (zoneAt(p) === "open") all.open.push({ stand: p, bob: p });
       if (!walkable(p)) continue;
@@ -66,7 +66,7 @@ export function boatSpots(zone: Zone): Spot[] {
   if (list) return list;
   boatMemo.set(zone, (list = []));
   for (let x = MAP.x0; x <= MAP.x1; x += STAND_STEP) {
-    for (let y = MAP.y0; y <= H; y += STAND_STEP) {
+    for (let y = MAP.y0; y <= MAP.y1; y += STAND_STEP) {
       const p = { x, y };
       if (zoneAt(p) === zone && boatFits(3, p)) list.push({ stand: p, bob: p });
     }

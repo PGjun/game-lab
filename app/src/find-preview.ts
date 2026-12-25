@@ -1,26 +1,24 @@
 import { applyTexts, getLang } from "@party/ui/lang";
 import { drawFind, findLen } from "../../games/fish/src/findart";
 import { FINDS } from "../../games/fish/src/finds";
-import { HEAD_SLABS, PALMS } from "../../games/fish/src/island";
-import { drawTree } from "../../games/fish/src/props";
+import { PLAN } from "../../games/fish/src/isle/plan";
 import { oval } from "../../games/fish/src/shiputil";
-import { drawGround } from "../../games/fish/src/terrain";
-import { TREES } from "../../games/fish/src/world";
+import { drawIsle } from "./isle-scene";
 
 const lang = getLang();
 const ja = lang === "ja";
 const tx = ja ? {
-  back:"← テスト一覧", title:"拾えるもののデザイン", beach:"ヤシの浜辺", rock:"北西の岩場",
+  back:"← テスト一覧", title:"拾えるもののデザイン", palm:"ヤシの木 (冬はお休み)", rock:"岩場",
   again:"置き直す", added:"新しい拾いもの 10種", changed:"前からある拾いもの 10種",
   game:"ゲームの絵", ground:"地面での大きさ",
   orchard:"果樹園", sand:"砂浜", shore:"夜の水辺", pick:"を拾う",
-  trySand:"砂浜に流れ着いたものをタップしてみよう。", tryPalm:"ヤシの木の下の実をタップしてみよう。", tryRock:"岩の上のフジツボやカメノテ、カニをタップしてみよう。",
+  trySand:"砂浜に流れ着いたものをタップしてみよう。", tryRock:"岩のそばのフジツボやカメノテ、カニをタップしてみよう。",
 } : {
-  back:"← 테스트 목록", title:"줍는 것 디자인 시안", beach:"야자 해변", rock:"북서쪽 갯바위",
+  back:"← 테스트 목록", title:"줍는 것 디자인 시안", palm:"야자수 (겨울엔 안 나옴)", rock:"갯바위",
   again:"다시 놓기", added:"새 채집물 10종", changed:"기존 채집물 10종",
   game:"게임 그림", ground:"바닥에 놓인 크기",
   orchard:"과수원", sand:"모래사장", shore:"밤 물가", pick:" 줍기",
-  trySand:"모래 위 채집물 여섯 가지를 눌러 주워 보세요.", tryPalm:"야자수 아래 떨어진 열매를 눌러 주워 보세요.", tryRock:"바위 위 따개비·거북손·게를 눌러 주워 보세요.",
+  trySand:"모래 위 채집물 여섯 가지를 눌러 주워 보세요.", tryRock:"바위 곁 따개비·거북손·게를 눌러 주워 보세요.",
 };
 applyTexts(document,tx);
 document.title = tx.title;
@@ -67,7 +65,7 @@ function compare(group: string, name: string, home: string, bg: string, length: 
   get(group).append(card);
 }
 const HOME = {
-  orchard:[tx.orchard,"#b4d67a"], beach:[tx.sand,"#f3dfae"], shore:[tx.shore,"#d8be8d"], palm:[tx.beach,"#f3dfae"], rock:[tx.rock,"#b3ab9d"],
+  orchard:[tx.orchard,"#b4d67a"], beach:[tx.sand,"#f3dfae"], shore:[tx.shore,"#d8be8d"], palm:[tx.palm,"#f3dfae"], rock:[tx.rock,"#b3ab9d"],
 } as const;
 FINDS.forEach((f,id)=>compare(id >= ADDED ? "new-grid" : "old-grid",names[id],HOME[f.home][0],HOME[f.home][1],size[id],id));
 
@@ -77,14 +75,14 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 function drop(id:number, p:{x:number;y:number}, dx=0, dy=0) {
   return {id,x:p.x+dx,y:p.y+dy,taken:false};
 }
+const ROCK = PLAN.rocks[1], AT = { x: ROCK[0], y: ROCK[1] };
 const locations = [
-  { x:450, y:2015, drops:[
-    drop(11,{x:370,y:1952}), drop(14,{x:449,y:1960}), drop(15,{x:530,y:1954}),
-    drop(19,{x:450,y:2008}),
-    drop(16,{x:405,y:2064}), drop(17,{x:495,y:2060}),
+  { x:3200, y:1760, drops:[
+    drop(11,{x:3120,y:1697}), drop(14,{x:3199,y:1705}), drop(15,{x:3280,y:1699}),
+    drop(19,{x:3200,y:1753}),
+    drop(16,{x:3155,y:1809}), drop(17,{x:3245,y:1805}),
   ] },
-  { x:2900, y:190, drops:[drop(10,PALMS[0],-13,63),drop(10,PALMS[1],30,39),drop(10,PALMS[1],-31,35)] },
-  { x:-673, y:-135, drops:[drop(12,HEAD_SLABS[6]),drop(13,HEAD_SLABS[3]),drop(12,HEAD_SLABS[0]),drop(18,HEAD_SLABS[4]),drop(13,HEAD_SLABS[1])] },
+  { x:ROCK[0], y:ROCK[1], drops:[drop(12,AT,-70,-68),drop(13,AT,-8,-84),drop(12,AT,52,-76),drop(18,AT,-100,-22),drop(13,AT,-40,-92)] },
 ];
 let index = 0;
 function layout() {
@@ -105,7 +103,7 @@ function arrange() {
   const {drops} = locations[index];
   const status = get("status");
   const count = () => drops.filter(d=>d.taken).length;
-  status.textContent = [tx.trySand,tx.tryPalm,tx.tryRock][index] + "  " + count()+" / "+drops.length;
+  status.textContent = [tx.trySand,tx.tryRock][index] + "  " + count()+" / "+drops.length;
   tabs.forEach((tab,i)=>tab.setAttribute("aria-pressed",String(index===i)));
   for(const item of drops) {
     if (item.taken) continue;
@@ -121,17 +119,13 @@ function arrange() {
     get("spot").append(button);
   }
 }
-const tabs = ["sand-tab","palm-tab","rock-tab"].map(get);
+const tabs = ["sand-tab","rock-tab"].map(get);
 tabs.forEach((tab,i)=>{ tab.onclick = () => { index=i; arrange(); }; });
 get("reset").onclick = () => { for(const d of locations[index].drops) d.taken=false; arrange(); };
 new ResizeObserver(arrange).observe(island);
 function frame(ms:number) {
   const t = reduced.matches ? 0 : ms/1000;
-  drawGround(c,cam,t);
-  for(const tr of TREES) {
-    if(tr.x < cam.x0-80 || tr.x > cam.x0+cam.w+80 || tr.y < cam.y0-40 || tr.y > cam.y0+cam.h+100) continue;
-    drawTree(c,tr,t);
-  }
+  drawIsle(c,cam,t,{reducedMotion:reduced.matches});
   for(const d of locations[index].drops) {
     if(d.taken) continue;
     const length = size[d.id];

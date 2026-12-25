@@ -181,19 +181,6 @@ function fence(c: C, n: number): void {
   }
   line(c, "#85727a", 4, -5, -10, n * FENCE_GAP - 10, -13);
 }
-/** 문 앞에서 아래로 흐려지는 흙길 */
-function trail(c: C): void {
-  const y = BOTTOM;
-  const g = c.createLinearGradient(0, y + 20, 0, y + 150);
-  g.addColorStop(0, "#d3ba8e"); g.addColorStop(0.45, "rgba(211,186,142,0.85)"); g.addColorStop(1, "rgba(211,186,142,0)");
-  c.fillStyle = g;
-  c.beginPath(); c.moveTo(MID - 36, y);
-  c.bezierCurveTo(MID - 40, y + 34, MID - 14, y + 62, MID - 24, y + 100); c.quadraticCurveTo(MID - 30, y + 128, MID - 18, y + 154);
-  c.lineTo(MID + 20, y + 154); c.quadraticCurveTo(MID + 12, y + 124, MID + 20, y + 98);
-  c.bezierCurveTo(MID + 28, y + 62, MID + 32, y + 36, MID + 38, y); c.fill();
-}
-
-export const drawHauntTrail = (ctx: C): void => local(ctx, () => trail(ctx));
 /** 앞뒤 (y) 로 줄 세울 것들 */
 export function hauntThings(ctx: C, t: number, night: number): { y: number; draw: () => void }[] {
   const lit = night > 0.3 ? 1 : 0;

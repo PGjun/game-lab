@@ -12,7 +12,8 @@ export const ZONES: Zone[] = ["river", "pond", "sea", "deep", "open"];
 export const ZONE_NAMES: Record<Zone, string> = { river: "강", pond: "연못", sea: "바닷가", deep: "깊은 바다", open: "먼바다(배)" };
 export const HABITATS: Habitat[] = ["field", "water", "light", "forest"];
 export const HABITAT_NAMES: Record<Habitat, string> = { field: "꽃밭", water: "물가", light: "불빛", forest: "숲" };
-export const FIND_HOMES: FindHome[] = ["orchard", "beach", "shore", "palm", "rock"];
+/** 야자수(코코넛)는 겨울이라 안 나와서 뺀다 */
+export const FIND_HOMES: FindHome[] = ["orchard", "beach", "shore", "rock"];
 export const FIND_HOME_NAMES: Record<FindHome, string> = { orchard: "과수원", beach: "모래사장", shore: "밤 물가", palm: "야자수", rock: "갯바위" };
 
 /** 크기를 훑는 칸 수 · 종류 고르기를 훑는 칸 수 (아주 드문 것도 몫이 맞게 촘촘히) */

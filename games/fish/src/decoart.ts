@@ -2,8 +2,7 @@ import { BENCH_DECO, decoFoot, decoRect, FURN_DECO, GARDEN_DECO, LANTERN_DECO, T
 import { furnCanvas } from "./furnart";
 import { cropStage } from "./crops";
 import { cropArt, drawPlant, drawTent, oval } from "./gardenart";
-import { drawBench, drawLantern } from "./plaza";
-import { BENCH_HALF } from "./world";
+import { BENCH_HALF, drawBench, drawLantern } from "./plaza";
 
 let fineSoil: [Path2D, Path2D] | undefined;
 function drawFineSoil(ctx: CanvasRenderingContext2D) {
@@ -99,7 +98,7 @@ export function drawDeco(ctx: CanvasRenderingContext2D, d: Pick<Deco, "kind" | "
   const p = decoFoot(d);
   if (d.kind === 0) pot(ctx, p.x, p.y, t);
   else if (d.kind === 1) fence(ctx, p.x, p.y);
-  else if (d.kind === BENCH_DECO) drawBench(ctx, { x: p.x, y: p.y - 6, face: { x: 0, y: 1 }, log: false });
+  else if (d.kind === BENCH_DECO) drawBench(ctx, { x: p.x, y: p.y - 6 });
   else if (d.kind === LANTERN_DECO) drawLantern(ctx, { x: p.x - 4, y: p.y }, night);
   else if (d.kind === GARDEN_DECO) {
     const r = decoRect(d.kind, d.cx, d.cy);

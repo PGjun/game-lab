@@ -1,4 +1,5 @@
-import { boatFits, boatOverlap, canBoard, clampDeck, deckLocal, deckWorld, landingSpot, nearHelm, speedOf, spotOf, type Boat } from "./boats";
+import { boatClear, boatFits, canBoard, clampDeck, deckLocal, deckWorld, hullBox, landingSpot, isLifeboat, nearHelm, shipIndex, speedOf, spotOf, underBridge, type Boat } from "./boats";
+import { underArch } from "./decks";
 import { createTrail, type Trail } from "./follow";
 import { slideStep } from "./slide";
 import { SEND_HZ, type Vec, type WorldIn } from "./types";
@@ -10,8 +11,12 @@ const ACCEL = 2.2;
 /** 내가 모는 배가 서버 자리와 이만큼 넘게 다르면 서버 자리로 (말이 안 된다고 되돌려 보냄) */
 const SNAP = 30;
 
-/** 보이는 배 하나: 그릴 자리 · 빠르기 */
-export type ShownBoat = Boat & { vx: number; vy: number; moving: boolean };
+/** 보이는 배 하나: 그릴 자리 · 빠르기 · 돛을 접은 정도 (0~1, 다리에 가까워지면 저절로 접힌다) */
+export type ShownBoat = Boat & { vx: number; vy: number; moving: boolean; fold?: number };
+/** 다리에 이만큼 가까워지면 돛을 접기 시작한다 (px) · 1초에 접히는 정도 */
+const FOLD_AT = 110;
+const FOLD_SPEED = 2.5;
+const nearArch = (b: Boat) => shipIndex(b.kind) >= 0 && underArch(hullBox(b.kind, b), FOLD_AT);
 
 /**
  * 마을 배들 (내 화면에서만): 서버 목록 + 보이는 자리.
@@ -31,6 +36,10 @@ export function createBoats(me: number) {
 
   const mine = () => [...shown.values()].find((b) => b.riders.includes(me)) ?? null;
   const driving = (b: ShownBoat | null): b is ShownBoat => !!b && b.helm === me;
+  const bridged = () => {
+    const b = mine();
+    return driving(b) && !isLifeboat(b) && underBridge(b.kind, b);
+  };
 
   return {
     /** 서버가 보낸 배 목록으로 바꾼다 */
@@ -38,7 +47,7 @@ export function createBoats(me: number) {
       const next = new Map<number, ShownBoat>();
       for (const b of list) {
         const old = shown.get(b.id);
-        const s: ShownBoat = { ...b, vx: 0, vy: 0, moving: false };
+        const s: ShownBoat = { ...b, vx: 0, vy: 0, moving: false, fold: old?.fold ?? +nearArch(b) };
         if (old) {
           // 보이는 자리는 이어서 (내가 모는 배는 서버 자리와 많이 다를 때만 서버 자리로)
           const keep = old.helm === me && b.helm === me && Math.hypot(old.x - b.x, old.y - b.y) < SNAP;
@@ -122,10 +131,12 @@ export function createBoats(me: number) {
       }
       return best;
     },
+    /** 내가 모는 배가 아치 다리 밑인가 (거기서는 키를 못 놓고 못 내린다) */
+    bridged,
     /** 내 배에서 내릴 땅 (배가 섰고 내가 선 곳 곁에 땅이 있을 때) */
     landing(): Vec | null {
       const b = mine();
-      return b && !b.moving && myOn ? landingSpot(deckWorld(b, myOn)) : null;
+      return b && !b.moving && myOn && !bridged() ? landingSpot(deckWorld(b, myOn)) : null;
     },
     /** 그릴 배들 */
     all: () => [...shown.values()],
@@ -144,16 +155,18 @@ export function createBoats(me: number) {
         b.y = p.y;
         b.moving = tr.moving();
       }
+      for (const b of shown.values()) {
+        const to = +nearArch(b), at = b.fold ?? 0;
+        b.fold = at + Math.max(-dt * FOLD_SPEED, Math.min(dt * FOLD_SPEED, to - at));
+      }
       if (!driving(my)) return null;
       const speed = speedOf(my);
       const a = 1 - Math.exp(-dt * ACCEL);
       my.vx += (dir.x * speed - my.vx) * a;
       my.vy += (dir.y * speed - my.vy) * a;
       // 막히면 벽을 따라 미끄러지고, 그것도 안 되면 그 쪽으로는 멈춘다 (땅·선착장·다른 배)
-      // 다른 배와는 지금보다 더 겹치지만 않으면 된다: 반올림된 자리·늦게 받은 자리로 살짝 겹쳐 있어도 빠져나갈 수 있게
       const others = [...shown.values()].filter((o) => o !== my);
-      const deep = others.map((o) => boatOverlap(my, my, o));
-      const free = (p: Vec) => boatFits(my.kind, p) && others.every((o, i) => boatOverlap(my, p, o) <= deep[i]);
+      const free = (p: Vec) => boatFits(my.kind, p) && others.every((o) => boatClear(my, my, p, o));
       const sx = my.vx * dt;
       const sy = my.vy * dt;
       const slid = (sx || sy) && !free({ x: my.x + sx, y: my.y + sy }) ? slideStep(my, sx, sy, free, Math.hypot(sx, sy) + 6) : null;

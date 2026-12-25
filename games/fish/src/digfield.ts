@@ -1,12 +1,14 @@
 import { BLOB_R } from "@party/art/size";
 import type { DigZone } from "./digs";
-import { COAST, inPoly, LAWN, onLawn } from "./island";
+import { onDeck } from "./decks";
+import { groundAt } from "./island";
+import { area } from "./isle/area";
 import type { Vec } from "./types";
-import { inWinterForest, onPath, onPier, PLAZA, walkable } from "./world";
+import { walkable } from "./world";
 
 /**
  * 금속탐지기로 파는 곳 · 묻힌 자리 (서버 · 기기가 같이 쓴다, DOM 없음).
- * 파는 곳은 섬 전체의 모래사장 · 잔디 (길 · 광장 · 눈밭 · 잔교 빼고).
+ * 파는 곳은 섬 전체의 모래사장 · 잔디 (눈 덮인 땅도, 길 · 광장 · 부두 · 잔교 빼고).
  * 묻힌 자리는 사람마다 하루치 (Save.buried, 서버가 정해 저장한다): 앞 ZONE_N[0] 개는 모래사장, 나머지는 잔디.
  * 자리마다 신호가 닿는 거리(깊이)만 정해져 있고, 무엇이 나올지는 팔 때 서버가 굴린다 (저장을 봐도 금괴 자리를 알 수 없게).
  * 파낸 자리는 빈 칸 [0, 0, 0] 이 되고, 다음 날(한국·일본 자정, Save.digDay) 새로 하루치가 묻힌다 (villagedig.ts).
@@ -20,7 +22,7 @@ export type Buried = [number, number, number];
 export const ZONE_N: readonly [number, number] = [14, 16];
 export const DIG_SPOTS = ZONE_N[0] + ZONE_N[1];
 /** 묻을 자리를 고르는 네모: 섬 전체 */
-const BOX = { x0: Math.min(...COAST.map((p) => p.x)), x1: Math.max(...COAST.map((p) => p.x)), y0: Math.min(...COAST.map((p) => p.y)), y1: Math.max(...COAST.map((p) => p.y)) };
+const BOX = area("land").box;
 /** 묻힌 것끼리 떨어진 거리 · 묻을 때 사람에게서 떨어진 거리 */
 const APART = 45;
 const AWAY = 80;
@@ -33,8 +35,13 @@ export const NEAR_MISS = 24;
 export const COIL = { dx: 16, dy: BLOB_R + 1 };
 export const COIL_SLACK = 14;
 
-const sandy = (p: Vec) => inPoly(p, COAST) && !inPoly(p, LAWN) && !onPier(p) && walkable(p);
-const grassy = (p: Vec) => onLawn(p, 6) && walkable(p) && !onPath(p, 26) && !inWinterForest(p) && Math.hypot(p.x - PLAZA.x, p.y - PLAZA.y) > PLAZA.r + 20;
+/** 길 · 광장에서 이만큼 떨어져야 잔디다 */
+const PATH_GAP = 14;
+const sandy = (p: Vec) => groundAt(p) === "sand" && !onDeck(p) && walkable(p);
+const grassy = (p: Vec) => !onDeck(p) && walkable(p) && [[0, 0], [PATH_GAP, 0], [-PATH_GAP, 0], [0, PATH_GAP], [0, -PATH_GAP]].every(([dx, dy]) => {
+  const g = groundAt({ x: p.x + dx, y: p.y + dy });
+  return g === "grass" || g === "snow";
+});
 
 /** 팔 수 있는 곳: 0 모래사장 · 1 잔디 · null 못 판다 */
 export const digZone = (p: Vec): DigZone | null => (sandy(p) ? 0 : grassy(p) ? 1 : null);

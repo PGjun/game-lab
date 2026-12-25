@@ -1,7 +1,7 @@
 import { getLang } from "@party/ui/lang";
 import { BODY_SHADOW_ALPHA, drawKid, HEAD_DY } from "../../games/fish/src/kid";
 import { drawGround } from "../../games/fish/src/terrain";
-import { PLAZA } from "../../games/fish/src/world";
+import { CAMPFIRE } from "../../games/fish/src/world";
 
 const ja = getLang() === "ja";
 document.documentElement.lang = ja ? "ja" : "ko";
@@ -49,12 +49,12 @@ const panels = ["A", "B", "C", "D", "E", "F", "E", "G", "H"].map((letter, index)
       const ctx = canvas.getContext("2d")!;
       const zoom = scale === 5 ? Math.min(scale, width / 42) : scale;
       const w = width / zoom, h = height / zoom;
-      const x0 = PLAZA.x - w / 2, y0 = PLAZA.y - h / 2;
+      const x0 = CAMPFIRE.x - w / 2, y0 = CAMPFIRE.y + 110 - h / 2;
       ctx.scale(zoom * dpr, zoom * dpr);
       ctx.translate(-x0, -y0);
       drawGround(ctx, { ox: -x0 * zoom, oy: -y0 * zoom, x0, y0, w, h, scale: zoom }, 0);
       for (const i of scale === 5 || w < 140 ? [0] : [-1, 0, 1]) {
-        const x = PLAZA.x + i * 52, y = PLAZA.y + 8;
+        const x = CAMPFIRE.x + i * 52, y = CAMPFIRE.y + 118;
         const hy = y + HEAD_DY;
         // 시안의 기본 둥근 얼굴(반지름 15) 뒤에만 그린다.
         if (letter === "D") {

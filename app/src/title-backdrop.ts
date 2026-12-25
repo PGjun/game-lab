@@ -1,9 +1,8 @@
 import { Fx } from "@party/art";
 import { createCamera } from "../../games/fish/src/camera";
-import { BEACH_Y, BREAKWATER, OLD_TREE } from "../../games/fish/src/island";
+import { CAMPFIRE, LIGHTHOUSE, OLD_TREE } from "../../games/fish/src/isle/sites";
 import { draw, type Scene } from "../../games/fish/src/render";
 import { HOUR, type Vec } from "../../games/fish/src/types";
-import { PLAZA } from "../../games/fish/src/world";
 import { createSnowTracks } from "../../games/fish/src/winter";
 import { createTitleCast } from "./title-cast";
 import { FISHING, randomLooks, SNOW, TOWN } from "./title-looks";
@@ -11,10 +10,10 @@ import { FISHING, randomLooks, SNOW, TOWN } from "./title-looks";
 /** 첫 화면 배경 장소: 카메라가 오가는 가운데·폭, 시각, 사람 수 (그중 fishers 명은 낚시꾼), 차림 세트 */
 type Place = { at: Vec; dx: number; dy: number; time: number; people: number; fishers: number; sets: typeof TOWN; fishSets?: typeof FISHING };
 const PLACES: Place[] = [
-  // 바닷가 잔교 · 모닥불 광장 (저녁) · 등대 방파제 · 깊은 숲 크리스마스트리
-  { at: { x: 880, y: BEACH_Y + 20 }, dx: 240, dy: 50, time: 8 * HOUR, people: 7, fishers: 3, sets: TOWN },
-  { at: { x: PLAZA.x, y: PLAZA.y + 30 }, dx: 200, dy: 60, time: 12.6 * HOUR, people: 6, fishers: 0, sets: TOWN },
-  { at: { x: BREAKWATER.stem.x + 230, y: BREAKWATER.stem.y - 10 }, dx: 170, dy: 40, time: 8 * HOUR, people: 6, fishers: 3, sets: TOWN },
+  // 남쪽 항구 · 모닥불 광장 (저녁) · 등대 · 서쪽 숲 크리스마스트리
+  { at: { x: 1830, y: 1960 }, dx: 240, dy: 50, time: 8 * HOUR, people: 7, fishers: 3, sets: TOWN },
+  { at: { x: CAMPFIRE.x, y: CAMPFIRE.y + 30 }, dx: 200, dy: 60, time: 12.6 * HOUR, people: 6, fishers: 0, sets: TOWN },
+  { at: { x: LIGHTHOUSE.x - 40, y: LIGHTHOUSE.y - 90 }, dx: 170, dy: 40, time: 8 * HOUR, people: 6, fishers: 3, sets: TOWN },
   { at: { x: OLD_TREE.x, y: OLD_TREE.y + 120 }, dx: 170, dy: 60, time: 7 * HOUR, people: 5, fishers: 1, sets: SNOW, fishSets: SNOW },
 ];
 /** 왕복 한 번 (초) */

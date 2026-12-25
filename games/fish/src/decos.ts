@@ -1,11 +1,12 @@
 import { BLOB_R } from "@party/art/size";
 import { BOAT_LANDING } from "./boats";
 import { CROPS, GARDEN_SLOTS, type Planting } from "./crops";
+import { onDeck } from "./decks";
 import { MAP } from "./island";
 import { FURN } from "./ships";
-import { COLOR_COUNT, H, type Vec } from "./types";
+import { COLOR_COUNT, type Vec } from "./types";
 import { HAUNT } from "./hauntsite";
-import { BJ_GUEST, BOATSHOP, COLLECTOR, COSTUME, GACHA, HALL, onPier, PETSHOP, SEATS, SHOP, SPAWN, SUPPLY, walkable } from "./world";
+import { BJ_GUEST, BOATSHOP, COLLECTOR, COSTUME, GACHA, PETSHOP, SEATS, SHOP, SPAWN, SUPPLY, walkable } from "./world";
 
 /**
  * 마을 꾸미기: 장식품을 칸에 맞춰 놓는다. 놓은 것은 방에 저장된다 (방이 지워지지 않으니 계속 남는다).
@@ -75,7 +76,7 @@ export function decoBlocks(list: readonly Deco[], p: Vec): boolean {
 }
 
 /** 못 놓는 곳: 가게·건물 앞, 처음 서는 자리, 의자 자리, 선착장 앞 (사람이 다녀야 하는 곳) */
-const KEEP_CLEAR: Vec[] = [SHOP.front, BOATSHOP.front, HALL.front, PETSHOP.front, COSTUME.front, SUPPLY.front, HAUNT.front, BJ_GUEST, GACHA, COLLECTOR, BOAT_LANDING, ...SPAWN, ...SEATS];
+const KEEP_CLEAR: Vec[] = [SHOP.front, BOATSHOP.front, PETSHOP.front, COSTUME.front, SUPPLY.front, HAUNT.front, BJ_GUEST, GACHA, COLLECTOR, BOAT_LANDING, ...SPAWN, ...SEATS];
 const CLEAR_R = 56;
 const inKeepClear = (r: { x: number; y: number; w: number; h: number }) =>
   KEEP_CLEAR.some((c) => c.x > r.x - CLEAR_R && c.x < r.x + r.w + CLEAR_R && c.y > r.y - CLEAR_R && c.y < r.y + r.h + CLEAR_R);
@@ -88,7 +89,7 @@ const overlaps = (a: { kind: number; cx: number; cy: number }, b: { kind: number
 export function canPlace(list: readonly Deco[], kind: number, cx: number, cy: number, who: Vec): boolean {
   if (!Number.isInteger(kind) || !DECO_KINDS[kind] || kind >= FURN_DECO || !Number.isInteger(cx) || !Number.isInteger(cy)) return false;
   const r = decoRect(kind, cx, cy);
-  if (r.x < MAP.x0 || r.y < MAP.y0 || r.x + r.w > MAP.x1 || r.y + r.h > H) return false;
+  if (r.x < MAP.x0 || r.y < MAP.y0 || r.x + r.w > MAP.x1 || r.y + r.h > MAP.y1) return false;
   const mid = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
   if (Math.hypot(mid.x - who.x, mid.y - who.y) > DECO_REACH) return false;
   if (kind >= GARDEN_DECO && decoBlocks([{ id: 0, kind, cx, cy }], who)) return false;
@@ -96,7 +97,7 @@ export function canPlace(list: readonly Deco[], kind: number, cx: number, cy: nu
   for (const fx of [0.15, 0.5, 0.85]) {
     for (const fy of [0.15, 0.5, 0.85]) {
       const q = { x: r.x + r.w * fx, y: r.y + r.h * fy };
-      if (!walkable(q) || onPier(q)) return false;
+      if (!walkable(q) || onDeck(q)) return false;
     }
   }
   if (inKeepClear(r)) return false;

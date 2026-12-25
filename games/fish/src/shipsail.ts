@@ -75,10 +75,12 @@ export function drawPatternedSail(ctx: CanvasRenderingContext2D, sail: string, c
   }
 }
 
-export function drawSail(ctx: CanvasRenderingContext2D, x: number, sail: string, color: BoatColor) {
+/** fold: 접은 정도 (0 활짝 ~ 1 접음). 다리 밑을 지날 때 돛대째 밑동으로 내려간다 */
+export function drawSail(ctx: CanvasRenderingContext2D, x: number, sail: string, color: BoatColor, fold = 0) {
   if (sail === "none") return;
   ctx.save();
-  ctx.translate(x, 13);
+  ctx.translate(x, 13 + 121 * 0.84 * fold);
+  ctx.scale(1, 1 - 0.84 * fold);
   line(ctx, "M0 121 V0", "#88694f", 4);
   oval(ctx, 0, 0, 3.5, 3.5, "#efc981");
   ctx.scale(1, 0.88);

@@ -7,17 +7,14 @@ import type { ShownBoat } from "../../games/fish/src/boatctl"
 import { kindOf } from "../../games/fish/src/boats"
 import { drawBug } from "../../games/fish/src/bugart"
 import { cropArt, drawPlant, drawSeedPacket, drawWatering, WATER_ANIM_TIME } from "../../games/fish/src/gardenart"
-import { NORTH_PIER, OLD_TREE, shoreToward } from "../../games/fish/src/island"
+import { CAMPFIRE, OLD_TREE, PIERS, SHOP } from "../../games/fish/src/isle/sites"
 import { drawKid, type KidLook } from "../../games/fish/src/kid"
-import { drawBench, drawCampfire } from "../../games/fish/src/plaza"
-import { drawShop } from "../../games/fish/src/props"
 import { drawNet, heldPose, holdItem } from "../../games/fish/src/sprites"
 import { drawStash } from "../../games/fish/src/stashart"
-import { drawGround, drawWaterStructures } from "../../games/fish/src/terrain"
-import { BENCHES, CAMPFIRE, SHOP } from "../../games/fish/src/world"
 import { bugCatch, stepCount, type Cue } from "../../games/fish/src/soundCues"
 import { STEP } from "../../games/fish/src/crowd"
 import { WALK_SPEED } from "../../games/fish/src/types"
+import { drawIsle } from "./isle-scene"
 
 export function previewWalk(interval: number, duration: number) {
   if (interval !== .23) return { interval, count: stepCount, speed: 132/(stepCount*interval) }
@@ -25,8 +22,8 @@ export function previewWalk(interval: number, duration: number) {
   return { interval: beat, count: Math.floor((duration-.24)/beat), speed: WALK_SPEED }
 }
 
-const beach = shoreToward({x:1560,y:4000},38)
-const pier = NORTH_PIER.end
+const beach = {x:3330,y:1700}
+const pier = PIERS[4].b
 const butterfly = holdItem({bug:true,sp:0,size:5},2.28)
 const icons = {
   open: Backpack, click: MousePointerClick, buy: ShoppingBasket, shop: ShoppingBasket,
@@ -41,16 +38,18 @@ export function drawCue(ctx: CanvasRenderingContext2D, [key,name,ja,duration,int
   const shop = key==="shop" || key==="buy" || key==="sell"
   const center = key==="snow" ? {x:OLD_TREE.x,y:OLD_TREE.y+130} :
     key==="sand" ? beach : fire ? CAMPFIRE : shop ? SHOP.front :
-    key==="deck" ? {x:pier.x+90,y:pier.y+48} :
-    key==="boat" ? {x:pier.x+300+(stillBoat ? 0 : t*74)%1600,y:pier.y-180} : null
+    key==="deck" ? {x:(PIERS[4].a.x+pier.x)/2,y:(PIERS[4].a.y+pier.y)/2} :
+    key==="boat" ? {x:pier.x+300+(stillBoat ? 0 : t*74)%1600,y:pier.y+180} : null
   const cx = center?.x ?? 0, cy = center?.y ?? 0
   const x0=Math.round(cx-w/2), y0=Math.round(cy-h/2)
-  ctx.setTransform(scale,0,0,scale,-x0*scale,-y0*scale)
+  const view = () => ctx.setTransform(scale,0,0,scale,-x0*scale,-y0*scale)
   if (center) {
-    const cam = {scale:1,ox:-x0,oy:-y0,x0,y0,w,h}
-    drawGround(ctx,cam,t)
-    drawWaterStructures(ctx,cam,t)
-  } else fillLawn(ctx,x0,y0,w,h)
+    drawIsle(ctx,{scale:1,ox:-x0,oy:-y0,x0,y0,w,h},t)
+    view()
+  } else {
+    view()
+    fillLawn(ctx,x0,y0,w,h)
+  }
   const walk = interval ? previewWalk(interval,duration) : null
   const walkTime = walk ? walk.count*walk.interval : 0
   const garden = key==="plant" || key==="water" || key==="harvest"
@@ -69,11 +68,9 @@ export function drawCue(ctx: CanvasRenderingContext2D, [key,name,ja,duration,int
     if (key==="sand") p.y-=44
   }
   if (fire) {
-    for (const b of BENCHES) drawBench(ctx,b)
-    drawCampfire(ctx,t)
     p.x-=51
+    p.y+=60
   }
-  if (shop) drawShop(ctx,t)
   if (key==="boat") {
     const boat: ShownBoat = {id:0,kind:0,owner:0,x:cx,y:cy+12,f:1,helm:0,riders:[],vx:stillBoat ? 0 : 74,vy:0,moving:!stillBoat}
     const spot=kindOf(boat).spots[0]

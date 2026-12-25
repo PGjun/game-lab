@@ -228,7 +228,8 @@ export class Room extends DurableObject<Env> {
         ? await this.player(owner).village()
         : { seed: crypto.getRandomValues(new Uint32Array(1))[0], born: Date.now() };
       const caught = new Map(await this.ctx.storage.get<[string, number][]>("caught") ?? []);
-      const v = createVillage(data, caught, loadDecos(await this.ctx.storage.get("decos")));
+      // 새 섬(2026-12)부터 "decos2": 예전 섬 자리에 놓인 "decos" 는 읽지 않고 그대로 남겨 둔다 (되돌릴 수 있게)
+      const v = createVillage(data, caught, loadDecos(await this.ctx.storage.get("decos2")));
       this.village = v;
       // 잊은 마을: 들어와 있던 사람들은 다시 들어와 달라 (처음이면 아무도 마을에 없어서 무시된다)
       for (const m of this.members()) send(m, { t: "world", data: { k: "rejoin" } });
@@ -496,7 +497,7 @@ export class Room extends DurableObject<Env> {
     const caught = v.takeCaught();
     if (caught) await this.ctx.storage.put("caught", caught);
     const decos = v.takeDecos();
-    if (decos) await this.ctx.storage.put("decos", decos);
+    if (decos) await this.ctx.storage.put("decos2", decos);
   }
 
   /**

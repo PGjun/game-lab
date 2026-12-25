@@ -1,8 +1,10 @@
-import { MAP } from "./island";
+import { hitsPier, underArch } from "./decks";
+import { inVillage, MAP } from "./island";
+import { BERTHS } from "./isle/sites";
 import { cabinDoorX, doorReach, shipHelm, shipWheelX } from "./shipgeom";
 import { SHIP_COLORS, SHIP_FIRST, speedMul, type Look } from "./ships";
-import { H, type Vec } from "./types";
-import { atSea, BOATSHOP, hitsDeck, nearWalkable, SAILBOAT, SEA_Y } from "./world";
+import type { Vec } from "./types";
+import { atSea, BOATSHOP, nearWalkable } from "./world";
 
 /**
  * 배 규칙 (서버 villageboat.ts 와 기기가 같이 쓴다).
@@ -11,6 +13,7 @@ import { atSea, BOATSHOP, hitsDeck, nearWalkable, SAILBOAT, SEA_Y } from "./worl
  * 배가 서 있으면 낚시하고, 곁에서 타고, 곁에 땅이 있으면 내린다 (서 있는지는 기기 화면이 정한다). 주인이 내려도 배는 남고, 주인이 회수·옮기기하면 없어진다 (탄 손님은 곁에 땅이 있으면 땅, 없으면 구명보트로).
  * 주인이 나가면 배는 그 자리에 BOAT_WAIT 동안 멈춰 기다린다 (주인 없음: owner -1, was 에 주인 자리, away 에 나간 때). 그 안에 주인이 돌아오면 그대로, 지나면 없어지고 남은 손님은 구명보트로.
  * 배에 탄 사람(주인도)은 언제든 구명보트(LIFEBOAT)를 탈 수 있다 (주인의 배는 그 자리에 남는다): 혼자 몰고(늘 키를 잡은 채), 서 있으면 낚시하고, 땅에 내리거나 남의 배에 탈 수 있다.
+ * 마을 안(항구 · 물길)에서는 배끼리 서로 지나간다. 바다에서는 부딪힌다 (boatClear). 아치 다리 밑은 지나가기만 한다: 키를 놓거나 띄우지 못한다 (underBridge).
  * 서버는 배를 저장소에 쓰지 않는다: 방이 탄 사람 연결에 붙여 두었다가 잠들었다 깨면 되살린다.
  */
 
@@ -99,8 +102,6 @@ export type Boat = { id: number; kind: number; owner: number; x: number; y: numb
 
 /** 뱃사공 (배 가게 판대 뒤) */
 export const BOATMAN: Vec = { x: BOATSHOP.x + BOATSHOP.w / 2, y: BOATSHOP.y + 10 };
-/** 배가 나오는 자리 (배 가게 앞 물가에 나란히: 모래사장에서 다가가 탈 수 있게. 큰 배는 두 칸을 쓴다) */
-export const BERTHS: Vec[] = [0, -130, 130, -260, 260].map((dx) => ({ x: BOATMAN.x + dx, y: SEA_Y + 46 }));
 /** 배에 탈 수 있는 거리 (배가 물에 닿는 네모 가장자리에서: 배 크기·방향과 상관없이 같다) · 내릴 땅을 찾는 거리 (내 자리에서) · 키를 잡을 수 있는 거리 */
 export const BOARD_R = 64;
 export const LAND_R = 80;
@@ -139,13 +140,12 @@ export function hullDist(kind: number, at: Vec, q: Vec): number {
 /** 바다를 보는 간격: 네모 안을 이보다 촘촘하게 (작은 곶을 건너뛰지 않게). 8의 배수라서 띄우기 자리를 찾을 때 본 점을 다시 쓴다 */
 const FIT_STEP = 48;
 const isSea = (x: number, y: number) => atSea({ x, y });
-/** 이 자리에 배가 들어가나 (네모 안이 모두 바다, 마을 안, 돛단배 장식·잔교·방파제와 안 겹침) */
+/** 이 자리에 배가 들어가나 (네모 안이 모두 바다, 지도 안, 잔교와 안 겹침. 다리 밑은 지나간다) */
 export const boatFits = (kind: number, p: Vec): boolean => fitsIn(kind, p, isSea);
 function fitsIn(kind: number, p: Vec, sea: (x: number, y: number) => boolean): boolean {
   const b = hullBox(kind, p);
-  if (b.x0 < MAP.x0 || b.x1 > MAP.x1 || b.y1 > H) return false;
-  if (b.x0 < SAILBOAT.x + SAILBOAT.len / 2 && b.x1 > SAILBOAT.x - SAILBOAT.len / 2 && b.y0 < SAILBOAT.y + 24 && b.y1 > SAILBOAT.y - 24) return false;
-  if (hitsDeck(b)) return false;
+  if (b.x0 < MAP.x0 || b.x1 > MAP.x1 || b.y0 < MAP.y0 || b.y1 > MAP.y1) return false;
+  if (hitsPier(b)) return false;
   // 가운데 줄을 먼저 (뭍 위 자리는 바로 걸러진다), 그다음 네모 안을 FIT_STEP 간격과 끝줄로
   const xs: number[] = [p.x];
   for (let x = b.x0; x < b.x1; x += FIT_STEP) xs.push(x);
@@ -167,6 +167,15 @@ export function boatOverlap(a: Pick<Boat, "kind">, p: Vec, b: Boat): number {
   const B = hullBox(b.kind, b);
   return Math.max(0, Math.min(Math.min(A.x1, B.x1) - Math.max(A.x0, B.x0), Math.min(A.y1, B.y1) - Math.max(A.y0, B.y0)));
 }
+
+/** 배가 from 에서 to 로 가는 데 배 o 가 안 막나: 마을 안에서는 그냥 지나가고, 바다에서는 지금보다 더 겹치지만 않으면 된다 (살짝 겹쳐 있어도 빠져나가게) */
+export const boatClear = (a: Pick<Boat, "kind">, from: Vec, to: Vec, o: Boat): boolean =>
+  inVillage(to) || inVillage(o) || boatOverlap(a, to, o) <= boatOverlap(a, from, o);
+/** 이 자리에 배를 새로 놓으면 다른 배와 부딪히나 (마을 안에서는 겹쳐도 된다) */
+export const boatClash = (a: Pick<Boat, "kind">, p: Vec, list: Iterable<Boat>): boolean => !inVillage(p) && [...list].some((o) => !inVillage(o) && boatsTouch(a, p, o));
+
+/** 아치 다리 밑이나 바로 곁인가 (키를 놓거나 배를 띄우지 못한다) */
+export const underBridge = (kind: number, p: Vec): boolean => underArch(hullBox(kind, p), 10);
 
 /** 구명보트 자리를 찾는 거리 (p 에서 둘레로) */
 const RAFT_FAR = 320;
@@ -256,10 +265,11 @@ export const nearHelm = (b: Boat, on: Vec, slack = 0): boolean => {
 /** i 번째로 탄 사람이 처음 서는 자리 */
 export const spotOf = (b: Boat, i: number): Vec => ({ ...(kindOf(b).spots[i] ?? kindOf(b).spots[0]) });
 
-/** 이 종류 배가 나올 빈 자리 (없으면 null) */
+/** 이 종류 배가 나올 빈 자리 (다 찼으면 첫 자리에 겹쳐서: 마을 안이라 서로 지나간다) */
 export function freeBerth(kind: number, boats: Iterable<Boat>): Vec | null {
   const list = [...boats];
-  return BERTHS.find((p) => boatFits(kind, p) && list.every((b) => !boatsTouch({ kind }, p, b))) ?? null;
+  const fit = BERTHS.filter((p) => boatFits(kind, p));
+  return fit.find((p) => list.every((b) => !boatsTouch({ kind }, p, b))) ?? fit[0] ?? null;
 }
 
 /** 배 띄우기는 바다가 이 거리 안에 있을 때만 (배 크기와 상관없이 해안선에 붙어 서야 한다) */
@@ -307,7 +317,7 @@ function launchOffsets(kind: number): (Vec & { d: number })[] {
 
 /**
  * 물가에서 배 띄우기: 해안선에 붙어 선 p 곁에서 배 가장자리가 가장 가까운 빈 바다 자리 (없으면 null).
- * 띄우고 바로 탈 수 있는 거리(LAUNCH_R) 안에서만 찾는다. slack: 서버가 봐주는 거리
+ * 띄우고 바로 탈 수 있는 거리(LAUNCH_R) 안에서만 찾는다. 마을 안에서 다른 배로 꽉 찼으면 겹쳐서라도 띄운다. slack: 서버가 봐주는 거리
  */
 export function launchSpot(kind: number, p: Vec, boats: Iterable<Boat>, slack = 0): Vec | null {
   if (!BOAT_KINDS[kind] || !atShore(p, slack)) return null;
@@ -322,12 +332,15 @@ export function launchSpot(kind: number, p: Vec, boats: Iterable<Boat>, slack = 
     if (v === undefined) seen.set(key, (v = isSea(sx, sy)));
     return v;
   };
+  let tight: Vec | null = null;
   for (const o of launchOffsets(kind)) {
     if (o.d > LAUNCH_R + slack) break;
     const at = { x: x + o.x, y: y + o.y };
-    if (fitsIn(kind, at, sea) && list.every((b) => !boatsTouch({ kind }, at, b))) return at;
+    if (!fitsIn(kind, at, sea) || underBridge(kind, at)) continue;
+    if (list.every((b) => !boatsTouch({ kind }, at, b))) return at;
+    if (!tight && !boatClash({ kind }, at, list)) tight = at;
   }
-  return null;
+  return tight;
 }
 
 /** 안 탄 내 배를 회수할 수 있나: 띄울 때처럼 해안선에 붙어 서고, 배 가장자리가 곁에 있을 때 */
