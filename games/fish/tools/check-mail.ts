@@ -1,6 +1,7 @@
+import { realDay } from "../src/calendar";
 import { COINS_MAX, freshSave, importSave, loadedSave, takeMail } from "../src/economy";
 import { TICKETS_MAX } from "../src/gacha";
-import { letterOf, liveMail, loadMailDone, MAIL_BODY_MAX, MAIL_COINS_MAX, MAIL_DAYS_MAX, MAIL_MAX, MAIL_TICKETS_MAX, MAIL_TITLE_MAX, mailDays, parseDraft, type Letter } from "../src/mail";
+import { letterOf, dailyId, DAILY_DAYS_MAX, liveMail, loadMailDone, MAIL_BODY_MAX, MAIL_COINS_MAX, MAIL_DAYS_MAX, MAIL_MAX, MAIL_TICKETS_MAX, MAIL_TITLE_MAX, mailDays, mailsAt, parseDraft, splitId, type Letter } from "../src/mail";
 import { saveView } from "../src/saveview";
 import { DECOS } from "../src/shop";
 import { DECO_KINDS } from "../src/decos";
@@ -55,6 +56,30 @@ export function checkMail(check: (name: string, ok: boolean, detail?: string) =>
   check("우편: 기간이 지나면 못 받는다", not(v.take(1, { k: "mail", ids: ["allallal"] }, now + 8 * DAY), "gone") && v.saveOf(1)!.coins === 0);
   v.mailAll([], now);
   check("우편: 거둔 우편은 못 받는다", not(v.take(1, { k: "mail", ids: ["allallal"] }, now), "gone"));
+
+  // 매일 우편: 23일부터 이틀
+  const day = realDay(now);
+  const night = Date.UTC(2026, 11, 23, 15); // 한국 24일 0시
+  const daily = make("dailyone", { days: 2, from: day, coins: 10, tickets: 0 });
+  const at = (t: number) => mailsAt([daily], t).map((l) => l.id).join();
+  check("매일 우편: 그날 것 한 통, 자정에 다음 날 것으로, 기간이 지나면 없다",
+    at(now) === dailyId("dailyone", day) && at(night - 1) === at(now) && at(night) === dailyId("dailyone", day + 1) && at(night + DAY) === "" && at(daily.at - 1) === "" && mailsAt([daily], now)[0].until === night);
+  check("매일 우편: 상한과 첫날을 본다", parseDraft({ ...base, days: DAILY_DAYS_MAX + 1, from: day }) === "days" && typeof parseDraft({ ...base, days: DAILY_DAYS_MAX, from: day }) === "object" && parseDraft({ ...base, from: "1" }) === "from");
+  check("매일 우편: 번호에서 우편과 날짜를 읽는다", splitId(at(now)).id === "dailyone" && splitId(at(now)).day === day && splitId("allallal").day === null);
+  const w = createVillage({ seed: 1, born: 0 }, new Map());
+  w.join(0, { ...freshSave(), coins: 0, tickets: 0 }, false, now, SPAWN[0]);
+  w.mailAll([daily], now);
+  const get = (id: string, t: number) => w.take(0, { k: "mail", ids: [id] }, t);
+  get(at(now), now);
+  get(at(now), now + 1000);
+  const once = w.saveOf(0)!.coins;
+  check("매일 우편: 하루 한 번, 내일 것·우편국 번호로는 못 받는다", once === 10 && not(get(at(night), now), "gone") && not(get("dailyone", now), "gone") && w.saveOf(0)!.coins === 10);
+  get(at(now), night);
+  get(at(night), night);
+  check("매일 우편: 다음 날 또 받고, 어제 것은 못 받는다", w.saveOf(0)!.coins === 20);
+  check("매일 우편: 받은 표시가 저장에서 돌아온다", Object.keys(loadedSave(JSON.parse(JSON.stringify(w.saveOf(0)))).mail).length === 2);
+  check("매일 우편: 고치면 다시 알린다", w.mailAll([{ ...daily, coins: 99 }], now).length === 1);
+
   const old = { ...freshSave(), mail: { aaaaaaaa: now - 1, bbbbbbbb: now + DAY } };
   v.join(2, old, false, now, SPAWN[2]);
   check("우편: 없어진 우편의 번호는 들어올 때 잊는다", Object.keys(v.saveOf(2)!.mail).join() === "bbbbbbbb");

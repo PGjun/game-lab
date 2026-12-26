@@ -3,7 +3,8 @@
  * 화면은 shared/server/admin/ 의 파일이 그대로 나가고, /api/* 만 여기로 온다. 셈과 저장은 게임 서버의 우편국(mail.ts)·운영 책상(desk.ts)이 한다.
  *   POST /api/send   {draft, to}  우편 보내기 (to: 닉네임, null 이면 모두에게)
  *   POST /api/log                 보낸 기록 (받은 사람 수도)
- *   POST /api/recall {id}         우편 거두기
+ *   POST /api/edit   {id, draft}  매일 우편 고치기
+ *   POST /api/recall {id}         우편 거두기 (매일 우편은 멈추기)
  *   POST /api/look   {who}        사람 찾아보기 (닉네임 또는 사람 번호). 보기만: 저장을 고치는 주소는 없다
  *   POST /api/renick {pid, nick}  닉네임 바꾸게 하기
  *   POST /api/ban    {pid, on}    이용 정지·풀기
@@ -12,6 +13,8 @@
  * 모든 요청에 비밀번호(Authorization: Bearer …)가 있어야 한다. 비밀번호는 코드에 없고 Cloudflare 비밀값 ADMIN_KEY 에만 둔다.
  * 쿠키를 안 쓰고 다른 주소에서 읽게 하지도 않아, 다른 사이트가 대신 보낼 수 없다.
  */
+import { realDay, realDayStart } from "@party/fish/calendar";
+import { dailyId } from "@party/fish/mail";
 import { saveView } from "@party/fish/saveview";
 import { DESK, type Desk } from "./desk";
 import { MAIL_OFFICE, type Mail } from "./mail";
@@ -53,6 +56,8 @@ export default {
         return reply({ log: await office.log(), now: Date.now() });
       case "/api/send":
         return reply(await office.send(body.draft, body.to));
+      case "/api/edit":
+        return reply(await office.edit(body.id, body.draft));
       case "/api/recall":
         return reply({ ok: await office.recall(body.id) });
       case "/api/look":
@@ -70,12 +75,16 @@ export default {
   },
 } satisfies ExportedHandler<AdminEnv>;
 
-/** 화면에 보일 한 사람: 저장은 읽을 글로 바꾸고, 우편은 받았는지까지 (받은 기록을 못 적었어도 저장에 받은 표시가 있으면 받은 것) */
+/** 화면에 보일 한 사람: 저장은 읽을 글로 바꾸고, 우편은 받았는지까지 (받은 기록을 못 적었어도 저장에 받은 표시가 있으면 받은 것, 매일 우편은 오늘 것) */
 async function person(office: DurableObjectStub<Mail>, desk: DurableObjectStub<Desk>, who: unknown) {
   const p = await desk.look(who);
   if (!p) return null;
   const { save, ...rest } = p;
   const raw = save ? (JSON.parse(save) as { mail?: Record<string, number> }) : null;
-  const mail = (await office.sentTo(p.pid)).map((s) => ({ ...s, done: s.got !== null || Object.hasOwn(raw?.mail ?? {}, s.letter.id) }));
+  const today = realDay(Date.now());
+  const mail = (await office.sentTo(p.pid)).map((s) => {
+    const { id, daily } = s.letter;
+    return { ...s, done: (s.got !== null && (!daily || s.got >= realDayStart(today))) || Object.hasOwn(raw?.mail ?? {}, daily ? dailyId(id, today) : id) };
+  });
   return { ...rest, mail, view: raw && saveView(raw) };
 }

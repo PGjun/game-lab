@@ -26,9 +26,10 @@
     <div id="app" hidden>
       <div data-page="mail" class="cols">
         <form id="mail" class="card">
-          <h2>우편 보내기</h2>
+          <h2 id="mail-name">우편 보내기</h2>
           <fieldset class="to">
             <label><input type="radio" name="to" value="all" checked> 전체</label>
+            <label><input type="radio" name="to" value="daily"> 매일</label>
             <label><input type="radio" name="to" value="one"> 한 명</label>
             <input id="nick" aria-label="닉네임" placeholder="닉네임" maxlength="12" disabled required>
           </fieldset>
@@ -38,12 +39,17 @@
             <label>글 <textarea id="body-ko" maxlength="500" rows="6" required></textarea></label>
             <label>글 (일본어) <textarea id="body-ja" maxlength="500" rows="6" placeholder="비우면 한국어로"></textarea></label>
           </div>
-          <div class="three">
+          <div id="with" class="three">
             <label>냥 <input id="coins" type="number" min="0" max="100000" value="0" required></label>
             <label>뽑기권 <input id="tickets" type="number" min="0" max="10" value="0" required></label>
-            <label>기간 (일) <input id="days" type="number" min="1" max="30" value="7" required></label>
+            <label data-for="once">기간 (일) <input id="days" type="number" min="1" max="30" value="7" required></label>
+            <label data-for="daily" hidden>첫날 <input id="from" type="date" disabled required></label>
+            <label data-for="daily" hidden>마지막 날 <input id="last" type="date" disabled required></label>
           </div>
-          <button>보내기</button>
+          <div class="btns send">
+            <button type="button" id="stop-edit" class="quiet" hidden>취소</button>
+            <button id="send">보내기</button>
+          </div>
         </form>
         <section class="card">
           <h2>보낸 기록</h2>

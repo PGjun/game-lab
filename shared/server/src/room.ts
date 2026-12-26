@@ -69,6 +69,7 @@ export class Room extends DurableObject<Env> {
   private naming = new Set<number>();
   /** 전체 우편을 우편국에 마지막으로 물은 때 */
   private mailAt = -Infinity;
+  private asking: Promise<void> = Promise.resolve();
   /** 받은 우편 중 우편국에 아직 안 알린 것 (저장을 쓸 때 모아서 알린다) */
   private claims: Claim[] = [];
   /** 배에 탄 채 나간 사람들 (방 저장소에서 한 번 읽어 둔다) */
@@ -263,6 +264,11 @@ export class Room extends DurableObject<Env> {
       if (m.k === "join") return this.sendSpots(v);
     } else if (m.k === "join") return;
     if (m.k === "nick") return this.nick(ws, tag, v, m.name);
+    if (m.k === "mail") {
+      // 막 깨어난 방은 전체 우편을 아직 모른다: 받아 온 뒤에 심판한다 (안 그러면 있는 우편을 없다고 거절한다)
+      await this.askMail(v, MAIL_FRESH);
+      if (this.gone.has(ws) || !v.has(tag.seat)) return;
+    }
     const had = m.k === "mail" ? new Set(this.mailDone(v, tag.seat)) : null;
     this.dispatch(v.take(tag.seat, m, Date.now()), tag.seat);
     if (had) for (const id of this.mailDone(v, tag.seat)) if (!had.has(id)) this.claims.push({ id, pid: tag.pid, at: Date.now() });
@@ -299,11 +305,17 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  /** 전체 우편을 물은 지 gap 이 지났으면 우편국에 다시 물어 바뀐 것을 알린다 */
-  private async askMail(v: Village, gap: number): Promise<void> {
+  /** 전체 우편을 물은 지 gap 이 지났으면 우편국에 다시 물어 바뀐 것을 알린다. 이미 묻는 중이면 그 답을 같이 기다린다 */
+  private askMail(v: Village, gap: number): Promise<void> {
     const now = Date.now();
-    if (now - this.mailAt < gap) return;
-    this.mailAt = now;
+    if (now - this.mailAt >= gap) {
+      this.mailAt = now;
+      this.asking = this.fetchMail(v, now);
+    }
+    return this.asking;
+  }
+
+  private async fetchMail(v: Village, now: number): Promise<void> {
     try {
       const list = await this.env.MAILS.get(this.env.MAILS.idFromName(MAIL_OFFICE)).list();
       if (this.village === v) this.dispatch(v.mailAll(list, Date.now()), -1);

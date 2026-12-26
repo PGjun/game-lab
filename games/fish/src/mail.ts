@@ -1,13 +1,17 @@
-import { DAY_MS, realMidnightAfter } from "./calendar";
+import { DAY_MS, realDay, realDayStart, realMidnightAfter } from "./calendar";
 
 /**
  * 우편 규칙 (서버와 기기·운영자 서버가 같이 쓴다, DOM 없음). 운영자가 보낸 것만 있다 (유저끼리는 없음).
  * 전체 우편은 한 통만 우편국(shared/server/src/mail.ts)에, 한 사람 우편은 그 사람 Player 에 저장과 따로 둔다.
  * 받은 것은 사람 저장 Save.mail 에 번호만 적는다: 선물과 같은 저장이라 두 번 받거나 선물만 사라지는 일이 없다 (economy.ts 의 takeMail).
+ * 매일 우편(전체만)도 우편국에는 한 통이다. 볼 때 mailsAt 이 그날 것 한 통으로 바꾼다 (번호가 날마다 다르다): 보내는 타이머도, 사람마다 넣는 일도 없다.
  */
 export type MailText = { ko: string; ja: string };
-/** 우편 한 통. at 보낸 때 · until 없어지는 때 (한국·일본 자정). 선물이 없으면(0) 소식만 */
-export type Letter = { id: string; at: number; until: number; title: MailText; body: MailText; coins: number; tickets: number };
+/**
+ * 우편 한 통. at 보낸 때 · until 없어지는 때 (한국·일본 자정). 선물이 없으면(0) 소식만.
+ * daily: 매일 우편 (at 첫날이 시작하는 자정 · until 마지막 날이 끝나는 자정). 사람이 받는 것은 mailsAt 이 만든 그날 것이다
+ */
+export type Letter = { id: string; at: number; until: number; title: MailText; body: MailText; coins: number; tickets: number; daily?: true };
 /** 받은 우편 번호 → 그 우편이 없어지는 때 (지나면 잊는다) */
 export type MailDone = Record<string, number>;
 
@@ -16,6 +20,8 @@ export const MAIL_TITLE_MAX = 24;
 export const MAIL_BODY_MAX = 500;
 /** 며칠 동안 두나 (보낸 날 포함) */
 export const MAIL_DAYS_MAX = 30;
+/** 매일 우편을 며칠 이어 보내나 */
+export const DAILY_DAYS_MAX = 365;
 /** 한 통에 넣을 수 있는 선물 */
 export const MAIL_COINS_MAX = 100_000;
 export const MAIL_TICKETS_MAX = 10;
@@ -26,11 +32,12 @@ export const MAIL_MINE_MAX = 10;
 export const MAIL_MAX = MAIL_ALL_MAX + MAIL_MINE_MAX;
 /** 받은 번호를 적어 두는 수 (거둔 우편 몫까지 넉넉히) */
 const DONE_MAX = 300;
-const ID_RE = /^[a-z0-9]{8,24}$/;
+/** 우편 번호. 매일 우편의 그날 것은 뒤에 -날짜 번호 */
+const ID_RE = /^([a-z0-9]{8,24})(?:-(\d{5}))?$/;
 
-/** 운영자가 쓴 것 (확인한 것만) */
-export type MailDraft = Pick<Letter, "title" | "body" | "coins" | "tickets"> & { days: number };
-export type MailProblem = "title" | "body" | "coins" | "tickets" | "days";
+/** 운영자가 쓴 것 (확인한 것만). from: 매일 우편의 첫날 (날짜 번호 realDay) */
+export type MailDraft = Pick<Letter, "title" | "body" | "coins" | "tickets"> & { days: number; from?: number };
+export type MailProblem = "title" | "body" | "coins" | "tickets" | "days" | "from";
 
 const clean = (v: unknown, max: number): string | null => {
   if (typeof v !== "string") return null;
@@ -55,12 +62,31 @@ export function parseDraft(v: unknown): MailDraft | MailProblem {
   if (!body) return "body";
   if (!whole(r.coins, 0, MAIL_COINS_MAX)) return "coins";
   if (!whole(r.tickets, 0, MAIL_TICKETS_MAX)) return "tickets";
-  if (!whole(r.days, 1, MAIL_DAYS_MAX)) return "days";
-  return { title, body, coins: r.coins, tickets: r.tickets, days: r.days };
+  const { from } = r;
+  if (from !== undefined && !whole(from, 10_000, 99_999)) return "from";
+  if (!whole(r.days, 1, from === undefined ? MAIL_DAYS_MAX : DAILY_DAYS_MAX)) return "days";
+  return { title, body, coins: r.coins, tickets: r.tickets, days: r.days, ...(from !== undefined && { from }) };
 }
 
-export const letterOf = ({ days, ...rest }: MailDraft, id: string, now: number): Letter => ({ id, at: now, until: realMidnightAfter(now, days), ...rest });
+export const letterOf = ({ days, from, ...rest }: MailDraft, id: string, now: number): Letter =>
+  from === undefined ? { id, at: now, until: realMidnightAfter(now, days), ...rest } : { id, at: realDayStart(from), until: realDayStart(from + days), ...rest, daily: true };
 
+/** 매일 우편의 그날 것 번호 */
+export const dailyId = (id: string, day: number): string => `${id}-${day}`;
+/** 번호 → 우편국의 우편 번호 · 매일 우편이면 며칠 것인지 */
+export function splitId(id: string): { id: string; day: number | null } {
+  const m = ID_RE.exec(id);
+  return { id: m?.[1] ?? id, day: m?.[2] ? Number(m[2]) : null };
+}
+/** 지금 사람이 받을 수 있는 우편: 매일 우편은 오늘 것 한 통으로 (오늘 자정까지, 첫날 전이면 없음) */
+export const mailsAt = (list: readonly Letter[], now: number): Letter[] =>
+  liveMail(list, now).flatMap(({ daily, ...l }) => {
+    if (!daily) return [l];
+    const day = realDay(now);
+    return now < l.at ? [] : [{ ...l, id: dailyId(l.id, day), at: realDayStart(day), until: realDayStart(day + 1) }];
+  });
+
+/** 기간이 안 끝난 우편 (매일 우편은 우편국에 있는 그대로) */
 export const liveMail = (list: readonly Letter[], now: number): Letter[] => list.filter((l) => l.until > now);
 export const hasGift = (l: Letter): boolean => l.coins > 0 || l.tickets > 0;
 /** 남은 날 (1 = 오늘까지) */

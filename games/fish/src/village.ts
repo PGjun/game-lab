@@ -16,7 +16,7 @@ import { nearBoatShop, nearCollector, nearDigShop, nearGacha, nearSeat, nearShop
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { addBond, BOND_MINUTE, BOND_ORDER, BOND_ORDER_GAP, BOND_PAT, BOND_PAT_GAP, cleanName, type Pet, type PetOrder } from "./pets";
 import { cleanNick, nickKey } from "./nick";
-import { liveMail, MAIL_MAX, type Letter } from "./mail";
+import { liveMail, MAIL_MAX, mailsAt, type Letter } from "./mail";
 import { GEAR_OWNED, pullPrize } from "./gacha";
 import { BOAT_LANDING, shipIndex, type Boat } from "./boats";
 import { hasCabinStash } from "./cabin";
@@ -542,7 +542,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         return [changed(seat, m)];
       case "mail": {
         if (!Array.isArray(msg.ids) || msg.ids.length > MAIL_MAX) return no(seat, "bad", "mail");
-        const got = mailsOf(m, now).filter((l) => msg.ids.includes(l.id)).map((l) => takeMail(m.save, l));
+        const got = mailsAt(mailsOf(m, now), now).filter((l) => msg.ids.includes(l.id)).map((l) => takeMail(m.save, l));
         const full = got.includes("full");
         return [...(got.includes("ok") ? [changed(seat, m)] : full ? [] : no(seat, "gone", "mail")), ...(full ? no(seat, "full", "mail") : [])];
       }
@@ -730,7 +730,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
     },
     /** 모두에게 온 우편을 다시 받음: 바뀌었으면 들어와 있는 사람마다 */
     mailAll(list: Letter[], now: number): Out[] {
-      if (list.map((l) => l.id).join() === mailAll.map((l) => l.id).join()) return [];
+      if (JSON.stringify(list) === JSON.stringify(mailAll)) return [];
       mailAll = list;
       return [...mates].map(([seat, m]) => sendMails(seat, m, now));
     },

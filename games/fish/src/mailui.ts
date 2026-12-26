@@ -3,7 +3,7 @@ import { Coins, Gift, Mail, MailOpen, Ticket } from "lucide";
 import { itemCanvas } from "./cards";
 import type { Save } from "./economy";
 import "./feats.css";
-import { hasGift, liveMail, mailDays, type Letter } from "./mail";
+import { hasGift, mailDays, mailsAt, type Letter } from "./mail";
 import "./mail.css";
 import type { Panels } from "./panels";
 import { t } from "./texts";
@@ -47,7 +47,7 @@ export function createMail(v: MailView, save: Save, panels: Panels, now: () => n
   let busy = false;
   let full = false;
 
-  const live = () => liveMail(mails, now());
+  const live = () => mailsAt(mails, now());
   const done = (l: Letter) => Object.hasOwn(save.mail, l.id);
   const left = (l: Letter) => {
     const n = mailDays(l, now());

@@ -9,9 +9,11 @@ const WHY = {
   body: "글을 확인해 주세요 (500자까지)",
   coins: "냥은 0~100,000이에요",
   tickets: "뽑기권은 0~10장이에요",
-  days: "기간은 1~30일이에요",
+  days: "기간을 확인해 주세요 (30일까지, 매일은 365일까지)",
+  from: "첫날은 오늘부터 고를 수 있어요",
   nick: "그 닉네임을 쓰는 사람이 없어요",
   full: "기간이 남은 우편이 10통이라 더 못 보내요",
+  gone: "이미 끝났거나 멈춘 우편이에요",
 };
 const ERROR = { auth: "비밀번호가 달라요", "no-key": "서버에 비밀번호가 아직 없거나 24자보다 짧아요" };
 const ACT = { ban: "이용 정지", unban: "정지 풀기", renick: "닉네임 바꾸기" };
@@ -109,26 +111,63 @@ function openTab(name) {
 for (const b of $("tabs").children) b.onclick = () => run(b, () => openTab(b.dataset.tab));
 
 // ---------- 우편 ----------
-const one = () => document.querySelector('input[name="to"]:checked').value === "one";
-for (const r of document.querySelectorAll('input[name="to"]')) r.onchange = () => ($("nick").disabled = !one());
+const DAY = 86_400_000;
+/** 때 ↔ 한국·일본 날짜 번호 (calendar.ts 의 realDay) */
+const dayOf = (ms) => Math.floor((ms + 9 * 3_600_000) / DAY);
+const dayName = (day, more = {}) => new Date(day * DAY).toLocaleDateString("ko", { timeZone: "UTC", month: "short", day: "numeric", ...more });
+/** 고치는 중인 매일 우편 (null 새로 쓰기) */
+let editing = null;
 
-/** 받는 사람 정하기 (null: 전체) */
-function setTo(nick) {
-  document.querySelector(`input[name="to"][value="${nick === null ? "all" : "one"}"]`).checked = true;
-  $("nick").value = nick ?? "";
-  $("nick").disabled = nick === null;
+/** 받는 사람: all 전체 · daily 매일 · one 한 명 */
+const kind = () => document.querySelector('input[name="to"]:checked').value;
+/** 고른 것에 맞는 칸만 보인다 */
+function showKind() {
+  const daily = kind() === "daily";
+  $("nick").disabled = kind() !== "one";
+  $("with").classList.toggle("daily", daily);
+  for (const l of $("with").querySelectorAll("[data-for]")) {
+    l.hidden = (l.dataset.for === "daily") !== daily;
+    l.querySelector("input").disabled = l.hidden || (!!editing && l.firstElementChild === $("from"));
+  }
+  for (const r of document.querySelectorAll('input[name="to"]')) r.disabled = !!editing;
+  if (daily && !$("from").value) setDays(dayOf(Date.now()), 7);
+  $("mail-name").textContent = editing ? "매일 우편 고치기" : "우편 보내기";
+  $("send").textContent = editing ? "고치기" : "보내기";
+  $("stop-edit").hidden = !editing;
+}
+for (const r of document.querySelectorAll('input[name="to"]')) r.onchange = showKind;
+
+function setDays(from, days) {
+  $("from").valueAsNumber = from * DAY;
+  $("last").valueAsNumber = (from + days - 1) * DAY;
 }
 
-/** 보냈던 우편을 그대로 새로 쓰기 */
-function rewrite({ letter: l, to }) {
-  setTo(to);
+function setKind(k, nick = "") {
+  document.querySelector(`input[name="to"][value="${k}"]`).checked = true;
+  $("nick").value = nick;
+  showKind();
+}
+/** 새로 쓰기로 비운다 */
+function clearMail() {
+  editing = null;
+  $("mail").reset();
+  showKind();
+}
+$("stop-edit").onclick = clearMail;
+
+/** 보냈던 우편을 칸에 채운다. edit: 그 매일 우편을 고치기 (아니면 새로 쓰기) */
+function rewrite({ letter: l, to }, edit = false) {
+  editing = edit ? l.id : null;
+  const days = Math.max(1, Math.ceil((l.until - l.at) / DAY));
+  if (l.daily) setDays(edit ? dayOf(l.at) : Math.max(dayOf(l.at), dayOf(Date.now())), days);
+  else $("days").value = days;
+  setKind(l.daily ? "daily" : to === null ? "all" : "one", to ?? "");
   $("title-ko").value = l.title.ko;
   $("title-ja").value = l.title.ja === l.title.ko ? "" : l.title.ja;
   $("body-ko").value = l.body.ko;
   $("body-ja").value = l.body.ja === l.body.ko ? "" : l.body.ja;
   $("coins").value = l.coins;
   $("tickets").value = l.tickets;
-  $("days").value = Math.max(1, Math.ceil((l.until - l.at) / 86_400_000));
   scrollTo(0, 0);
 }
 
@@ -136,11 +175,25 @@ async function showLog() {
   const { log, now } = await api("log");
   fill("log", log.map((s) => {
     const over = !!s.back || s.letter.until <= now;
-    const got = `${s.letter.coins || s.letter.tickets ? "받음" : "읽음"} ${num(s.n)}명`;
-    const small = [`${toName(s.to)} · ${gifts(s.letter)}`, `${time(s.letter.at)}${over ? "" : ` ~ ${time(s.letter.until)}`}`];
+    const { daily } = s.letter;
+    const word = s.letter.coins || s.letter.tickets ? "받음" : "읽음";
+    const got = !daily ? `${word} ${num(s.n)}명` : over ? `${word} ${num(s.n)}번` : `오늘 ${word} ${num(s.today)}명`;
+    const small = daily
+      ? [`매일 · ${gifts(s.letter)}`, `${dayName(dayOf(s.letter.at))} ~ ${dayName(dayOf(s.letter.until) - 1)}${over ? "" : ` · 모두 ${num(s.n)}번 ${word}`}`]
+      : [`${toName(s.to)} · ${gifts(s.letter)}`, `${time(s.letter.at)}${over ? "" : ` ~ ${time(s.letter.until)}`}`];
     const mark = document.createDocumentFragment();
-    mark.append(s.back ? badge("거둠", "bad") : over ? badge("끝남") : badge("보내는 중", "go"), " ", badge(got, s.n ? "info" : ""));
+    mark.append(s.back ? badge(daily ? "멈춤" : "거둠", "bad") : over ? badge("끝남") : s.letter.at > now ? badge("기다리는 중") : badge(daily ? "매일 보내는 중" : "보내는 중", "go"), " ", badge(got, (daily && !over ? s.today : s.n) ? "info" : ""));
     const again = button("다시 쓰기", async () => rewrite(s), "quiet");
+    if (daily && !over) {
+      const stop = button("멈추기", async () => {
+        if (!(await ask(`"${s.letter.title.ko}"을 멈출까요?\n오늘 아직 안 받은 사람부터 못 받아요. 이미 받은 선물은 그대로예요.`, "멈추기"))) return;
+        await api("recall", { id: s.letter.id });
+        if (editing === s.letter.id) clearMail();
+        await showLog();
+        say("멈췄어요");
+      }, "bad");
+      return row(s.letter.title.ko, mark, small, [stop, button("고치기", async () => rewrite(s, true), "quiet")]);
+    }
     const back = button("거두기", async () => {
       if (!(await ask(`"${s.letter.title.ko}"을 거둘까요?\n아직 안 받은 사람은 못 받아요. 이미 받은 선물은 그대로예요.`, "거두기"))) return;
       await api("recall", { id: s.letter.id });
@@ -161,14 +214,21 @@ $("mail").onsubmit = (e) => {
       tickets: $("tickets").valueAsNumber,
       days: $("days").valueAsNumber,
     };
-    const to = one() ? $("nick").value : null;
-    if (!(await ask(`받는 사람: ${toName(to)}\n제목: ${draft.title.ko}\n선물: ${gifts(draft)}\n기간: ${draft.days}일`, "보내기"))) return;
-    const r = await api("send", { draft, to });
+    const daily = kind() === "daily";
+    if (daily) {
+      draft.from = $("from").valueAsNumber / DAY;
+      draft.days = $("last").valueAsNumber / DAY - draft.from + 1;
+    }
+    const to = kind() === "one" ? $("nick").value : null;
+    const when = daily ? `${dayName(draft.from)} ~ ${dayName(draft.from + draft.days - 1)}, 하루 한 번` : `${draft.days}일`;
+    const note = editing ? "\n오늘 이미 받은 사람은 내일부터 바뀐 것을 받아요." : "";
+    if (!(await ask(`받는 사람: ${daily ? "매일 들어온 사람 모두" : toName(to)}\n제목: ${draft.title.ko}\n선물: ${gifts(draft)}\n기간: ${when}${note}`, editing ? "고치기" : "보내기"))) return;
+    const done = editing ? "고쳤어요" : "보냈어요";
+    const r = await (editing ? api("edit", { id: editing, draft }) : api("send", { draft, to }));
     if (!r.ok) return say(WHY[r.why] ?? "못 보냈어요");
-    $("mail").reset();
-    setTo(null);
+    clearMail();
     await showLog();
-    say("보냈어요");
+    say(done);
   });
 };
 
@@ -204,7 +264,8 @@ async function showPerson(who) {
     btns.append(
       button("우편 쓰기", async () => {
         await openTab("mail");
-        setTo(p.nick);
+        clearMail();
+        setKind("one", p.nick);
         scrollTo(0, 0);
       }),
       button("닉네임 바꾸기", () => act(`"${p.nick}"을 자동 이름으로 바꿀까요?\n이 이름은 앞으로 아무도 못 써요. 접속 중이면 잠깐 끊겼다 다시 들어와요.`, "바꾸기", "renick", { pid: p.pid, nick: p.nick }, "바꿨어요. 새 이름은 다시 들어올 때 정해져요"), "quiet"),
@@ -228,8 +289,11 @@ async function showPerson(who) {
   const mail = el("ul", "", "rows");
   mail.append(...p.mail.map((m) => {
     const gift = m.letter.coins || m.letter.tickets;
-    const got = m.done ? badge(gift ? "받음" : "읽음", "go") : m.back ? badge("거둠", "bad") : m.letter.until <= now ? badge(gift ? "안 받고 끝남" : "안 읽고 끝남") : badge(gift ? "아직 안 받음" : "아직 안 읽음", "info");
-    return row(m.letter.title.ko, got, [gifts(m.letter), `${time(m.letter.at)} 보냄${m.got ? ` · ${time(m.got)} ${gift ? "받음" : "읽음"}` : ""}`]);
+    const { daily } = m.letter;
+    const word = gift ? "받음" : "읽음";
+    const got = m.done ? badge(daily ? `오늘 ${word}` : word, "go") : m.back ? badge(daily ? "멈춤" : "거둠", "bad") : m.letter.until <= now ? badge(daily ? "끝남" : gift ? "안 받고 끝남" : "안 읽고 끝남") : m.letter.at > now ? badge("기다리는 중") : badge(`${daily ? "오늘 " : ""}아직 안 ${word}`, "info");
+    const sent = daily ? `매일 (${dayName(dayOf(m.letter.at))} ~ ${dayName(dayOf(m.letter.until) - 1)})` : `${time(m.letter.at)} 보냄`;
+    return row(m.letter.title.ko, got, [gifts(m.letter), `${sent}${m.got ? ` · ${time(m.got)} ${daily ? "마지막으로 " : ""}${word}` : ""}`]);
   }));
   $("person").replaceChildren(head, btns, ...(big.length ? [top] : []), facts, ...(lists.length ? [el("h3", "가진 것")] : []), ...lists, el("h3", "우편"), p.mail.length ? mail : el("p", "없음", "none"));
 }
@@ -251,7 +315,7 @@ async function showDays() {
   $("counts").replaceChildren(...days.map((d) => {
     const tr = el("tr");
     // 날짜 번호는 한국·일본 날짜로 센 것 (calendar.ts)
-    const name = new Date(d.day * 86_400_000).toLocaleDateString("ko", { timeZone: "UTC", month: "short", day: "numeric", weekday: "short" });
+    const name = dayName(d.day, { weekday: "short" });
     const graph = el("td", "", "graph");
     const line = el("i");
     line.style.width = `${(d.n / most) * 100}%`;
