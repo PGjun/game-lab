@@ -143,8 +143,8 @@ export function drawBobber(ctx: CanvasRenderingContext2D, bob: Vec, t: number, d
   ctx.fill();
 }
 
-/** 머리 위 짧은 말 (who: 자리 번호, t: 남은 초) */
-export type Bubble = { who: number; text: string; t: number };
+/** 머리 위 짧은 말 (who: 자리 번호, t: 남은 초, dots: 말 대신 점 세 개 = 말하려는 중이고 지난 초 typing.ts) */
+export type Bubble = { who: number; text: string; t: number; dots?: number };
 /** 말풍선 붙일 사람: 자리 번호, 서 있는 곳, 색, 머리 장식, 감정, 뿅망치에 맞은 지 지난 초, 떠다니는 높이 (floating.ts 의 floatTop) */
 export type Talker = { seat: number; pos: Vec; color: number; hat: number; emote: { e: number; age: number; left: number } | null; hit?: number; lift?: number };
 /** 머리 자리 (떠다니는 옷이면 그만큼 위) */
@@ -158,7 +158,7 @@ export function drawTalk(ctx: CanvasRenderingContext2D, people: readonly Talker[
   }
   for (const b of bubbles) {
     const c = people.find((c) => c.seat === b.who);
-    if (c) drawBubble(ctx, topOf(c), b.text, kidColors(c.color)[1], font, Math.min(1, b.t * 2));
+    if (c) drawBubble(ctx, topOf(c), b.text, kidColors(c.color)[1], font, Math.min(1, b.t * 2), b.dots);
   }
 }
 
@@ -211,12 +211,17 @@ export function drawNames(ctx: CanvasRenderingContext2D, people: readonly Talker
   }
 }
 
-/** 머리 위 말풍선 */
-export function drawBubble(ctx: CanvasRenderingContext2D, p: Vec, text: string, color: string, font: string, alpha: number): void {
+/** 말하려는 중 점 세 개: 사이 · 통통 튀는 높이 · 한 바퀴 (초) */
+const DOT_GAP = 9;
+const DOT_HOP = 4;
+const DOT_TIME = 1.2;
+
+/** 머리 위 말풍선 (dots 가 있으면 말 대신 점 세 개) */
+export function drawBubble(ctx: CanvasRenderingContext2D, p: Vec, text: string, color: string, font: string, alpha: number, dots?: number): void {
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = `16px ${font}`;
-  const w = ctx.measureText(text).width + 20;
+  const w = dots === undefined ? ctx.measureText(text).width + 20 : 42;
   const x = p.x - w / 2;
   const y = p.y - 62;
   ctx.fillStyle = "#fff8e6";
@@ -232,7 +237,18 @@ export function drawBubble(ctx: CanvasRenderingContext2D, p: Vec, text: string, 
   ctx.fillStyle = "#5c3f24";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, p.x, y + 14);
+  if (dots === undefined) ctx.fillText(text, p.x, y + 14);
+  else {
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      // 왼쪽 점부터 차례로 한 번씩 튄다
+      const hop = Math.max(0, Math.sin((dots / DOT_TIME) * TAU - i * 0.9)) * DOT_HOP;
+      const dx = p.x + (i - 1) * DOT_GAP, dy = y + 14.5 - hop;
+      ctx.moveTo(dx + 2.6, dy);
+      ctx.arc(dx, dy, 2.6, 0, TAU);
+    }
+    ctx.fill();
+  }
   ctx.restore();
 }
 

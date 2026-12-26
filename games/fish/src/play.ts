@@ -81,6 +81,7 @@ import { holdItem, type Bubble, type Held } from "./sprites";
 import { dropOldDex, dropOldSave, takeOldDex, takeOldSave } from "./save";
 import { cleanSay } from "./saywords";
 import { createSay, sayText } from "./sayui";
+import { createTyping } from "./typing";
 import { createShop } from "./shopui";
 import { t } from "./texts";
 import {
@@ -466,13 +467,15 @@ export function startFish(gc: GameContext): () => void {
   });
   // 말풍선: 바로 쓰는 말·단어 조합 (sayui.ts), 번호로 보내 받는 사람 언어로 보인다
   let nextSpeech = 0;
+  const typing = createTyping((on) => gc.send({ k: "typing", on } satisfies NetMsg));
   const say = createSay(v.speechBtn, (p) => {
     const now = performance.now();
-    if (now < nextSpeech) return;
+    if (now < nextSpeech) return typing.quit();
     nextSpeech = now + SPEECH_GAP_MS;
     bubble(me, sayText(p));
     gc.send({ k: "say", ...p } satisfies NetMsg);
-  });
+    typing.said();
+  }, typing);
   v.speechBtn.onclick = () => {
     emotes.close();
     say.toggle();
@@ -1347,9 +1350,11 @@ export function startFish(gc: GameContext): () => void {
       bubble(from, m.o === 0 ? tx.petSayCall : m.o === 1 ? tx.petSayWait : tx.petSayFree);
       pets.order(from, m.o, m.r === 1 || m.r === 2 ? m.r : 0, crowd.pos(from));
     }
+    if (m.k === "typing" && from !== me) typing.hear(from, m.on === true);
     if (m.k === "say") {
       const p = cleanSay(m);
       if (p) bubble(from, sayText(p));
+      typing.hear(from, false);
     }
   });
   // 새 버전으로 바꾸려고 새로 불러와도 되는 때 (app/src/update.ts): 서 있고, 창·낚시·탐지기처럼 하던 일이 없다
@@ -1550,6 +1555,7 @@ export function startFish(gc: GameContext): () => void {
     }
     for (const b of bubbles) b.t -= dt;
     bubbles = bubbles.filter((b) => b.t > 0);
+    const talk = typing.step(dt, visibleChars, bubbles, reducedMotion.matches);
 
     fx.update(dt);
     const focus = bob ? { x: (myPos.x * 2 + bob.x) / 3, y: (myPos.y * 2 + bob.y) / 3 } : { x: myPos.x, y: myPos.y - hauntLift(myPos) - rise(me, myPos) };
@@ -1559,7 +1565,7 @@ export function startFish(gc: GameContext): () => void {
     // 던지기 버튼을 누르는 중: 낚싯대를 들고, 꾹 누르면 게이지와 떨어질 곳
     const far = fisher.aiming(reach());
     const castHold = kind === "cast" && fisher.holding() ? { gauge: fisher.gauge(), mark: far === null ? null : castTarget(myPos, lastDir, far) } : null;
-    if (inCabin) cabinRoom.draw(ctx, v.canvas, time, chars, { t: time, font: fx.font, reducedMotion: reducedMotion.matches, me, pick: null, seedInHand: null, watering: NO_WATERING, dip: 0, cast: null }, bubbles, names);
+    if (inCabin) cabinRoom.draw(ctx, v.canvas, time, chars, { t: time, font: fx.font, reducedMotion: reducedMotion.matches, me, pick: null, seedInHand: null, watering: NO_WATERING, dip: 0, cast: null }, talk, names);
     else draw(ctx, {
       time: day,
       snowTracks,
@@ -1588,7 +1594,7 @@ export function startFish(gc: GameContext): () => void {
       dip: fisher.dip(),
       alert: fisher.alert(),
       cast: castHold,
-      bubbles,
+      bubbles: talk,
       greet: thanksT > 0 ? t().thanks : shopNear ? t().welcome : null,
       boats: shownBoats,
       boatman: boatShopNear ? t().boatman : null,

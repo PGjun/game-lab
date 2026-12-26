@@ -44,8 +44,11 @@ function load(key: string, limit: number, fallback: SayPick[] = []): SayPick[] {
 /** 말풍선에 보일 글자 (지금 언어) */
 export const sayText = (p: SayPick): string => sentence(p.words, getLang());
 
-/** anchor: 말풍선 버튼 (창은 버튼을 감싼 .quick-tool 안에 붙는다) · send: 고른 것 (보내기 간격은 부르는 쪽이 본다) */
-export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
+/**
+ * anchor: 말풍선 버튼 (창은 버튼을 감싼 .quick-tool 안에 붙는다) · send: 고른 것 (보내기 간격은 부르는 쪽이 본다)
+ * typing: 말하려는 중 알리기 (typing.ts): 열거나 만지면 poke, 말하지 않고 닫으면 quit
+ */
+export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void, typing?: { poke(): void; quit(): void }) {
   const root = document.createElement("section");
   root.className = "panel panel-window say-pop";
   root.id = "fish-speech";
@@ -115,7 +118,7 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     remember(p);
     picked = [];
     input.value = "";
-    close();
+    hide();
     send(p);
   };
 
@@ -279,7 +282,9 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     draw();
   };
   sendBtn.onclick = () => picked.length && pick({ words: [...picked] });
+  root.addEventListener("pointerdown", () => typing?.poke());
   input.addEventListener("input", () => {
+    typing?.poke();
     drawList();
     list.scrollTop = 0;
   });
@@ -318,8 +323,14 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     }
   }
 
+  /** 말하지 않고 닫는다 */
   function close() {
     if (root.hidden) return;
+    hide();
+    typing?.quit();
+  }
+
+  function hide() {
     editing = false;
     input.blur();
     root.hidden = true;
@@ -340,6 +351,7 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void) {
     lift();
     watch(true);
     list.scrollTop = 0;
+    typing?.poke();
   }
 
   const refresh = () => {

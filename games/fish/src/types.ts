@@ -301,7 +301,7 @@ export type WorldOut =
   | { k: "rejoin" }
   | { k: "no"; why: NoWhy; key?: string };
 
-/** 사람끼리 바로: 자랑 (모두에게), 자랑에 하트 (자랑한 사람에게), 감정 표현, 펫 쓰다듬기 (s: 펫 주인 자리), 말풍선 (바로 쓰는 말 번호 또는 단어 번호들, saywords.ts), 뿅망치 (s: 맞은 사람 자리, bonk.ts) */
+/** 사람끼리 바로: 자랑 (모두에게), 자랑에 하트 (자랑한 사람에게), 감정 표현, 펫 쓰다듬기 (s: 펫 주인 자리), 말풍선 (바로 쓰는 말 번호 또는 단어 번호들, saywords.ts), 말하려는 중, 뿅망치 (s: 맞은 사람 자리, bonk.ts) */
 export type NetMsg =
   | { k: "brag"; c: Catch }
   | { k: "cheer" }
@@ -310,6 +310,8 @@ export type NetMsg =
   | { k: "bonk"; s: number }
   /** 광장 탁자에서 코코아를 마신다 (cocoa.ts) */
   | { k: "cocoa" }
+  /** 말풍선 창을 열어 말하려는 중 (on: false 는 말하지 않고 닫음, typing.ts) */
+  | { k: "typing"; on: boolean }
   /** 눈 던지기: 맞을 사람 자리 (없으면 -1), 떨어질 곳 (snowctl.ts) */
   | { k: "snow"; s: number; x: number; y: number }
   /** 내 펫에게 지시 (머리 위 말풍선, 펫의 답 표시): o 0 이리 와 · 1 기다려 · 2 산책해, r 0 따름 · 1 배고파서 안 들음 · 2 친밀도가 낮아 안 따름 */
