@@ -1074,7 +1074,7 @@ export function startFish(gc: GameContext): () => void {
     } else if (m.k === "boats") {
       const was = !!boats.mine();
       const spot = boats.landing();
-      boats.set(m.boats);
+      boats.set(m.boats, m.no);
       boatAsk = false;
       boatShop.refresh();
       // 내렸으면 서버가 정한 땅 (곧 pos 로 온다) 쪽으로 먼저

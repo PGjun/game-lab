@@ -282,8 +282,8 @@ export type WorldOut =
   | { k: "spot"; t: string }
   /** 내가 버린 것: 잠깐 나만 다시 주울 수 있다 (버린 자리) */
   | { k: "kept"; id: number; x: number; y: number; item: Catch | StockSlot }
-  /** 배 목록 (생김·탐·내림·키가 바뀔 때, 내 배가 말이 안 되게 움직였을 때) · 다른 사람이 모는 배 자리 */
-  | { k: "boats"; boats: Boat[] }
+  /** 배 목록 (생김·탐·내림·키가 바뀔 때. no: 내가 몬 자리를 서버가 거절했다, 이때만 내 배가 서버 자리로 되돌아간다) · 다른 사람이 모는 배 자리 */
+  | { k: "boats"; boats: Boat[]; no?: true }
   /** 탄 배 주인의 선실 가구 (손님이 선실에 들어갈 때와, 주인이 가구를 바꿀 때 선실 안 손님에게만) */
   | { k: "cabin-view"; furn: Furn[]; rooms: number[] }
   /** 같은 선실에 있는 사람의 자리 (null: 나감) */

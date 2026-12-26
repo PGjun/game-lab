@@ -10,11 +10,12 @@ const JUMP = 300;
 const ACCEL = 2.2;
 /** 벽을 따라 미끄러질 때 벽과 나란한 만큼보다 조금 더 빠르게 (걸리는 느낌이 덜하다) */
 const GLIDE = 1.3;
-/** 내가 모는 배가 서버 자리와 이만큼 넘게 다르면 서버 자리로 (말이 안 된다고 되돌려 보냄) */
+/** 서버가 거절한 내 배 자리가 서버 자리와 이만큼 넘게 다르면 서버 자리로 되돌아간다 (px, 서 있을 때는 조금만 달라도) · 미끄러져 돌아가는 시간 (초) */
 const SNAP = 30;
+const PULL = 0.2;
 
-/** 보이는 배 하나: 그릴 자리 · 빠르기 · 돛을 접은 정도 (0~1, 다리에 가까워지면 저절로 접힌다) */
-export type ShownBoat = Boat & { vx: number; vy: number; moving: boolean; fold?: number };
+/** 보이는 배 하나: 그릴 자리 · 빠르기 · 돛을 접은 정도 (0~1, 다리에 가까워지면 저절로 접힌다) · 서버 자리로 되돌아가는 중 (몬 것이 아니다) */
+export type ShownBoat = Boat & { vx: number; vy: number; moving: boolean; fold?: number; pulled?: boolean };
 /** 다리에 이만큼 가까워지면 돛을 접기 시작한다 (px) · 1초에 접히는 정도 */
 const FOLD_AT = 110;
 const FOLD_SPEED = 2.5;
@@ -33,6 +34,8 @@ export function createBoats(me: number) {
   const trails = new Map<number, Trail>();
   let sendIn = 0;
   let lastSent = "";
+  /** 거절당한 내 배가 되돌아갈 서버 자리 · 남은 시간 (초) */
+  let pull: (Vec & { id: number; left: number }) | null = null;
   /** 내 갑판 자리 (안 탔으면 null) */
   let myOn: Vec | null = null;
 
@@ -44,16 +47,20 @@ export function createBoats(me: number) {
   };
 
   return {
-    /** 서버가 보낸 배 목록으로 바꾼다 */
-    set(list: Boat[]) {
+    /** 서버가 보낸 배 목록으로 바꾼다. refused: 내가 몬 자리가 거절됐다 */
+    set(list: Boat[], refused = false) {
       const next = new Map<number, ShownBoat>();
       for (const b of list) {
         const old = shown.get(b.id);
         const s: ShownBoat = { ...b, vx: 0, vy: 0, moving: false, fold: old?.fold ?? +nearArch(b) };
         if (old) {
-          // 보이는 자리는 이어서 (내가 모는 배는 서버 자리와 많이 다를 때만 서버 자리로)
-          const keep = old.helm === me && b.helm === me && Math.hypot(old.x - b.x, old.y - b.y) < SNAP;
-          if (keep || b.helm !== me) Object.assign(s, { x: old.x, y: old.y, f: keep ? old.f : b.f, vx: keep ? old.vx : 0, vy: keep ? old.vy : 0 });
+          // 보이는 자리는 이어서. 내가 모는 배는 목록에 든 자리가 통신만큼 늦은 것이 당연하니 거절당했을 때만 서버 자리로 (너무 멀면 바로)
+          const keep = old.helm === me && b.helm === me, off = Math.hypot(old.x - b.x, old.y - b.y);
+          const back = keep && refused && off > (old.moving ? SNAP : 1);
+          if (back) pull = { id: b.id, x: b.x, y: b.y, left: PULL };
+          // 서버가 내 자리를 모르는 채 남지 않게 다시 보낸다: 거절됐는데 안 되돌아갔거나, 섰는데 서버가 아는 자리와 다를 때 (보낸 것이 버려졌다)
+          else if (keep && off > 1 && (refused || !old.moving)) lastSent = "";
+          if ((keep && (!refused || off < JUMP)) || b.helm !== me) Object.assign(s, { x: old.x, y: old.y, f: keep ? old.f : b.f, vx: keep ? old.vx : 0, vy: keep ? old.vy : 0, moving: keep && old.moving });
         }
         next.set(b.id, s);
         goal.set(b.id, { x: b.x, y: b.y });
@@ -70,6 +77,7 @@ export function createBoats(me: number) {
       shown = next;
       // 내린 배·옮겨 탄 배(구명보트 등)면 갑판 자리를 새로 잡는다
       if (mine()?.id !== was) myOn = null;
+      if (pull && !driving(shown.get(pull.id) ?? null)) pull = null;
     },
     /** 다른 사람이 몬 배 자리 */
     sail(id: number, x: number, y: number, f: 1 | -1) {
@@ -83,6 +91,7 @@ export function createBoats(me: number) {
       shown = new Map();
       goal.clear();
       trails.clear();
+      pull = null;
       lastSent = "";
       myOn = null;
     },
@@ -162,12 +171,28 @@ export function createBoats(me: number) {
         b.fold = at + Math.max(-dt * FOLD_SPEED, Math.min(dt * FOLD_SPEED, to - at));
       }
       if (!driving(my)) return null;
+      // 되돌아가는 동안은 몰지 않고 보내지도 않는다 (가는 길의 자리를 보내면 또 거절당한다)
+      my.pulled = !!pull;
+      if (pull) {
+        const k = Math.min(1, dt / pull.left);
+        my.x += (pull.x - my.x) * k;
+        my.y += (pull.y - my.y) * k;
+        my.vx = my.vy = 0;
+        my.moving = true;
+        pull.left -= dt;
+        if (pull.left <= 0) pull = null;
+        return null;
+      }
       const speed = speedOf(my);
       const a = 1 - Math.exp(-dt * ACCEL);
       my.vx += (dir.x * speed - my.vx) * a;
       my.vy += (dir.y * speed - my.vy) * a;
       // 막히면 벽을 따라 미끄러지고, 그것도 안 되면 그 쪽으로는 멈춘다 (땅·선착장·다른 배)
-      const others = [...shown.values()].filter((o) => o !== my);
+      // 남의 배는 보이는 자리와 가장 최근에 받은 자리 둘 다 본다: 보이는 자리는 조금 늦어서, 그것만 보면 서버가 거절할 곳으로 간다
+      const others = [...shown.values()].filter((o) => o !== my).flatMap((o) => {
+        const g = goal.get(o.id);
+        return g && (g.x !== o.x || g.y !== o.y) ? [o, { ...o, ...g }] : [o];
+      });
       const free = (p: Vec) => boatFits(my.kind, p, hullOf(my)) && others.every((o) => boatClear(my, my, p, o));
       const sx = my.vx * dt;
       const sy = my.vy * dt;

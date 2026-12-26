@@ -388,7 +388,7 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
         const fits = num(p.x) && num(p.y) && boatFits(b.kind, p, hullOf(b)) && list().every((o) => o === b || boatClear(b, b, p, o));
         const ok = stride(g, fits ? dist(p, b) : Infinity, speedOf(b), now);
         // 말이 안 되면 서버가 아는 자리로 되돌린다
-        if (!ok) return [{ to: seat, m: { k: "boats", boats: list() } }];
+        if (!ok) return [{ to: seat, m: { k: "boats", boats: list(), no: true } }];
         b.x = Math.round(p.x);
         b.y = Math.round(p.y);
         b.f = f;

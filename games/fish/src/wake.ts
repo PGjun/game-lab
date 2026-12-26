@@ -1,5 +1,5 @@
 import type { ShownBoat } from "./boatctl";
-import { hullBox } from "./boats";
+import { hullBox, speedOf } from "./boats";
 import type { Cam } from "./camera";
 import { clipWet, drawSunk, hullLine } from "./hullline";
 import { onIsland } from "./island";
@@ -16,14 +16,16 @@ type C = CanvasRenderingContext2D;
 const LIFE = 2.3, GAP = 5, MAX = 130, LAP_LIFE = 5.5, LAP = 2, ROUND = 56;
 /** 한 번에 이만큼 옮겨지거나 (px) 이만큼 안 그렸으면 (초) 새로 */
 const JUMP = 90, PAUSE = 0.5;
+/** 배 빠르기로 갈 수 있는 거리에 이만큼 (초 치) 더 봐준다. 넘으면 간 것이 아니라 옮겨진 것 (되돌리기·막혔다 몰아서 온 자리) · 물살이 빠르기를 따라가는 시간 (초) */
+const SLACK = 0.04, EASE = 0.1;
 const COLOR = "#f4fafd";
 
 /** 뱃머리가 지나간 자리: 번호 · 때 · 배 빠르기 (px/초) · 왼쪽·오른쪽으로 밀려나는지 (땅에 막히면 아님) · 뱃머리 쪽 (1 오른쪽·-1 왼쪽) */
 type Mark = { n: number; x: number; y: number; t: number; v: number; w: [boolean, boolean]; go: number; /** 줄마다 정해진 굵기 굽이 (roughOf) */ rough: number[] };
 /** 서 있을 때 퍼지는 둥근 물결: 번호 · 가운데 · 때 · 자리마다 그려도 되는지 (땅에 닿으면 아님) */
 type Lap = { n: number; x: number; y: number; t: number; wet: boolean[]; /** 자리마다 정해진 굵기 굽이 */ rough: number[] };
-/** calm: 둥근 물결이 보이는 정도 (서 있으면 1, 가면 곧 0) */
-type Track = { x: number; y: number; t: number; n: number; rest: number; lapN: number; lapRest: number; calm: number; slid: number; marks: Mark[]; laps: Lap[] };
+/** v: 물살을 벌리는 배 빠르기 (고르게 편 것) · calm: 둥근 물결이 보이는 정도 (서 있으면 1, 가면 곧 0) */
+type Track = { x: number; y: number; t: number; v: number; n: number; rest: number; lapN: number; lapRest: number; calm: number; slid: number; marks: Mark[]; laps: Lap[] };
 const tracks = new Map<number, Track>();
 /** 번호마다 정해진 0~1 */
 const odd = (n: number, k: number) => { const v = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -72,10 +74,20 @@ function ripple(n: number, b: ShownBoat, t: number): Lap {
 
 function step(b: ShownBoat, t: number): Track {
   let tr = tracks.get(b.id);
-  if (!tr || t < tr.t || t - tr.t > PAUSE || Math.hypot(b.x - tr.x, b.y - tr.y) > JUMP) tracks.set(b.id, (tr = { x: b.x, y: b.y, t, n: 0, rest: 0, lapN: 0, lapRest: 0, calm: 1, slid: 0, marks: [], laps: [] }));
-  const { y: low, size, deep } = foot(b), dx = b.x - tr.x, dy = b.y - tr.y, gone = b.moving ? Math.hypot(dx, dy) : 0, dt = t - tr.t, y = b.y + low - deep - 4;
+  if (!tr || t < tr.t || t - tr.t > PAUSE || Math.hypot(b.x - tr.x, b.y - tr.y) > JUMP) tracks.set(b.id, (tr = { x: b.x, y: b.y, t, v: 0, n: 0, rest: 0, lapN: 0, lapRest: 0, calm: 1, slid: 0, marks: [], laps: [] }));
+  const { y: low, size, deep } = foot(b), dt = t - tr.t, top = speedOf(b);
+  // 한 번에 옮겨졌으면 지나간 물이 없다: 물살을 배에 붙은 그대로 같이 옮긴다 (그 거리를 빠르기로 치면 물살이 위아래로 수백 px 뻗는다)
+  if (b.pulled || Math.hypot(b.x - tr.x, b.y - tr.y) > top * (dt + SLACK)) {
+    const sx = b.x - tr.x, sy = b.y - tr.y;
+    for (const p of [...tr.marks, ...tr.laps]) { p.x += sx; p.y += sy; }
+    tr.slid += Math.abs(sx) + Math.abs(sy);
+    tr.x = b.x;
+    tr.y = b.y;
+  }
+  const dx = b.x - tr.x, dy = b.y - tr.y, gone = b.moving ? Math.hypot(dx, dy) : 0, y = b.y + low - deep - 4;
   // 옆으로 가면 가는 쪽, 거의 위아래면 배 그림이 보는 쪽
   const go = Math.abs(dx) > gone * 0.3 ? Math.sign(dx) : b.f < 0 ? -1 : 1;
+  if (dt > 0) tr.v += (Math.min(top, gone / dt) - tr.v) * (1 - Math.exp(-dt / EASE));
   if (gone > 0) {
     // 위아래로 간 만큼 따라오고, 뒤로는 늘 간 거리만큼 멀어진다 (곧게 옆으로 가면 바다에 그대로 있는 것과 같다)
     const back = dx - go * gone;
@@ -84,8 +96,8 @@ function step(b: ShownBoat, t: number): Track {
     if (tr.slid > 10) { for (const m of tr.marks) dry(m, size, deep, [t - m.t, LIFE]); tr.slid = 0; }
     const more = gone / GAP, all = tr.rest + more;
     for (let k = 1; k <= all; k++) {
-      const age = dt * (1 - (k - tr.rest) / more), v = gone / dt;
-      tr.marks.push(dry({ n: tr.n++, x: b.x + go * (size * 0.44 - v * age), y, t: t - age, v, w: [true, true], go, rough: roughOf(tr.n - 1) }, size, deep, [LIFE / 4, LIFE]));
+      const left = 1 - (k - tr.rest) / more;
+      tr.marks.push(dry({ n: tr.n++, x: b.x + go * (size * 0.44 - gone * left), y, t: t - dt * left, v: tr.v, w: [true, true], go, rough: roughOf(tr.n - 1) }, size, deep, [LIFE / 4, LIFE]));
     }
     tr.rest = all - Math.floor(all);
     if (tr.marks.length > MAX) tr.marks.splice(0, tr.marks.length - MAX);
