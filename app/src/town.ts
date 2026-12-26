@@ -24,6 +24,12 @@ type MsgFn = (d: unknown, from: number) => void;
 let current: GameModule | null = null;
 /** 지금 화면의 게임 (도움말용) */
 export const currentGame = () => current;
+/** 지금 있는 방 번호 (첫 화면이면 null) */
+let roomCode: string | null = null;
+export const currentRoom = () => roomCode;
+/** 마을에서 하던 일이 없나 (새 버전으로 바꿔도 되나). 파티 중이거나 미니게임이면 아니다 */
+let calm: () => boolean = () => false;
+export const townCalm = () => calm();
 
 /**
  * 방에 들어가면 바로 마을. 마을에서 파티를 맺고, 게임장에서 파티장이 고른 미니게임을 파티끼리 한다.
@@ -72,8 +78,9 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
   /** 귀신의 집은 파티가 없으면 혼자 들어간다 */
   const hauntState = () => ({ size: Math.max(1, party.members().length), leader: !party.members().length || party.isLeader() });
 
-  const mount = (mod: GameModule, ctx: Omit<GameContext, "root" | "menu" | "menuDot">) => {
+  const mount = (mod: GameModule, ctx: Omit<GameContext, "root" | "menu" | "menuDot" | "calm">) => {
     stop?.();
+    calm = () => false;
     onTown = onGame = onWorld = null;
     closeHall();
     closeHaunt();
@@ -85,7 +92,7 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
     ui.menuGame.replaceChildren();
     ui.menuBtn.classList.remove("has-dot");
     show("play");
-    stop = mod.start({ root, menu: ui.menuGame, menuDot: (on) => ui.menuBtn.classList.toggle("has-dot", on), ...ctx });
+    stop = mod.start({ root, menu: ui.menuGame, menuDot: (on) => ui.menuBtn.classList.toggle("has-dot", on), calm: (fn) => (calm = () => !party.members().length && fn()), ...ctx });
   };
 
   const startTown = () => {
@@ -193,6 +200,7 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
     stop?.();
     stop = null;
     current = null;
+    roomCode = null;
     if (import.meta.env.DEV) {
       devGrantRow?.remove();
       stopDevGrantLanguage?.();
@@ -212,7 +220,7 @@ export function enterTown(room: Room, onLeave: (msgKey: TextKey | null) => void,
     else leave(why === "elsewhere" ? "elsewhere" : "disconnected");
   };
 
-  ui.roomCode.textContent = room.code;
+  ui.roomCode.textContent = roomCode = room.code;
   ui.back.onclick = end;
   ui.leave.onclick = () => leave(null);
   ui.partyLeave.onclick = () => party.leave();

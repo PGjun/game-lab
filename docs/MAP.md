@@ -80,6 +80,7 @@
 - 첫 화면 배경 (진짜 마을을 그대로 그려 천천히 훑는다, 페이지를 열 때마다 장소 하나): `src/title-backdrop.ts`, 돌아다니는·낚시하는 사람들 `src/title-cast.ts`, 차림(모자·옷 세트, 얼굴은 아무거나) `src/title-looks.ts`. 첫 화면에서만 그리고 마을에 들어가면 멈춘다 (`src/ui.ts`의 `show`)
 - 계정 (기기에 남는 id·열쇠 `shared/net/src/identity.ts`): 첫 화면 "게스트로 시작"(계정 없는 기기만)·"계정 불러오기"·설정 창 계정 코드 줄 `src/accountui.ts`, 요청 `shared/net/src/account.ts`, 코드 글자 `shared/net/src/account-code.ts`(서버도 씀). 서버는 `shared/server/src/account.ts`(`/account/code`·`/account/redeem`), 코드→사람 찾아보기 `transfer.ts`, 기기 열쇠 목록(최대 8, 넘치면 가장 오래 안 쓴 기기가 빠짐)·코드 확인(한 번만, 새 코드면 예전 것 못 씀) `player.ts`
 - 끊기면 다시 붙기 (배포·통신 끊김·폰에서 잠깐 다른 앱): `src/rejoin.ts` (서버가 방을 받아 주면 페이지를 새로 불러 같은 방에 바로 들어간다. 앱이 뒤로 가 있는 동안은 기다렸다가 돌아오면 바로. 끊긴 까닭은 `shared/net/src/room.ts`의 `DisconnectWhy`), 거는 곳 `src/town.ts`, 이어 들어가기 `src/main.ts`
+- 새 버전으로 스스로 바꾸기 (배포해도 방 서버가 접속을 안 끊을 수 있다): 빌드가 나가는 파일로 정한 이름표를 `index.html`과 `version.json`에 적고(`app/vite.config.ts`, 화면 파일이 그대로면 이름표도 그대로), 켜 둔 게임이 3분에 한 번·앱으로 돌아올 때 견줘 `src/update.ts` 다르면 3초 한가할 때 새로 불러온다(`rejoin.ts`의 `renew`, 있던 방·자리로. 3분 넘게 못 바꿨으면 잠깐만 한가해도). 한가한지는 게임이 `GameContext.calm`으로 알린다(마을 `play.ts`의 `gc.calm`: 새 창·새 놀이를 넣으면 여기도 본다, 파티 중·미니게임이면 안 바꾼다). 개발 서버에는 이름표가 없어 안 돈다
 - 끊겼다 1분 안에 같은 방에 돌아오면 있던 자리·탄 배로 (배포 때도): 방 서버가 움직일 때마다 도장 찍은 자리 쪽지를 기기에 주고(`shared/server/src/spot.ts`, 보내기 `room.ts`의 `sendSpots`, 탄 배·띄운 배가 바뀌면 바로, 저장 안 함), 기기는 이 탭에 두었다가 들어갈 때 지금 자리와 같이 보인다(`games/fish/src/spot.ts`). 서버는 쪽지 자리에서 몇 걸음 안만 받는다(`claimed`). 배 되돌리기 `villageboat.ts`(`backBoat`, 기다리던 배는 예전 자리 번호 `was`로 주인을 알아본다). 배에 탄 채(띄운 채) 나간 사람은 방이 나갈 때 적은 `aways`(방 저장소, 사람마다 1분, 20명까지, 나갈 때 한 번 씀)를 쪽지보다 먼저 쓴다(쪽지는 그보다 앞선 것일 수 있다, 앱을 껐다 켜 쪽지가 없어도 된다): `room.ts`의 `noteAway`·`takeAway`. 쪽지는 배포처럼 방이 못 적고 끊겼을 때. 서버가 잠든 사이 주인이 나간 배는 깨어날 때 기다리는 배로(`ownerless`)
 
 ## 개인 루팅
@@ -119,7 +120,7 @@
 
 ## 함정
 
-- `village.ts`·`villageboat.ts`·`villagetable.ts`·`villagemove.ts`·`villagedig.ts`·`villagesnow.ts`·`snowballs.ts`·`economy.ts`·`world.ts`·`island.ts`·`decks.ts`·`isle/`의 `plan`·`sites`·`area`·`shapes`·`digs.ts`·`digfield.ts`·`gacha.ts`·`hauntsite.ts`는 서버도 가져다 쓴다: DOM·브라우저 전용 코드를 넣지 않는다.
+- `village.ts`·`villageboat.ts`·`villagetable.ts`·`villagemove.ts`·`villagedig.ts`·`villagesnow.ts`·`snowballs.ts`·`economy.ts`·`world.ts`·`island.ts`·`decks.ts`·`hullsize.ts`·`isle/`의 `plan`·`sites`·`area`·`shapes`·`digs.ts`·`digfield.ts`·`gacha.ts`·`hauntsite.ts`는 서버도 가져다 쓴다: DOM·브라우저 전용 코드를 넣지 않는다.
 - 방 서버는 닫힘 없이 사라진 연결(폰 꺼짐·통신 끊김)을 스스로 모르고, 서버가 닫은 연결도 답이 올 때까지 쥐고 있다: 안 치우면 유령이 자리를 쥐어 방이 꽉 찬다. 기기가 `PING_MS`마다 `ping`(서버는 깨지 않고 자동 `pong`, `shared/net/src/protocol.ts`), 들어오거나 인원을 물을 때 `room.ts`의 `prune`이 `PING_DEAD` 넘게 조용한 연결을 내보낸다. 서버가 내보낼 땐 `close` 대신 `kick`(방에서 먼저 빼고 닫는다)
 - 방 서버는 메시지가 없으면 잠들어 마을 심판(`village.ts`) 메모리를 잊는다: 잠든 사이에도 이어져야 하는 것(위치·탄 배·물에 있는 찌)은 `room.ts`가 소켓에 붙여 두고 깨어날 때 `join`으로 돌려준다.
 - 가방(사람 저장, `Player`)과 맵(잡힌 것·장식품, `Room` 저장소)은 따로 저장된다: 사람 저장을 먼저 쓴다. 다른 곳에서 열면 `Player.open`이 예전 방 `release`로 남은 저장을 받은 뒤 넘긴다 (`shared/server/src`).
@@ -127,6 +128,6 @@
 - 종류 표(물고기·곤충·펫·배·장식·의뢰 등)는 저장이 번호를 쓴다: 새 것은 맨 뒤에만 붙인다.
 - 장식품·텃밭 저장은 방 저장소 `decos2`다(새 섬에서 새로 시작. 예전 섬 것은 `decos`에 남아 있고 안 읽는다: `shared/server/src/room.ts`).
 - 크게 늘어나는 물체(잔교·다리)는 화면에 보이는지를 전체 네모로 검사한다 (한 점으로 검사하면 끝에서 사라진다).
-- 배가 물에 닿는 곳은 `boats.ts`의 `hullBox` 네모다 (큰 배는 그림이 위로 솟아 `cy`로 올린다). 띄우기·타기·회수 거리는 배 가운데가 아니라 이 네모 가장자리에서 잰다 (그래야 상하좌우가 같다).
+- 배 네모는 둘이다. 배끼리 부딪히기·띄우기·타기·회수 거리·다리 밑은 그림 전체 네모 `boats.ts`의 `hullBox` (큰 배는 그림이 위로 솟아 `cy`로 올린다, 거리는 배 가운데가 아니라 이 네모 가장자리에서 재야 상하좌우가 같다). 땅·잔교에 걸리는 것(`boatFits`)은 배 바닥 쪽 작은 네모 `footBox`: 배 그림에서 잰 선체 크기 표 `hullsize.ts`에서 셈하고(낮은 배일수록 땅에 덜 겹친다) 손으로 안 맞춘다. 배·선체를 새로 넣거나 그림을 고치면 개발 서버 `/hull-size.html`(`hull-size.ts`)에서 다시 재서 표를 바꾼다. 선체마다 다르니 `boatFits`·`launchSpot`에 선체 번호 `hullOf`를 넘긴다. 검사 `tools/check-hull.ts`
 - 땅 칸은 처음 볼 때 굽는다 (화면 밖에서 몇 프레임에 나눠: 차례 목록 `isle/ground.ts`의 `LAND`, 한 차례가 무거워지면 둘로 나눈다): 안 움직이는 것은 거기에, 움직이는 것은 매 프레임 쪽에 그린다.
 - 사람 걷기는 `walk`·`walkOn` 한 곳에서만 셈하고, 기기·서버가 같은 결과가 나오게 둔다. 기기에만 있는 움직임(무작위 미끄러짐, 기기 전용 대시 등)을 넣지 않고, 새 이동 방식(달리기 등)은 속도까지 이 셈에 넣는다. 나중에 걷기 메시지를 "방향만 보내기"로 줄일 때 남의 걸음을 똑같이 다시 그리려면 이게 필요하다 (`docs/LATER.md`).

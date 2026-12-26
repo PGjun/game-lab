@@ -1,4 +1,4 @@
-import { boatClear, boatFits, canBoard, clampDeck, deckLocal, deckWorld, hullBox, landingSpot, isLifeboat, nearHelm, shipIndex, speedOf, spotOf, underBridge, type Boat } from "./boats";
+import { boatClear, boatFits, canBoard, clampDeck, deckLocal, deckWorld, hullBox, hullOf, landingSpot, isLifeboat, nearHelm, shipIndex, speedOf, spotOf, underBridge, type Boat } from "./boats";
 import { underArch } from "./decks";
 import { createTrail, type Trail } from "./follow";
 import { slideStep } from "./slide";
@@ -168,7 +168,7 @@ export function createBoats(me: number) {
       my.vy += (dir.y * speed - my.vy) * a;
       // 막히면 벽을 따라 미끄러지고, 그것도 안 되면 그 쪽으로는 멈춘다 (땅·선착장·다른 배)
       const others = [...shown.values()].filter((o) => o !== my);
-      const free = (p: Vec) => boatFits(my.kind, p) && others.every((o) => boatClear(my, my, p, o));
+      const free = (p: Vec) => boatFits(my.kind, p, hullOf(my)) && others.every((o) => boatClear(my, my, p, o));
       const sx = my.vx * dt;
       const sy = my.vy * dt;
       const next = { x: my.x + sx, y: my.y + sy };

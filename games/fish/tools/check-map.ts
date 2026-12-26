@@ -18,11 +18,12 @@ import { importSave, itemPrice, parseGoods, bagUsed, buy, DROP_BACK, feedPet, sh
 import { addBond, BOND_FEED, BOND_MAX, BOND_NEED, BOND_PAT_GAP, bondLevel, FOOD_PRICE, FOOD_SACK, HUNGRY_AFTER } from "../src/pets";
 import { HATS, OUTFITS } from "../src/shop";
 import { canPlace, FURN_DECO } from "../src/decos";
-import { BOAT_WAIT, boatFits, boatsTouch, canBoard, deckWorld, freeBerth, hullBox, kindOf, launchSpot, LIFEBOAT, lifeboatSpot, RETIRED_BOATS, RETIRED_BOAT_TO } from "../src/boats";
+import { BOAT_WAIT, boatFits, boatsTouch, canBoard, deckWorld, footBox, freeBerth, hullBox, kindOf, launchSpot, LIFEBOAT, lifeboatSpot, RETIRED_BOATS, RETIRED_BOAT_TO } from "../src/boats";
 import { createVillage } from "../src/village";
 import { checkDig } from "./check-dig";
 import { checkIsle } from "./check-isle";
 import { checkGacha } from "./check-gacha";
+import { checkHull } from "./check-hull";
 import { checkSlot } from "./check-slot";
 import { checkSnow } from "./check-snow";
 import { checkBlackjack } from "./check-blackjack";
@@ -465,7 +466,7 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
     if (!onBoards({ x, y })) continue;
     for (const kind of [0, 3, 4]) {
       const at = launchSpot(kind, { x, y }, []);
-      const b = at && hullBox(kind, at);
+      const b = at && footBox(kind, 0, at);
       if (b) for (let i = 0; i <= 20; i++) for (let j = 0; j <= 6; j++) if (onBoards({ x: b.x0 + ((b.x1 - b.x0) * i) / 20, y: b.y0 + ((b.y1 - b.y0) * j) / 6 })) onDeck++;
     }
   }
@@ -920,6 +921,7 @@ if (CHRISTMAS.enabled) {
 
 checkDig(check);
 checkGacha(check);
+checkHull(check);
 checkSlot(check);
 checkSnow(check);
 checkBlackjack(check);

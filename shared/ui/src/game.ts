@@ -12,6 +12,8 @@ export type GameContext = {
   menu: HTMLElement;
   /** 오른쪽 위 메뉴 버튼의 빨간 점 (받을 것이 있을 때, 게임이 바뀌거나 끝나면 지워진다) */
   menuDot(on: boolean): void;
+  /** 하던 일이 없는지 물어볼 곳 (새 버전으로 바꾸려고 페이지를 새로 불러와도 될 때만 true). 안 넘기면 하는 동안 안 바꾼다 */
+  calm(fn: () => boolean): void;
   isHost: boolean;
   /** 내 자리 번호 (방 자리 0~7) */
   me: number;

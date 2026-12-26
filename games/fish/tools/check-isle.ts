@@ -114,7 +114,7 @@ export function checkIsle(check: Check): void {
   for (let x = hull.x0; x < hull.x1; x += 40) for (let y = hull.y0; y < hull.y1; y += 40) if (inVillage({ x, y }) && zoneAt({ x, y }) && seaDepth({ x, y }) !== "sea") deepIn.push({ x, y });
   check("마을 안 바다는 얕은 바다뿐", !deepIn.length, deepIn[0] && at(deepIn[0]));
   for (const [name, kind] of [["돛단배", 0], ["쾌속정", 1], ["중형 선박", 3]] as const) {
-    // 항구에서 마을 안 물로만 나가 본다: 밖으로 나가는 곳이 물길 수만큼 떨어져 있어야 한다
+    // 항구에서 마을 안 물로만 나가 본다: 밖으로 나가는 곳이 물길 수만큼 따로 있어야 한다
     const step = 12, wet = new Set<string>(), out: Vec[] = [], b0 = { x: 1800, y: 1640 };
     const go = [[0, 0]];
     while (go.length) {
@@ -124,8 +124,14 @@ export function checkIsle(check: Check): void {
       if (!inVillage(p)) { out.push(p); continue; }
       go.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
     }
+    // 나간 자리들을 이어진 것끼리 묶으면 물길 하나씩
     const mouths: Vec[] = [];
-    for (const p of out) if (mouths.every((m) => Math.hypot(m.x - p.x, m.y - p.y) > 500)) mouths.push(p);
+    for (let left = out; left.length; ) {
+      const group = [left[0]];
+      left = left.slice(1);
+      for (const m of group) left = left.filter((p) => Math.hypot(m.x - p.x, m.y - p.y) > step * 3 || !group.push(p));
+      mouths.push(group[0]);
+    }
     check(`${name}: 항구에서 물길마다 바다까지 나간다`, mouths.length === PLAN.waters.length, mouths.map(at).join(" "));
   }
   const rent = (p: Vec) => ({ id: 1, kind: 0, owner: 0, ...p, f: 1 as const, helm: -1, riders: [] });

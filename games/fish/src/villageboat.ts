@@ -1,4 +1,4 @@
-import { BOAT_KINDS, BOAT_LANDING, BOAT_WAIT, boatClash, boatClear, boatFits, canBoard, canRecall, deckLocal, deckWorld, freeBerth, hasRoom, isLifeboat, kindAt, landingSpot, LAUNCH_SLACK, launchSpot, LIFEBOAT, lifeboatSpot, nearHelm, onDeck, RENT_PRICE, shipIndex, speedOf, spotOf, underBridge, type Boat } from "./boats";
+import { BOAT_KINDS, BOAT_LANDING, BOAT_WAIT, boatClash, boatClear, boatFits, canBoard, canRecall, deckLocal, deckWorld, freeBerth, hasRoom, hullOf, isLifeboat, keepSpot, kindAt, landingSpot, LAUNCH_SLACK, launchSpot, LIFEBOAT, lifeboatSpot, nearHelm, onDeck, RENT_PRICE, shipIndex, speedOf, spotOf, underBridge, type Boat } from "./boats";
 import { furnLift, furnPlace, tankPut, tankTake } from "./cabin";
 import type { Save } from "./economy";
 import { dressShip, floorAt, shipRoom, upgradeRoom, upgradeSpeed } from "./ships";
@@ -155,12 +155,14 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
     const k = kindAt(snap.kind);
     if (!k || !Array.isArray(snap.riders)) return null;
     const rider = snap.riders.includes(seat);
-    if ((!rider && snap.owner !== seat) || snap.riders.length > k.seats || !boatFits(snap.kind, snap)) return null;
+    if ((!rider && snap.owner !== seat) || snap.riders.length > k.seats) return null;
+    const spot = keepSpot(snap);
+    if (!spot) return null;
     let b = boats.get(snap.id);
     if (b && b.kind !== snap.kind) return null;
     if (!b) {
-      if (boatClash(snap, snap, boats.values())) return null;
-      b = { ...snap, riders: [] };
+      if (boatClash(snap, spot, boats.values())) return null;
+      b = { ...snap, ...spot, riders: [] };
       boats.set(b.id, b);
       lastId = Math.max(lastId, b.id);
     }
@@ -188,11 +190,12 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
     let b = boats.get(snap.id);
     if (b && b.kind !== snap.kind) return null;
     if (!b) {
-      if ((!mine && !rider) || !boatFits(snap.kind, snap) || boatClash(snap, snap, boats.values())) return null;
+      const spot = keepSpot(snap);
+      if ((!mine && !rider) || !spot || boatClash(snap, spot, boats.values())) return null;
       if (mine && !isLifeboat(snap) && ownBoat(seat)) return null;
       b = mine
-        ? { ...snap, owner: seat, helm: -1, riders: [] }
-        : { ...snap, owner: -1, was: snap.owner >= 0 ? snap.owner : snap.was, away: snap.away ?? now, helm: -1, riders: [] };
+        ? { ...snap, ...spot, owner: seat, helm: -1, riders: [] }
+        : { ...snap, ...spot, owner: -1, was: snap.owner >= 0 ? snap.owner : snap.was, away: snap.away ?? now, helm: -1, riders: [] };
       if (mine) claim(b, seat);
       boats.set(b.id, b);
       lastId = Math.max(lastId, b.id);
@@ -307,7 +310,7 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
         const old = ownBoat(seat);
         const kind = old ? old.kind : m.save.boat;
         if (!old && (!BOAT_KINDS[kind] || !m.save.boats.includes(kind))) return no(seat, "bad");
-        const at = launchSpot(kind, m.p, list().filter((o) => o !== old), LAUNCH_SLACK);
+        const at = launchSpot(kind, m.p, list().filter((o) => o !== old), LAUNCH_SLACK, old ? hullOf(old) : hullOf({ ship: shipOf(m.save, kind) }));
         if (!at) return no(seat, "far");
         const off = old ? dropBoat(old, now) : [];
         // 옮긴 배는 새 번호로 (기기가 옛 자리에서 미끄러져 오게 그리지 않는다)
@@ -382,7 +385,7 @@ export function createBoatJudge({ mates, no, changed }: Deps) {
         sailAt.set(b.id, g);
         const p = { x: msg.x, y: msg.y };
         const f = msg.f === -1 ? -1 : 1;
-        const fits = num(p.x) && num(p.y) && boatFits(b.kind, p) && list().every((o) => o === b || boatClear(b, b, p, o));
+        const fits = num(p.x) && num(p.y) && boatFits(b.kind, p, hullOf(b)) && list().every((o) => o === b || boatClear(b, b, p, o));
         const ok = stride(g, fits ? dist(p, b) : Infinity, speedOf(b), now);
         // 말이 안 되면 서버가 아는 자리로 되돌린다
         if (!ok) return [{ to: seat, m: { k: "boats", boats: list() } }];

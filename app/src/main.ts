@@ -10,9 +10,10 @@ import { refreshHaunt } from "./haunt";
 import { refreshMsg, setMsg, setupHome } from "./home";
 import { drawRecent, refreshRecent } from "./recentui";
 import { t } from "./texts";
-import { showRejoin, takeRejoin } from "./rejoin";
-import { currentGame, enterTown } from "./town";
+import { renew, showRejoin, takeRejoin } from "./rejoin";
+import { currentGame, currentRoom, enterTown, townCalm } from "./town";
 import { copyText, show, ui } from "./ui";
+import { watchUpdate } from "./update";
 
 const settings = mountSettings();
 // 방 번호 · 나가기는 설정 창 안에 (방에 있을 때만 보인다), 그 아래 계정 코드. 내 닉네임은 마을의 내 정보 창에
@@ -74,11 +75,18 @@ show("home");
 // 끊겨서 새로 불러온 페이지면 그 방에 바로 다시 들어간다 (못 들어가면 첫 화면에 까닭)
 const again = takeRejoin();
 if (again) {
-  showRejoin(true);
-  void home.join(again).finally(() => showRejoin(false));
+  showRejoin(true, again.renewed ? "updating" : "reconnecting");
+  void home.join(again.code).finally(() => showRejoin(false));
 } else greetAccount();
 
 void refreshRecent();
+
+// 새 버전이 나오면 한가할 때 스스로 바꾼다: 열린 창이 없고, 마을에서는 하던 일이 없을 때, 첫 화면에서는 입력 중이 아닐 때
+watchUpdate(() => {
+  if (document.querySelector(".overlay:not([hidden])") || !ui.menuPop.hidden || !ui.ask.hidden) return false;
+  if (currentGame()) return townCalm();
+  return !ui.create.disabled && !ui.guest.disabled && !ui.code.value && ui.loadPanel.hidden;
+}, () => renew(currentRoom()));
 
 ui.helpBtn.onclick = () => {
   renderHelp();

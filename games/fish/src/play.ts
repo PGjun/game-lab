@@ -22,7 +22,7 @@ import { createCabinRoom } from "./cabinroom";
 import { createShipDress } from "./shipdressui";
 import type { Furn } from "./ships";
 import { createTank } from "./tankui";
-import { canBoard, canRecall, hullDist, isLifeboat, launchSpot, nearCabinDoor, shipIndex, waitLeft, type Boat } from "./boats";
+import { canBoard, canRecall, hullDist, hullOf, isLifeboat, launchSpot, nearCabinDoor, shipIndex, waitLeft, type Boat } from "./boats";
 import { createPets, dropSpot, PET_NEAR } from "./petctl";
 import { BOND_PAT_GAP, bondLevel, isHungry, OBEY, PAT_R, PET_KINDS, type PetOrder } from "./pets";
 import { createPetShop } from "./petshopui";
@@ -183,6 +183,8 @@ export function startFish(gc: GameContext): () => void {
   let pickWait = 0;
   let thanksT = 0;
   let time = 0;
+  /** 조이스틱·키로 움직이는 중 */
+  let walking = false;
   let seen: { fish: Shadow[]; bugs: Bug[]; finds: Find[] } = { fish: [], bugs: [], finds: [] };
   let camera = createCamera(myPos);
   const snowTracks = createSnowTracks();
@@ -796,10 +798,11 @@ export function startFish(gc: GameContext): () => void {
   let launchOk = false;
   const canLaunch = (out: Boat | undefined) => {
     const kind = out ? out.kind : save.boat;
-    const key = `${kind},${out?.id},${Math.round(myPos.x / 8)},${Math.round(myPos.y / 8)},${boats.all().length}`;
+    const hull = out ? hullOf(out) : (save.ships[shipIndex(kind)]?.look.hull ?? 0);
+    const key = `${kind},${hull},${out?.id},${Math.round(myPos.x / 8)},${Math.round(myPos.y / 8)},${boats.all().length}`;
     if (key !== launchKey) {
       launchKey = key;
-      launchOk = kind >= 0 && !!launchSpot(kind, myPos, boats.all().filter((o) => o.id !== out?.id));
+      launchOk = kind >= 0 && !!launchSpot(kind, myPos, boats.all().filter((o) => o.id !== out?.id), 0, hull);
     }
     return launchOk;
   };
@@ -1332,6 +1335,9 @@ export function startFish(gc: GameContext): () => void {
       if (p) bubble(from, sayText(p));
     }
   });
+  // 새 버전으로 바꾸려고 새로 불러와도 되는 때 (app/src/update.ts): 서 있고, 창·낚시·탐지기처럼 하던 일이 없다
+  gc.calm(() => ready && !walking && !boats.mine()?.moving && !indoors && !inCabin && !editing && !panels.current() && !nickPop.isOpen() && !say.isOpen() && v.emotePop.hidden
+    && !fisher.busy() && !landing.has(me) && !myHeld && !detector.on() && !watering.has(me) && !crowd.picking(me) && !cocoa.busy(me) && snow.button(myPos, true) !== "throw");
   gc.world.onMessage((data) => onWorld(data as WorldOut));
   toWorld({ k: "join", ...spot.take() });
 
@@ -1361,6 +1367,7 @@ export function startFish(gc: GameContext): () => void {
     if (detector.on() && (boats.mine() || indoors || inCabin || save.detector !== 1)) detector.set(false);
     const dir = open || wateringNow || inCabin || detector.busy() ? { x: 0, y: 0 } : input.readDir();
     const moving = Math.hypot(dir.x, dir.y) > 0.2;
+    walking = moving;
     detector.update(dt, myPos, dir, ready && !open);
     if (moving) {
       const d = Math.hypot(dir.x, dir.y);

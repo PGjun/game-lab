@@ -1,4 +1,5 @@
 import { hitsPier, underArch } from "./decks";
+import { landBox } from "./hullsize";
 import { inVillage, MAP } from "./island";
 import { BERTHS } from "./isle/sites";
 import { cabinDoorX, doorReach, shipHelm, shipWheelX } from "./shipgeom";
@@ -20,7 +21,7 @@ import { atSea, BOATSHOP, nearWalkable } from "./world";
 /** 빌리는 배 (통통배) 한 번 값 */
 export const RENT_PRICE = 500;
 /**
- * 배 종류: 탈 수 있는 사람 (주인 포함) · 빠르기 · 사는 값 · 물에 닿는 네모 (반 너비 hw·반 높이 hh, 가운데는 배 자리에서 cy 만큼 아래: 그림의 선체·갑판에 맞춘다) · 그림 (style: 통통배 모양 · 쾌속선 모양 · 요트 모양, art: 배율, 색) · 이름은 shop.ts.
+ * 배 종류: 탈 수 있는 사람 (주인 포함) · 빠르기 · 사는 값 · 배 네모 (반 너비 hw·반 높이 hh, 가운데는 배 자리에서 cy 만큼 아래: 그림의 선체·갑판에 맞춘다. 배끼리 부딪히기·타는 거리에 쓰고, 땅에 걸리는 네모는 hullsize.ts) · 그림 (style: 통통배 모양 · 쾌속선 모양 · 요트 모양, art: 배율, 색) · 이름은 shop.ts.
  * 갑판(deck): 탄 사람이 걸어 다닐 수 있는 곳 (배 가운데 기준, 뱃머리 쪽이 +x, 캐릭터 가운데 자리), helm: 키 자리, spots: 처음 서는 자리.
  * 0 = 통통배 (빌리는 배와 같다) · 1 = 쾌속선 · 2 = 고래호 · 4 = 대형 선박 (둘 다 없앤 배: 아래 RETIRED_BOATS) · 3 = 중형 선박 (꾸미기·속도 업그레이드는 ships.ts, 그림은 요트 모양으로 자리표시).
  * 도감처럼 번호로 저장하니 새 배는 맨 뒤에 붙인다
@@ -102,7 +103,7 @@ export type Boat = { id: number; kind: number; owner: number; x: number; y: numb
 
 /** 뱃사공 (배 가게 판대 뒤) */
 export const BOATMAN: Vec = { x: BOATSHOP.x + BOATSHOP.w / 2, y: BOATSHOP.y + 10 };
-/** 배에 탈 수 있는 거리 (배가 물에 닿는 네모 가장자리에서: 배 크기·방향과 상관없이 같다) · 내릴 땅을 찾는 거리 (내 자리에서) · 키를 잡을 수 있는 거리 */
+/** 배에 탈 수 있는 거리 (배 네모 가장자리에서: 배 크기·방향과 상관없이 같다) · 내릴 땅을 찾는 거리 (내 자리에서) · 키를 잡을 수 있는 거리 */
 export const BOARD_R = 64;
 export const LAND_R = 80;
 export const HELM_R = 20;
@@ -125,13 +126,13 @@ export const speedOf = (b: Pick<Boat, "kind" | "ship">): number => kindOf(b).spe
 /** 꾸밀 수 있는 배 번호 (ShipSave 자리), 아니면 -1 */
 export const shipIndex = (kind: number): number => (kind >= SHIP_FIRST && kind < BOAT_KINDS.length ? kind - SHIP_FIRST : -1);
 
-/** 배가 물에 닿는 네모 (배 자리 p 기준) */
+/** 배 네모 (배 자리 p 기준): 배끼리 부딪히기 · 타는 거리 · 다리 밑. 땅·잔교에 걸리는 네모는 더 작다 (footBox) */
 export function hullBox(kind: number, p: Vec): { x0: number; x1: number; y0: number; y1: number } {
   const k = kindAt(kind) ?? BOAT_KINDS[0];
   const y = p.y + (k.cy ?? 0);
   return { x0: p.x - k.hw, x1: p.x + k.hw, y0: y - k.hh, y1: y + k.hh };
 }
-/** q 에서 배(자리 at)가 물에 닿는 네모 가장자리까지 (안이면 0) */
+/** q 에서 배(자리 at) 네모 가장자리까지 (안이면 0) */
 export function hullDist(kind: number, at: Vec, q: Vec): number {
   const b = hullBox(kind, at);
   return Math.hypot(Math.max(b.x0 - q.x, 0, q.x - b.x1), Math.max(b.y0 - q.y, 0, q.y - b.y1));
@@ -140,10 +141,23 @@ export function hullDist(kind: number, at: Vec, q: Vec): number {
 /** 바다를 보는 간격: 네모 안을 이보다 촘촘하게 (작은 곶을 건너뛰지 않게). 8의 배수라서 띄우기 자리를 찾을 때 본 점을 다시 쓴다 */
 const FIT_STEP = 48;
 const isSea = (x: number, y: number) => atSea({ x, y });
-/** 이 자리에 배가 들어가나 (네모 안이 모두 바다, 지도 안, 잔교와 안 겹침. 다리 밑은 지나간다) */
-export const boatFits = (kind: number, p: Vec): boolean => fitsIn(kind, p, isSea);
-function fitsIn(kind: number, p: Vec, sea: (x: number, y: number) => boolean): boolean {
-  const b = hullBox(kind, p);
+/** 이 배의 선체 번호 (꾸밀 수 없는 배는 0) */
+export const hullOf = (b: Pick<Boat, "ship">): number => b.ship?.look.hull ?? 0;
+/** 이 자리에 배가 들어가나 (네모 footBox 안이 모두 바다, 지도 안, 잔교와 안 겹침. 다리 밑은 지나간다). hull: 선체 번호 hullOf */
+export const boatFits = (kind: number, p: Vec, hull = 0): boolean => fitsIn(kind, hull, p, isSea);
+/** 떠 있던 배를 되살릴 자리: 있던 자리, 그새 네모를 다시 재서 아래쪽 땅에 걸리면 몇 px 위 (없으면 null) */
+const KEEP_UP = 8;
+export function keepSpot(b: Boat): Vec | null {
+  for (let up = 0; up <= KEEP_UP; up++) if (boatFits(b.kind, { x: b.x, y: b.y - up }, hullOf(b))) return { x: b.x, y: b.y - up };
+  return null;
+}
+/** 땅·잔교에 걸리는 네모 (배 자리 p 기준) */
+export function footBox(kind: number, hull: number, p: Vec): ReturnType<typeof hullBox> {
+  const l = landBox(kind, hull);
+  return { x0: p.x - l.w, x1: p.x + l.w, y0: p.y + l.y0, y1: p.y + l.y1 };
+}
+function fitsIn(kind: number, hull: number, p: Vec, sea: (x: number, y: number) => boolean): boolean {
+  const b = footBox(kind, hull, p);
   if (b.x0 < MAP.x0 || b.x1 > MAP.x1 || b.y0 < MAP.y0 || b.y1 > MAP.y1) return false;
   if (hitsPier(b)) return false;
   // 가운데 줄을 먼저 (뭍 위 자리는 바로 걸러진다), 그다음 네모 안을 FIT_STEP 간격과 끝줄로
@@ -317,9 +331,9 @@ function launchOffsets(kind: number): (Vec & { d: number })[] {
 
 /**
  * 물가에서 배 띄우기: 해안선에 붙어 선 p 곁에서 배 가장자리가 가장 가까운 빈 바다 자리 (없으면 null).
- * 띄우고 바로 탈 수 있는 거리(LAUNCH_R) 안에서만 찾는다. 마을 안에서 다른 배로 꽉 찼으면 겹쳐서라도 띄운다. slack: 서버가 봐주는 거리
+ * 띄우고 바로 탈 수 있는 거리(LAUNCH_R) 안에서만 찾는다. 마을 안에서 다른 배로 꽉 찼으면 겹쳐서라도 띄운다. slack: 서버가 봐주는 거리, hull: 선체 번호
  */
-export function launchSpot(kind: number, p: Vec, boats: Iterable<Boat>, slack = 0): Vec | null {
+export function launchSpot(kind: number, p: Vec, boats: Iterable<Boat>, slack = 0, hull = 0): Vec | null {
   if (!BOAT_KINDS[kind] || !atShore(p, slack)) return null;
   const list = [...boats];
   const x = Math.round(p.x);
@@ -336,7 +350,7 @@ export function launchSpot(kind: number, p: Vec, boats: Iterable<Boat>, slack = 
   for (const o of launchOffsets(kind)) {
     if (o.d > LAUNCH_R + slack) break;
     const at = { x: x + o.x, y: y + o.y };
-    if (!fitsIn(kind, at, sea) || underBridge(kind, at)) continue;
+    if (!fitsIn(kind, hull, at, sea) || underBridge(kind, at)) continue;
     if (list.every((b) => !boatsTouch({ kind }, at, b))) return at;
     if (!tight && !boatClash({ kind }, at, list)) tight = at;
   }

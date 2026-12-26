@@ -1,4 +1,5 @@
 import { roomCounts } from "@party/net";
+import { t, type TextKey } from "./texts";
 import { ui } from "./ui";
 
 /**
@@ -21,19 +22,22 @@ const MAX_WAIT = 8000;
 let rejoinedAt = 0;
 /** 이 페이지를 연 뒤 앱을 뒤로 보낸 적 있나 (그러면 곧 또 끊겨도 되풀이가 아니다) */
 let wentAway = false;
+/** 끊겨서가 아니라 새 버전으로 바꾸려고 이어 들어왔나 (배포 뒤 몇 분은 방 서버가 따로 끊길 수 있어, 곧 끊겨도 되풀이가 아니다) */
+let renewed = false;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) wentAway = true;
 });
 
-/** 페이지를 열 때 한 번: 이어 들어갈 방 번호 (없으면 null) */
-export function takeRejoin(): string | null {
+/** 페이지를 열 때 한 번: 이어 들어갈 방 번호 (없으면 null) · 새 버전으로 바꾸려고 스스로 새로 불러온 것인가 */
+export function takeRejoin(): { code: string; renewed: boolean } | null {
   const raw = sessionStorage.getItem(KEY);
   sessionStorage.removeItem(KEY);
   try {
-    const v = JSON.parse(raw ?? "null") as { code?: unknown; at?: unknown } | null;
+    const v = JSON.parse(raw ?? "null") as { code?: unknown; at?: unknown; renew?: unknown } | null;
     if (typeof v?.code !== "string" || typeof v.at !== "number" || Date.now() - v.at > FRESH) return null;
     rejoinedAt = Date.now();
-    return v.code;
+    renewed = v.renew === true;
+    return { code: v.code, renewed };
   } catch {
     return null;
   }
@@ -42,17 +46,28 @@ export function takeRejoin(): string | null {
 /** 이 페이지가 끊겨서 새로 불러와 이어 들어온 것인가 */
 export const rejoined = () => rejoinedAt > 0;
 
-/** 다시 연결 중 표시 */
-export const showRejoin = (on: boolean) => {
+/** 다시 연결 중 · 업데이트 중 표시 */
+export const showRejoin = (on: boolean, key: TextKey = "reconnecting") => {
+  const label = ui.reconnect.querySelector<HTMLElement>("[data-t]")!;
+  label.dataset.t = key;
+  label.textContent = t()[key];
   ui.reconnect.hidden = !on;
 };
+
+/** 새 버전으로 바꾸려고 새로 불러온다 (update.ts). code: 있던 방 (첫 화면이면 null) */
+export function renew(code: string | null): void {
+  if (code) sessionStorage.setItem(KEY, JSON.stringify({ code, at: Date.now(), renew: true }));
+  showRejoin(true, "updating");
+  // 표시가 한 번 그려진 뒤에
+  setTimeout(() => location.reload(), 50);
+}
 
 /**
  * 끊겼을 때: 서버가 그 방을 받아 주면 새로 불러온다. 못 하면 fail (gone: 방이 없어짐).
  * 돌려준 함수로 그만둔다 (직접 나갈 때)
  */
 export function rejoin(code: string, fail: (gone: boolean) => void): () => void {
-  if (rejoinedAt && Date.now() - rejoinedAt < LOOP && !wentAway) {
+  if (rejoinedAt && Date.now() - rejoinedAt < LOOP && !wentAway && !renewed) {
     fail(false);
     return () => {};
   }
