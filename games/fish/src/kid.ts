@@ -3,7 +3,7 @@ import { hatArt, outfitArt } from "./costumeart";
 import { floatOf, type FloatArt, type Floater } from "./floating";
 import { drawHat } from "./hats";
 import { drawFace, drawHead } from "./kidface";
-import { BEARD, drawBeard } from "./kidbeard";
+import { drawBeard } from "./kidbeard";
 import { hairBack, hairFront } from "./kidhair";
 import type { Vec } from "./types";
 
@@ -226,6 +226,8 @@ export type OutfitArt = {
   flare?: "short" | "long";
   hood?: (ctx: CanvasRenderingContext2D, x: number, hy: number, t: number) => void;
   deco?: (ctx: CanvasRenderingContext2D, x: number, ty: number, col: [string, string], t: number) => void;
+  /** 발밑(0, 0) 둘레에 도는 것 (마법진). 몸 뒤쪽(front false)을 먼저, 몸을 그린 다음 앞쪽 */
+  around?: (ctx: CanvasRenderingContext2D, t: number, front: boolean) => void;
   /** 적으면 둥둥 떠다니는 옷 (floating.ts) */
   float?: FloatArt;
 };
@@ -358,6 +360,23 @@ function bodyShadow(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: num
 
 /** 꼬마 하나 그리기 (p: 공 캐릭터 가운데와 같은 자리, color: PLAYER_COLORS 번호). 머리 가운데를 돌려준다 */
 export function drawKid(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: number, o: KidLook): Vec {
+  around(ctx, p, t, o, false);
+  const head = drawStanding(ctx, p, color, t, o);
+  around(ctx, p, t, o, true);
+  return head;
+}
+/** 옷이 발밑 둘레에 그리는 것 (땅에 붙어 있어 몸이 떠도 그대로). 의자에 앉으면 앉은 만큼 옅어진다 */
+function around(ctx: CanvasRenderingContext2D, p: Vec, t: number, o: KidLook, front: boolean) {
+  const draw = (o.draft ?? outfitArt[o.outfit])?.around;
+  const k = 1 - (o.sit?.k ?? 0);
+  if (!draw || k <= 0) return;
+  ctx.save();
+  ctx.translate(p.x, p.y + BLOB_R);
+  ctx.globalAlpha *= k;
+  draw(ctx, t, front);
+  ctx.restore();
+}
+function drawStanding(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: number, o: KidLook): Vec {
   const alpha = o.bodyShadowAlpha ?? BODY_SHADOW_ALPHA;
   const gy = p.y + BLOB_R;
   const f = floatOf(o, t);
@@ -418,7 +437,7 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Vec, color: number, t: num
     drawHead(ctx, x, hy, o.shape, o.faceSkin ?? SKIN);
     hairFront(ctx, x, hy, o.hair, col[1]);
   }
-  if (o.blush === BEARD) drawBeard(ctx, x, hy, col[1], !!drawHood);
+  drawBeard(ctx, x, hy, o.blush, col[1], !!drawHood);
   drawFace(ctx, x, hy + 2, o.look, o.eye, o.blush);
   if (hat) {
     ctx.save();
@@ -442,7 +461,8 @@ export function kidCanvas(color: number, o: KidLookPick, size: number, s: number
   ctx.scale(dpr, dpr);
   ctx.translate(size / 2, headY - HEAD_DY * s);
   ctx.scale(s, s);
-  drawKid(ctx, { x: 0, y: 0 }, color, 0, { ...o, look: { x: 0, y: 0.3 }, step: 0, stride: 0 });
+  // 작은 칸에서는 발밑 둘레(마법진)가 네모로 잘려 뺀다
+  drawStanding(ctx, { x: 0, y: 0 }, color, 0, { ...o, look: { x: 0, y: 0.3 }, step: 0, stride: 0 });
   return c;
 }
 

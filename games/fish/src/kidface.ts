@@ -42,7 +42,7 @@ export function drawHead(ctx: CanvasRenderingContext2D, x: number, hy: number, s
 }
 
 // ---------- 볼 ----------
-/** 0 기본 · 1 없음 · 2 넓은 · 3 빗금 · 4 진한 · 5 주근깨 · 6 더벅 수염 (볼은 없음, 그림은 kidbeard.ts) */
+/** 0 기본 · 1 없음 · 2 넓은 · 3 빗금 · 4 진한 · 5 주근깨 · 6 더벅 수염 · 7 긴 수염 (볼은 없음, 그림은 kidbeard.ts) */
 function blush(ctx: CanvasRenderingContext2D, x: number, y: number, kind: number) {
   const s = 0.9;
   for (const side of [-1, 1]) {
@@ -73,7 +73,7 @@ type Eye = {
   k: number;
   white?: White;
   pupil?: "heart" | "tiny";
-  special?: "bean" | "dot" | "smile" | "sleepy";
+  special?: "bean" | "dot" | "smile" | "sleepy" | "star";
   lid?: boolean;
   lash?: boolean;
   shine?: boolean;
@@ -94,7 +94,29 @@ const EYES: Eye[] = [
   { k: 1.1, special: "sleepy" },
   { k: 1.25, white: "oval", pupil: "heart" },
   { k: 1, white: "circle", pupil: "tiny" },
+  { k: 1, special: "star" }, // 대마법사 뽑기 전용
 ];
+
+/** 별 눈: 눈동자가 보라색 별 (눈 가운데 ex, ey) */
+const STAR_POINTS = Array.from({ length: 10 }, (_, i) => {
+  const a = -Math.PI / 2 + (i * TAU) / 10;
+  const r = i % 2 ? 1.55 : 3.1;
+  return [Math.cos(a) * r, Math.sin(a) * r];
+});
+function starEye(ctx: CanvasRenderingContext2D, ex: number, ey: number, look: Vec) {
+  ellipse(ctx, ex, ey, 4.7, 5.4, "#ffffff");
+  const px = ex + look.x * 1.1;
+  const py = ey + look.y * 1.1;
+  ctx.fillStyle = ctx.strokeStyle = "#6d4bd0";
+  ctx.lineWidth = 0.9;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  for (const [dx, dy] of STAR_POINTS) ctx.lineTo(px + dx, py + dy);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  dot(ctx, px - 0.9, py - 0.9, 0.85, "#ffffff");
+}
 
 /** 흰자 테두리 길 */
 function whitePath(ctx: CanvasRenderingContext2D, ex: number, ey: number, w: White, s: number) {
@@ -133,6 +155,10 @@ export function drawFace(ctx: CanvasRenderingContext2D, x: number, y: number, lo
       if (e.special === "smile") ctx.arc(ex, ey + 1.5, 2.8, Math.PI * 1.15, Math.PI * 1.85);
       else ctx.arc(ex, ey - 0.5, 3, Math.PI * 0.15, Math.PI * 0.85);
       ctx.stroke();
+      continue;
+    }
+    if (e.special === "star") {
+      starEye(ctx, x + side * 5.8 + look.x * 0.6, y - 1.4 + look.y * 0.6, look);
       continue;
     }
     if (e.special === "dot") {

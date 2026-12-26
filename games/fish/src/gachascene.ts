@@ -1,5 +1,5 @@
 import { screenDpr } from "./camera";
-import type { Prize } from "./gacha";
+import { THEMES } from "./gacha";
 import { capsule, CAPSULE_R, hidden, HOLE, machine, TRAY } from "./gachamachine";
 import { box, type Ctx, oval, TAU } from "./paint";
 import { GRADES, lookOf } from "./prizeart";
@@ -74,8 +74,9 @@ function rays(c: Ctx, t: number, color: string, n: number, len: number) {
 type Bit = { a: number; v: number; spin: number; color: string };
 export type SceneSound = { turn(): void; drop(): void; shake(k: number): void; open(grade: number): void };
 
-/** prizes: 지금 테마의 상품 (테마를 바꾸면 달라진다) */
-export function createScene(canvas: HTMLCanvasElement, sound: SceneSound, prizes: () => readonly Prize[], onOpen: (prize: number) => void) {
+/** theme: 지금 연 테마 번호 (상품과 기계 색) */
+export function createScene(canvas: HTMLCanvasElement, sound: SceneSound, theme: () => number, onOpen: (prize: number) => void) {
+  const prizes = () => THEMES[theme()].prizes;
   const ctx = canvas.getContext("2d")!;
   /** 뽑는 중: 상품 · 등급 · 시작 시각 · 열린 시각(0 = 아직) */
   let run: { prize: number; grade: number; from: number; opened: number; cue: number; bits: Bit[] } | null = null;
@@ -200,7 +201,7 @@ export function createScene(canvas: HTMLCanvasElement, sound: SceneSound, prizes
       const out = run && e >= SPIN * 0.7 ? run.prize : -1;
       ctx.save();
       ctx.translate(MACHINE.x + (spinning ? Math.sin(now * 46) * 1.3 : 0), MACHINE.y);
-      machine(ctx, now, prizes().filter((_, i) => !got.has(i) && i !== out).length, swirl, spinning ? easeOut(e / SPIN) * TAU : 0);
+      machine(ctx, theme(), now, prizes().filter((_, i) => !got.has(i) && i !== out).length, swirl, spinning ? easeOut(e / SPIN) * TAU : 0);
       // 굴러 나와 한 번 튀는 캡슐: ? 비닐 그대로, 한 바퀴 굴러 바로 선다
       if (run && e >= SPIN && e < SPIN + DROP) {
         const k = (e - SPIN) / DROP;

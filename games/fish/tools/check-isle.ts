@@ -15,8 +15,8 @@ import { BERTHS, BRIDGES, CAMPFIRE, COLLECTOR_BAG, LIGHTHOUSE, OLD_TREE, PIERS, 
 import { CAST_THROW, WALK_SPEED, type Vec } from "../src/types";
 import { createVillage } from "../src/village";
 import {
-  BJ_GUEST, BLACKJACK, BOATSHOP, castTarget, COLLECTOR, COSTUME, DIGSHOP, GACHA, nearBlackjack, nearBoatShop, nearCollector, nearCostume, nearDigShop,
-  nearGacha, nearPetShop, nearShop, nearSlot, nearStash, nearSupply, PETSHOP, SHOP, SLOT, SPAWN, STASH, SUPPLY, walk, walkable, zoneAt,
+  BJ_GUEST, BLACKJACK, BOATSHOP, castTarget, COLLECTOR, COSTUME, DIGSHOP, GACHAS, gachaAt, nearBlackjack, nearBoatShop, nearCollector, nearCostume, nearDigShop,
+  nearPetShop, nearShop, nearSlot, nearStash, nearSupply, PETSHOP, SHOP, SLOT, SPAWN, STASH, SUPPLY, walk, walkable, zoneAt,
 } from "../src/world";
 
 type Check = (name: string, ok: boolean, detail?: string) => void;
@@ -60,14 +60,14 @@ export function checkIsle(check: Check): void {
     ["잡화점", nearSupply, SUPPLY.front], ["냥이 상점", nearShop, SHOP.front], ["옷가게", nearCostume, COSTUME.front], ["펫샵", nearPetShop, PETSHOP.front],
     ["배 가게", nearBoatShop, BOATSHOP.front], ["유물가게", nearDigShop, DIGSHOP.front], ["귀신의 집", nearHaunt, HAUNT.front],
     ["창고", nearStash, { x: STASH.x, y: STASH.y + 20 }], ["수집가", nearCollector, { x: COLLECTOR.x, y: COLLECTOR.y + 36 }],
-    ["빙고 슬롯", nearSlot, { x: SLOT.x - 34, y: SLOT.y + 4 }], ["블랙잭", nearBlackjack, BJ_GUEST], ["뽑기", nearGacha, { x: GACHA.x, y: GACHA.y + 26 }],
+    ["빙고 슬롯", nearSlot, { x: SLOT.x - 34, y: SLOT.y + 4 }], ["블랙잭", nearBlackjack, BJ_GUEST], ...GACHAS.map((g, i): [string, (p: Vec) => boolean, Vec] => [`뽑기 ${i + 1}`, (p) => gachaAt(p) === i, { x: g.x, y: g.y + 26 }]),
   ];
   for (const [name, near, front] of spots) check(`${name}: 앞에 걸어가 버튼이 뜬다`, walkable(front) && near(front) && reach(front), at(front));
   const both = reached.filter((p) => spots.filter(([, near]) => near(p)).length > 1);
   check("가게·기계 곁 자리가 서로 안 겹친다", !both.length, `${both.length}칸, 예: ${both[0] && at(both[0]) + spots.filter(([, n]) => n(both[0])).map(([n]) => n)}`);
   const solid: [string, Vec][] = [
     ...[SUPPLY, SHOP, COSTUME, PETSHOP, BOATSHOP, DIGSHOP, HAUNT].map((r, i): [string, Vec] => [`건물 ${i}`, { x: r.x + r.w / 2, y: r.y + r.h / 2 }]),
-    ["슬롯", { x: SLOT.x, y: SLOT.y - 4 }], ["뽑기", { x: GACHA.x, y: GACHA.y - 4 }], ["블랙잭 탁자", { x: BLACKJACK.x, y: BLACKJACK.y - 10 }], ["딜러", { x: BLACKJACK.x, y: BLACKJACK.y - 34 }],
+    ["슬롯", { x: SLOT.x, y: SLOT.y - 4 }], ...GACHAS.map((g, i): [string, Vec] => [`뽑기 ${i + 1}`, { x: g.x, y: g.y - 4 }]), ["블랙잭 탁자", { x: BLACKJACK.x, y: BLACKJACK.y - 10 }], ["딜러", { x: BLACKJACK.x, y: BLACKJACK.y - 34 }],
   ];
   const open = solid.filter(([, p]) => area("walk").has(p.x, p.y));
   check("건물·기계·딜러는 못 지나간다", !open.length, open.map(([n, p]) => n + at(p)).join(" "));

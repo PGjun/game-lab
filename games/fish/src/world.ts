@@ -5,11 +5,11 @@ import type { Zone } from "./fishes";
 import { groundAt, inMap, MAP, onIsland, seaDepth } from "./island";
 import { area } from "./isle/area";
 import { PLAN, type Oval } from "./isle/plan";
-import { BLACKJACK, BOATSHOP, CAMPFIRE, COLLECTOR, COSTUME, DIGSHOP, FRUIT_TREES, GACHA, PETSHOP, SHOP, SLOT, STASH, STEPS, STOOLS, SUPPLY } from "./isle/sites";
+import { BLACKJACK, BOATSHOP, CAMPFIRE, COLLECTOR, COSTUME, DIGSHOP, FRUIT_TREES, GACHAS, PETSHOP, SHOP, SLOT, STASH, STEPS, STOOLS, SUPPLY } from "./isle/sites";
 import { walkOn } from "./slide";
 import { CAST_REACH, MAX_PLAYERS, PICK_R, type Vec } from "./types";
 
-export { BLACKJACK, BOATSHOP, CAMPFIRE, COLLECTOR, COSTUME, DIGSHOP, GACHA, PETSHOP, SHOP, SLOT, STASH, STOOLS, SUPPLY };
+export { BLACKJACK, BOATSHOP, CAMPFIRE, COLLECTOR, COSTUME, DIGSHOP, GACHAS, PETSHOP, SHOP, SLOT, STASH, STOOLS, SUPPLY };
 
 /**
  * 마을 규칙: 어디를 걷나 · 어느 물인가 · 물고기 · 곤충 · 줍는 것이 나오는 곳 · 가게 곁인가.
@@ -22,7 +22,12 @@ const SHOP_SIDE_MARGIN = 10;
 export const nearCollector = (p: Vec, slack = 0) => Math.hypot(p.x - COLLECTOR.x, p.y - COLLECTOR.y) <= 60 + slack;
 export const nearStash = (p: Vec, slack = 0) => Math.hypot(p.x - STASH.x, p.y - STASH.y) <= 48 + slack;
 export const nearSlot = (p: Vec, slack = 0) => Math.hypot(p.x - SLOT.x, p.y - (SLOT.y - 10)) <= 52 + slack;
-export const nearGacha = (p: Vec, slack = 0) => Math.hypot(p.x - GACHA.x, p.y - (GACHA.y - 10)) <= 56 + slack;
+/** 뽑기 기계(테마 번호)까지 거리 · 그 기계 곁인가 */
+const gachaDist = (p: Vec, theme: number) => Math.hypot(p.x - GACHAS[theme].x, p.y - (GACHAS[theme].y - 10));
+export const nearGacha = (p: Vec, theme: number, slack = 0) => !!GACHAS[theme] && gachaDist(p, theme) <= 56 + slack;
+/** 곁에 있는 뽑기 기계 (테마 번호, 없으면 -1). 둘 다 가까우면 더 가까운 것 */
+export const gachaAt = (p: Vec, slack = 0): number =>
+  GACHAS.reduce((best, _, i) => (nearGacha(p, i, slack) && (best < 0 || gachaDist(p, i) < gachaDist(p, best)) ? i : best), -1);
 /** 블랙잭 손님 자리 (몸 가운데): 탁자 앞 가운데 */
 export const BJ_GUEST = { x: BLACKJACK.x, y: BLACKJACK.y + 26 };
 export const nearBlackjack = (p: Vec, slack = 0) => Math.hypot(p.x - BJ_GUEST.x, p.y - BJ_GUEST.y) <= 52 + slack;

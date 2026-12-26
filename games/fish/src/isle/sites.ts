@@ -32,10 +32,10 @@ export const COLLECTOR: Vec = { x: 1865, y: 830 };
 export const COLLECTOR_BAG: Vec = { x: COLLECTOR.x + 43, y: COLLECTOR.y + BLOB_R };
 
 // ---------- 상점 뒤 놀이 거리 ----------
-/** 빙고 슬롯 · 블랙잭 탁자 (앞 가장자리 가운데: 딜러는 뒤쪽, 손님은 앞쪽) · 뽑기 기계. 곁 자리가 서로 안 겹치게 (겹치면 한쪽 버튼만 뜬다) */
+/** 빙고 슬롯 · 블랙잭 탁자 (앞 가장자리 가운데: 딜러는 뒤쪽, 손님은 앞쪽) · 뽑기 기계 (테마마다 하나, gacha.ts THEMES 순서. 뽑기끼리는 가까운 기계 것이 뜬다). 다른 것과는 곁 자리가 안 겹치게 (겹치면 한쪽 버튼만 뜬다) */
 export const SLOT: Vec = { x: 1950, y: 340 };
-export const BLACKJACK: Vec = { x: 2065, y: 340 };
-export const GACHA: Vec = { x: 2175, y: 340 };
+export const BLACKJACK: Vec = { x: 2055, y: 340 };
+export const GACHAS: Vec[] = [{ x: 2163, y: 340 }, { x: 2262, y: 340 }];
 
 // ---------- 크리스마스 장식 ----------
 /** 광장 장식: 전구 줄 기둥 (이웃한 기둥끼리 줄을 잇는다) · 작은 트리 (크기) · 선물 [x, y, 크기, 상자 색, 띠 색] · 눈사람 */
@@ -78,7 +78,7 @@ export const STEPS = STEP_ROWS.flat();
 
 /** 발이 막히는 둥근 것들 [x, y, 반너비, 반높이] (건물 네모 · 귀신의 집은 따로) */
 export const BLOCKS: Oval[] = [
-  [STASH.x, STASH.y, 22, 14], [SLOT.x, SLOT.y, 22, 14], [GACHA.x, GACHA.y, 26, 14],
+  [STASH.x, STASH.y, 22, 14], [SLOT.x, SLOT.y, 22, 14], ...GACHAS.map((g): Oval => [g.x, g.y, 26, 14]),
   [COLLECTOR.x, COLLECTOR.y + BLOB_R - 2, 20, 10], [COLLECTOR_BAG.x, COLLECTOR_BAG.y - 2, 18, 8],
   [CAMPFIRE.x, CAMPFIRE.y, CAMPFIRE.a, CAMPFIRE.b],
   ...STOOLS.map((p): Oval => [p.x, p.y, 21, 11]),

@@ -7,10 +7,11 @@ import { kidCanvas, type KidLookPick } from "./kid";
 import "./map.css";
 import { MAP_BOX, MAP_SEA, paintMap } from "./mapart";
 import type { Panels } from "./panels";
+import { themeTitle } from "./prizeart";
 import { t } from "./texts";
 import type { Vec } from "./types";
 import type { FishView } from "./view";
-import { BOATSHOP, COLLECTOR, COSTUME, DIGSHOP, GACHA, PETSHOP, SHOP, STASH, SUPPLY } from "./world";
+import { BOATSHOP, COLLECTOR, COSTUME, DIGSHOP, GACHAS, PETSHOP, SHOP, STASH, SUPPLY } from "./world";
 
 /**
  * 지도 창 (시계 옆 버튼): 먼바다까지 섬 전체, 끌기 · 두 손가락 · 휠 · 버튼으로 확대.
@@ -18,10 +19,10 @@ import { BOATSHOP, COLLECTOR, COSTUME, DIGSHOP, GACHA, PETSHOP, SHOP, STASH, SUP
  * 서버에 새로 묻는 것은 없다: 이 기기가 이미 아는 자리만 보인다.
  */
 type Rect = { x: number; y: number; w: number; h: number };
-type ShopName = "shop" | "boatShop" | "supply" | "act_petshop" | "costume" | "haunt" | "digShop" | "collectorName" | "stash" | "gacha";
+type ShopName = "shop" | "boatShop" | "supply" | "act_petshop" | "costume" | "haunt" | "digShop" | "collectorName" | "stash";
 const mid = (r: Rect): Vec => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 /** 가게 표시: 누르면 이름 */
-const SHOPS: { name: ShopName; at: Vec; icon: IconNode; color: string }[] = [
+const SHOPS: { name: ShopName | (() => string); at: Vec; icon: IconNode; color: string }[] = [
   { name: "shop", at: mid(SHOP), icon: Cat, color: "#b06535" },
   { name: "boatShop", at: mid(BOATSHOP), icon: Ship, color: "#396c91" },
   { name: "supply", at: mid(SUPPLY), icon: ShoppingBasket, color: "#4b783b" },
@@ -31,7 +32,8 @@ const SHOPS: { name: ShopName; at: Vec; icon: IconNode; color: string }[] = [
   { name: "digShop", at: mid(DIGSHOP), icon: Amphora, color: "#7d572d" },
   { name: "collectorName", at: COLLECTOR, icon: NotebookPen, color: "#377167" },
   { name: "stash", at: STASH, icon: Package, color: "#6c4f36" },
-  { name: "gacha", at: GACHA, icon: Ticket, color: "#b5486a" },
+  // 뽑기 기계는 테마마다 하나
+  ...GACHAS.map((at, i) => ({ name: () => themeTitle(i), at, icon: Ticket, color: ["#b5486a", "#1f7a72"][i] })),
 ];
 /** 아이콘 하나의 자리 (px, 서로 이만큼 떨어진다) */
 const ICON = 21;
@@ -253,7 +255,8 @@ export function createMap(v: FishView, panels: Panels) {
 
   const refresh = () => {
     shops.forEach(({ el, name }, i) => {
-      name.textContent = t()[SHOPS[i].name];
+      const label = SHOPS[i].name;
+      name.textContent = typeof label === "string" ? t()[label] : label();
       el.setAttribute("aria-label", name.textContent);
     });
     dirty = true;

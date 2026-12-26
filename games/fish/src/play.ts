@@ -95,7 +95,7 @@ import { liftAt } from "./decks";
 import { hauntLift } from "./haunthouse";
 import { keepLook } from "./mylook";
 import { nearHaunt } from "./hauntsite";
-import { castTarget, nearBlackjack, nearBoatShop, nearCollector, nearCostume, nearDigShop, nearGacha, nearPetShop, nearShop, nearSlot, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
+import { castTarget, gachaAt, nearBlackjack, nearBoatShop, nearCollector, nearCostume, nearDigShop, nearPetShop, nearShop, nearSlot, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
 
 const BUBBLE_TIME = 2.6;
 const BRAG_GAP = 4;
@@ -746,7 +746,7 @@ export function startFish(gc: GameContext): () => void {
     else if (kind === "petshop") petShop.open();
     else if (kind === "collector") collector.open();
     else if (kind === "stash") stash.open();
-    else if (kind === "gacha") gacha.open();
+    else if (kind === "gacha") gacha.open(gachaAt(myPos));
     else if (kind === "slot" || kind === "slotSee") slot.open();
     else if (kind === "bj" || kind === "bjSee") bj.open();
     else if (kind === "full") bag.open();
@@ -1440,7 +1440,7 @@ export function startFish(gc: GameContext): () => void {
     const petShopNear = ashore && nearPetShop(myPos);
     const collectorNear = ashore && nearCollector(myPos);
     const stashNear = ashore && nearStash(myPos);
-    const gachaNear = ashore && nearGacha(myPos);
+    const gachaNear = ashore && gachaAt(myPos) >= 0;
     const slotNear = ashore && nearSlot(myPos);
     const bjNear = ashore && nearBlackjack(myPos);
     const digShopNear = ashore && nearDigShop(myPos);

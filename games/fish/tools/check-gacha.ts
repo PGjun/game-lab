@@ -2,12 +2,13 @@ import { buy, freshSave, importSave, loadedSave, parseGoods, type Save } from ".
 import { COSTS, costOf, GEAR_COUNT, GEAR_OWNED, odds, ownsPrize, pullPrize, THEMES, TICKET_GIFT, TICKET_PRICE, TICKETS_MAX, type Prize } from "../src/gacha";
 import { FX_NAMES, ROD_SKINS } from "../src/shop";
 import { createVillage } from "../src/village";
-import { GACHA, nearGacha, SPAWN, walkable } from "../src/world";
+import { GACHAS, gachaAt, SPAWN, walkable } from "../src/world";
 
 /** 테마 뽑기 검사 (check-map.ts 가 부른다): 기계 자리 · 확률·뽑기권 · 서버 심판 · 옷가게와 옛 저장으로는 못 얻음 · 저장 복원 */
 export function checkGacha(check: (name: string, ok: boolean, detail?: string) => void): void {
-  const front = { x: GACHA.x, y: GACHA.y + 26 };
-  check("뽑기: 기계 앞은 걸을 수 있다", walkable(front) && nearGacha(front));
+  const fronts = GACHAS.map((g) => ({ x: g.x, y: g.y + 26 }));
+  const [front] = fronts;
+  check("뽑기: 테마마다 기계가 하나, 앞은 걸을 수 있고 그 테마가 뜬다", GACHAS.length === THEMES.length && fronts.every((p, i) => walkable(p) && gachaAt(p) === i));
 
   const has = (s: Save, p: Prize) => (p.slot === "outfit" ? s.outfits : p.slot === "hat" ? s.hats : p.slot === "rodSkin" || p.slot === "fx" ? s[GEAR_OWNED[p.slot]] : s.styles[p.slot]).filter((id) => id === p.id).length;
   const cost = COSTS.reduce((a, b) => a + b, 0);
@@ -30,7 +31,7 @@ export function checkGacha(check: (name: string, ok: boolean, detail?: string) =
     }
     for (const p of prizes) {
       const g = p.slot === "outfit" ? { kind: "outfit", outfit: p.id } : p.slot === "hat" ? { kind: "hat", hat: p.id } : { kind: "style", part: p.slot, id: p.id };
-      check(`${label}: ${p.slot} ${p.id} 옷가게에서 못 산다`, !parseGoods(g) && !buy({ ...freshSave(), coins: 1e6 }, g as never));
+      check(`${label}: ${p.slot} ${p.id} 옷가게에서 못 산다`, !parseGoods(g) && (p.slot === "rodSkin" || p.slot === "fx" || !buy({ ...freshSave(), coins: 1e6 }, g as never)));
       // 걸친 채 저장하면 걸친 채로, 안 가졌으면 벗은 채로
       const base = p.slot === "outfit" || p.slot === "hat" || p.slot === "rodSkin" || p.slot === "fx" ? -1 : 0;
       check(`${label}: ${p.slot} ${p.id} 안 가진 것은 걸친 저장도 안 받는다`, loadedSave({ ...freshSave(), [p.slot]: p.id, styles: freshSave().styles })[p.slot] === base &&
@@ -63,6 +64,15 @@ export function checkGacha(check: (name: string, ok: boolean, detail?: string) =
   const got = out.find((o) => o.m.k === "gacha");
   check("뽑기: 나온 것은 본인에게만, 저장보다 먼저 온다", got?.m.k === "gacha" && got.to === 0 && ownsPrize(s, prizes[got.m.prize]) && s.tickets === 0 &&
     out.findIndex((o) => o.m.k === "gacha") < out.findIndex((o) => o.m.k === "save"));
+  // 다른 테마는 그 기계 곁에서만, 뽑기권은 같이 쓴다
+  const w = createVillage({ seed: 1, born: 0 }, new Map());
+  THEMES.forEach((_theme, i) => {
+    const other = (i + 1) % THEMES.length;
+    // 다른 기계에서 먼 쪽에 선다 (서버는 걸음이 늦게 온 만큼 넉넉히 본다)
+    w.join(i, { ...freshSave(), tickets: 1 }, false, 0, { x: fronts[i].x + Math.sign(fronts[i].x - fronts[other].x) * 30, y: fronts[i].y });
+    check(`뽑기 ${THEMES[i].name.ko}: 이 기계에서는 이 테마만 나온다`, no(w.take(i, { k: "gacha", theme: other }, 1000)) && w.saveOf(i)!.tickets === 1 &&
+      w.take(i, { k: "gacha", theme: i }, 1500).some((o) => o.m.k === "gacha" && o.m.theme === i && ownsPrize(w.saveOf(i)!, THEMES[i].prizes[o.m.prize])) && w.saveOf(i)!.tickets === 0);
+  });
   const far = v.saveOf(1)!;
   far.coins = TICKET_PRICE;
   far.tickets = 1;

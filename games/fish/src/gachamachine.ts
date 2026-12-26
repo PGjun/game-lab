@@ -75,22 +75,29 @@ export function hidden(c: Ctx, x: number, y: number, r: number, angle: number, a
   c.restore();
 }
 
-/** 어항 기계 (0, 0 = 발밑). left: 남은 캡슐 수, swirl: 물이 돈 각도, turn: 손잡이 각도, shown: 캡슐 색 (없으면 ? 비닐로 등급을 숨긴다) */
-export function machine(c: Ctx, t: number, left: number, swirl: number, turn: number, shown?: readonly number[]) {
+/** 테마마다 기계 색 (gacha.ts THEMES 순서): 몸통 · 그늘 · 테와 뚜껑 · 손잡이 · 손잡이와 구멍 둘레 */
+const PAINT = [
+  { body: "#ffb27d", shade: "#e0864c", trim: "#b98250", knob: "#e85d6a", ring: "#e6d3ab" },
+  { body: "#2f978c", shade: "#1f7a72", trim: "#f4c552", knob: "#9a76f5", ring: "#f0d592" },
+];
+
+/** 어항 기계 (0, 0 = 발밑). theme: 색을 정하는 테마 번호, left: 남은 캡슐 수, swirl: 물이 돈 각도, turn: 손잡이 각도, shown: 캡슐 색 (없으면 ? 비닐로 등급을 숨긴다) */
+export function machine(c: Ctx, theme: number, t: number, left: number, swirl: number, turn: number, shown?: readonly number[]) {
+  const { body, shade, trim, knob, ring } = PAINT[theme];
   oval(c, 0, 0, 76, 10, "rgba(120,80,40,0.22)");
   // 몸통 · 앞판
-  box(c, -60, -98, 120, 96, 18, "#e0864c");
-  box(c, -60, -98, 120, 88, 18, "#ffb27d");
+  box(c, -60, -98, 120, 96, 18, shade);
+  box(c, -60, -98, 120, 88, 18, body);
   box(c, -47, -86, 94, 66, 14, "#fff8e6");
   // 나오는 구멍
-  oval(c, HOLE.x, HOLE.y, 18, 18, "#e6d3ab");
+  oval(c, HOLE.x, HOLE.y, 18, 18, ring);
   oval(c, HOLE.x, HOLE.y, 14.5, 14.5, "#7a5238");
   // 손잡이
   c.save();
   c.translate(-22, -53);
-  oval(c, 0, 0, 17, 17, "#e6d3ab");
+  oval(c, 0, 0, 17, 17, ring);
   c.rotate(turn);
-  box(c, -15, -4.5, 30, 9, 4.5, "#e85d6a");
+  box(c, -15, -4.5, 30, 9, 4.5, knob);
   oval(c, 0, 0, 5, 5, "#fffaf0");
   c.restore();
 
@@ -131,19 +138,19 @@ export function machine(c: Ctx, t: number, left: number, swirl: number, turn: nu
   c.stroke();
   c.restore();
   // 받침 테 · 뚜껑
-  box(c, -52, -106, 104, 14, 7, "#b98250");
-  box(c, -34, BOWL.y - BOWL.r - 5, 68, 13, 6.5, "#b98250");
-  oval(c, 0, BOWL.y - BOWL.r - 10, 8, 8, "#e85d6a");
+  box(c, -52, -106, 104, 14, 7, trim);
+  box(c, -34, BOWL.y - BOWL.r - 5, 68, 13, 6.5, trim);
+  oval(c, 0, BOWL.y - BOWL.r - 10, 8, 8, knob);
 }
 
 /** 광장 기계 (발밑 가운데 x, y): 창의 기계를 줄여 한 번 굽는다. 캡슐은 다 든 모습이고 멀리서 눈에 띄게 등급 색 그대로 */
 const WORLD_SCALE = 0.42;
-export function drawWorldGacha(ctx: Ctx, x: number, y: number) {
-  drawBaked(ctx, "gacha", { x: x - 34, y: y - 106, w: 68, h: 112 }, (c) => {
+export function drawWorldGacha(ctx: Ctx, x: number, y: number, theme: number) {
+  drawBaked(ctx, `gacha-${theme}`, { x: x - 34, y: y - 106, w: 68, h: 112 }, (c) => {
     c.save();
     c.translate(x, y);
     c.scale(WORLD_SCALE, WORLD_SCALE);
-    machine(c, 0, SHOWN.length, 0, 0, SHOWN);
+    machine(c, theme, 0, SHOWN.length, 0, 0, SHOWN);
     c.restore();
   });
 }

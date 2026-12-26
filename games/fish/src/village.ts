@@ -12,7 +12,7 @@ import { createDecoBoard } from "./villagedeco";
 import { createSnowJudge } from "./villagesnow";
 import type { SnowState } from "./snowballs";
 import { COLOR_COUNT, MAX_PLAYERS, NET_R, PICK_R, WALK_SPEED, isFish, type Catch, type NoWhy, type Player, type Vec, type WorldIn, type WorldOut } from "./types";
-import { nearBoatShop, nearCollector, nearDigShop, nearGacha, nearSeat, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SEATS, SPAWN, zoneAt } from "./world";
+import { gachaAt, nearBoatShop, nearCollector, nearDigShop, nearGacha, nearSeat, nearShop, nearStash, nearSupply, nearWalkable, PETSHOP, SEATS, SPAWN, zoneAt } from "./world";
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { addBond, BOND_MINUTE, BOND_ORDER, BOND_ORDER_GAP, BOND_PAT, BOND_PAT_GAP, cleanName, type Pet, type PetOrder } from "./pets";
 import { cleanNick, nickKey } from "./nick";
@@ -457,7 +457,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         // 금속탐지기는 유물가게에서만. 사면 내 땅에 묻힌 것을 채운다
         if (g.kind === "detector" && (boatOf(seat) || !nearDigShop(m.p))) return no(seat, "far", "dig");
         // 뽑기권은 뽑기 기계 곁에서만
-        if (g.kind === "ticket" && (boatOf(seat) || !nearGacha(m.p, NEAR_SLACK))) return no(seat, "far", "gacha");
+        if (g.kind === "ticket" && (boatOf(seat) || gachaAt(m.p, NEAR_SLACK) < 0)) return no(seat, "far", "gacha");
         // 창고 늘리기는 창고 곁에서 (창고 창)
         if (g.kind === "stash" && !atStash(seat, m)) return no(seat, "far", "stash");
         if (!buy(m.save, g, now)) return no(seat, "bad", supply ? "supply" : furn ? "furn" : g.kind === "detector" ? "dig" : g.kind === "stash" ? "stash" : g.kind === "ticket" ? "gacha" : undefined);
@@ -571,7 +571,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         return [changed(seat, m)];
       }
       case "gacha": {
-        if (boatOf(seat) || !nearGacha(m.p, NEAR_SLACK)) return no(seat, "far", "gacha");
+        // 테마마다 기계가 따로: 고른 테마의 기계 곁이어야 한다
+        if (boatOf(seat) || !nearGacha(m.p, msg.theme, NEAR_SLACK)) return no(seat, "far", "gacha");
         const prize = pullPrize(m.save, msg.theme);
         if (prize === null) return no(seat, "bad", "gacha");
         return [{ to: seat, m: { k: "gacha", theme: msg.theme, prize } }, changed(seat, m)];

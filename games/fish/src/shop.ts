@@ -41,14 +41,18 @@ export const HATS: Name[] = [
   { ko: "문어 모자", ja: "タコぼうし" },
   { ko: "행성 머리핀", ja: "惑星のヘアピン" },
   { ko: "우주복 모자", ja: "宇宙ヘルメット" },
+  // 28~30 대마법사 뽑기 전용 (그림 mageart.ts)
+  { ko: "부엉이 모자", ja: "フクロウのぼうし" },
+  { ko: "물약 머리핀", ja: "くすりびんのヘアピン" },
+  { ko: "대마법사 모자", ja: "大魔法使いのぼうし" },
 ];
 
 /** 따로 이름이 있는 머리 모양 (뽑기 전용, 나머지는 "머리 1" 처럼 번호) */
-export const HAIR_NAMES: Partial<Record<number, Name>> = { 12: { ko: "곱슬머리", ja: "くせっ毛" } };
+export const HAIR_NAMES: Partial<Record<number, Name>> = { 12: { ko: "곱슬머리", ja: "くせっ毛" }, 13: { ko: "땋은 머리", ja: "みつあみ" } };
 
 /** 낚싯대 모습 이름 (뽑기 전용, 그림 rodart.ts) · 따라다니는 효과 이름 (그림 fxart.ts) */
-export const ROD_SKINS: Name[] = [{ ko: "우주 낚싯대", ja: "宇宙のつりざお" }];
-export const FX_NAMES: Name[] = [{ ko: "따라다니는 별", ja: "ついてくる星" }];
+export const ROD_SKINS: Name[] = [{ ko: "우주 낚싯대", ja: "宇宙のつりざお" }, { ko: "지팡이 낚싯대", ja: "魔法のつえのつりざお" }];
+export const FX_NAMES: Name[] = [{ ko: "따라다니는 별", ja: "ついてくる星" }, { ko: "따라다니는 책", ja: "ついてくる本" }];
 
 /** 눈 이름 (옷가게에서 돈 내고 바꾼다). 순서·그림은 kidface.ts 의 EYES */
 export const EYES: Name[] = [
@@ -66,6 +70,7 @@ export const EYES: Name[] = [
   { ko: "졸린 눈", ja: "ねむい目" },
   { ko: "하트 눈", ja: "ハート目" },
   { ko: "멍한 눈", ja: "ぽかん目" },
+  { ko: "별 눈", ja: "星の目" }, // 대마법사 뽑기 전용
 ];
 
 /** 볼 이름 (돈 내고 바꾼다). 그림은 kidface.ts */
@@ -77,6 +82,7 @@ export const BLUSHES: Name[] = [
   { ko: "진한 볼", ja: "こいほっぺ" },
   { ko: "주근깨", ja: "そばかす" },
   { ko: "더벅 수염", ja: "もじゃひげ" }, // 우주 뽑기 전용
+  { ko: "긴 수염", ja: "ながいひげ" }, // 대마법사 뽑기 전용
 ];
 
 /** 얼굴형 이름 (돈 내고 바꾼다). 그림은 kidface.ts */
@@ -171,4 +177,7 @@ export const OUTFITS: Name[] = [
   { ko: "꽈배기 스웨터", ja: "ケーブルセーター" },
   { ko: "문어 옷", ja: "タコのふく" },
   { ko: "우주복", ja: "宇宙服" },
+  // 22~23 대마법사 뽑기 전용 (그림 mageart.ts)
+  { ko: "부엉이 옷", ja: "フクロウのふく" },
+  { ko: "대마법사 로브", ja: "大魔法使いのローブ" },
 ];

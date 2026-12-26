@@ -1,3 +1,4 @@
+import { GLOW, GOLD } from "./mageart";
 import { drawBobber, drawRod } from "./sprites";
 import { type Ctx, fill, oval, TAU, thingCanvas, twinkle } from "./paint";
 import type { Vec } from "./types";
@@ -64,8 +65,8 @@ function rocket(c: Ctx, x: number, y: number, s: number, angle: number) {
   c.restore();
 }
 
-/** 물에 뜬 로켓 찌: 물결은 게임 찌와 같다. 잠기면 물 밑으로 가라앉는다 */
-function drawSpaceBobber(c: Ctx, bob: Vec, t: number, dip: number) {
+/** 물에 뜬 찌: 물결은 게임 찌와 같다. 잠기면 물 밑으로 가라앉는다 */
+const floatBobber = (draw: (c: Ctx, x: number, y: number, angle: number) => void): RodArt["bobber"] => (c, bob, t, dip) => {
   const k = (t * 0.7) % 1;
   c.save();
   c.strokeStyle = `rgba(255,255,255,${0.6 * (1 - k)})`;
@@ -77,11 +78,73 @@ function drawSpaceBobber(c: Ctx, bob: Vec, t: number, dip: number) {
   c.beginPath();
   c.rect(bob.x - 12, bob.y - 20, 24, 23);
   c.clip();
-  rocket(c, bob.x, bob.y + Math.sin(t * 3) * 1.5 + dip * 7, 1, Math.sin(t * 2.2) * 0.1);
+  draw(c, bob.x, bob.y + Math.sin(t * 3) * 1.5 + dip * 7, Math.sin(t * 2.2) * 0.1);
+  c.restore();
+};
+
+// ---------- 1: 지팡이 낚싯대 ----------
+const WOOD = "#8a5a3c";
+/** 수정 (지팡이 머리 · 찌) */
+function crystal(c: Ctx, x: number, y: number, s: number, angle: number) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  c.scale(s, s);
+  fill(c, "M0 -7 L4.2 -1.6 L0 7 L-4.2 -1.6Z", GLOW);
+  fill(c, "M0 -7 L0 7 L-4.2 -1.6Z", "#c5aeff");
+  fill(c, "M0 -7 L4.2 -1.6 L0 -0.4 L-4.2 -1.6Z", "#efe7ff");
+  c.restore();
+}
+/** 게임 낚싯대와 같은 자세·길이. 끝이 말린 나무 지팡이 안에 수정이 떠 있고 빛가루가 떨어진다 */
+function drawMageRod(c: Ctx, handX: number, handY: number, bob: Vec | null, side: 1 | -1, t: number) {
+  const tipX = handX + 9 * side;
+  const tipY = handY - 24;
+  c.save();
+  c.lineCap = "round";
+  c.strokeStyle = "rgba(255,255,255,0.9)";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(tipX, tipY);
+  if (bob) c.quadraticCurveTo((tipX + bob.x) / 2, Math.min(tipY, bob.y) - 18, bob.x, bob.y - 7);
+  else c.lineTo(tipX, tipY + 9);
+  c.stroke();
+  if (!bob) crystal(c, tipX, tipY + 14, 0.75, Math.sin(t * 2) * 0.15);
+  // 지팡이: 손잡이에서 끝까지, 끝은 둥글게 말린다
+  const p = (k: number): [number, number] => [handX - 1.5 * side + (tipX - handX + 1.5 * side) * k, handY + 5 + (tipY - handY - 5) * k];
+  const headX = tipX + 2 * side;
+  c.strokeStyle = WOOD;
+  c.lineWidth = 3.4;
+  c.beginPath();
+  c.moveTo(...p(0));
+  c.lineTo(tipX, tipY);
+  c.stroke();
+  c.lineWidth = 2.6;
+  c.beginPath();
+  c.arc(headX, tipY - 5.6, 6, side > 0 ? 2 : Math.PI - 2, side > 0 ? 6.6 : Math.PI - 6.6, side < 0);
+  c.stroke();
+  c.strokeStyle = GOLD;
+  c.lineWidth = 4;
+  for (const k of [0.44, 0.86]) {
+    c.beginPath();
+    c.moveTo(...p(k));
+    c.lineTo(...p(k + 0.05));
+    c.stroke();
+  }
+  const y = tipY - 5.8 + Math.sin(t * 2.6) * 0.8;
+  oval(c, headX, y, 5.4, 5.4, `rgba(190,164,255,${0.4 + Math.sin(t * 3.4) * 0.15})`);
+  crystal(c, headX, y, 0.52, 0);
+  for (let i = 0; i < 5; i++) {
+    const k = (t * 0.6 + i / 5) % 1;
+    c.globalAlpha = 1 - k;
+    twinkle(c, headX + Math.sin(i * 2.4 + t) * (4 + k * 6), y + k * 24, 3 * (1 - k * 0.5), i % 2 ? "#ffffff" : GLOW);
+  }
   c.restore();
 }
 
-const ROD_ART: readonly RodArt[] = [{ hold: drawSpaceRod, bobber: drawSpaceBobber }];
+const ROD_ART: readonly RodArt[] = [
+  { hold: drawSpaceRod, bobber: floatBobber((c, x, y, angle) => rocket(c, x, y, 1, angle)) },
+  { hold: drawMageRod, bobber: floatBobber((c, x, y, angle) => crystal(c, x, y - 1, 1.1, angle)) },
+];
 
 /** 손에 든 낚싯대 (skin: ROD_ART 번호, 없으면 처음 낚싯대) */
 export function drawRodOf(c: Ctx, skin: number, handX: number, handY: number, bob: Vec | null, side: 1 | -1, t: number) {

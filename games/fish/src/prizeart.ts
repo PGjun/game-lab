@@ -1,7 +1,7 @@
 import { getLang } from "@party/ui";
 import { RARITY } from "./fishes";
 import { fxIcon } from "./fxart";
-import type { Prize } from "./gacha";
+import { THEMES, type Prize } from "./gacha";
 import { clothesCanvas, kidCanvas } from "./kid";
 import { rodIcon } from "./rodart";
 import { BLUSHES, EYES, FX_NAMES, HAIR_NAMES, HATS, OUTFITS, ROD_SKINS, SHAPES } from "./shop";
@@ -26,18 +26,24 @@ export function prizeName({ slot, id }: Prize): string {
   return { outfit: OUTFITS, hat: HATS, eye: EYES, blush: BLUSHES, shape: SHAPES, rodSkin: ROD_SKINS, fx: FX_NAMES }[slot][id][getLang()];
 }
 
+/** 뽑기 이름 ("우주 뽑기") */
+export const themeTitle = (theme: number): string => `${THEMES[theme].name[getLang()]} ${t().gacha}`;
+
 /** 다른 것은 안 걸친 모습 */
 export const plainLook = (color: number): StageLook => ({ color, hair: 0, eye: 0, blush: 0, shape: 0, outfit: -1, hat: -1, rodSkin: -1, fx: -1 });
 /** 상품 하나만 걸친 모습 */
 export const lookOf = ({ slot, id }: Prize, color: number): StageLook => ({ ...plainLook(color), [slot]: id });
 
 /** 얼굴에 바짝 붙은 장식은 얼굴만 크게 */
-const FACE_HATS = [26, 27];
+const FACE_HATS = [26, 27, 29];
+/** 가슴까지 내려와 얼굴만 크게 하면 잘리는 볼 (긴 수염) */
+const LONG_BEARD = 7;
 /** 목록 그림 (네모 size) */
 export function prizeIcon(p: Prize, size: number): HTMLCanvasElement {
   if (p.slot === "rodSkin") return rodIcon(p.id, size);
   if (p.slot === "fx") return fxIcon(p.id, size);
   const w = lookOf(p, 0);
   if (p.slot === "outfit") return clothesCanvas(w.color, w, size);
-  return p.slot !== "hat" || FACE_HATS.includes(p.id) ? kidCanvas(w.color, w, size, size / 42, size * 0.57) : kidCanvas(w.color, w, size, size / 58, size * 0.59);
+  const near = p.slot === "hat" ? FACE_HATS.includes(p.id) : p.slot !== "blush" || p.id !== LONG_BEARD;
+  return near ? kidCanvas(w.color, w, size, size / 42, size * 0.57) : kidCanvas(w.color, w, size, size / 58, size * 0.59);
 }

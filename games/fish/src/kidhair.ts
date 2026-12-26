@@ -1,9 +1,9 @@
 /**
  * 꼬마 머리카락 (플레이어 색). 번호 (수는 types.ts 의 HAIR_COUNT, 화면 이름은 "머리 1" 처럼 번호):
  * 0 기본 · 1 짧은 머리 · 2 단발 · 3 양갈래 · 4 똥머리 · 5 삐죽 머리 · 6 민머리 · 7 옆 똥머리
- * 8 긴 생머리 · 9 양 똥머리 · 10 갈라진 긴 생머리 · 11 긴 단발 · 12 곱슬머리 (우주 뽑기 전용)
+ * 8 긴 생머리 · 9 양 똥머리 · 10 갈라진 긴 생머리 · 11 긴 단발 · 12 곱슬머리 (우주 뽑기 전용) · 13 땋은 머리 (대마법사 뽑기 전용)
  */
-import { HAIR_SHADE, lumps, type Point } from "./paint";
+import { box, fill, HAIR_SHADE, line, lumps, type Point } from "./paint";
 
 const TAU = Math.PI * 2;
 
@@ -96,6 +96,8 @@ export function hairFront(ctx: CanvasRenderingContext2D, x: number, hy: number, 
     partedBangs(ctx, x, hy, col);
   } else if (kind === 12) {
     curls(ctx, x, hy, col);
+  } else if (kind === 13) {
+    braids(ctx, x, hy, col);
   } else {
     E(ctx, x - 6, hy - 9, 4, 2, "rgba(255,255,255,0.6)", -0.4);
   }
@@ -123,6 +125,35 @@ function curls(ctx: CanvasRenderingContext2D, x: number, hy: number, col: string
     ctx.quadraticCurveTo(dx, dy + 2.4, dx + 2.4, dy - 0.6);
   }
   ctx.stroke();
+  ctx.restore();
+}
+
+/** 땋은 머리: 양쪽으로 땋아 내린 머리와 가운데 가르마 */
+function braids(ctx: CanvasRenderingContext2D, x: number, hy: number, col: string) {
+  ctx.save();
+  ctx.translate(x, hy);
+  for (const s of [-1, 1]) {
+    ctx.save();
+    ctx.scale(s, 1);
+    // 땋은 마디 넷 · 끝 뭉치 · 끈
+    for (let i = 0; i < 4; i++) {
+      E(ctx, 15.6 + i * 0.5, 4.6 + i * 4.6, 4 - i * 0.25, 3.3, col, 0.5 - (i % 2));
+      line(ctx, i % 2 ? `M${14 + i * 0.5} ${3.4 + i * 4.6} q2.4 0.4 3.4 2.6` : `M${17.4 + i * 0.5} ${3.4 + i * 4.6} q-2.6 0.6 -3.6 2.6`, HAIR_SHADE, 0.9);
+    }
+    fill(ctx, "M15 23.6 Q17.2 22.6 19.4 23.6 Q20.4 27.6 17.2 29.6 Q14 27.6 15 23.6Z", col);
+    box(ctx, 14.6, 21.2, 5.2, 2.8, 1.4, "#9a76f5");
+    ctx.restore();
+  }
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.arc(0, -1, 16, Math.PI * 0.94, Math.PI * 2.06);
+  ctx.quadraticCurveTo(13.6, -4.6, 1.4, -9.6);
+  ctx.lineTo(0, -12.6);
+  ctx.lineTo(-1.4, -9.6);
+  ctx.quadraticCurveTo(-13.6, -4.6, -15.7, 2);
+  ctx.closePath();
+  ctx.fill();
+  line(ctx, "M0 -12.4 V-16.4 M5 -12.4 Q10 -10.6 12.6 -6.6 M-5 -12.4 Q-10 -10.6 -12.6 -6.6", HAIR_SHADE, 1);
   ctx.restore();
 }
 

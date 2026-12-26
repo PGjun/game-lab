@@ -1,5 +1,6 @@
 import type { FloatArt } from "./floating";
 import type { OutfitArt } from "./kid";
+import { MAGE_HAT, MAGE_ROBE, OWL_HAT, OWL_SUIT, POTION_PIN } from "./mageart";
 import { REWARD_HAT_ART } from "./rewardhatart";
 import { OCTOPUS, OCTOPUS_HAT, PLANET_PIN, SPACE_HELMET, SPACE_SUIT, SWEATER } from "./spaceart";
 
@@ -35,6 +36,9 @@ export const outfitArt: Partial<Record<number, OutfitArt>> = {
   19: SWEATER,
   20: OCTOPUS,
   21: SPACE_SUIT,
+  // 22~23 대마법사 뽑기 전용 (mageart.ts)
+  22: OWL_SUIT,
+  23: MAGE_ROBE,
   8: { // 곰돌이 후드
     top: "#c88049", sleeve: "#c88049", legs: "#715044",
     hood: (ctx, x, hy) => {
@@ -357,12 +361,15 @@ export type HatArt = {
   float?: FloatArt;
 };
 
-/** 장식 10~14번은 크리스마스 선물 전용, 21~24번은 업적 보상 전용 (rewardhatart.ts), 25~27번은 우주 뽑기 전용 (spaceart.ts). */
+/** 장식 10~14번은 크리스마스 선물 전용, 21~24번은 업적 보상 전용 (rewardhatart.ts), 25~27번은 우주 뽑기 전용 (spaceart.ts), 28~30번은 대마법사 뽑기 전용 (mageart.ts). */
 export const hatArt: Partial<Record<number, HatArt>> = {
   ...REWARD_HAT_ART,
   25: OCTOPUS_HAT,
   26: PLANET_PIN,
   27: SPACE_HELMET,
+  28: OWL_HAT,
+  29: POTION_PIN,
+  30: MAGE_HAT,
   15: { // 별빛 모자
     draw: (ctx, x, hy) => {
       ctx.translate(x, hy);

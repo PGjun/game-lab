@@ -167,6 +167,7 @@ export const HAT_PRICE = [
   3200, 2100, 2400, 1500, 800, 1400,
   undefined, undefined, undefined, undefined, // 21~24 업적 보상 전용 (feats.ts)
   undefined, undefined, undefined, // 25~27 우주 뽑기 전용 (gacha.ts)
+  undefined, undefined, undefined, // 28~30 대마법사 뽑기 전용
 ];
 /** 머리 모양·눈·볼·얼굴형 하나 값 (한 번 사면 계속 가진다) */
 export const STYLE_PRICE = 500;
@@ -174,6 +175,7 @@ export const OUTFIT_PRICE = [
   300, 600, 800, 700, 1500, 2000, 900, 500,
   4000, 3000, 2400, 2600, 3500, 1200, 1800, 4000, 900, 2000, 1600,
   undefined, undefined, undefined, // 19~21 우주 뽑기 전용 (gacha.ts)
+  undefined, undefined, // 22~23 대마법사 뽑기 전용
 ];
 const BAG_MAX = BAG_START + BAG_STEP * BAG_PRICE.length;
 const BAIT_MAX = 99;

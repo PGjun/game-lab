@@ -1,10 +1,10 @@
-import { getLang, iconEl } from "@party/ui";
+import { iconEl } from "@party/ui";
 import { Check, Coins, Ticket } from "lucide";
 import type { Goods, Save } from "./economy";
 import { costOf, odds, ownsPrize, THEMES, TICKET_PRICE, TICKETS_MAX, type Prize } from "./gacha";
 import { createScene } from "./gachascene";
 import type { GachaSound } from "./gachasound";
-import { GRADES, gradeName, prizeIcon, prizeName } from "./prizeart";
+import { GRADES, gradeName, prizeIcon, prizeName, themeTitle } from "./prizeart";
 import type { StageLook } from "./stagekid";
 import { t } from "./texts";
 import type { WorldIn } from "./types";
@@ -13,11 +13,9 @@ import "./gacha.css";
 /**
  * 뽑기 창 (시안 gacha-draw 에서 옮김): 냥을 뽑기권으로 바꿔 뽑는다. 뒤로 갈수록 한 번에 드는 뽑기권이 는다 (gacha.ts COSTS).
  * 무엇이 나올지와 돈·뽑기권은 서버가 셈한다 (village.ts gacha): 누르면 묻고, 답이 오면 그것이 나오는 장면을 돌린다.
- * 열리기 전에는 상품 칸에 나온 것을 표시하지 않는다. 제목 옆 ? 와 상품 칸은 같은 창 안 확률 화면.
+ * 테마는 연 기계가 정한다 (기계마다 하나, isle/sites.ts GACHAS). 열리기 전에는 상품 칸에 나온 것을 표시하지 않는다. 제목 옆 ? 와 상품 칸은 같은 창 안 확률 화면.
  */
 
-/** 지금 여는 테마 (gacha.ts THEMES) */
-const THEME = 0;
 /** 서버 답이 이만큼 안 오면 다시 누를 수 있게 (ms) */
 const REPLY_WAIT = 5000;
 
@@ -51,7 +49,9 @@ export function createGacha(
   panel: HTMLElement, save: Save, show: () => void, sound: GachaSound, myLook: () => StageLook,
   on: { send(m: WorldIn): void; buy(g: Goods): void; wear(p: Prize): void },
 ) {
-  const { name, prizes } = THEMES[THEME];
+  /** 지금 연 기계의 테마 (gacha.ts THEMES) 와 그 상품 */
+  let theme = 0;
+  let { prizes } = THEMES[theme];
   const title = panel.querySelector<HTMLElement>(".gacha-name")!;
   const helpBtn = panel.querySelector<HTMLButtonElement>(".dig-help")!;
   const stage = el("div", "gacha-stage");
@@ -72,7 +72,7 @@ export function createGacha(
   let coming = -1;
   let opened = -1;
   let before = 0;
-  const scene = createScene(canvas, sound, () => prizes, (prize) => {
+  const scene = createScene(canvas, sound, () => theme, (prize) => {
     coming = -1;
     opened = prize;
     render();
@@ -106,7 +106,7 @@ export function createGacha(
   }
 
   function render() {
-    title.textContent = `${name[getLang()]} ${t().gacha}`;
+    title.textContent = themeTitle(theme);
     const got = gotNow();
     if (!help.hidden) return renderOdds(got);
     strip.replaceChildren(...prizes.map((p, i) => {
@@ -144,7 +144,7 @@ export function createGacha(
     change.disabled = !cost || busy() || save.coins < TICKET_PRICE || save.tickets >= TICKETS_MAX;
     const go = priced("btn mint gacha-half", cost ? t().gacha : t().gachaAll, iconEl(Ticket), cost, () => {
       asked = performance.now();
-      on.send({ k: "gacha", theme: THEME });
+      on.send({ k: "gacha", theme });
       render();
     });
     go.disabled = !cost || busy() || save.tickets < cost;
@@ -159,7 +159,10 @@ export function createGacha(
   canvas.onclick = () => scene.skip(performance.now() / 1000);
 
   return {
-    open() {
+    open(at: number) {
+      if (!THEMES[at]) return;
+      theme = at;
+      ({ prizes } = THEMES[at]);
       show();
       showHelp(false);
     },
@@ -171,9 +174,9 @@ export function createGacha(
     },
     refresh: () => !panel.hidden && render(),
     /** 서버가 정한 것 (저장보다 먼저 온다). 창을 닫았으면 장면 없이 가진 것에만 */
-    got(theme: number, prize: number) {
+    got(from: number, prize: number) {
       asked = 0;
-      if (panel.hidden || theme !== THEME) return;
+      if (panel.hidden || from !== theme) return;
       coming = prize;
       scene.start(prize, performance.now() / 1000);
       render();
