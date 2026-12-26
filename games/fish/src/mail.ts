@@ -10,8 +10,9 @@ export type MailText = { ko: string; ja: string };
 /**
  * 우편 한 통. at 보낸 때 · until 없어지는 때 (한국·일본 자정). 선물이 없으면(0) 소식만.
  * daily: 매일 우편 (at 첫날이 시작하는 자정 · until 마지막 날이 끝나는 자정). 사람이 받는 것은 mailsAt 이 만든 그날 것이다
+ * boxes: 돈상자 수 (없으면 0). 얼마가 나올지는 받을 때 서버가 뽑는다: openBoxes
  */
-export type Letter = { id: string; at: number; until: number; title: MailText; body: MailText; coins: number; tickets: number; daily?: true };
+export type Letter = { id: string; at: number; until: number; title: MailText; body: MailText; coins: number; tickets: number; boxes?: number; daily?: true };
 /** 받은 우편 번호 → 그 우편이 없어지는 때 (지나면 잊는다) */
 export type MailDone = Record<string, number>;
 
@@ -25,6 +26,10 @@ export const DAILY_DAYS_MAX = 365;
 /** 한 통에 넣을 수 있는 선물 */
 export const MAIL_COINS_MAX = 100_000;
 export const MAIL_TICKETS_MAX = 10;
+export const MAIL_BOXES_MAX = 10;
+/** 돈상자 하나에서 나오는 돈과 확률(%). 평균 1,000냥 */
+export const BOX_ODDS: readonly (readonly [coins: number, percent: number])[] = [[500, 62], [1_000, 24], [2_000, 10], [5_000, 3], [10_000, 1]];
+export const BOX_TOP = Math.max(...BOX_ODDS.map(([coins]) => coins));
 /** 기간이 남은 우편 수: 전체 · 한 사람 */
 export const MAIL_ALL_MAX = 10;
 export const MAIL_MINE_MAX = 10;
@@ -36,8 +41,8 @@ const DONE_MAX = 300;
 const ID_RE = /^([a-z0-9]{8,24})(?:-(\d{5}))?$/;
 
 /** 운영자가 쓴 것 (확인한 것만). from: 매일 우편의 첫날 (날짜 번호 realDay) */
-export type MailDraft = Pick<Letter, "title" | "body" | "coins" | "tickets"> & { days: number; from?: number };
-export type MailProblem = "title" | "body" | "coins" | "tickets" | "days" | "from";
+export type MailDraft = Pick<Letter, "title" | "body" | "coins" | "tickets" | "boxes"> & { days: number; from?: number };
+export type MailProblem = "title" | "body" | "coins" | "tickets" | "boxes" | "days" | "from";
 
 const clean = (v: unknown, max: number): string | null => {
   if (typeof v !== "string") return null;
@@ -62,10 +67,11 @@ export function parseDraft(v: unknown): MailDraft | MailProblem {
   if (!body) return "body";
   if (!whole(r.coins, 0, MAIL_COINS_MAX)) return "coins";
   if (!whole(r.tickets, 0, MAIL_TICKETS_MAX)) return "tickets";
-  const { from } = r;
+  const { from, boxes = 0 } = r;
+  if (!whole(boxes, 0, MAIL_BOXES_MAX)) return "boxes";
   if (from !== undefined && !whole(from, 10_000, 99_999)) return "from";
   if (!whole(r.days, 1, from === undefined ? MAIL_DAYS_MAX : DAILY_DAYS_MAX)) return "days";
-  return { title, body, coins: r.coins, tickets: r.tickets, days: r.days, ...(from !== undefined && { from }) };
+  return { title, body, coins: r.coins, tickets: r.tickets, ...(boxes && { boxes }), days: r.days, ...(from !== undefined && { from }) };
 }
 
 export const letterOf = ({ days, from, ...rest }: MailDraft, id: string, now: number): Letter =>
@@ -88,7 +94,16 @@ export const mailsAt = (list: readonly Letter[], now: number): Letter[] =>
 
 /** 기간이 안 끝난 우편 (매일 우편은 우편국에 있는 그대로) */
 export const liveMail = (list: readonly Letter[], now: number): Letter[] => list.filter((l) => l.until > now);
-export const hasGift = (l: Letter): boolean => l.coins > 0 || l.tickets > 0;
+export const hasGift = (l: Letter): boolean => l.coins > 0 || l.tickets > 0 || !!l.boxes;
+/** 돈상자 n개를 열어 나온 돈 (서버만). rnd 는 0 이상 1 미만 */
+export function openBoxes(n: number, rnd: () => number): number {
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    let r = rnd() * 100;
+    sum += BOX_ODDS.find(([, percent]) => (r -= percent) < 0)?.[0] ?? BOX_ODDS[0][0];
+  }
+  return sum;
+}
 /** 남은 날 (1 = 오늘까지) */
 export const mailDays = (l: Letter, now: number): number => Math.max(1, Math.ceil((l.until - now) / DAY_MS));
 

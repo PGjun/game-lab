@@ -17,7 +17,7 @@ import { freshShip, loadShips, SHIP_COLORS, type ShipSave } from "./ships";
 import { CONDITIONS, DETECTOR_PRICE, digPrice, DIGS, isDirty, isRelic } from "./digs";
 import { loadBuried, type Buried } from "./digfield";
 import { loadBjHand, type BjHand } from "./blackjack";
-import { hasGift, loadMailDone, type Letter, type MailDone } from "./mail";
+import { BOX_TOP, hasGift, loadMailDone, openBoxes, type Letter, type MailDone } from "./mail";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, HAIR_COUNT, SHAPE_COUNT, type Catch } from "./types";
 
 /**
@@ -364,17 +364,21 @@ export function undropItem(s: Save, item: Catch | StockSlot): boolean {
 
 /**
  * 우편 받기 (서버): 선물을 주고 받은 번호를 같이 적는다 (선물이 없으면 읽음만).
- * 돈·뽑기권이 상한을 넘으면 선물이 깎이니 안 준다 ("full": 쓰고 나서 다시)
+ * 돈·뽑기권이 상한을 넘으면 선물이 깎이니 안 준다 ("full": 쓰고 나서 다시). 돈상자는 가장 큰 돈이 나와도 될 때만 연다 (다시 눌러 새로 뽑지 못하게).
+ * 받았으면 box: 돈상자에서 나온 돈
  */
-export function takeMail(s: Save, l: Letter): "ok" | "done" | "full" {
+export function takeMail(s: Save, l: Letter, rnd: () => number = Math.random): { box: number } | "done" | "full" {
   if (Object.hasOwn(s.mail, l.id)) return "done";
+  const boxes = l.boxes ?? 0;
+  const box = openBoxes(boxes, rnd);
   if (hasGift(l)) {
-    if ((l.coins && s.coins + l.coins > COINS_MAX) || (l.tickets && s.tickets + l.tickets > TICKETS_MAX)) return "full";
-    s.coins += l.coins;
+    const most = l.coins + boxes * BOX_TOP;
+    if ((most && s.coins + most > COINS_MAX) || (l.tickets && s.tickets + l.tickets > TICKETS_MAX)) return "full";
+    s.coins += l.coins + box;
     s.tickets += l.tickets;
   }
   s.mail[l.id] = l.until;
-  return "ok";
+  return { box };
 }
 
 /** 업적 받기 (서버): 다 했고 아직 안 받은 것만 (단계 업적은 앞 단계를 받은 뒤), 보상(냥 · 머리 장식, 칭호는 받은 업적으로 가진다)을 준다 */

@@ -542,9 +542,11 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         return [changed(seat, m)];
       case "mail": {
         if (!Array.isArray(msg.ids) || msg.ids.length > MAIL_MAX) return no(seat, "bad", "mail");
-        const got = mailsAt(mailsOf(m, now), now).filter((l) => msg.ids.includes(l.id)).map((l) => takeMail(m.save, l));
-        const full = got.includes("full");
-        return [...(got.includes("ok") ? [changed(seat, m)] : full ? [] : no(seat, "gone", "mail")), ...(full ? no(seat, "full", "mail") : [])];
+        const got = mailsAt(mailsOf(m, now), now).filter((l) => msg.ids.includes(l.id)).map((l) => ({ l, r: takeMail(m.save, l) }));
+        const full = got.some(({ r }) => r === "full");
+        const ok = got.flatMap(({ l, r }) => (typeof r === "object" ? [{ l, box: r.box }] : []));
+        const won = ok.filter(({ l }) => l.boxes).map(({ l, box }) => [l.id, box]);
+        return [...(won.length ? [{ to: seat, m: { k: "mail-box", won: Object.fromEntries(won) } } satisfies Out] : []), ...(ok.length ? [changed(seat, m)] : full ? [] : no(seat, "gone", "mail")), ...(full ? no(seat, "full", "mail") : [])];
       }
       case "title":
         if (!Number.isInteger(msg.id) || !wearTitle(m.save, msg.id)) return no(seat, "bad");

@@ -1,5 +1,5 @@
 import { getLang, iconEl } from "@party/ui";
-import { Coins, Gift, Mail, MailOpen, Ticket } from "lucide";
+import { Coins, Gift, Mail, MailOpen, Package, PackageOpen, Ticket } from "lucide";
 import { itemCanvas } from "./cards";
 import type { Save } from "./economy";
 import "./feats.css";
@@ -46,6 +46,8 @@ export function createMail(v: MailView, save: Save, panels: Panels, now: () => n
   /** 받기를 보내고 답을 기다리는 중 · 가득 차서 못 받음 */
   let busy = false;
   let full = false;
+  /** 이번에 연 돈상자에서 나온 돈 (우편 번호 → 냥) */
+  const won = new Map<string, number>();
 
   const live = () => mailsAt(mails, now());
   const done = (l: Letter) => Object.hasOwn(save.mail, l.id);
@@ -54,13 +56,13 @@ export function createMail(v: MailView, save: Save, panels: Panels, now: () => n
     return n === 1 ? t().mailLast : t().mailLeft.replace("{n}", String(n));
   };
   const date = (l: Letter) => new Date(l.at).toLocaleDateString(getLang(), { month: "long", day: "numeric", timeZone: "Asia/Seoul" });
-  /** 선물마다 아이콘과 수 */
+  /** 선물마다 아이콘과 수 (연 돈상자는 나온 돈) */
   const gifts = (l: Letter) =>
-    ([[Coins, l.coins, "coin"], [Ticket, l.tickets, "ticket"]] as const).flatMap(([icon, n, cls]) => {
+    ([[Coins, l.coins, "coin"], [Ticket, l.tickets, "ticket"], [won.has(l.id) ? PackageOpen : Package, won.get(l.id) ?? l.boxes, "box"]] as const).flatMap(([icon, n, cls]) => {
       if (!n) return [];
       const i = iconEl(icon);
       i.classList.add(cls);
-      return [{ i, n: n.toLocaleString(getLang()) }];
+      return [{ i, n: n.toLocaleString(getLang()), won: icon === PackageOpen }];
     });
 
   const show = (id: string | null) => {
@@ -108,7 +110,7 @@ export function createMail(v: MailView, save: Save, panels: Panels, now: () => n
     v.mailGet.disabled = busy || !waiting.length;
     v.mailGet.onclick = () => claim(waiting);
     if (l) {
-      v.mailGifts.replaceChildren(...gifts(l).map(({ i, n }) => el("div", "mail-gift", i, n)));
+      v.mailGifts.replaceChildren(...gifts(l).map(({ i, n, won }) => el("div", `mail-gift${won ? " won" : ""}`, i, n)));
       const head = el("div", "mail-head", el("div", "", el("span", "", date(l)), el("span", "", left(l))), stamp());
       return v.mailBox.replaceChildren(head, el("p", "mail-body", l.body[getLang()]), el("p", "mail-sign", t().mailFrom));
     }
@@ -133,6 +135,10 @@ export function createMail(v: MailView, save: Save, panels: Panels, now: () => n
     set(list: Letter[]) {
       mails = list;
       refresh();
+    },
+    /** 돈상자에서 나온 돈 (바로 뒤에 저장이 온다) */
+    opened(got: Record<string, number>) {
+      for (const [id, coins] of Object.entries(got)) won.set(id, coins);
     },
     /** 저장이 바뀔 때: 점 · 열린 창 */
     refresh() {

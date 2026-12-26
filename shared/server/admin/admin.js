@@ -9,6 +9,7 @@ const WHY = {
   body: "글을 확인해 주세요 (500자까지)",
   coins: "냥은 0~100,000이에요",
   tickets: "뽑기권은 0~10장이에요",
+  boxes: "돈상자는 0~10개예요",
   days: "기간을 확인해 주세요 (30일까지, 매일은 365일까지)",
   from: "첫날은 오늘부터 고를 수 있어요",
   nick: "그 닉네임을 쓰는 사람이 없어요",
@@ -63,7 +64,8 @@ async function run(button, job) {
 const num = (n) => n.toLocaleString("ko");
 const time = (ms) => new Date(ms).toLocaleString("ko", { timeZone: "Asia/Seoul", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const date = (ms) => new Date(ms).toLocaleDateString("ko", { timeZone: "Asia/Seoul", year: "numeric", month: "short", day: "numeric" });
-const gifts = (l) => [l.coins && `${num(l.coins)}냥`, l.tickets && `뽑기권 ${l.tickets}장`].filter(Boolean).join(" · ") || "선물 없음";
+const gifts = (l) => [l.coins && `${num(l.coins)}냥`, l.tickets && `뽑기권 ${l.tickets}장`, l.boxes && `돈상자 ${l.boxes}개`].filter(Boolean).join(" · ") || "선물 없음";
+const hasGift = (l) => !!(l.coins || l.tickets || l.boxes);
 const toName = (to) => (to === null ? "전체" : to);
 
 function el(tag, text = "", cls = "") {
@@ -124,8 +126,7 @@ const kind = () => document.querySelector('input[name="to"]:checked').value;
 function showKind() {
   const daily = kind() === "daily";
   $("nick").disabled = kind() !== "one";
-  $("with").classList.toggle("daily", daily);
-  for (const l of $("with").querySelectorAll("[data-for]")) {
+  for (const l of $("when").querySelectorAll("[data-for]")) {
     l.hidden = (l.dataset.for === "daily") !== daily;
     l.querySelector("input").disabled = l.hidden || (!!editing && l.firstElementChild === $("from"));
   }
@@ -168,6 +169,7 @@ function rewrite({ letter: l, to }, edit = false) {
   $("body-ja").value = l.body.ja === l.body.ko ? "" : l.body.ja;
   $("coins").value = l.coins;
   $("tickets").value = l.tickets;
+  $("boxes").value = l.boxes ?? 0;
   scrollTo(0, 0);
 }
 
@@ -176,7 +178,7 @@ async function showLog() {
   fill("log", log.map((s) => {
     const over = !!s.back || s.letter.until <= now;
     const { daily } = s.letter;
-    const word = s.letter.coins || s.letter.tickets ? "받음" : "읽음";
+    const word = hasGift(s.letter) ? "받음" : "읽음";
     const got = !daily ? `${word} ${num(s.n)}명` : over ? `${word} ${num(s.n)}번` : `오늘 ${word} ${num(s.today)}명`;
     const small = daily
       ? [`매일 · ${gifts(s.letter)}`, `${dayName(dayOf(s.letter.at))} ~ ${dayName(dayOf(s.letter.until) - 1)}${over ? "" : ` · 모두 ${num(s.n)}번 ${word}`}`]
@@ -212,6 +214,7 @@ $("mail").onsubmit = (e) => {
       body: { ko: $("body-ko").value, ja: $("body-ja").value },
       coins: $("coins").valueAsNumber,
       tickets: $("tickets").valueAsNumber,
+      boxes: $("boxes").valueAsNumber,
       days: $("days").valueAsNumber,
     };
     const daily = kind() === "daily";
@@ -288,7 +291,7 @@ async function showPerson(who) {
   });
   const mail = el("ul", "", "rows");
   mail.append(...p.mail.map((m) => {
-    const gift = m.letter.coins || m.letter.tickets;
+    const gift = hasGift(m.letter);
     const { daily } = m.letter;
     const word = gift ? "받음" : "읽음";
     const got = m.done ? badge(daily ? `오늘 ${word}` : word, "go") : m.back ? badge(daily ? "멈춤" : "거둠", "bad") : m.letter.until <= now ? badge(daily ? "끝남" : gift ? "안 받고 끝남" : "안 읽고 끝남") : m.letter.at > now ? badge("기다리는 중") : badge(`${daily ? "오늘 " : ""}아직 안 ${word}`, "info");

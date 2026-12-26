@@ -39,9 +39,12 @@
             <label>글 <textarea id="body-ko" maxlength="500" rows="6" required></textarea></label>
             <label>글 (일본어) <textarea id="body-ja" maxlength="500" rows="6" placeholder="비우면 한국어로"></textarea></label>
           </div>
-          <div id="with" class="three">
+          <div class="three">
             <label>냥 <input id="coins" type="number" min="0" max="100000" value="0" required></label>
             <label>뽑기권 <input id="tickets" type="number" min="0" max="10" value="0" required></label>
+            <label>돈상자 <input id="boxes" type="number" min="0" max="10" value="0" required></label>
+          </div>
+          <div id="when" class="pair">
             <label data-for="once">기간 (일) <input id="days" type="number" min="1" max="30" value="7" required></label>
             <label data-for="daily" hidden>첫날 <input id="from" type="date" disabled required></label>
             <label data-for="daily" hidden>마지막 날 <input id="last" type="date" disabled required></label>

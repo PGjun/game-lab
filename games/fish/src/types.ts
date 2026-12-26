@@ -257,6 +257,8 @@ export type WorldOut =
   | { k: "save"; save: Save }
   /** 내가 볼 수 있는 우편 전부 (들어올 때, 새 우편이 오거나 거뒀을 때) */
   | { k: "mails"; mails: Letter[] }
+  /** 방금 받은 우편의 돈상자에서 나온 돈 (우편 번호 → 냥, 이어서 오는 save 에 이미 들어 있다) */
+  | { k: "mail-box"; won: Record<string, number> }
   /** 열린 나무 상자가 바뀜 (열림 · 담김 · 닫힘). who: 방금 연 사람 */
   | ({ k: "crate"; who?: number } & OpenCrate)
   /** 다 팠다: 나온 것 (파낸 것 번호, null 꽝). 나온 것은 모두에게 (그 사람이 들어 보인다), 꽝은 판 사람에게만 */

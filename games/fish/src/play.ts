@@ -1119,6 +1119,7 @@ export function startFish(gc: GameContext): () => void {
     else if (m.k === "snow" || m.k === "snow-ball" || m.k === "snow-gone") snow.onWorld(m);
     else if (m.k === "spot") spot.got(m.t);
     else if (m.k === "mails") mail.set(m.mails);
+    else if (m.k === "mail-box") mail.opened(m.won);
     else if (m.k === "save") {
       if (!importing) {
         // 빙고 슬롯은 건 돈·받은 돈을 기계 소리로 알린다
