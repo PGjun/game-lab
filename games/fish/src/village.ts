@@ -5,7 +5,7 @@ import { fishShine, fishVariant, SPECIES, type Zone } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
 import { noteStats } from "./stats";
 import { rankCatch, skillOf } from "./rank";
-import { bagFull, buy, toggleLock, useFull, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, importSave, shiftFed, itemPrice, ownsStyle, parseGoods, sellItems, stashFull, stashPut, stashTake, STYLE_PARTS, takeFeat, takeMail, undropItem, wearTitle, type Save, type StockSlot, type StylePart } from "./economy";
+import { bagFull, buy, toggleLock, useFull, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, importSave, shiftFed, itemPrice, openBox, ownsStyle, parseGoods, sellItems, stashFull, stashPut, stashTake, STYLE_PARTS, takeFeat, takeMail, undropItem, wearTitle, type Save, type StockSlot, type StylePart } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
@@ -542,11 +542,13 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         return [changed(seat, m)];
       case "mail": {
         if (!Array.isArray(msg.ids) || msg.ids.length > MAIL_MAX) return no(seat, "bad", "mail");
-        const got = mailsAt(mailsOf(m, now), now).filter((l) => msg.ids.includes(l.id)).map((l) => ({ l, r: takeMail(m.save, l) }));
-        const full = got.some(({ r }) => r === "full");
-        const ok = got.flatMap(({ l, r }) => (typeof r === "object" ? [{ l, box: r.box }] : []));
-        const won = ok.filter(({ l }) => l.boxes).map(({ l, box }) => [l.id, box]);
-        return [...(won.length ? [{ to: seat, m: { k: "mail-box", won: Object.fromEntries(won) } } satisfies Out] : []), ...(ok.length ? [changed(seat, m)] : full ? [] : no(seat, "gone", "mail")), ...(full ? no(seat, "full", "mail") : [])];
+        const got = mailsAt(mailsOf(m, now), now).filter((l) => msg.ids.includes(l.id)).map((l) => takeMail(m.save, l));
+        const full = got.includes("full");
+        return [...(got.includes("ok") ? [changed(seat, m)] : full ? [] : no(seat, "gone", "mail")), ...(full ? no(seat, "full", "mail") : [])];
+      }
+      case "box": {
+        const coins = openBox(m.save, msg.kind);
+        return coins === null ? no(seat, "bad", "box") : [{ to: seat, m: { k: "box", coins } }, changed(seat, m)];
       }
       case "title":
         if (!Number.isInteger(msg.id) || !wearTitle(m.save, msg.id)) return no(seat, "bad");

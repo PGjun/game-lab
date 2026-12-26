@@ -33,10 +33,7 @@ const openBtn = $("#open");
 const mail = createMail(view, save, createPanels([view.mailPanel], () => {}), Date.now, (ids) => {
   // 서버 흉내: 조금 늦게 준다
   window.setTimeout(() => {
-    for (const l of letters) if (ids.includes(l.id)) {
-      const r = takeMail(save, l);
-      if (typeof r === "object" && l.boxes) mail.opened({ [l.id]: r.box });
-    }
+    for (const l of letters) if (ids.includes(l.id)) takeMail(save, l);
     mail.refresh();
   }, 120);
 }, (on) => openBtn.classList.toggle("has-dot", on));

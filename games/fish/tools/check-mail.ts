@@ -1,7 +1,8 @@
 import { realDay } from "../src/calendar";
-import { COINS_MAX, freshSave, importSave, loadedSave, takeMail } from "../src/economy";
+import { BOX_HOLD, BOX_KINDS, BOX_ODDS, BOX_TOP, drawCoins, MONEY_BOX } from "../src/boxes";
+import { bagUsed, canOpenBox, COINS_MAX, freshSave, importSave, loadedSave, openBox, takeMail, useUsed } from "../src/economy";
 import { TICKETS_MAX } from "../src/gacha";
-import { BOX_ODDS, BOX_TOP, letterOf, MAIL_BOXES_MAX, openBoxes, dailyId, DAILY_DAYS_MAX, liveMail, loadMailDone, MAIL_BODY_MAX, MAIL_COINS_MAX, MAIL_DAYS_MAX, MAIL_MAX, MAIL_TICKETS_MAX, MAIL_TITLE_MAX, mailDays, mailsAt, parseDraft, splitId, type Letter } from "../src/mail";
+import { letterOf, MAIL_BOXES_MAX, dailyId, DAILY_DAYS_MAX, liveMail, loadMailDone, MAIL_BODY_MAX, MAIL_COINS_MAX, MAIL_DAYS_MAX, MAIL_MAX, MAIL_TICKETS_MAX, MAIL_TITLE_MAX, mailDays, mailsAt, parseDraft, splitId, type Letter } from "../src/mail";
 import { saveView } from "../src/saveview";
 import { DECOS } from "../src/shop";
 import { DECO_KINDS } from "../src/decos";
@@ -29,7 +30,7 @@ export function checkMail(check: (name: string, ok: boolean, detail?: string) =>
     liveMail([today], today.until - 1).length === 1 && liveMail([today], today.until).length === 0);
 
   const s = { ...freshSave(), coins: 0, tickets: 0 };
-  check("우편: 한 번만 받는다", typeof takeMail(s, today) === "object" && takeMail(s, today) === "done" && s.coins === 100 && s.tickets === 1);
+  check("우편: 한 번만 받는다", takeMail(s, today) === "ok" && takeMail(s, today) === "done" && s.coins === 100 && s.tickets === 1);
   const rich = { ...freshSave(), coins: COINS_MAX, tickets: 0 };
   const many = { ...freshSave(), coins: 0, tickets: TICKETS_MAX };
   check("우편: 상한을 넘으면 안 받고 남겨 둔다", takeMail(rich, today) === "full" && takeMail(many, today) === "full" && many.coins === 0 && !Object.keys(rich.mail).length && !Object.keys(many.mail).length);
@@ -39,14 +40,18 @@ export function checkMail(check: (name: string, ok: boolean, detail?: string) =>
   // 돈상자
   check("돈상자: 확률을 더하면 100%, 평균 1,000냥", BOX_ODDS.reduce((a, [, p]) => a + p, 0) === 100 && BOX_ODDS.reduce((a, [c, p]) => a + c * p, 0) === 100_000);
   const tally = new Map<number, number>();
-  for (let i = 0; i < 100; i++) tally.set(openBoxes(1, () => i / 100), (tally.get(openBoxes(1, () => i / 100)) ?? 0) + 1);
+  for (let i = 0; i < 100; i++) tally.set(drawCoins(() => i / 100), (tally.get(drawCoins(() => i / 100)) ?? 0) + 1);
   check("돈상자: 표에 적은 확률대로 나온다", BOX_ODDS.every(([c, p]) => tally.get(c) === p) && tally.size === BOX_ODDS.length, JSON.stringify([...tally]));
   const boxed = make("boxedbox", { coins: 0, tickets: 0, boxes: 2 });
   const opener = { ...freshSave(), coins: 0 };
-  const opened = takeMail(opener, boxed, () => 0.999);
-  check("돈상자: 나온 돈이 그대로 들어오고 한 번만", typeof opened === "object" && opened.box === 2 * BOX_TOP && opener.coins === 2 * BOX_TOP && takeMail(opener, boxed) === "done" && opener.coins === 2 * BOX_TOP);
-  const near = { ...freshSave(), coins: COINS_MAX - 2 * BOX_TOP + 1 };
-  check("돈상자: 가장 큰 돈이 안 들어가면 안 연다 (다시 뽑기 막기)", takeMail(near, boxed, () => 0) === "full" && near.coins === COINS_MAX - 2 * BOX_TOP + 1);
+  check("돈상자: 우편으로 받으면 가방에 쌓이고 (칸은 안 쓴다) 한 번만", takeMail(opener, boxed) === "ok" && takeMail(opener, boxed) === "done" && opener.boxes[MONEY_BOX] === 2 && opener.coins === 0 && bagUsed(opener) === 0 && useUsed(opener) === 0);
+  const crowded = { ...freshSave(), boxes: [BOX_HOLD - 1] };
+  check("돈상자: 상한을 넘으면 우편에 남겨 둔다", takeMail(crowded, boxed) === "full" && crowded.boxes[MONEY_BOX] === BOX_HOLD - 1 && !Object.keys(crowded.mail).length);
+  check("돈상자: 하나씩 열리고 없으면 못 연다", openBox(opener, MONEY_BOX, () => 0.999) === BOX_TOP && openBox(opener, MONEY_BOX, () => 0) === BOX_ODDS[0][0] && openBox(opener, MONEY_BOX) === null && opener.coins === BOX_TOP + BOX_ODDS[0][0] && opener.boxes[MONEY_BOX] === 0);
+  const near = { ...freshSave(), coins: COINS_MAX - BOX_TOP + 1, boxes: [1] };
+  check("돈상자: 가장 큰 돈이 안 들어가면 안 연다 (다시 뽑기 막기)", !canOpenBox(near, MONEY_BOX) && openBox(near, MONEY_BOX, () => 0) === null && near.boxes[MONEY_BOX] === 1);
+  check("돈상자: 저장에서 돌아오고, 예전 저장·이상한 값은 0, 옛 기기 저장에서는 안 받는다",
+    loadedSave({ ...freshSave(), boxes: [3] }).boxes.join() === "3" && loadedSave({}).boxes.length === BOX_KINDS.length && loadedSave({ boxes: [-1] }).boxes[MONEY_BOX] === 0 && importSave({ ...freshSave(), boxes: [3] }).boxes[MONEY_BOX] === 0);
   check("돈상자: 없는 우편은 칸이 안 생긴다 (예전 운영자 화면 글도 그대로)", !("boxes" in make("noboxbox")) && !("boxes" in make("noboxbox", { boxes: 0 })));
 
   // 서버 심판
@@ -69,9 +74,11 @@ export function checkMail(check: (name: string, ok: boolean, detail?: string) =>
   const bv = createVillage({ seed: 1, born: 0 }, new Map());
   bv.join(0, { ...freshSave(), coins: 0 }, false, now, SPAWN[0]);
   bv.mailAll([boxed], now);
-  const bo = bv.take(0, { k: "mail", ids: ["boxedbox"] }, now);
-  const said = bo.flatMap((o) => (o.to === 0 && o.m.k === "mail-box" ? [o.m.won.boxedbox] : []));
-  check("돈상자: 나온 돈을 받은 사람에게만, 저장보다 먼저 알린다", said.length === 1 && said[0] === bv.saveOf(0)!.coins && said[0] >= 1000 && bo.every((o) => o.to === 0) && bo.findIndex((o) => o.m.k === "mail-box") < bo.findIndex((o) => o.m.k === "save"));
+  bv.take(0, { k: "mail", ids: ["boxedbox"] }, now);
+  const bo = bv.take(0, { k: "box", kind: MONEY_BOX }, now);
+  const said = bo.flatMap((o) => (o.to === 0 && o.m.k === "box" ? [o.m.coins] : []));
+  check("돈상자: 나온 돈을 연 사람에게만, 저장보다 먼저 알린다", said.length === 1 && said[0] === bv.saveOf(0)!.coins && bv.saveOf(0)!.boxes[MONEY_BOX] === 1 && bo.every((o) => o.to === 0) && bo.findIndex((o) => o.m.k === "box") < bo.findIndex((o) => o.m.k === "save"));
+  check("돈상자: 없는 종류·이상한 번호는 거절", [1, -1, 0.5, "0x", null, "length", undefined].every((kind) => not(bv.take(0, { k: "box", kind: kind as number }, now), "bad")) && bv.saveOf(0)!.boxes[MONEY_BOX] === 1 && bv.saveOf(0)!.boxes.length === BOX_KINDS.length);
   check("우편: 기간이 지나면 못 받는다", not(v.take(1, { k: "mail", ids: ["allallal"] }, now + 8 * DAY), "gone") && v.saveOf(1)!.coins === 0);
   v.mailAll([], now);
   check("우편: 거둔 우편은 못 받는다", not(v.take(1, { k: "mail", ids: ["allallal"] }, now), "gone"));

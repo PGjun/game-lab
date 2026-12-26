@@ -1,5 +1,7 @@
 import { Coins, Lock, LockOpen, Megaphone } from "lucide";
 import { getLang, iconEl } from "@party/ui";
+import { boxCanvas } from "./boxart";
+import { BOX_KINDS } from "./boxes";
 import { itemCanvas, priceTag, rarityTag, variantTags } from "./cards";
 import { itemColor, itemName, itemTitle } from "./catalog";
 import { isDirty } from "./digs";
@@ -8,7 +10,7 @@ import { CROPS } from "./crops";
 import { DECO_KINDS, FURN_DECO } from "./decos";
 import { fitLine } from "./fit";
 import { DECOS } from "./shop";
-import { bagUsed, itemPrice, lockKey, stacksOf, STOCK_KEY, USE_MAX, useUsed, type Save, type Stock, type StockKey, type StockKind } from "./economy";
+import { bagUsed, canOpenBox, itemPrice, lockKey, stacksOf, STOCK_KEY, USE_MAX, useUsed, type Save, type Stock, type StockKey, type StockKind } from "./economy";
 import { cropArt, drawPlant, drawSeedPacket } from "./gardenart";
 import type { Panels } from "./panels";
 import { drawSack } from "./petfoodart";
@@ -114,13 +116,25 @@ export function farmSlotEl(item: FarmSlot, color: number, price?: number): HTMLB
   const stack = stackText(item);
   s.setAttribute("aria-label", `${farmName(item)} ${stack}`.trim());
   s.append(farmCanvas(item, color), nameEl(farmName(item)));
-  if (stack) {
-    const n = document.createElement("b");
-    n.className = "stack-n";
-    n.textContent = stack;
-    s.append(n);
-  }
+  if (stack) s.append(stackEl(stack));
   if (price !== undefined) s.append(metaEl(coinsEl(price)));
+  return s;
+}
+
+function stackEl(text: string): HTMLElement {
+  const n = document.createElement("b");
+  n.className = "stack-n";
+  n.textContent = text;
+  return n;
+}
+
+/** 랜덤 상자 칸 (종류마다 한 칸, 소모품 칸 수에 안 든다: boxes.ts) */
+function boxSlotEl(kind: number, n: number): HTMLButtonElement {
+  const name = BOX_KINDS[kind].name[getLang()];
+  const s = document.createElement("button");
+  s.className = "slot";
+  s.setAttribute("aria-label", `${name} ×${n}`);
+  s.append(boxCanvas(kind, 44, 32, 0.5), nameEl(name), stackEl(`×${n}`));
   return s;
 }
 
@@ -158,9 +172,11 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
   brag(c: Catch): void; drop(i: number): void; lock(i: number): void; place(kind: number): boolean;
   /** 선실 가구(어항·창고) 놓기: 선실 안이 아니면 false */
   furn(f: number): boolean; inCabin(): boolean;
+  /** 랜덤 상자 열기 */
+  openBox(kind: number): void;
   color(): number; seed(): number | null; holdSeed(crop: number | null): void;
 }) {
-  /** 탭: 일반 (물고기·곤충·주운 것·장식품·작물) · 소모품 (씨앗·사료). 고른 칸은 서버 칸 번호 (두 탭이 같은 번호를 쓴다) */
+  /** 탭: 일반 (물고기·곤충·주운 것·장식품·작물) · 소모품 (랜덤 상자·씨앗·사료). 고른 칸은 서버 칸 번호 (두 탭이 같은 번호를 쓴다), 랜덤 상자는 -2부터 거꾸로 */
   let tab: "main" | "use" = "main";
   let pick = -1;
   let farmSlots: FarmSlot[] = [];
@@ -191,7 +207,34 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
     return b;
   };
 
+  /** 랜덤 상자: 열기만 (잠금·버리기가 없다) */
+  const boxDetail = (kind: number) => {
+    const art = document.createElement("div");
+    art.className = "detail-art";
+    art.append(boxCanvas(kind, 44, 32, 0.5));
+    const info = document.createElement("div");
+    info.className = "detail-info";
+    const name = document.createElement("b");
+    name.className = "card-name";
+    name.textContent = BOX_KINDS[kind].name[getLang()];
+    const n = document.createElement("span");
+    n.className = "card-size";
+    n.textContent = `×${save.boxes[kind]}`;
+    info.append(name, n);
+    const btns = document.createElement("div");
+    btns.className = "detail-btns";
+    const open = document.createElement("button");
+    open.className = "btn mint small";
+    open.textContent = t().act_crate;
+    open.disabled = !canOpenBox(save, kind);
+    open.onclick = () => on.openBox(kind);
+    btns.append(open);
+    v.bagDetail.hidden = false;
+    v.bagDetail.replaceChildren(art, info, btns);
+  };
+
   const detail = () => {
+    if (pick <= -2) return boxDetail(-2 - pick);
     const c = save.bag[pick];
     const item = farmSlots[pick - save.bag.length];
     // 이 탭에 물건이 없으면 아래 칸을 숨긴다 (있으면 늘 첫 칸을 골라 둔다)
@@ -284,6 +327,8 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
     // 이 탭의 칸들 (서버 칸 번호 · 칸)
     const shown: { i: number; el: HTMLButtonElement; locked: boolean }[] = [];
     if (tab === "main") save.bag.forEach((c, i) => shown.push({ i, el: slotEl(c), locked: !!c.lock }));
+    else save.boxes.forEach((n, kind) => n && shown.push({ i: -2 - kind, el: boxSlotEl(kind, n), locked: false }));
+    const boxes = shown.filter((x) => x.i <= -2).length;
     farmSlots.forEach((item, j) => {
       if (isUse(item.kind) === (tab === "use")) shown.push({ i: save.bag.length + j, el: farmSlotEl(item, on.color()), locked: farmLocked(save, item) });
     });
@@ -316,7 +361,7 @@ export function createBag(v: FishView, save: Save, panels: Panels, on: {
       };
       return el;
     });
-    for (let k = cells.length; k < max; k++) cells.push(slotEl(undefined));
+    for (let k = cells.length; k < max + boxes; k++) cells.push(slotEl(undefined));
     v.bagGrid.replaceChildren(...cells);
     detail();
   };

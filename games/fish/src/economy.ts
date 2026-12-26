@@ -17,7 +17,8 @@ import { freshShip, loadShips, SHIP_COLORS, type ShipSave } from "./ships";
 import { CONDITIONS, DETECTOR_PRICE, digPrice, DIGS, isDirty, isRelic } from "./digs";
 import { loadBuried, type Buried } from "./digfield";
 import { loadBjHand, type BjHand } from "./blackjack";
-import { BOX_TOP, hasGift, loadMailDone, openBoxes, type Letter, type MailDone } from "./mail";
+import { BOX_HOLD, BOX_KINDS, BOX_TOP, drawCoins, MONEY_BOX } from "./boxes";
+import { hasGift, loadMailDone, type Letter, type MailDone } from "./mail";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, HAIR_COUNT, SHAPE_COUNT, type Catch } from "./types";
 
 /**
@@ -82,6 +83,8 @@ export type Save = Stock & {
   fx: number;
   /** 받은(선물이 없으면 읽은) 우편 번호 → 그 우편이 없어지는 때: mail.ts */
   mail: MailDone;
+  /** 안 연 랜덤 상자 수 (종류마다): boxes.ts */
+  boxes: number[];
   /** 블랙잭 판 중인 것 (건 돈은 이미 뺐다, blackjack.ts). 끝나면 없다 */
   bj?: BjHand;
 };
@@ -96,7 +99,7 @@ export const shopStyles = (part: StylePart): number[] => Array.from({ length: ST
 export const ownsStyle = (s: Save, part: StylePart, id: number): boolean => id === 0 || s.styles[part].includes(id);
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, stashMax: STASH_START, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, styles: { hair: [], eye: [], blush: [], shape: [] }, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0, locks: [], tickets: TICKET_GIFT, ticketGift: 1, rodSkins: [], rodSkin: -1, fxs: [], fx: -1, mail: {} });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, stashMax: STASH_START, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, styles: { hair: [], eye: [], blush: [], shape: [] }, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0, locks: [], tickets: TICKET_GIFT, ticketGift: 1, rodSkins: [], rodSkin: -1, fxs: [], fx: -1, mail: {}, boxes: BOX_KINDS.map(() => 0) });
 
 const STOCK_KEYS = ["decos", "seeds", "produce", "food"] as const;
 export type StockKey = (typeof STOCK_KEYS)[number];
@@ -364,21 +367,30 @@ export function undropItem(s: Save, item: Catch | StockSlot): boolean {
 
 /**
  * 우편 받기 (서버): 선물을 주고 받은 번호를 같이 적는다 (선물이 없으면 읽음만).
- * 돈·뽑기권이 상한을 넘으면 선물이 깎이니 안 준다 ("full": 쓰고 나서 다시). 돈상자는 가장 큰 돈이 나와도 될 때만 연다 (다시 눌러 새로 뽑지 못하게).
- * 받았으면 box: 돈상자에서 나온 돈
+ * 돈·뽑기권·상자가 상한을 넘으면 선물이 깎이니 안 준다 ("full": 쓰고 나서 다시)
  */
-export function takeMail(s: Save, l: Letter, rnd: () => number = Math.random): { box: number } | "done" | "full" {
+export function takeMail(s: Save, l: Letter): "ok" | "done" | "full" {
   if (Object.hasOwn(s.mail, l.id)) return "done";
-  const boxes = l.boxes ?? 0;
-  const box = openBoxes(boxes, rnd);
   if (hasGift(l)) {
-    const most = l.coins + boxes * BOX_TOP;
-    if ((most && s.coins + most > COINS_MAX) || (l.tickets && s.tickets + l.tickets > TICKETS_MAX)) return "full";
-    s.coins += l.coins + box;
+    const boxes = l.boxes ?? 0;
+    if ((l.coins && s.coins + l.coins > COINS_MAX) || (l.tickets && s.tickets + l.tickets > TICKETS_MAX) || (boxes && s.boxes[MONEY_BOX] + boxes > BOX_HOLD)) return "full";
+    s.coins += l.coins;
     s.tickets += l.tickets;
+    s.boxes[MONEY_BOX] += boxes;
   }
   s.mail[l.id] = l.until;
-  return { box };
+  return "ok";
+}
+
+/** 상자를 열 수 있나: 가졌고, 가장 큰 돈이 나와도 들어간다 (다시 눌러 새로 뽑지 못하게) */
+export const canOpenBox = (s: Save, kind: number): boolean => Number.isInteger(kind) && s.boxes[kind] > 0 && s.coins + BOX_TOP <= COINS_MAX;
+/** 상자 하나 열기 (서버): 나온 돈 (못 열면 null) */
+export function openBox(s: Save, kind: number, rnd: () => number = Math.random): number | null {
+  if (!canOpenBox(s, kind)) return null;
+  s.boxes[kind]--;
+  const coins = drawCoins(rnd);
+  s.coins += coins;
+  return coins;
 }
 
 /** 업적 받기 (서버): 다 했고 아직 안 받은 것만 (단계 업적은 앞 단계를 받은 뒤), 보상(냥 · 머리 장식, 칭호는 받은 업적으로 가진다)을 준다 */
@@ -512,6 +524,7 @@ export function loadedSave(v: unknown): Save {
   save.seeds = counts(stored?.seeds, CROPS.length, CROP_HOLD);
   save.produce = counts(stored?.produce, CROPS.length, CROP_HOLD);
   save.food = counts(stored?.food, 1, FOOD_HOLD);
+  save.boxes = counts(stored?.boxes, BOX_KINDS.length, BOX_HOLD);
   // 이벤트·업적·뽑기 물건과 재수령 시각은 서버 저장에서만 복원한다. 옛 기기 저장 가져오기는 판매품만 허용.
   save.lootTimes = loadLootTimes(stored?.lootTimes);
   const owned = stored?.hats;

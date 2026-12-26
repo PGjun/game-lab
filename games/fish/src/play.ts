@@ -11,6 +11,8 @@ import { applyTexts, iconEl, onLangChange, type GameContext } from "@party/ui";
 import { Grid2x2Plus, Hand, Radar } from "lucide";
 import { bugByKey, dayTime, flocksAt } from "./ambient";
 import { createBag } from "./bag";
+import { createBoxSound } from "./boxsound";
+import { createBoxOpener } from "./boxui";
 import { createBoats } from "./boatctl";
 import { createBonks, squeak } from "./bonk";
 import { TOY_HAMMER } from "./bonkart";
@@ -235,6 +237,7 @@ export function startFish(gc: GameContext): () => void {
   const wake = createWakeLock();
   const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.wardPanel, v.featPanel, v.mailPanel, v.supplyPanel, v.digShopPanel, v.detGuidePanel, v.cratePanel, v.gachaPanel, v.slotPanel, v.bjPanel, v.mapPanel], (sheet, visible) => {
     if (!visible) {
+      if (sheet === v.bagPanel) boxOpener.close();
       if (sheet === v.cratePanel) crateWin.closed();
       if (sheet === v.gachaPanel) gacha.closed();
       if (sheet === v.slotPanel) slot.closed();
@@ -281,6 +284,7 @@ export function startFish(gc: GameContext): () => void {
   const canEdit = () => ready && !boats.mine() && !indoors && !inCabin;
   const bag = createBag(v, save, panels, {
     brag,
+    openBox: (kind) => boxOpener.open(kind),
     color: () => myColor,
     seed: () => seedInHand,
     holdSeed: (crop) => {
@@ -413,6 +417,7 @@ export function startFish(gc: GameContext): () => void {
     leave: (kind) => toWorld({ k: "pet-leave", kind }),
     rename: (kind, name) => toWorld({ k: "petname", kind, name }),
   });
+  const boxOpener = createBoxOpener(v.root, save, createBoxSound(sound), (kind) => toWorld({ k: "box", kind }));
   const dex = createDex(v, save, panels);
   const collector = createCollector(v, save, panels, life.now, toWorld);
   const stash = createStash(v, save, panels, () => myColor, toWorld);
@@ -425,8 +430,8 @@ export function startFish(gc: GameContext): () => void {
   const seats = { slot: [-1], bj: [-1, -1] };
   /** 자리가 다 남으로 차 있다 (구경만) */
   const seatedOther = (g: "slot" | "bj") => seats[g].every((s) => s >= 0 && s !== me);
-  /** 보일 돈: 슬롯·블랙잭이 결과를 다 보이기 전에는 받은 돈을 아직 안 보인다 */
-  const shownCoins = () => slot.shownCoins() ?? bj.shownCoins() ?? save.coins;
+  /** 보일 돈: 슬롯·블랙잭·랜덤 상자가 결과를 다 보이기 전에는 받은 돈을 아직 안 보인다 */
+  const shownCoins = () => slot.shownCoins() ?? bj.shownCoins() ?? boxOpener.shownCoins() ?? save.coins;
   let seaCrates: SeaCrate[] = [];
   let crateHere: SeaCrate | null = null;
   const myLook = () => ({ hat: save.hat, hair: save.hair, eye: save.eye, blush: save.blush, shape: save.shape, outfit: save.outfit, color: myColor, rodSkin: save.rodSkin, fx: save.fx });
@@ -509,6 +514,7 @@ export function startFish(gc: GameContext): () => void {
     if (seedInHand !== null && !(save.seeds[seedInHand] > 0)) seedInHand = null;
     hud.update(dayTime(life.clock()), save, shownCoins());
     bag.refresh();
+    boxOpener.refresh();
     shop.refresh();
     costume.refresh();
     wardrobe.refresh();
@@ -920,6 +926,7 @@ export function startFish(gc: GameContext): () => void {
     fx.font = getComputedStyle(document.documentElement).getPropertyValue("--font");
     hud.refreshLang();
     bag.refresh();
+    boxOpener.refresh();
     shop.refresh();
     dex.refresh();
     meCard.refresh();
@@ -1119,7 +1126,7 @@ export function startFish(gc: GameContext): () => void {
     else if (m.k === "snow" || m.k === "snow-ball" || m.k === "snow-gone") snow.onWorld(m);
     else if (m.k === "spot") spot.got(m.t);
     else if (m.k === "mails") mail.set(m.mails);
-    else if (m.k === "mail-box") mail.opened(m.won);
+    else if (m.k === "box") boxOpener.got(m.coins);
     else if (m.k === "save") {
       if (!importing) {
         // 빙고 슬롯은 건 돈·받은 돈을 기계 소리로 알린다
@@ -1219,6 +1226,7 @@ export function startFish(gc: GameContext): () => void {
       }
       if (m.key === "appraise") return digShop.rejected();
       if (m.key === "gacha") return gacha.rejected();
+      if (m.key === "box") return boxOpener.close();
       if (m.key === "slot") return slot.rejected();
       if (m.key === "bj") return bj.rejected();
       if (m.key === "feat") return feats.refresh();
@@ -1452,6 +1460,7 @@ export function startFish(gc: GameContext): () => void {
     }
     crateWin.tick(dt);
     gacha.frame(performance.now());
+    boxOpener.frame(performance.now());
     slot.frame(performance.now());
     bj.frame(performance.now());
     wardrobe.frame(time);

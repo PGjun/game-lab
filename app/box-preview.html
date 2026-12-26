@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>랜덤 상자 시안</title>
+  <style>
+    .page { display: grid; gap: 14px; max-width: 480px; margin: 0 auto; padding: 14px; }
+    .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .tools select { min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--cream); box-shadow: 0 0 0 3px var(--line) inset; color: var(--text); font: inherit; font-size: 16px; }
+    #looks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    #looks figure { display: grid; justify-items: center; gap: 6px; margin: 0; padding: 12px 4px; border-radius: 14px; background: var(--cream); color: var(--text); font-size: 15px; }
+  </style>
+</head>
+<body>
+  <div class="g-fish">
+    <div class="page">
+      <div class="tools"><a class="icon-btn" href="/tests.html" aria-label="목록"><i data-icon="chevron-left"></i></a><span class="pill coins"><i data-icon="coins"></i><b id="coins"></b></span></div>
+      <div id="looks"></div>
+      <div class="tools"><select id="force" aria-label="나올 돈"></select><button type="button" class="btn mint small" id="open">열기</button></div>
+    </div>
+  </div>
+  <script type="module" src="/src/box-preview.ts"></script>
+</body>
+</html>

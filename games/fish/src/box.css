@@ -1,0 +1,15 @@
+/* 랜덤 상자 여는 장면 (boxui.ts): 가방 창 위를 덮는다 */
+.g-fish .box-open {
+  position: fixed; inset: 0; z-index: 46; display: grid; place-content: center; justify-items: center;
+  background: rgba(34, 40, 66, 0.86); animation: box-in 0.18s ease-out; touch-action: manipulation;
+}
+.g-fish .box-open[hidden] { display: none; }
+.g-fish .box-open canvas { display: block; width: min(100vw, 380px, 62vh); aspect-ratio: 1; }
+.g-fish .box-won { min-height: 58px; color: #fff; font-size: 44px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.g-fish .box-won.pop { animation: box-pop 0.35s cubic-bezier(0.2, 1.8, 0.5, 1); }
+.g-fish .box-won.hint { font-size: 32px; animation: box-in 0.2s 0.55s backwards, box-hint 0.9s ease-in-out infinite; }
+.g-fish .box-btns { display: flex; gap: 10px; min-height: 52px; margin-top: 10px; }
+.g-fish .box-btns.wait { visibility: hidden; }
+@keyframes box-in { from { opacity: 0; } }
+@keyframes box-hint { 50% { transform: translateY(-7px) scale(1.05); } }
+@keyframes box-pop { from { transform: scale(0.5); } }
