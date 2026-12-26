@@ -115,10 +115,10 @@ export type Catch = { sp: number; size: number; bug?: boolean; find?: boolean; d
 /** 물고기인가 (곤충 · 주운 것 · 파낸 것이 아님) */
 export const isFish = (c: Pick<Catch, "bug" | "find" | "dig">) => !c.bug && !c.find && !c.dig;
 /** 머리 모양 수 (이름은 "머리 1" 처럼 번호, 그림은 kidhair.ts) */
-export const HAIR_COUNT = 14;
+export const HAIR_COUNT = 15;
 /** 눈 · 볼 · 얼굴형 수 (이름은 shop.ts, 그림은 kidface.ts) */
 export const EYE_COUNT = 15;
-export const BLUSH_COUNT = 8;
+export const BLUSH_COUNT = 9;
 export const SHAPE_COUNT = 4;
 /** 캐릭터 색 수 (@party/art 의 PLAYER_COLORS). 남과 겹쳐도 된다 */
 export const COLOR_COUNT = 16;

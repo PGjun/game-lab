@@ -13,7 +13,7 @@ import "./gacha.css";
 /**
  * 뽑기 창 (시안 gacha-draw 에서 옮김): 냥을 뽑기권으로 바꿔 뽑는다. 뒤로 갈수록 한 번에 드는 뽑기권이 는다 (gacha.ts COSTS).
  * 무엇이 나올지와 돈·뽑기권은 서버가 셈한다 (village.ts gacha): 누르면 묻고, 답이 오면 그것이 나오는 장면을 돌린다.
- * 테마는 연 기계가 정한다 (기계마다 하나, isle/sites.ts GACHAS). 열리기 전에는 상품 칸에 나온 것을 표시하지 않는다. 제목 옆 ? 와 상품 칸은 같은 창 안 확률 화면.
+ * 테마와 뽑기권 종류는 연 기계가 정한다 (기계마다 하나, isle/sites.ts GACHAS). 열리기 전에는 상품 칸에 나온 것을 표시하지 않는다. 제목 옆 ? 와 상품 칸은 같은 창 안 확률 화면.
  */
 
 /** 서버 답이 이만큼 안 오면 다시 누를 수 있게 (ms) */
@@ -51,7 +51,7 @@ export function createGacha(
 ) {
   /** 지금 연 기계의 테마 (gacha.ts THEMES) 와 그 상품 */
   let theme = 0;
-  let { prizes } = THEMES[theme];
+  let { prizes, ticket } = THEMES[theme];
   const title = panel.querySelector<HTMLElement>(".gacha-name")!;
   const helpBtn = panel.querySelector<HTMLButtonElement>(".dig-help")!;
   const stage = el("div", "gacha-stage");
@@ -78,6 +78,8 @@ export function createGacha(
     render();
   });
   const busy = () => scene.busy || asked > 0;
+  /** 이 기계에서만 쓰는 뽑기권인가 */
+  const event = () => ticket !== "tickets";
   /** 가진 상품 번호 (아직 안 열린 것은 뺀다) */
   const gotNow = () => new Set(prizes.flatMap((p, i) => (i !== coming && ownsPrize(save, p) ? [i] : [])));
 
@@ -91,7 +93,7 @@ export function createGacha(
   /** 상품마다 지금 확률 */
   function renderOdds(got: ReadonlySet<number>) {
     const now = odds(prizes, (p) => got.has(prizes.indexOf(p)));
-    help.replaceChildren(el("p", "gacha-rule", t().gachaRule), ...prizes.map((p, i) => {
+    help.replaceChildren(el("p", "gacha-rule", event() ? `${t().gachaRule} ${t().gachaEvent}` : t().gachaRule), ...prizes.map((p, i) => {
       const row = el("div", "buy-row");
       const ic = el("span", "buy-icon");
       ic.append(prizeIcon(p, 46));
@@ -132,22 +134,22 @@ export function createGacha(
     }
     const money = el("span", "pill small coins");
     money.append(iconEl(Coins), el("span", "", fmt(save.coins)));
-    const have = el("span", "pill small gacha-tickets");
-    have.append(iconEl(Ticket), el("span", "", fmt(save.tickets)));
+    const have = el("span", `pill small gacha-tickets${event() ? " event" : ""}`);
+    have.append(iconEl(Ticket), el("span", "", fmt(save[ticket])));
     purse.replaceChildren(money, have);
     // 나오는 중에는 이번 것을 뺀 수라 값이 그대로 보인다
     const cost = costOf(got.size);
-    const change = priced("btn ghost gacha-half", t().ticket, iconEl(Coins), TICKET_PRICE, () => {
+    const change = priced("btn ghost gacha-half", event() ? t().ticketEvent : t().ticket, iconEl(Coins), TICKET_PRICE[ticket], () => {
       change.disabled = true;
-      on.buy({ kind: "ticket" });
+      on.buy({ kind: "ticket", ticket });
     });
-    change.disabled = !cost || busy() || save.coins < TICKET_PRICE || save.tickets >= TICKETS_MAX;
+    change.disabled = !cost || busy() || save.coins < TICKET_PRICE[ticket] || save[ticket] >= TICKETS_MAX;
     const go = priced("btn mint gacha-half", cost ? t().gacha : t().gachaAll, iconEl(Ticket), cost, () => {
       asked = performance.now();
       on.send({ k: "gacha", theme });
       render();
     });
-    go.disabled = !cost || busy() || save.tickets < cost;
+    go.disabled = !cost || busy() || save[ticket] < cost;
     bar.replaceChildren(change, go);
   }
   /** 결과를 닫고 기계로 */
@@ -162,7 +164,7 @@ export function createGacha(
     open(at: number) {
       if (!THEMES[at]) return;
       theme = at;
-      ({ prizes } = THEMES[at]);
+      ({ prizes, ticket } = THEMES[at]);
       show();
       showHelp(false);
     },

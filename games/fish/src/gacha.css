@@ -6,6 +6,7 @@
 .g-fish .gacha-title b { font-weight: normal; }
 .g-fish .gacha-purse { position: absolute; inset: 10px 10px auto; display: flex; gap: 6px; pointer-events: none; }
 .g-fish .gacha-tickets svg { color: var(--pink-dark); }
+.g-fish .gacha-tickets.event svg { color: #2f7f5c; }
 .g-fish .gacha-grade { padding: 2px 10px; border-radius: 999px; font-size: 16px; }
 .g-fish .gacha-strip { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin: 0 var(--sheet-inset) 10px; }
 .g-fish .gacha-cell { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0 0 3px; border: 0; border-radius: 10px; background: var(--cream); box-shadow: 0 -4px 0 var(--c) inset, 0 0 0 2px var(--line) inset; overflow: hidden; }

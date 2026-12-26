@@ -1,9 +1,9 @@
-/** 뽑기 물건 그림이 같이 쓰는 그리기 도구 (spaceart.ts·rodart.ts·fxart.ts·kidbeard.ts). 길(Path2D)은 글자마다 한 번만 만든다 */
+/** 뽑기 물건 그림이 같이 쓰는 그리기 도구 (spaceart.ts·mageart.ts·xmasart.ts·rodart.ts·fxart.ts·kidbeard.ts). 길(Path2D)은 글자마다 한 번만 만든다 */
 export type Ctx = CanvasRenderingContext2D;
 export const TAU = Math.PI * 2;
 
 const paths = new Map<string, Path2D>();
-const path = (d: string) => {
+export const path = (d: string) => {
   let p = paths.get(d);
   if (!p) paths.set(d, (p = new Path2D(d)));
   return p;

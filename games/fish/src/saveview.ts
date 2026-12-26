@@ -50,6 +50,7 @@ export function saveView(raw: unknown): SaveView {
     facts: [
       ["냥", num(s.coins)],
       ["뽑기권", num(s.tickets)],
+      ["이벤트 뽑기권", num(s.xmasTickets)],
       ["상자", counted(BOX_KINDS.map((b) => b.name), s.boxes).join(" · ") || "없음"],
       ["랭크", `${rankOf(score) + 1} / ${RANK_NEED.length} (${num(score)}점)`],
       ["낚싯대", RODS[s.rod].ko],

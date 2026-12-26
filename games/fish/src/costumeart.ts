@@ -3,6 +3,7 @@ import type { OutfitArt } from "./kid";
 import { MAGE_HAT, MAGE_ROBE, OWL_HAT, OWL_SUIT, POTION_PIN } from "./mageart";
 import { REWARD_HAT_ART } from "./rewardhatart";
 import { OCTOPUS, OCTOPUS_HAT, PLANET_PIN, SPACE_HELMET, SPACE_SUIT, SWEATER } from "./spaceart";
+import { CANE_PIN, RUDOLPH_SUIT, SANTA_COAT, SNOW_SWEATER, SNOWMAN_SUIT, WREATH_BAND } from "./xmasart";
 
 const TAU = Math.PI * 2;
 const SKIN = "#ffe2cc";
@@ -39,6 +40,11 @@ export const outfitArt: Partial<Record<number, OutfitArt>> = {
   // 22~23 대마법사 뽑기 전용 (mageart.ts)
   22: OWL_SUIT,
   23: MAGE_ROBE,
+  // 24~27 크리스마스 뽑기 전용 (xmasart.ts)
+  24: SNOW_SWEATER,
+  25: RUDOLPH_SUIT,
+  26: SNOWMAN_SUIT,
+  27: SANTA_COAT,
   8: { // 곰돌이 후드
     top: "#c88049", sleeve: "#c88049", legs: "#715044",
     hood: (ctx, x, hy) => {
@@ -361,7 +367,7 @@ export type HatArt = {
   float?: FloatArt;
 };
 
-/** 장식 10~14번은 크리스마스 선물 전용, 21~24번은 업적 보상 전용 (rewardhatart.ts), 25~27번은 우주 뽑기 전용 (spaceart.ts), 28~30번은 대마법사 뽑기 전용 (mageart.ts). */
+/** 장식 10~14번은 크리스마스 선물 전용, 21~24번은 업적 보상 전용 (rewardhatart.ts), 25~27번은 우주 뽑기 전용 (spaceart.ts), 28~30번은 대마법사 뽑기 전용 (mageart.ts), 31~32번은 크리스마스 뽑기 전용 (xmasart.ts). */
 export const hatArt: Partial<Record<number, HatArt>> = {
   ...REWARD_HAT_ART,
   25: OCTOPUS_HAT,
@@ -370,6 +376,8 @@ export const hatArt: Partial<Record<number, HatArt>> = {
   28: OWL_HAT,
   29: POTION_PIN,
   30: MAGE_HAT,
+  31: CANE_PIN,
+  32: WREATH_BAND,
   15: { // 별빛 모자
     draw: (ctx, x, hy) => {
       ctx.translate(x, hy);

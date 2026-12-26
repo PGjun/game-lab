@@ -86,8 +86,8 @@ export function shopRows(): { name: string; price: number }[] {
     const price = goodsPrice(freshSave(), { kind: "boat", boat: i });
     if (price) out.push({ name: BOATS[i].ko, price });
   });
-  out.push({ name: "뽑기권", price: TICKET_PRICE });
-  THEMES.forEach(({ name }) => out.push({ name: `${name.ko} 뽑기 다 모으기 (뽑기권 ${COSTS.reduce((a, b) => a + b, 0)}장)`, price: TICKET_PRICE * COSTS.reduce((a, b) => a + b, 0) }));
+  out.push({ name: "뽑기권", price: TICKET_PRICE.tickets });
+  THEMES.forEach(({ name, ticket }) => out.push({ name: `${name.ko} 뽑기 다 모으기 (뽑기권 ${COSTS.reduce((a, b) => a + b, 0)}장)`, price: TICKET_PRICE[ticket] * COSTS.reduce((a, b) => a + b, 0) }));
   // 선실 넓히기 (층마다 같은 단계 값) · 2층 짓기
   ROOM_STEPS.forEach((price, i) => out.push({ name: `선실 넓히기 ${i + 1}단계`, price }));
   out.push({ name: "선실 2층", price: FLOOR2_PRICE });

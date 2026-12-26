@@ -35,15 +35,15 @@ export const plainLook = (color: number): StageLook => ({ color, hair: 0, eye: 0
 export const lookOf = ({ slot, id }: Prize, color: number): StageLook => ({ ...plainLook(color), [slot]: id });
 
 /** 얼굴에 바짝 붙은 장식은 얼굴만 크게 */
-const FACE_HATS = [26, 27, 29];
-/** 가슴까지 내려와 얼굴만 크게 하면 잘리는 볼 (긴 수염) */
-const LONG_BEARD = 7;
+const FACE_HATS = [26, 27, 29, 31, 32];
+/** 가슴까지 내려와 얼굴만 크게 하면 잘리는 볼 (긴 수염·산타 수염) */
+const LONG_BEARDS = [7, 8];
 /** 목록 그림 (네모 size) */
 export function prizeIcon(p: Prize, size: number): HTMLCanvasElement {
   if (p.slot === "rodSkin") return rodIcon(p.id, size);
   if (p.slot === "fx") return fxIcon(p.id, size);
   const w = lookOf(p, 0);
   if (p.slot === "outfit") return clothesCanvas(w.color, w, size);
-  const near = p.slot === "hat" ? FACE_HATS.includes(p.id) : p.slot !== "blush" || p.id !== LONG_BEARD;
+  const near = p.slot === "hat" ? FACE_HATS.includes(p.id) : p.slot !== "blush" || !LONG_BEARDS.includes(p.id);
   return near ? kidCanvas(w.color, w, size, size / 42, size * 0.57) : kidCanvas(w.color, w, size, size / 58, size * 0.59);
 }

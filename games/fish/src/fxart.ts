@@ -1,8 +1,9 @@
 import { drawBaked } from "./bake";
 import type { FloatArt } from "./floating";
 import { CREAM, GLOW } from "./mageart";
-import { type Ctx, fill, line, TAU, thingCanvas, twinkle } from "./paint";
+import { box, type Ctx, fill, line, oval, TAU, thingCanvas, twinkle } from "./paint";
 import type { Vec } from "./types";
+import { GOLD, GOLD_DARK, RED, RED_DARK, snowflake, WHITE } from "./xmasart";
 
 /**
  * 곁을 따라다니는 효과 (뽑기로 얻는 것, 번호는 저장 Save.fx, 이름은 shop.ts 의 FX_NAMES). 어떤 옷에도 붙는다.
@@ -21,8 +22,8 @@ export type Follower = {
 /** 걷는 동안 TRAIL_GAP 초마다 하나, TRAIL_LIFE 초 뒤 사라진다 */
 const TRAIL_GAP = 0.26;
 const TRAIL_LIFE = 1.3;
-/** at: 지난 만큼(age 0~1)과 차례(i)로 정하는 발밑에서의 높이 · 크기 · 색 */
-function createTrail(at: (age: number, i: number) => { y: number; r: number; color: string }) {
+/** at: 지난 만큼(age 0~1)과 차례(i)로 정하는 발밑에서의 높이 · 크기 · 색 (색이 없으면 눈꽃) */
+function createTrail(at: (age: number, i: number) => { y: number; r: number; color?: string }) {
   let marks: (Vec & { at: number; i: number })[] = [];
   let count = 0;
   return {
@@ -36,7 +37,9 @@ function createTrail(at: (age: number, i: number) => { y: number; r: number; col
         const age = (t - m.at) / TRAIL_LIFE;
         const { y, r, color } = at(age, m.i);
         c.globalAlpha = 1 - age;
-        twinkle(c, m.x + ((m.i % 3) - 1) * 5, m.y + y, r, color);
+        const x = m.x + ((m.i % 3) - 1) * 5;
+        if (color) twinkle(c, x, m.y + y, r, color);
+        else snowflake(c, x, m.y + y, m.i);
       }
       c.restore();
     },
@@ -178,10 +181,78 @@ function createBook(): Follower {
   };
 }
 
+// ---------- 2: 따라다니는 선물 썰매: 걸을 때는 뒤에서 살짝 떠서 따라오고, 서면 곁에 떠 있다 ----------
+/** 실은 선물: 자리와 크기 · 상자 색 · 리본 색 · 들썩이는 만큼 */
+const GIFTS: readonly [x: number, y: number, w: number, h: number, paper: string, ribbon: string, hop: number][] = [
+  [-5, -9.6, 8, 8.4, "#4aa877", "#fff3c4", 0.6],
+  [2.1, -11.6, 7.4, 10.4, "#ffd06b", RED, 1],
+  [7.8, -7.4, 6, 6.2, "#7db8ec", WHITE, 0.4],
+];
+/** 오른쪽을 보는 썰매 (가운데 기준, 가로 30쯤). hop: 선물이 들썩이는 만큼 */
+function sleigh(c: Ctx, hop: number) {
+  for (const [x, y, w, h, paper, ribbon, k] of GIFTS) {
+    c.save();
+    c.translate(x, y - hop * k);
+    box(c, -w / 2, 0, w, h, 1.2, paper);
+    c.fillStyle = ribbon;
+    c.fillRect(-0.9, 0, 1.8, h);
+    line(c, "M0 0 Q-3.4 -3.4 -3 -0.6 Q-2.4 0.4 0 0 Q3.4 -3.4 3 -0.6 Q2.4 0.4 0 0", ribbon, 1.1);
+    c.restore();
+  }
+  // 날 · 몸통 · 금테
+  drawBaked(c, "fx-sleigh", { x: -15, y: -9, w: 32, h: 20 }, (b) => {
+    line(b, "M-12 8.6 H10.4 Q16 8.4 15.4 3.6 M-7 4 V8.4 M6 4 V8.4", GOLD_DARK, 1.6);
+    fill(b, "M-13.4 -6.4 Q-11.4 -7.6 -10 -5.6 Q-8.6 -1.8 -3 -1.8 H5.4 Q10 -2 11 -5.8 Q12.6 -7.8 14 -6 Q14.6 0.6 9.6 5 H-8.6 Q-13 2.4 -13.4 -6.4Z", RED);
+    fill(b, "M-10.8 1.4 Q0 3.4 12 1.6 Q11 3.8 9.6 5 H-8.6 Q-10 3.6 -10.8 1.4Z", RED_DARK);
+    line(b, "M-12.6 -6.2 Q-10.8 -7 -10 -5.6 Q-8.6 -1.8 -3 -1.8 H5.4 Q10 -2 11 -5.8 Q12.2 -7 13.4 -6", GOLD, 1.3);
+  });
+}
+function createSleigh(): Follower {
+  let t = 0;
+  let feet: Vec = { x: 0, y: 0 };
+  /** 발밑에서 본 썰매 자리: 책과 같이 이것만 부드럽게 옮긴다 */
+  let off = 33;
+  /** 보는 쪽: 걷던 쪽 그대로 */
+  let face = -1;
+  let speed = 0;
+  const trail = createTrail((age, i) => ({ y: -9 + (i % 4) * 3 + age * 7, r: 4 * (1 - age * 0.6), color: i % 2 ? "#ffcf4a" : undefined }));
+  return {
+    move(at, dir, dt, land) {
+      t += dt;
+      feet = { x: at.x, y: at.y };
+      if (dir && Math.abs(dir.x) > 0.3) face = Math.sign(dir.x);
+      const k = 1 - Math.exp(-dt * 5);
+      off += (-face * (dir ? 37 : 33) - off) * k;
+      speed += ((dir ? 1 : 0) - speed) * k;
+      trail.step(t, feet, !!dir && land);
+    },
+    draw(c, front) {
+      // 늘 사람 뒤에: 방향을 바꿀 때 얼굴 앞을 지나가지 않게
+      if (front) return;
+      trail.draw(c, t);
+      c.save();
+      c.translate(feet.x + off, feet.y);
+      oval(c, 0, 1, 12, 2.6, "rgba(0,0,0,0.14)");
+      c.translate(0, -13 + Math.sin(t * 2.2) * 2);
+      c.scale(face, 1);
+      c.rotate(-speed * 0.1 + Math.sin(t * 2.2 + 1) * 0.04);
+      sleigh(c, Math.max(0, Math.sin(t * 6)) * 1.8);
+      // 날 밑에서 흩날리는 금가루
+      for (let i = 0; i < 4; i++) {
+        const k = (t * 0.7 + i / 4) % 1;
+        c.globalAlpha = Math.min(1, k * 6) * (1 - k);
+        twinkle(c, -10 + i * 6 - k * 8 * speed, 9.6 + k * 5, 2.9, i % 2 ? "#ffd75e" : "#ffffff");
+      }
+      c.restore();
+    },
+  };
+}
+
 type FxArt = { create: () => Follower; icon: (c: Ctx) => void };
 const FX_ART: readonly FxArt[] = [
   { create: createStars, icon: (c) => [[-1, -4.6], [-7, 6], [7.4, 6.4]].forEach(([x, y], i) => star(c, x, y, i, 1.5, i * 0.3 - 0.2)) },
   { create: createBook, icon: (c) => { c.rotate(-0.1); book(c, 0.25); } },
+  { create: createSleigh, icon: (c) => { c.translate(-0.4, 2); sleigh(c, 0); } },
 ];
 
 /** 효과 하나를 곁에 (없는 번호면 null) */

@@ -42,7 +42,7 @@ export function drawHead(ctx: CanvasRenderingContext2D, x: number, hy: number, s
 }
 
 // ---------- 볼 ----------
-/** 0 기본 · 1 없음 · 2 넓은 · 3 빗금 · 4 진한 · 5 주근깨 · 6 더벅 수염 · 7 긴 수염 (볼은 없음, 그림은 kidbeard.ts) */
+/** 0 기본 · 1 없음 · 2 넓은 · 3 빗금 · 4 진한 · 5 주근깨 · 6 더벅 수염 · 7 긴 수염 · 8 산타 수염 (볼은 없음, 그림은 kidbeard.ts) */
 function blush(ctx: CanvasRenderingContext2D, x: number, y: number, kind: number) {
   const s = 0.9;
   for (const side of [-1, 1]) {

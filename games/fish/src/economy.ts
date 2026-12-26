@@ -2,7 +2,7 @@ import { loadLootTimes, type LootTimes } from "./personalLoot";
 import { freshDex, loadDex, type Dex } from "./dex";
 import { freshStats, loadStats, noteSold, type Stats } from "./stats";
 import { FEATS, featDone, featShown, givesTitle, loadFeats, loadTitle } from "./feats";
-import { drawnOnly, GEAR_COUNT, GEAR_OWNED, GEAR_SLOTS, TICKET_GIFT, TICKET_PRICE, TICKETS_MAX } from "./gacha";
+import { drawnOnly, GEAR_COUNT, GEAR_OWNED, GEAR_SLOTS, TICKET_GIFT, TICKET_PRICE, TICKETS_MAX, type TicketKind } from "./gacha";
 import { HATS, OUTFITS } from "./shop";
 import { BOAT_KINDS, RETIRED_BOATS, RETIRED_BOAT_TO, shipIndex } from "./boats";
 import { DECO_HOLD, DECO_KINDS, GARDEN_DECO } from "./decos";
@@ -75,6 +75,8 @@ export type Save = Stock & {
   locks: string[];
   /** 뽑기권 · 뽑은 낚싯대 모습과 쓰는 것 (-1 처음 낚싯대) · 뽑은 효과와 켠 것 (-1 없음): gacha.ts. 뽑은 옷·장식·머리·볼은 위의 칸에 같이 */
   tickets: number;
+  /** 크리스마스 기계에서만 쓰는 이벤트 뽑기권 */
+  xmasTickets: number;
   /** 첫 뽑기권 선물을 받았으면 1 (예전 저장은 불러올 때 받는다: loadedSave) */
   ticketGift: number;
   rodSkins: number[];
@@ -99,7 +101,7 @@ export const shopStyles = (part: StylePart): number[] => Array.from({ length: ST
 export const ownsStyle = (s: Save, part: StylePart, id: number): boolean => id === 0 || s.styles[part].includes(id);
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, stashMax: STASH_START, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, styles: { hair: [], eye: [], blush: [], shape: [] }, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0, locks: [], tickets: TICKET_GIFT, ticketGift: 1, rodSkins: [], rodSkin: -1, fxs: [], fx: -1, mail: {}, boxes: BOX_KINDS.map(() => 0) });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, stashMax: STASH_START, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, styles: { hair: [], eye: [], blush: [], shape: [] }, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0, locks: [], tickets: TICKET_GIFT, xmasTickets: 0, ticketGift: 1, rodSkins: [], rodSkin: -1, fxs: [], fx: -1, mail: {}, boxes: BOX_KINDS.map(() => 0) });
 
 const STOCK_KEYS = ["decos", "seeds", "produce", "food"] as const;
 export type StockKey = (typeof STOCK_KEYS)[number];
@@ -168,6 +170,7 @@ export const HAT_PRICE = [
   undefined, undefined, undefined, undefined, // 21~24 업적 보상 전용 (feats.ts)
   undefined, undefined, undefined, // 25~27 우주 뽑기 전용 (gacha.ts)
   undefined, undefined, undefined, // 28~30 대마법사 뽑기 전용
+  undefined, undefined, // 31~32 크리스마스 뽑기 전용
 ];
 /** 머리 모양·눈·볼·얼굴형 하나 값 (한 번 사면 계속 가진다) */
 export const STYLE_PRICE = 500;
@@ -176,12 +179,13 @@ export const OUTFIT_PRICE = [
   4000, 3000, 2400, 2600, 3500, 1200, 1800, 4000, 900, 2000, 1600,
   undefined, undefined, undefined, // 19~21 우주 뽑기 전용 (gacha.ts)
   undefined, undefined, // 22~23 대마법사 뽑기 전용
+  undefined, undefined, undefined, undefined, // 24~27 크리스마스 뽑기 전용
 ];
 const BAG_MAX = BAG_START + BAG_STEP * BAG_PRICE.length;
 const BAIT_MAX = 99;
 export const COINS_MAX = 9_999_999;
 
-export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "stash" } | { kind: "bait" } | { kind: "food" } | { kind: "detector" } | { kind: "ticket" } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number } | { kind: "style"; part: StylePart; id: number } | { kind: "boat"; boat: number } | { kind: "pet"; pet: number } | { kind: "deco"; deco: number } | { kind: "seed"; crop: number };
+export type Goods = { kind: "rod" } | { kind: "bag" } | { kind: "stash" } | { kind: "bait" } | { kind: "food" } | { kind: "detector" } | { kind: "ticket"; ticket: TicketKind } | { kind: "hat"; hat: number } | { kind: "outfit"; outfit: number } | { kind: "style"; part: StylePart; id: number } | { kind: "boat"; boat: number } | { kind: "pet"; pet: number } | { kind: "deco"; deco: number } | { kind: "seed"; crop: number };
 
 /** 값 (null = 더 살 수 없음, 머리 장식·옷·머리 모양·얼굴·배·펫은 이미 있으면 0) */
 export function goodsPrice(s: Save, g: Goods): number | null {
@@ -192,7 +196,7 @@ export function goodsPrice(s: Save, g: Goods): number | null {
   if (g.kind === "stash") return s.stashMax + STASH_STEP <= STASH_BUY_MAX ? STASH_PRICE : null;
   if (g.kind === "bait") return s.bait + BAIT_PACK > BAIT_MAX ? null : BAIT_PRICE;
   if (g.kind === "detector") return s.detector ? 0 : DETECTOR_PRICE;
-  if (g.kind === "ticket") return s.tickets >= TICKETS_MAX ? null : TICKET_PRICE;
+  if (g.kind === "ticket") return s[g.ticket] >= TICKETS_MAX ? null : TICKET_PRICE[g.ticket];
   if (g.kind === "outfit") return s.outfits.includes(g.outfit) ? 0 : (OUTFIT_PRICE[g.outfit] ?? null);
   if (g.kind === "style") return ownsStyle(s, g.part, g.id) ? 0 : drawnOnly(g.part, g.id) ? null : STYLE_PRICE;
   if (g.kind === "boat") return s.boats.includes(g.boat) ? 0 : RETIRED_BOATS.includes(g.boat) ? null : (BOAT_KINDS[g.boat]?.price ?? null);
@@ -212,7 +216,7 @@ export function buy(s: Save, g: Goods, now = 0, rand: () => number = Math.random
   else if (g.kind === "bait") s.bait += BAIT_PACK;
   else if (g.kind === "food") s.food[0] += FOOD_SACK;
   else if (g.kind === "detector") s.detector = 1;
-  else if (g.kind === "ticket") s.tickets++;
+  else if (g.kind === "ticket") s[g.ticket]++;
   else if (g.kind === "boat") {
     s.boats.push(g.boat);
     s.boat = g.boat;
@@ -428,7 +432,8 @@ function isShopOutfit(id: unknown): id is number {
 export function parseGoods(v: unknown): Goods | null {
   const g = v as Goods | null;
   if (!g || typeof g !== "object") return null;
-  if (g.kind === "rod" || g.kind === "bag" || g.kind === "stash" || g.kind === "bait" || g.kind === "food" || g.kind === "detector" || g.kind === "ticket") return { kind: g.kind };
+  if (g.kind === "rod" || g.kind === "bag" || g.kind === "stash" || g.kind === "bait" || g.kind === "food" || g.kind === "detector") return { kind: g.kind };
+  if (g.kind === "ticket" && (g.ticket === "tickets" || g.ticket === "xmasTickets")) return { kind: "ticket", ticket: g.ticket };
   if (g.kind === "seed" && int(g.crop, 0, CROPS.length - 1) !== null) return { kind: "seed", crop: g.crop };
   if (g.kind === "hat" && isShopHat(g.hat)) return { kind: "hat", hat: g.hat };
   if (g.kind === "outfit" && isShopOutfit(g.outfit)) return { kind: "outfit", outfit: g.outfit };
@@ -544,6 +549,7 @@ export function loadedSave(v: unknown): Save {
     if (save.styles[part].includes(stored?.[part] as number)) save[part] = stored![part]!;
   }
   save.tickets = Math.min(TICKETS_MAX, (int(stored?.tickets, 0, TICKETS_MAX) ?? 0) + (stored?.ticketGift === 1 ? 0 : TICKET_GIFT));
+  save.xmasTickets = int(stored?.xmasTickets, 0, TICKETS_MAX) ?? 0;
   for (const slot of GEAR_SLOTS) {
     const mine = (save[GEAR_OWNED[slot]] = ids(stored?.[GEAR_OWNED[slot]], 0, GEAR_COUNT[slot]));
     if (mine.includes(stored?.[slot] as number)) save[slot] = stored![slot]!;

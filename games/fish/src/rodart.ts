@@ -1,7 +1,9 @@
 import { GLOW, GOLD } from "./mageart";
+import { drawBaked } from "./bake";
 import { drawBobber, drawRod } from "./sprites";
-import { type Ctx, fill, oval, TAU, thingCanvas, twinkle } from "./paint";
+import { type Ctx, fill, line, oval, TAU, thingCanvas, twinkle } from "./paint";
 import type { Vec } from "./types";
+import { bow, bulb, cane, GOLD as BELL, GOLD_DARK as BELL_DARK, GREEN, LEAF, RED, RED_DARK, snow } from "./xmasart";
 
 /**
  * 낚싯대 모습 (뽑기로 얻는 것, 번호는 저장 Save.rodSkin, 이름은 shop.ts 의 ROD_SKINS). 모습만 바뀌고 성능은 산 단계 그대로다.
@@ -141,9 +143,63 @@ function drawMageRod(c: Ctx, handX: number, handY: number, bob: Vec | null, side
   c.restore();
 }
 
+// ---------- 2: 지팡이 사탕 낚싯대 ----------
+/** 리본을 단 금방울 찌 */
+function bell(c: Ctx, x: number, y: number, s: number, angle: number) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  c.scale(s, s);
+  oval(c, 0, 5.4, 1.7, 1.7, "#7a5226");
+  fill(c, "M0 -6 Q4.6 -5.4 4.6 0 Q4.8 2.8 6.6 4.8 H-6.6 Q-4.8 2.8 -4.6 0 Q-4.6 -5.4 0 -6Z", BELL);
+  fill(c, "M1.8 -5.6 Q4.6 -4.4 4.6 0 Q4.8 2.8 6.6 4.8 H3 Q2.4 0 1.8 -5.6Z", BELL_DARK);
+  line(c, "M-2.4 -2.4 Q-2.8 0 -3 1.6", "#fff3c4", 1.2);
+  c.translate(0, -6);
+  bow(c, 0.72, RED, RED_DARK, 0);
+  c.restore();
+}
+/** 사탕에 감긴 전구 자리 */
+const CANE_BULBS = [[2.8, -3.4], [0.6, -8], [5, -9.8], [2.8, -14.4], [7.2, -16]];
+/** 게임 낚싯대와 같은 자세·길이. 갈고리 모양 사탕에 감긴 전구가 차례로 켜지고 작은 눈이 떨어진다 */
+function drawCaneRod(c: Ctx, handX: number, handY: number, bob: Vec | null, side: 1 | -1, t: number) {
+  const tipX = handX + 9 * side;
+  const tipY = handY - 24;
+  c.save();
+  c.lineCap = "round";
+  c.strokeStyle = "rgba(255,255,255,0.9)";
+  c.lineWidth = 1.5;
+  // 줄은 갈고리 끝에서
+  const lineX = tipX + 8.4 * side;
+  c.beginPath();
+  c.moveTo(lineX, tipY + 0.6);
+  if (bob) c.quadraticCurveTo((lineX + bob.x) / 2, Math.min(tipY, bob.y) - 18, bob.x, bob.y - 7);
+  else c.lineTo(lineX, tipY + 8);
+  c.stroke();
+  if (!bob) bell(c, lineX, tipY + 14, 0.75, Math.sin(t * 2) * 0.16);
+  c.save();
+  c.translate(handX, handY);
+  c.scale(side, 1);
+  drawBaked(c, "rod-cane", { x: -6, y: -32, w: 28, h: 42 }, (b) => {
+    cane(b, "M-1.6 5.4 L8 -22.6 Q10.4 -29.4 15 -27.4 Q18.6 -25.6 17.2 -22.4", 3.5, 3);
+    // 감긴 전구 줄
+    line(b, "M-0.8 -2.4 Q3.6 -2.6 2.2 -5.4 M1 -8.6 Q5.6 -8.8 4.4 -11.6 M3.2 -14.8 Q7.8 -15 6.6 -17.8", GREEN, 1);
+  });
+  CANE_BULBS.forEach(([x, y], i) => bulb(c, x, y, 1.45, i, t));
+  c.translate(8.4, -23.4);
+  bow(c, 0.75, LEAF, GREEN, Math.sin(t * 3.4) * 0.2);
+  c.restore();
+  for (let i = 0; i < 6; i++) {
+    const k = (t * 0.4 + i / 6) % 1;
+    c.globalAlpha = Math.min(1, (1 - k) * 1.6);
+    snow(c, tipX + side * 4 + Math.sin(i * 2.4 + t) * (4 + k * 6), tipY + k * 26, 0.9 + (i % 3) * 0.25);
+  }
+  c.restore();
+}
+
 const ROD_ART: readonly RodArt[] = [
   { hold: drawSpaceRod, bobber: floatBobber((c, x, y, angle) => rocket(c, x, y, 1, angle)) },
   { hold: drawMageRod, bobber: floatBobber((c, x, y, angle) => crystal(c, x, y - 1, 1.1, angle)) },
+  { hold: drawCaneRod, bobber: floatBobber((c, x, y, angle) => bell(c, x, y - 1.6, 1, angle)) },
 ];
 
 /** 손에 든 낚싯대 (skin: ROD_ART 번호, 없으면 처음 낚싯대) */

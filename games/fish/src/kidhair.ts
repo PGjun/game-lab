@@ -1,9 +1,10 @@
 /**
  * 꼬마 머리카락 (플레이어 색). 번호 (수는 types.ts 의 HAIR_COUNT, 화면 이름은 "머리 1" 처럼 번호):
  * 0 기본 · 1 짧은 머리 · 2 단발 · 3 양갈래 · 4 똥머리 · 5 삐죽 머리 · 6 민머리 · 7 옆 똥머리
- * 8 긴 생머리 · 9 양 똥머리 · 10 갈라진 긴 생머리 · 11 긴 단발 · 12 곱슬머리 (우주 뽑기 전용) · 13 땋은 머리 (대마법사 뽑기 전용)
+ * 8 긴 생머리 · 9 양 똥머리 · 10 갈라진 긴 생머리 · 11 긴 단발 · 12 곱슬머리 (우주 뽑기 전용) · 13 땋은 머리 (대마법사 뽑기 전용) · 14 방울 양갈래 (크리스마스 뽑기 전용)
  */
 import { box, fill, HAIR_SHADE, line, lumps, type Point } from "./paint";
+import { RED } from "./xmasart";
 
 const TAU = Math.PI * 2;
 
@@ -98,6 +99,8 @@ export function hairFront(ctx: CanvasRenderingContext2D, x: number, hy: number, 
     curls(ctx, x, hy, col);
   } else if (kind === 13) {
     braids(ctx, x, hy, col);
+  } else if (kind === 14) {
+    baubleTails(ctx, x, hy, col);
   } else {
     E(ctx, x - 6, hy - 9, 4, 2, "rgba(255,255,255,0.6)", -0.4);
   }
@@ -154,6 +157,34 @@ function braids(ctx: CanvasRenderingContext2D, x: number, hy: number, col: strin
   ctx.closePath();
   ctx.fill();
   line(ctx, "M0 -12.4 V-16.4 M5 -12.4 Q10 -10.6 12.6 -6.6 M-5 -12.4 Q-10 -10.6 -12.6 -6.6", HAIR_SHADE, 1);
+  ctx.restore();
+}
+
+/** 방울 양갈래: 빨간 방울 끈으로 묶어 끝이 말려 올라간 양갈래와 앞머리 */
+function baubleTails(ctx: CanvasRenderingContext2D, x: number, hy: number, col: string) {
+  ctx.save();
+  ctx.translate(x, hy);
+  for (const s of [-1, 1]) {
+    ctx.save();
+    ctx.scale(s, 1);
+    fill(ctx, "M14 -3.6 Q22.6 -5.4 23.4 4 Q23.8 10.6 20.8 14.4 Q24 14.6 25 11.8 Q26.6 17.8 20.6 19 Q14.6 19.4 14.6 11 Q14.6 4 14 -3.6Z", col);
+    line(ctx, "M17.6 0 Q20.4 5 18.4 12.6 M20.8 2.6 Q21.8 7 20.2 11", HAIR_SHADE, 1);
+    ctx.restore();
+  }
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.arc(0, -1, 16, Math.PI * 0.98, Math.PI * 2.02);
+  ctx.quadraticCurveTo(12.6, -3.6, 9.2, -6.4);
+  ctx.quadraticCurveTo(6.4, -3.6, 3.2, -6.2);
+  ctx.quadraticCurveTo(0, -3.2, -3.2, -6.2);
+  ctx.quadraticCurveTo(-6.4, -3.6, -9.2, -6.4);
+  ctx.quadraticCurveTo(-12.6, -3.6, -16, 0);
+  ctx.fill();
+  line(ctx, "M0 -16.6 V-12.4 M-9.6 -10 Q-13 -7.4 -14 -3.6 M9.6 -10 Q13 -7.4 14 -3.6", HAIR_SHADE, 1);
+  for (const s of [-1, 1]) {
+    C(ctx, s * 15.4, -3.4, 3.7, RED);
+    C(ctx, s * 15.4 - 1.2, -4.6, 1, "#ffc2bd");
+  }
   ctx.restore();
 }
 

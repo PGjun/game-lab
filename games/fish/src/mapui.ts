@@ -32,8 +32,8 @@ const SHOPS: { name: ShopName | (() => string); at: Vec; icon: IconNode; color: 
   { name: "digShop", at: mid(DIGSHOP), icon: Amphora, color: "#7d572d" },
   { name: "collectorName", at: COLLECTOR, icon: NotebookPen, color: "#377167" },
   { name: "stash", at: STASH, icon: Package, color: "#6c4f36" },
-  // 뽑기 기계는 테마마다 하나
-  ...GACHAS.map((at, i) => ({ name: () => themeTitle(i), at, icon: Ticket, color: ["#b5486a", "#1f7a72"][i] })),
+  // 뽑기 기계는 테마마다 하나 (gacha.ts THEMES 순서)
+  ...GACHAS.map((at, i) => ({ name: () => themeTitle(i), at, icon: Ticket, color: ["#b5486a", "#1f7a72", "#b8323c"][i] })),
 ];
 /** 아이콘 하나의 자리 (px, 서로 이만큼 떨어진다) */
 const ICON = 21;

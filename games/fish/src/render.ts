@@ -37,7 +37,7 @@ import { drawDeco } from "./decoart";
 import type { Watering } from "./gardenart";
 import type { DecoGhost } from "./decoctl";
 import { decoFoot, decoRect, GARDEN_DECO, LANTERN_DECO, type Deco } from "./decos";
-import { drawWorldGacha } from "./gachamachine";
+import { drawWorldGacha, gachaLights } from "./gachamachine";
 import { drawBubble, drawCastMark, drawNames, drawNameTag, drawShadow, drawTalk, type Bubble, type NameTag } from "./sprites";
 import { boxSeen, drawGround, drawWaterStructures } from "./terrain";
 import { drawWakeOver, drawWakes } from "./wake";
@@ -201,7 +201,7 @@ const STUMPS = PLAN.stumps.map(([x, y]) => ({ x, y, snowy: !melted([x, y]) }));
 function melted([x, y]: readonly [number, number]) { return area("thaw").has(x, y); }
 const TREE_FOOT = OLD_TREE.y + 28 * OLD_TREE.s;
 const TREE_STAR: Vec = { x: OLD_TREE.x, y: TREE_FOOT - 193 };
-/** 밤에 늘 고르게 켜 있는 불빛 (세기는 한밤 기준): 가게 · 등대 · 트리 전구와 눈밭에 번지는 빛 · 가게 창 · 가로등 · 전구 줄 · 등불 */
+/** 밤에 늘 고르게 켜 있는 불빛 (세기는 한밤 기준): 가게 · 등대 · 트리 전구와 눈밭에 번지는 빛 · 가게 창 · 가로등 · 전구 줄 · 등불 · 뽑기 기계 */
 const STILL_LIGHTS: readonly LightSpot[] = [
   ...[SHOP, BOATSHOP, DIGSHOP].map((s): LightSpot => [{ x: s.x + s.w / 2, y: s.y }, 150, 0.22]),
   [LIGHTHOUSE_LAMP, 120, 0.4],
@@ -210,6 +210,7 @@ const STILL_LIGHTS: readonly LightSpot[] = [
   ...LAMPS.map((l): LightSpot => [l.light, 150, 0.34]),
   ...LIGHT_ROPES.map((p): LightSpot => [p, 110, 0.2]),
   ...LANTERN_LIGHTS.map((p): LightSpot => [p, 70, 0.3]),
+  ...GACHAS.flatMap(gachaLights),
   // 크리스마스 전구 하나하나: 둘레 어둠을 걷어 제 색으로 빛나 보이게
   ...[...FESTIVE_BULBS, ...DRESS_BULBS, ...bulbsAt(BALL_BULBS, OLD_TREE.x, TREE_FOOT), ...(CHRISTMAS.enabled ? TREE_BASE_BULBS : [])].map(([x, y, r]): LightSpot => [{ x, y }, r, 0.5, true]),
 ];
@@ -438,7 +439,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
     const hands = sc.bj ?? null;
     items.push({ y: BLACKJACK.y + WORLD_TABLE.h, draw: () => drawWorldTable(ctx, BLACKJACK.x, BLACKJACK.y, hands) });
   }
-  for (const [theme, g] of GACHAS.entries()) if (seen(cam, g)) items.push({ y: g.y, draw: () => drawWorldGacha(ctx, g.x, g.y, theme) });
+  for (const [theme, g] of GACHAS.entries()) if (seen(cam, g)) items.push({ y: g.y, draw: () => drawWorldGacha(ctx, g.x, g.y, theme, still) });
   if (sc.slot && seen(cam, SLOT)) { const sl = sc.slot; items.push({ y: SLOT.y, draw: () => drawWorldMachine(ctx, SLOT.x, SLOT.y, t, sl.grid, sl.spinning, sl.hot) }); }
   // 펫 (주인 배에 탔으면 배 덩어리 안에서), 먹는 중이면 입 앞 밥그릇 (머리가 그릇에 들어가게 펫 위에)
   const pets = sc.pets.map((q) => ({ q, p: q.aboard ? q : up(q) }));

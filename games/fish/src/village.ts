@@ -17,7 +17,7 @@ import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemInd
 import { addBond, BOND_MINUTE, BOND_ORDER, BOND_ORDER_GAP, BOND_PAT, BOND_PAT_GAP, cleanName, type Pet, type PetOrder } from "./pets";
 import { cleanNick, nickKey } from "./nick";
 import { liveMail, MAIL_MAX, mailsAt, type Letter } from "./mail";
-import { GEAR_OWNED, pullPrize } from "./gacha";
+import { GEAR_OWNED, pullPrize, THEMES } from "./gacha";
 import { BOAT_LANDING, shipIndex, type Boat } from "./boats";
 import { hasCabinStash } from "./cabin";
 import { createTableJudge } from "./villagetable";
@@ -456,8 +456,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         if (furn && (boatOf(seat) || !nearBoatShop(m.p))) return no(seat, "far", "furn");
         // 금속탐지기는 유물가게에서만. 사면 내 땅에 묻힌 것을 채운다
         if (g.kind === "detector" && (boatOf(seat) || !nearDigShop(m.p))) return no(seat, "far", "dig");
-        // 뽑기권은 뽑기 기계 곁에서만
-        if (g.kind === "ticket" && (boatOf(seat) || gachaAt(m.p, NEAR_SLACK) < 0)) return no(seat, "far", "gacha");
+        // 뽑기권은 그 뽑기권을 쓰는 기계 곁에서만
+        if (g.kind === "ticket" && (boatOf(seat) || THEMES[gachaAt(m.p, NEAR_SLACK)]?.ticket !== g.ticket)) return no(seat, "far", "gacha");
         // 창고 늘리기는 창고 곁에서 (창고 창)
         if (g.kind === "stash" && !atStash(seat, m)) return no(seat, "far", "stash");
         if (!buy(m.save, g, now)) return no(seat, "bad", supply ? "supply" : furn ? "furn" : g.kind === "detector" ? "dig" : g.kind === "stash" ? "stash" : g.kind === "ticket" ? "gacha" : undefined);
