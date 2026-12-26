@@ -7,6 +7,7 @@ import type { DexRec } from "./dex";
 import type { Goods, Sale, Save, StockSlot, StylePart } from "./economy";
 import type { Zone } from "./fishes";
 import type { GearSlot } from "./gacha";
+import type { Letter } from "./mail";
 import type { Pet, PetOrder } from "./pets";
 import type { QuestMessage } from "./quests";
 import type { SnowBall, SnowState } from "./snowballs";
@@ -195,6 +196,8 @@ export type WorldIn =
   /** 업적 받기 (다 한 것만, 서버가 다시 센다: feats.ts) · 칭호 달기 (받은 칭호 업적 번호, -1 = 떼기) */
   | { k: "feat"; id: number }
   | { k: "title"; id: number }
+  /** 우편 받기 (번호들, 선물이 없는 것은 읽음 표시). 기간·받았는지는 서버가 본다: mail.ts */
+  | { k: "mail"; ids: string[] }
   /** 닉네임 정하기·바꾸기 (처음엔 기기가 자동 이름을, 규칙 nick.ts). 남과 겹치면 no "taken" */
   | { k: "nick"; name: string }
   /** 예전 기기 저장을 처음 한 번만 옮기기 */
@@ -252,6 +255,8 @@ export type WorldOut =
   /** 주움: 떨어진 것 (key "p:…") 또는 방금 버린 것을 버린 사람이 다시 (key "d:…", at: 버린 자리). 모두 같은 모습으로 손에 든다 */
   | { k: "found"; who: number; key: string; sp: number; size: number; v?: number; shine?: true; bug?: boolean; find?: boolean; at?: Vec; rec: DexRec }
   | { k: "save"; save: Save }
+  /** 내가 볼 수 있는 우편 전부 (들어올 때, 새 우편이 오거나 거뒀을 때) */
+  | { k: "mails"; mails: Letter[] }
   /** 열린 나무 상자가 바뀜 (열림 · 담김 · 닫힘). who: 방금 연 사람 */
   | ({ k: "crate"; who?: number } & OpenCrate)
   /** 다 팠다: 나온 것 (파낸 것 번호, null 꽝). 나온 것은 모두에게 (그 사람이 들어 보인다), 꽝은 판 사람에게만 */

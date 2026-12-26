@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>아워타운 운영</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script type="module" src="/admin.js"></script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <h1>아워타운 운영</h1>
+      <nav id="tabs" hidden>
+        <button type="button" data-tab="mail">우편</button>
+        <button type="button" data-tab="user">유저</button>
+        <button type="button" data-tab="days">숫자</button>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <form id="login" class="card inline">
+      <label>비밀번호 <input id="key" type="password" autocomplete="current-password" required></label>
+      <button>들어가기</button>
+    </form>
+    <div id="app" hidden>
+      <div data-page="mail" class="cols">
+        <form id="mail" class="card">
+          <h2>우편 보내기</h2>
+          <fieldset class="to">
+            <label><input type="radio" name="to" value="all" checked> 전체</label>
+            <label><input type="radio" name="to" value="one"> 한 명</label>
+            <input id="nick" aria-label="닉네임" placeholder="닉네임" maxlength="12" disabled required>
+          </fieldset>
+          <div class="two">
+            <label>제목 <input id="title-ko" maxlength="24" required></label>
+            <label>제목 (일본어) <input id="title-ja" maxlength="24" placeholder="비우면 한국어로"></label>
+            <label>글 <textarea id="body-ko" maxlength="500" rows="6" required></textarea></label>
+            <label>글 (일본어) <textarea id="body-ja" maxlength="500" rows="6" placeholder="비우면 한국어로"></textarea></label>
+          </div>
+          <div class="three">
+            <label>냥 <input id="coins" type="number" min="0" max="100000" value="0" required></label>
+            <label>뽑기권 <input id="tickets" type="number" min="0" max="10" value="0" required></label>
+            <label>기간 (일) <input id="days" type="number" min="1" max="30" value="7" required></label>
+          </div>
+          <button>보내기</button>
+        </form>
+        <section class="card">
+          <h2>보낸 기록</h2>
+          <ul id="log" class="rows"></ul>
+        </section>
+      </div>
+      <div data-page="user" class="cols wide" hidden>
+        <div class="stack">
+          <form id="find" class="card inline">
+            <label>닉네임 <input id="who" maxlength="36" required></label>
+            <button>찾기</button>
+          </form>
+          <section id="person" class="card" hidden></section>
+        </div>
+        <section class="card">
+          <h2>닉네임 · 정지 기록</h2>
+          <ul id="acts" class="rows"></ul>
+        </section>
+      </div>
+      <section data-page="days" class="card" hidden>
+        <h2>하루 숫자</h2>
+        <div id="sums" class="tiles"></div>
+        <table>
+          <thead><tr><th>날짜</th><th></th><th>온 사람</th><th>신규</th></tr></thead>
+          <tbody id="counts"></tbody>
+        </table>
+      </section>
+    </div>
+    <p id="say" role="status"></p>
+  </main>
+  <dialog id="ask">
+    <p id="ask-text"></p>
+    <form method="dialog"><button value="no" class="quiet">취소</button><button value="yes" id="ask-yes"></button></form>
+  </dialog>
+</body>
+</html>

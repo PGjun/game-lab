@@ -17,6 +17,7 @@ import { freshShip, loadShips, SHIP_COLORS, type ShipSave } from "./ships";
 import { CONDITIONS, DETECTOR_PRICE, digPrice, DIGS, isDirty, isRelic } from "./digs";
 import { loadBuried, type Buried } from "./digfield";
 import { loadBjHand, type BjHand } from "./blackjack";
+import { hasGift, loadMailDone, type Letter, type MailDone } from "./mail";
 import { BLUSH_COUNT, COLOR_COUNT, EYE_COUNT, HAIR_COUNT, SHAPE_COUNT, type Catch } from "./types";
 
 /**
@@ -79,6 +80,8 @@ export type Save = Stock & {
   rodSkin: number;
   fxs: number[];
   fx: number;
+  /** 받은(선물이 없으면 읽은) 우편 번호 → 그 우편이 없어지는 때: mail.ts */
+  mail: MailDone;
   /** 블랙잭 판 중인 것 (건 돈은 이미 뺐다, blackjack.ts). 끝나면 없다 */
   bj?: BjHand;
 };
@@ -93,7 +96,7 @@ export const shopStyles = (part: StylePart): number[] => Array.from({ length: ST
 export const ownsStyle = (s: Save, part: StylePart, id: number): boolean => id === 0 || s.styles[part].includes(id);
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, stashMax: STASH_START, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, styles: { hair: [], eye: [], blush: [], shape: [] }, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0, locks: [], tickets: TICKET_GIFT, ticketGift: 1, rodSkins: [], rodSkin: -1, fxs: [], fx: -1 });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, stashMax: STASH_START, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, styles: { hair: [], eye: [], blush: [], shape: [] }, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0, locks: [], tickets: TICKET_GIFT, ticketGift: 1, rodSkins: [], rodSkin: -1, fxs: [], fx: -1, mail: {} });
 
 const STOCK_KEYS = ["decos", "seeds", "produce", "food"] as const;
 export type StockKey = (typeof STOCK_KEYS)[number];
@@ -359,6 +362,21 @@ export function undropItem(s: Save, item: Catch | StockSlot): boolean {
   return true;
 }
 
+/**
+ * 우편 받기 (서버): 선물을 주고 받은 번호를 같이 적는다 (선물이 없으면 읽음만).
+ * 돈·뽑기권이 상한을 넘으면 선물이 깎이니 안 준다 ("full": 쓰고 나서 다시)
+ */
+export function takeMail(s: Save, l: Letter): "ok" | "done" | "full" {
+  if (Object.hasOwn(s.mail, l.id)) return "done";
+  if (hasGift(l)) {
+    if ((l.coins && s.coins + l.coins > COINS_MAX) || (l.tickets && s.tickets + l.tickets > TICKETS_MAX)) return "full";
+    s.coins += l.coins;
+    s.tickets += l.tickets;
+  }
+  s.mail[l.id] = l.until;
+  return "ok";
+}
+
 /** 업적 받기 (서버): 다 했고 아직 안 받은 것만 (단계 업적은 앞 단계를 받은 뒤), 보상(냥 · 머리 장식, 칭호는 받은 업적으로 가진다)을 준다 */
 export function takeFeat(s: Save, id: number): boolean {
   const f = Number.isInteger(id) ? FEATS[id] : undefined;
@@ -527,6 +545,8 @@ export function loadedSave(v: unknown): Save {
   save.buried = save.detector ? loadBuried(stored?.buried) : [];
   const digDay = stored?.digDay;
   save.digDay = save.detector && typeof digDay === "number" && Number.isFinite(digDay) && digDay > 0 ? Math.round(digDay) : 0;
+  // 받은 우편은 서버 저장에서만
+  save.mail = loadMailDone(stored?.mail);
   // 블랙잭 판 중인 것은 서버 저장에서만
   const bj = loadBjHand(stored?.bj);
   if (bj) save.bj = bj;

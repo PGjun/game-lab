@@ -12,7 +12,9 @@
     "build": "pnpm --filter @party/app build",
     "build:site": "pnpm build",
     "dev:server": "wrangler dev --local --port 8787 --define LOCAL_DEV_GRANT:true",
-    "deploy": "pnpm build:site && wrangler deploy"
+    "dev:admin": "wrangler dev --local --port 8788 -c wrangler.admin.jsonc",
+    "deploy": "pnpm build:site && wrangler deploy",
+    "deploy:admin": "wrangler deploy -c wrangler.admin.jsonc"
   },
   "devDependencies": {
     "tsx": "^4.23.15",

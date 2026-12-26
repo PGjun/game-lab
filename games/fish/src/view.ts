@@ -1,4 +1,4 @@
-import { Backpack, Bone, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CircleQuestionMark, Coins, Fish, Hand, HandHeart, Menu, MessageCircle, Minus, PackageOpen, PawPrint, Plus, ShipWheel, Shirt, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
+import { Backpack, Bone, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CircleQuestionMark, Coins, Fish, Hand, HandHeart, Mail, Menu, MessageCircle, Minus, PackageOpen, PawPrint, Plus, ShipWheel, Shirt, Shuffle, Smile, Sun, Trophy, User, Worm, X } from "lucide";
 import { iconEl, mountIcons } from "@party/ui";
 import { MAP_ICON } from "./mapart";
 import "./style.css";
@@ -17,7 +17,7 @@ const sheet = (cls: string, title: string, body: string, fixed = true) => `
 
 /**
  * 게임 화면 DOM: 캔버스, 위 시계·지도·돈·미끼, 오른쪽 아래 말풍선·감정(접기)·가방·행동 버튼, 배에 타면 아래 가운데 배 버튼 (순서: 배 · 뿅망치 · 파티 · 펫, 같은 것끼리 붙고 나가기·그만이 왼쪽, 쓰다듬기가 맨 오른쪽), 알림 카드, 창들.
- * menu: 오른쪽 위 메뉴의 게임 자리 (내 정보 · 옷장 · 도감 · 업적)
+ * menu: 오른쪽 위 메뉴의 게임 자리 (내 정보 · 옷장 · 도감 · 업적 · 우편)
  */
 export function buildView(root: HTMLElement, menu: HTMLElement) {
   root.classList.add("g-fish");
@@ -224,6 +224,10 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
       </div>
       <div class="panel-content"><div class="slots ward-grid"></div></div>`)}
     ${sheet("feat-panel", `<span data-t="feats"></span>`, `<div class="panel-content feat-list"></div>`)}
+    ${sheet("mail-panel", `<span class="mail-title"></span>`, `
+      <div class="panel-content mail-box"></div>
+      <div class="sheet-fixed mail-gifts" hidden></div>
+      <footer class="sheet-fixed sell-bar mail-bar"><span class="mail-note" role="status"></span><button type="button" class="btn mint small mail-get"></button></footer>`)}
     ${sheet("slot-panel", `<span data-t="slot"></span><button type="button" class="dig-help" data-t-label="slotRules"><i data-icon="circle-question-mark"></i></button>`, "", false)}
     ${sheet("gacha-panel", `<span class="gacha-name"></span><button type="button" class="dig-help" data-t-label="gachaOdds"><i data-icon="circle-question-mark"></i></button>`, "", false)}
     ${sheet("bj-panel", `<span data-t="bj"></span><button type="button" class="dig-help" data-t-label="bjRules"><i data-icon="circle-question-mark"></i></button>`, "", false)}
@@ -250,14 +254,22 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
   const featBtn = document.createElement("button");
   featBtn.className = "menu-item";
   featBtn.innerHTML = `<i data-icon="trophy"></i><span data-t="feats"></span>`;
-  menu.append(meBtn, wardBtn, dexBtn, featBtn);
-  mountIcons(menu, { BookOpen, Shirt, Trophy, User });
-  // 내 정보 안쪽 화면 (칭호 고르기) 에서 카드로 돌아오기 (설정 창 소리 화면과 같은 머리 ‹)
-  const meBack = document.createElement("button");
-  meBack.className = "icon-btn panel-back";
-  meBack.hidden = true;
-  meBack.append(iconEl(ChevronLeft));
-  root.querySelector(".me-panel .panel-header")!.prepend(meBack);
+  const mailBtn = document.createElement("button");
+  mailBtn.className = "menu-item";
+  mailBtn.innerHTML = `<i data-icon="mail"></i><span data-t="mail"></span>`;
+  menu.append(meBtn, wardBtn, dexBtn, featBtn, mailBtn);
+  mountIcons(menu, { BookOpen, Mail, Shirt, Trophy, User });
+  // 안쪽 화면에서 돌아오기 (설정 창 소리 화면과 같은 머리 ‹): 내 정보의 칭호 고르기 → 카드, 우편의 편지 → 목록
+  const backBtn = (panel: string) => {
+    const b = document.createElement("button");
+    b.className = "icon-btn panel-back";
+    b.hidden = true;
+    b.append(iconEl(ChevronLeft));
+    root.querySelector(`${panel} .panel-header`)!.prepend(b);
+    return b;
+  };
+  const meBack = backBtn(".me-panel");
+  const mailBack = backBtn(".mail-panel");
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   return {
     root,
@@ -291,7 +303,9 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     meBtn,
     dexBtn,
     featBtn,
+    mailBtn,
     meBack,
+    mailBack,
     bagBtn: q<HTMLButtonElement>(".bag-btn"),
     bagCount: q(".bag-count"),
     act: q<HTMLButtonElement>(".act"),
@@ -414,6 +428,13 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     meHeads: [...root.querySelectorAll<HTMLElement>(".me-head")],
     featPanel: q(".feat-panel"),
     featList: q(".feat-list"),
+    mailPanel: q(".mail-panel"),
+    mailTitle: q(".mail-title"),
+    mailBox: q(".mail-box"),
+    mailGifts: q(".mail-gifts"),
+    mailBar: q(".mail-bar"),
+    mailNote: q(".mail-note"),
+    mailGet: q<HTMLButtonElement>(".mail-get"),
     slotPanel: q(".slot-panel"),
     gachaPanel: q(".gacha-panel"),
     bjPanel: q(".bj-panel"),

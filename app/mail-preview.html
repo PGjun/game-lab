@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>우편 시안</title>
+  <style>
+    .mail-tools { position: fixed; top: 12px; left: 12px; z-index: 49; display: flex; flex-wrap: wrap; gap: 6px; }
+    .mail-tools > * { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--cream); box-shadow: 0 0 0 3px var(--line) inset; color: var(--text); font-size: 15px; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="g-fish">
+    <div class="mail-tools"><a href="/tests.html">←</a><button type="button" id="open">우편</button><button type="button" id="state"></button><button type="button" id="arrive">새 우편 오기</button></div>
+    <section class="overlay under panel-overlay mail-panel" hidden>
+      <div class="panel panel-window sheet fixed" role="dialog">
+        <header class="panel-header">
+          <button type="button" class="icon-btn panel-back" aria-label="뒤로" hidden><i data-icon="chevron-left"></i></button>
+          <h2 class="panel-title"><span class="mail-title"></span></h2>
+          <button type="button" class="icon-btn panel-close" aria-label="닫기"><i data-icon="x"></i></button>
+        </header>
+        <div class="sheet-body">
+          <div class="panel-content mail-box"></div>
+          <div class="sheet-fixed mail-gifts" hidden></div>
+          <footer class="sheet-fixed sell-bar mail-bar"><span class="mail-note" role="status"></span><button type="button" class="btn mint small mail-get"></button></footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script type="module" src="/src/mail-preview.ts"></script>
+</body>
+</html>

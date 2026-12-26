@@ -47,6 +47,7 @@ import { bragNotice, catchNotice, digNotice, tierUpNotice, variantNotice } from 
 import { SKILLS, skillOf } from "./rank";
 import { createMe, titleName } from "./rankui";
 import { createFeats } from "./featsui";
+import { createMail } from "./mailui";
 import { itemColor } from "./catalog";
 import { createCostume } from "./costumeui";
 import { createWardrobe } from "./wardrobeui";
@@ -232,7 +233,7 @@ export function startFish(gc: GameContext): () => void {
 
   const hud = createHud(v);
   const wake = createWakeLock();
-  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.wardPanel, v.featPanel, v.supplyPanel, v.digShopPanel, v.detGuidePanel, v.cratePanel, v.gachaPanel, v.slotPanel, v.bjPanel, v.mapPanel], (sheet, visible) => {
+  const panels = createPanels([v.bagPanel, v.shopPanel, v.costumePanel, v.boatShopPanel, v.dressPanel, v.tankPanel, v.petShopPanel, v.collectorPanel, v.stashPanel, v.dexPanel, v.mePanel, v.wardPanel, v.featPanel, v.mailPanel, v.supplyPanel, v.digShopPanel, v.detGuidePanel, v.cratePanel, v.gachaPanel, v.slotPanel, v.bjPanel, v.mapPanel], (sheet, visible) => {
     if (!visible) {
       if (sheet === v.cratePanel) crateWin.closed();
       if (sheet === v.gachaPanel) gacha.closed();
@@ -432,7 +433,7 @@ export function startFish(gc: GameContext): () => void {
   /** 메뉴 줄 빨간 점: 하나라도 켜져 있으면 메뉴 버튼에도 */
   const rowDot = (row: HTMLElement) => (on: boolean) => {
     row.classList.toggle("has-dot", on);
-    gc.menuDot([v.wardBtn, v.featBtn].some((b) => b.classList.contains("has-dot")));
+    gc.menuDot([v.wardBtn, v.featBtn, v.mailBtn].some((b) => b.classList.contains("has-dot")));
   };
   const wardrobe = createWardrobe(v, save, panels, myLook, change, rowDot(v.wardBtn));
   const gacha = createGacha(v.gachaPanel, save, () => panels.open(v.gachaPanel), createGachaSound(sound), myLook, {
@@ -451,6 +452,8 @@ export function startFish(gc: GameContext): () => void {
   /** 내 정보 (낚시꾼 카드 · 칭호 · 랭크 보너스) · 업적 창 · 내 숙련 효과 (rank.ts, 저장이 올 때마다 다시) */
   const meCard = createMe(v, save, panels, myLook, nickPop.open, (id) => toWorld({ k: "title", id }));
   const feats = createFeats(v, save, panels, (id) => toWorld({ k: "feat", id }), rowDot(v.featBtn));
+  /** 우편 (운영자가 보낸 것, mail.ts) */
+  const mail = createMail(v, save, panels, () => life.now(), (ids) => toWorld({ k: "mail", ids }), rowDot(v.mailBtn));
   let mySkill = SKILLS[0];
   const emotes = createEmotePicker(v.emoteBtn, v.emotePop, (e) => {
     crowd.emote(me, e);
@@ -524,6 +527,7 @@ export function startFish(gc: GameContext): () => void {
     dex.refresh();
     meCard.refresh();
     feats.refresh();
+    mail.refresh();
     // 잡은 것·주운 것은 손에 들 때 알린다 (holdUp), 팔기·의뢰·사기 같은 건 지금
     if (!landing.has(me)) feats.noticeDone();
   };
@@ -892,6 +896,7 @@ export function startFish(gc: GameContext): () => void {
   v.meBtn.onclick = () => meCard.open();
   v.wardBtn.onclick = () => wardrobe.open();
   v.featBtn.onclick = () => feats.open();
+  v.mailBtn.onclick = () => mail.open();
   const input = createInput(v.canvas, {
     tap: (event) => {
       if (editing || indoors || inCabin || panels.current()) return;
@@ -920,6 +925,7 @@ export function startFish(gc: GameContext): () => void {
     meCard.refresh();
     wardrobe.refresh();
     feats.refresh();
+    mail.refresh();
     collector.refresh();
     stash.refresh();
     crateWin.refresh();
@@ -1112,6 +1118,7 @@ export function startFish(gc: GameContext): () => void {
     else if (m.k === "kept") dropBack.add(m);
     else if (m.k === "snow" || m.k === "snow-ball" || m.k === "snow-gone") snow.onWorld(m);
     else if (m.k === "spot") spot.got(m.t);
+    else if (m.k === "mails") mail.set(m.mails);
     else if (m.k === "save") {
       if (!importing) {
         // 빙고 슬롯은 건 돈·받은 돈을 기계 소리로 알린다
@@ -1214,6 +1221,7 @@ export function startFish(gc: GameContext): () => void {
       if (m.key === "slot") return slot.rejected();
       if (m.key === "bj") return bj.rejected();
       if (m.key === "feat") return feats.refresh();
+      if (m.key === "mail") return mail.rejected(m.why === "full");
       if (m.key === "sell") pendingSale = false;
       if (m.key === "garden") pendingCrop = null;
       if (m.key === "loot") {

@@ -1,0 +1,111 @@
+/* 운영자 화면. 폰은 한 줄로, 넓은 화면(960px~)은 두 칸으로. 글자는 바탕과 뚜렷하게(4.5:1 이상) */
+:root {
+  --bg: #f4f1ec; --card: #fff; --line: #ddd5c9; --soft: #f7f4ef;
+  --ink: #2f2a24; --dim: #6a6055;
+  --go: #2b7a55; --go-soft: #e0f1e8; --bad: #b23c28; --bad-soft: #fbe6e1; --info: #7a5410; --info-soft: #fbeecb;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scrollbar-gutter: stable; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+header { position: sticky; top: 0; z-index: 1; border-bottom: 1px solid var(--line); background: var(--card); }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bar, main { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+main { padding-top: 20px; padding-bottom: 80px; }
+h1 { margin: 0; padding: 14px 0; font-size: 18px; white-space: nowrap; }
+h2 { margin: 0 0 14px; font-size: 18px; }
+h3 { margin: 22px 0 8px; font-size: 16px; }
+p { margin: 0; }
+
+/* 탭 */
+#tabs { display: flex; align-self: stretch; }
+#tabs button { min-width: 60px; height: 100%; padding: 0 12px; border-radius: 0; border-bottom: 3px solid transparent; background: none; color: var(--dim); }
+#tabs button[aria-pressed="true"] { border-color: var(--go); color: var(--go); font-weight: 700; }
+
+/* 칸 */
+.card { padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.cols { display: grid; gap: 16px; align-items: start; }
+.stack { display: grid; gap: 16px; min-width: 0; }
+@media (min-width: 960px) {
+  .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cols.wide { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .card { padding: 24px; }
+}
+#login { max-width: 420px; margin: 10vh auto 0; }
+
+/* 쓰는 칸 · 버튼 (글자 16px: 아이폰이 누를 때 확대하지 않게) */
+label { display: grid; gap: 4px; color: var(--dim); font-size: 14px; }
+input, textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #b9aea0; border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+textarea { resize: vertical; }
+input::placeholder, textarea::placeholder { color: #7c7266; }
+input:disabled { border-color: var(--line); background: var(--soft); }
+button { min-height: 44px; padding: 8px 16px; border: 0; border-radius: 8px; background: var(--go); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+button.quiet { border: 1px solid #b9aea0; background: #fff; color: var(--ink); }
+button.bad { border: 1px solid var(--bad); background: #fff; color: var(--bad); }
+button:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 3px solid #6fb795; outline-offset: 1px; }
+@media (hover: hover) { button:hover:not(:disabled) { filter: brightness(0.94); } }
+.inline { display: flex; align-items: end; gap: 10px; }
+.inline label { flex: 1; min-width: 0; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 우편 쓰기 */
+#mail { display: grid; gap: 14px; }
+#mail h2 { margin: 0; }
+.to { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0; padding: 0; border: 0; }
+.to label { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); font-size: 16px; }
+.to input[type="radio"] { width: 20px; min-height: 0; height: 20px; margin: 0; accent-color: var(--go); }
+.to #nick { flex: 1 1 160px; width: auto; }
+/* 왼쪽 한국어 · 오른쪽 일본어 (폰은 한 줄) */
+.two { display: grid; gap: 12px; }
+@media (min-width: 600px) { .two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+
+/* 목록 한 줄 */
+.rows { margin: 0; padding: 0; list-style: none; }
+.rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.rows li:first-child { padding-top: 0; border-top: 0; }
+.rows li:last-child { padding-bottom: 0; }
+.rows .text { flex: 1 1 260px; min-width: 0; }
+.rows strong { margin-right: 8px; font-weight: 600; }
+.rows small { display: block; color: var(--dim); font-size: 14px; }
+.none { color: var(--dim); }
+
+/* 상태 표 */
+.badge { display: inline-block; padding: 1px 9px; border-radius: 99px; background: #ebe6de; color: #574e44; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.badge.go { background: var(--go-soft); color: #1f6243; }
+.badge.bad { background: var(--bad-soft); color: #96301f; }
+.badge.info { background: var(--info-soft); color: var(--info); }
+
+/* 큰 숫자 */
+.tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin: 16px 0; }
+.tiles div { padding: 10px 12px; border-radius: 10px; background: var(--soft); }
+.tiles span { display: block; color: var(--dim); font-size: 14px; }
+.tiles b { font-size: 18px; font-variant-numeric: tabular-nums; }
+
+/* 유저 */
+.who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 14px; }
+.who h2 { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
+dl { display: grid; grid-template-columns: 92px minmax(0, 1fr); margin: 0; }
+dt, dd { margin: 0; padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+dt { color: var(--dim); }
+.things { padding: 10px 0; border-top: 1px solid var(--line); }
+.things b { font-weight: 600; }
+.things ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.things li { padding: 3px 10px; border-radius: 8px; background: var(--soft); font-size: 15px; }
+
+/* 하루 숫자 */
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 4px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th { border-top: 0; color: var(--dim); font-size: 14px; font-weight: 600; }
+th:first-child, td:first-child { text-align: left; }
+td.graph { width: 45%; padding-left: 16px; }
+.graph i { display: block; height: 12px; border-radius: 3px; background: #6fb795; }
+
+/* 알림 · 확인 창 */
+#say { position: fixed; right: 16px; bottom: 16px; left: 16px; z-index: 2; width: fit-content; max-width: calc(100% - 32px); margin: 0 auto; padding: 12px 18px; border-radius: 10px; background: var(--ink); color: #fff; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); }
+#say:empty { display: none; }
+dialog { width: min(420px, calc(100% - 32px)); padding: 22px; border: 0; border-radius: 14px; background: var(--card); color: inherit; }
+dialog::backdrop { background: rgba(30, 25, 20, 0.5); }
+#ask-text { white-space: pre-line; overflow-wrap: anywhere; }
+dialog form { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }

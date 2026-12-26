@@ -5,7 +5,7 @@ import { fishShine, fishVariant, SPECIES, type Zone } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
 import { noteStats } from "./stats";
 import { rankCatch, skillOf } from "./rank";
-import { bagFull, buy, toggleLock, useFull, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, importSave, shiftFed, itemPrice, ownsStyle, parseGoods, sellItems, stashFull, stashPut, stashTake, STYLE_PARTS, takeFeat, undropItem, wearTitle, type Save, type StockSlot, type StylePart } from "./economy";
+import { bagFull, buy, toggleLock, useFull, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, importSave, shiftFed, itemPrice, ownsStyle, parseGoods, sellItems, stashFull, stashPut, stashTake, STYLE_PARTS, takeFeat, takeMail, undropItem, wearTitle, type Save, type StockSlot, type StylePart } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
 import { FURN_DECO, nearStructure, TENT_DECO, type Deco } from "./decos";
 import { createDecoBoard } from "./villagedeco";
@@ -16,6 +16,7 @@ import { nearBoatShop, nearCollector, nearDigShop, nearGacha, nearSeat, nearShop
 import { countQuest, QUEST_CANCEL_WAIT, QUEST_REROLL_PRICE, QUESTS, questItemIndex, questOpen, rollQuests, type QuestMessage } from "./quests";
 import { addBond, BOND_MINUTE, BOND_ORDER, BOND_ORDER_GAP, BOND_PAT, BOND_PAT_GAP, cleanName, type Pet, type PetOrder } from "./pets";
 import { cleanNick, nickKey } from "./nick";
+import { liveMail, MAIL_MAX, type Letter } from "./mail";
 import { GEAR_OWNED, pullPrize } from "./gacha";
 import { BOAT_LANDING, shipIndex, type Boat } from "./boats";
 import { hasCabinStash } from "./cabin";
@@ -70,6 +71,8 @@ const NICK_GAP = 800;
 export type Mate = Gait & { p: Player; cabinAt?: Vec; cabinTick?: number; save: Save; fresh: boolean; fishAt: number; bugAt: number; pickAt: number; questAt: number; nickAt: number; drops?: Kept[];
   /** 친밀도: 아직 점수로 안 센 데리고 다닌 시간의 시작 · 마지막으로 점수를 준 쓰다듬기 · 지시 (서버 시각 ms, 방 메모리만) */
   bondAt?: number; patAt?: number; orderAt?: number;
+  /** 이 사람에게만 온 우편 (방이 Player 에서 받아 넣는다, 방 메모리만) */
+  mail?: Letter[];
   /** 금속탐지기: 마지막으로 다 팠다고 한 때 (서버 시각 ms, 방 메모리만) */
   digAt?: number;
   /** 빙고 슬롯: 마지막으로 돌린 때 (서버 시각 ms, 방 메모리만) */
@@ -104,6 +107,10 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
   const quiet = createQuietCasts(data.seed);
   const dirty = new Set<number>();
   let caughtChanged = false;
+  /** 모두에게 온 우편 (방이 우편국에서 받아 넣는다, 방 메모리만) */
+  let mailAll: Letter[] = [];
+  const mailsOf = (m: Mate, now: number): Letter[] => liveMail([...mailAll, ...(m.mail ?? [])], now);
+  const sendMails = (seat: number, m: Mate, now: number): Out => ({ to: seat, m: { k: "mails", mails: mailsOf(m, now) } });
   /** 마을 시계 (초) */
   const clock = (now: number) => (now - data.born) / 1000;
 
@@ -533,6 +540,12 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       case "feat":
         if (!takeFeat(m.save, msg.id)) return no(seat, "bad", "feat");
         return [changed(seat, m)];
+      case "mail": {
+        if (!Array.isArray(msg.ids) || msg.ids.length > MAIL_MAX) return no(seat, "bad", "mail");
+        const got = mailsOf(m, now).filter((l) => msg.ids.includes(l.id)).map((l) => takeMail(m.save, l));
+        const full = got.includes("full");
+        return [...(got.includes("ok") ? [changed(seat, m)] : full ? [] : no(seat, "gone", "mail")), ...(full ? no(seat, "full", "mail") : [])];
+      }
       case "title":
         if (!Number.isInteger(msg.id) || !wearTitle(m.save, msg.id)) return no(seat, "bad");
         m.p = { ...m.p, title: msg.id >= 0 ? msg.id : undefined };
@@ -639,6 +652,8 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       const late = boats.expire(now);
       // 꺼져 있던 동안은 펫이 배고파지지 않는다 (나간 때를 지웠으니 바로 저장)
       const shifted = shiftFed(save, now);
+      // 없어진 우편의 받은 번호는 잊는다 (따로 저장하지 않고 다음 저장 때 같이)
+      for (const [id, until] of Object.entries(save.mail)) if (until <= now) delete save.mail[id];
       // 마지막 자리가 막혔으면(물가에 딱 붙어 있던 것) 바로 곁으로, 그래도 없으면 시작 자리
       const near = at && inMap(at) ? nearWalkable(at, AT_NEAR) : null;
       // 배 위에서 끊겼으면 (배는 없어졌으니) 선착장 끝에서
@@ -705,6 +720,19 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       m.save.nick = name;
       m.p = { ...m.p, nick: name };
       return [changed(seat, m), { to: "others", m: { k: "me", s: seat, p: m.p } }];
+    },
+    /** 이 사람에게만 온 우편이 바뀜 (들어올 때 · 접속 중에 새로 옴) */
+    mailMine(seat: number, list: Letter[], now: number): Out[] {
+      const m = mates.get(seat);
+      if (!m) return [];
+      m.mail = list;
+      return [sendMails(seat, m, now)];
+    },
+    /** 모두에게 온 우편을 다시 받음: 바뀌었으면 들어와 있는 사람마다 */
+    mailAll(list: Letter[], now: number): Out[] {
+      if (list.map((l) => l.id).join() === mailAll.map((l) => l.id).join()) return [];
+      mailAll = list;
+      return [...mates].map(([seat, m]) => sendMails(seat, m, now));
     },
     /** 이 사람 지금 저장 */
     saveOf: (seat: number) => mates.get(seat)?.save ?? null,

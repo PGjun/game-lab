@@ -2,8 +2,8 @@ import { identityQuery } from "./identity";
 import { DEV_PORT, PING, PING_MS, PONG, type ClientMsg, type ServerMsg } from "./protocol";
 
 export type RoomErrorReason = "no-room" | "full" | "connect";
-/** 끊긴 까닭: elsewhere 같은 사람이 다른 곳(새 탭)에서 들어옴 · refused 서버가 내보냄 (열쇠가 틀림·너무 많이 보냄) · lost 그 밖 (배포·통신 끊김: 다시 들어가도 된다) */
-export type DisconnectWhy = "elsewhere" | "refused" | "lost";
+/** 끊긴 까닭: elsewhere 같은 사람이 다른 곳(새 탭)에서 들어옴 · refused 서버가 내보냄 (열쇠가 틀림·너무 많이 보냄) · banned 이용 정지 · lost 그 밖 (배포·통신 끊김: 다시 들어가도 된다) */
+export type DisconnectWhy = "elsewhere" | "refused" | "banned" | "lost";
 
 export class RoomError extends Error {
   constructor(readonly reason: RoomErrorReason) {
@@ -73,7 +73,7 @@ export class Room {
     });
     ws.addEventListener("close", (e) => {
       clearInterval(ping);
-      if (!this.closed) this.onDisconnect(e.code === 4002 ? "elsewhere" : e.code === 4001 || e.code === 1008 ? "refused" : "lost");
+      if (!this.closed) this.onDisconnect(e.code === 4002 ? "elsewhere" : e.code === 4004 ? "banned" : e.code === 4001 || e.code === 1008 ? "refused" : "lost");
     });
   }
 

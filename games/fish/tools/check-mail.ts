@@ -1,0 +1,67 @@
+import { COINS_MAX, freshSave, importSave, loadedSave, takeMail } from "../src/economy";
+import { TICKETS_MAX } from "../src/gacha";
+import { letterOf, liveMail, loadMailDone, MAIL_BODY_MAX, MAIL_COINS_MAX, MAIL_DAYS_MAX, MAIL_MAX, MAIL_TICKETS_MAX, MAIL_TITLE_MAX, mailDays, parseDraft, type Letter } from "../src/mail";
+import { saveView } from "../src/saveview";
+import { DECOS } from "../src/shop";
+import { DECO_KINDS } from "../src/decos";
+import { createVillage, type Out } from "../src/village";
+import { SPAWN } from "../src/world";
+
+/** 우편 검사 (check-map.ts 가 부른다): 쓴 글 확인·상한 · 기간 · 두 번 못 받음 · 남의 것·지난 것 거절 · 저장 */
+export function checkMail(check: (name: string, ok: boolean, detail?: string) => void): void {
+  const DAY = 86_400_000;
+  const base = { title: { ko: "선물", ja: "" }, body: { ko: "글\n둘째 줄", ja: "" }, coins: 100, tickets: 1, days: 7 };
+  const good = parseDraft(base);
+  check("우편: 일본어가 비면 한국어로, 줄바꿈은 그대로", typeof good === "object" && good.title.ja === "선물" && good.body.ja === "글\n둘째 줄");
+  const bad: [string, unknown][] = [
+    ["title", { ...base, title: { ko: "" } }], ["title", { ...base, title: { ko: "가".repeat(MAIL_TITLE_MAX + 1) } }], ["title", { ...base, title: { ko: "가\n나" } }],
+    ["body", { ...base, body: { ko: " " } }], ["body", { ...base, body: { ko: "글", ja: "가".repeat(MAIL_BODY_MAX + 1) } }],
+    ["coins", { ...base, coins: MAIL_COINS_MAX + 1 }], ["coins", { ...base, coins: -1 }], ["coins", { ...base, coins: 1.5 }], ["coins", { ...base, coins: null }],
+    ["tickets", { ...base, tickets: MAIL_TICKETS_MAX + 1 }], ["days", { ...base, days: 0 }], ["days", { ...base, days: MAIL_DAYS_MAX + 1 }], ["title", null],
+  ];
+  check("우편: 비었거나 상한을 넘은 것은 못 보낸다", bad.every(([why, d]) => parseDraft(d) === why));
+
+  const now = Date.UTC(2026, 11, 23, 3); // 한국 12월 23일 낮 12시
+  const make = (id: string, more: object = {}): Letter => letterOf({ ...(parseDraft({ ...base, ...more }) as Exclude<ReturnType<typeof parseDraft>, string>) }, id, now);
+  const today = make("aaaaaaaa", { days: 1 });
+  check("우편: 기간은 한국 자정까지 (1일 = 오늘까지)", today.until === Date.UTC(2026, 11, 23, 15) && mailDays(today, now) === 1 && mailDays(make("aaaaaaab"), now) === 7 &&
+    liveMail([today], today.until - 1).length === 1 && liveMail([today], today.until).length === 0);
+
+  const s = { ...freshSave(), coins: 0, tickets: 0 };
+  check("우편: 한 번만 받는다", takeMail(s, today) === "ok" && takeMail(s, today) === "done" && s.coins === 100 && s.tickets === 1);
+  const rich = { ...freshSave(), coins: COINS_MAX, tickets: 0 };
+  const many = { ...freshSave(), coins: 0, tickets: TICKETS_MAX };
+  check("우편: 상한을 넘으면 안 받고 남겨 둔다", takeMail(rich, today) === "full" && takeMail(many, today) === "full" && many.coins === 0 && !Object.keys(rich.mail).length && !Object.keys(many.mail).length);
+  const back = loadedSave(JSON.parse(JSON.stringify(s)));
+  check("우편: 받은 번호는 서버 저장에서만 돌아온다", back.mail.aaaaaaaa === today.until && !Object.keys(importSave(s).mail).length && !Object.keys(loadMailDone({ x: 1, bbbbbbbb: "1", cccccccc: -1 })).length);
+
+  // 서버 심판
+  const v = createVillage({ seed: 1, born: 0 }, new Map());
+  v.join(0, { ...freshSave(), coins: 0, tickets: 0 }, false, now, SPAWN[0]);
+  v.join(1, { ...freshSave(), coins: 0, tickets: 0 }, false, now, SPAWN[1]);
+  const all = make("allallal");
+  const mine = make("minemine", { coins: 5, tickets: 0 });
+  const listOf = (o: Out[], seat: number) => o.flatMap((x) => (x.to === seat && x.m.k === "mails" ? x.m.mails.map((l) => l.id) : [])).join();
+  const told = v.mailAll([all], now);
+  check("우편: 전체 우편은 들어와 있는 모두에게, 그대로면 다시 안 보낸다", listOf(told, 0) === "allallal" && listOf(told, 1) === "allallal" && !v.mailAll([all], now).length);
+  const own = v.mailMine(0, [mine], now);
+  check("우편: 한 사람 우편은 그 사람에게만", listOf(own, 0) === "allallal,minemine" && own.every((o) => o.to === 0));
+  const not = (o: Out[], why: string) => o.some((x) => x.m.k === "no" && x.m.why === why);
+  check("우편: 남의 우편·없는 우편은 못 받는다", not(v.take(1, { k: "mail", ids: ["minemine", "nopenope"] }, now), "gone") && v.saveOf(1)!.coins === 0);
+  check("우편: 이상한 요청은 거절", not(v.take(0, { k: "mail", ids: "minemine" as never }, now), "bad") && not(v.take(0, { k: "mail", ids: Array(MAIL_MAX + 1).fill("minemine") }, now), "bad"));
+  v.take(0, { k: "mail", ids: ["allallal", "minemine", "minemine"] }, now);
+  v.take(0, { k: "mail", ids: ["allallal", "minemine"] }, now + 1000);
+  check("우편: 모두 받기, 다시 눌러도 한 번만", v.saveOf(0)!.coins === 105 && v.saveOf(0)!.tickets === 1);
+  check("우편: 기간이 지나면 못 받는다", not(v.take(1, { k: "mail", ids: ["allallal"] }, now + 8 * DAY), "gone") && v.saveOf(1)!.coins === 0);
+  v.mailAll([], now);
+  check("우편: 거둔 우편은 못 받는다", not(v.take(1, { k: "mail", ids: ["allallal"] }, now), "gone"));
+  const old = { ...freshSave(), mail: { aaaaaaaa: now - 1, bbbbbbbb: now + DAY } };
+  v.join(2, old, false, now, SPAWN[2]);
+  check("우편: 없어진 우편의 번호는 들어올 때 잊는다", Object.keys(v.saveOf(2)!.mail).join() === "bbbbbbbb");
+
+  // 운영자 화면이 읽는 저장: 새 저장·가득 든 저장·이상한 저장도 글로 나온다 (빈 이름 없이)
+  const full = { ...freshSave(), bag: [{ sp: 0, size: 4 }, { sp: 0, size: 4 }, { sp: 1, size: 9, shine: true as const }, { sp: 0, size: 5, bug: true }], boats: [0], pets: [{ kind: 0, name: "콩", fed: 0, bond: 0 }], decos: DECO_KINDS.map(() => 1), hats: [0], outfits: [0], away: now };
+  const seen = [saveView(freshSave()), saveView(full), saveView(null)];
+  const text = JSON.stringify(seen[1]);
+  check("운영자: 저장이 읽을 글로 나온다", DECOS.length === DECO_KINDS.length && ["×2", "빛남", "콩", DECOS[DECOS.length - 1].ko].every((w) => text.includes(w)) && seen.every((v) => !/undefined|NaN/.test(JSON.stringify(v))), text);
+}

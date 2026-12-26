@@ -33,6 +33,8 @@ pnpm dev           # 메인 화면 개발 서버 (같은 와이파이 폰에서�
 pnpm typecheck     # 전체 타입 검사
 pnpm build         # 배포용 빌드 → dist/
 pnpm deploy        # 빌드 + Cloudflare 배포
+pnpm dev:admin     # 운영자 서버 (localhost:8788, 방 서버도 켜 둔다. 비밀번호는 .dev.vars 의 ADMIN_KEY)
+pnpm deploy:admin  # 운영자 서버 배포 (게임과 따로, 자동 배포 안 됨)
 ```
 
 Cloudflare 자동 배포 설정: 빌드 `pnpm build:site`, 배포 `npx wrangler deploy`, `NODE_VERSION=22`.

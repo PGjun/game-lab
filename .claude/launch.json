@@ -23,6 +23,14 @@
       "port": 8787
     },
     {
+      "name": "admin",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "dev:admin"
+      ],
+      "port": 8788
+    },
+    {
       "name": "app",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [

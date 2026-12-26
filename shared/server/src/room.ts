@@ -3,11 +3,13 @@ import { BOAT_WAIT } from "@party/fish/boats";
 import { freshSave, loadedSave } from "@party/fish/economy";
 import { loadDecos } from "@party/fish/decos";
 import { loadSnow } from "@party/fish/snowballs";
+import type { Letter } from "@party/fish/mail";
 import type { Vec, WorldIn } from "@party/fish/types";
 import { createVillage, type Cast, type Out, type Village, type VillageData } from "@party/fish/village";
 import { PING, PING_DEAD, PONG, ROOM_SEATS, ROOM_SIZE, type ClientMsg, type ServerMsg } from "@party/net/protocol";
 import type { Env } from "./index";
 import { MAX_MSG, newBucket, spend, type Bucket } from "./limit";
+import { MAIL_OFFICE, type Claim } from "./mail";
 import { claimed, makeSpot, readSpot, SPOT_GAP, SPOT_REFRESH, spotKey, type Spot } from "./spot";
 
 type Boat = NonNullable<ReturnType<Village["rideOf"]>>;
@@ -28,6 +30,11 @@ export const ID_RE = /^[0-9a-f-]{36}$/;
 export const KEY_RE = /^[0-9a-f]{32,64}$/;
 /** 바뀐 저장은 이만큼 모았다가 한 번에 쓴다 (ms). 그동안은 서버가 잠들지 않아 잃어버리지 않는다 */
 const FLUSH_MS = 3000;
+/** 전체 우편을 다시 묻는 간격 (ms): 누가 들어올 때 · 메시지가 오는 동안 (타이머 없이 온 김에) */
+const MAIL_JOIN = 60_000;
+const MAIL_FRESH = 10 * 60_000;
+/** 우편국에 아직 못 알린 받은 우편 수 상한 (우편국이 오래 안 받으면 오래된 것부터 잊는다: 운영자가 보는 수만 준다) */
+const CLAIMS_MAX = 1000;
 /** 다시 들어올 때 기기가 보여 주는 자리 쪽지와 지금 자리 (WorldIn join) */
 type Back = { spot?: unknown; at?: unknown; boat?: unknown };
 /**
@@ -60,6 +67,10 @@ export class Room extends DurableObject<Env> {
   private spotSent = new WeakMap<WebSocket, { at: number; key: string; ride: string }>();
   /** 닉네임을 이름 목록에 묻는 중인 자리 (두 번 눌러도 이름을 하나만 잡게) */
   private naming = new Set<number>();
+  /** 전체 우편을 우편국에 마지막으로 물은 때 */
+  private mailAt = -Infinity;
+  /** 받은 우편 중 우편국에 아직 안 알린 것 (저장을 쓸 때 모아서 알린다) */
+  private claims: Claim[] = [];
   /** 배에 탄 채 나간 사람들 (방 저장소에서 한 번 읽어 둔다) */
   private awaysLoad: Promise<Map<string, Away>> | null = null;
 
@@ -232,6 +243,7 @@ export class Room extends DurableObject<Env> {
       // 새 섬(2026-12)부터 "decos2": 예전 섬 자리에 놓인 "decos" 는 읽지 않고 그대로 남겨 둔다 (되돌릴 수 있게)
       const v = createVillage(data, caught, loadDecos(await this.ctx.storage.get("decos2")), loadSnow(await this.ctx.storage.get("snow")));
       this.village = v;
+      this.mailAt = -Infinity;
       // 잊은 마을: 들어와 있던 사람들은 다시 들어와 달라 (처음이면 아무도 마을에 없어서 무시된다)
       for (const m of this.members()) send(m, { t: "world", data: { k: "rejoin" } });
       return v;
@@ -251,10 +263,13 @@ export class Room extends DurableObject<Env> {
       if (m.k === "join") return this.sendSpots(v);
     } else if (m.k === "join") return;
     if (m.k === "nick") return this.nick(ws, tag, v, m.name);
+    const had = m.k === "mail" ? new Set(this.mailDone(v, tag.seat)) : null;
     this.dispatch(v.take(tag.seat, m, Date.now()), tag.seat);
+    if (had) for (const id of this.mailDone(v, tag.seat)) if (!had.has(id)) this.claims.push({ id, pid: tag.pid, at: Date.now() });
     this.keepPos(ws, v);
     if (m.k !== "me") this.keepRides(v);
     this.scheduleFlush();
+    void this.askMail(v, MAIL_FRESH);
     await this.sendSpots(v);
   }
 
@@ -283,6 +298,34 @@ export class Room extends DurableObject<Env> {
       this.naming.delete(tag.seat);
     }
   }
+
+  /** 전체 우편을 물은 지 gap 이 지났으면 우편국에 다시 물어 바뀐 것을 알린다 */
+  private async askMail(v: Village, gap: number): Promise<void> {
+    const now = Date.now();
+    if (now - this.mailAt < gap) return;
+    this.mailAt = now;
+    try {
+      const list = await this.env.MAILS.get(this.env.MAILS.idFromName(MAIL_OFFICE)).list();
+      if (this.village === v) this.dispatch(v.mailAll(list, Date.now()), -1);
+    } catch {
+      // 잠깐 오류: MAIL_JOIN 뒤에 다시
+      this.mailAt = now - MAIL_FRESH + MAIL_JOIN;
+    }
+  }
+
+  /** Player 가 부른다: 이 권리(lease)로 맡은 사람에게만 온 우편이 바뀌었다 */
+  async mailed(lease: string, list: Letter[]): Promise<void> {
+    // 방이 잠들어 있었으면 깨우기만: 사람마다 다시 들어오면서(rejoin) 우편을 받는다
+    if (!this.village) {
+      if (this.members().length) await this.ensureVillage();
+      return;
+    }
+    const seat = [...this.leases].find(([, l]) => l.lease === lease)?.[0];
+    if (seat !== undefined) this.dispatch(this.village.mailMine(seat, list, Date.now()), seat);
+  }
+
+  /** 이 사람이 받은 우편 번호들 */
+  private mailDone = (v: Village, seat: number) => Object.keys(v.saveOf(seat)?.mail ?? {});
 
   private nicks(key: string) {
     return this.env.NICKS.get(this.env.NICKS.idFromName(key));
@@ -335,9 +378,9 @@ export class Room extends DurableObject<Env> {
         const lease = crypto.randomUUID();
         this.leases.set(tag.seat, { pid: tag.pid, lease });
         const r = await this.player(tag.pid).open(tag.key, this.ctx.id.toString(), lease);
-        if (!r) {
+        if (!r || r === "banned") {
           this.leases.delete(tag.seat);
-          return this.kick(ws, 4001, "auth");
+          return r ? this.kick(ws, 4004, r) : this.kick(ws, 4001, "auth");
         }
         // 배에 탄 채 나간 기록 (여는 사이 같은 사람의 예전 연결이 나가며 적었을 수 있어 연 뒤에 본다). 새로 들어올 때 한 번 꺼낸다
         const away = tag.x === undefined ? await this.takeAway(tag.pid) : null;
@@ -356,6 +399,9 @@ export class Room extends DurableObject<Env> {
           this.dispatch(v.join(tag.seat, save, r.fresh, now, at, this.ownerless(tag.ride, tag.seat, now), tag.cast, undefined, tag.left), tag.seat);
         }
         this.keepRides(v);
+        // 우편: 이 사람 것은 바로, 전체 우편은 물어보고 바뀌었으면 (기다리지 않는다: 늦거나 못 받아도 들어오는 것은 그대로)
+        this.dispatch(v.mailMine(tag.seat, r.mail, now), tag.seat);
+        void this.askMail(v, MAIL_JOIN);
       })().finally(() => this.joining.delete(tag.seat));
       this.joining.set(tag.seat, p);
     }
@@ -501,6 +547,32 @@ export class Room extends DurableObject<Env> {
     if (decos) await this.ctx.storage.put("decos2", decos);
     const snow = v.takeSnow();
     if (snow) await this.ctx.storage.put("snow", snow);
+    await this.tellClaims();
+  }
+
+  /** 받은 우편을 우편국에 모아서 알린다 (운영자가 보는 받은 사람 수, 못 알리면 다음 저장 때 다시) */
+  private async tellClaims() {
+    if (!this.claims.length) return;
+    const list = this.claims;
+    this.claims = [];
+    try {
+      await this.env.MAILS.get(this.env.MAILS.idFromName(MAIL_OFFICE)).claimed(list);
+    } catch {
+      this.claims = [...list, ...this.claims].slice(-CLAIMS_MAX);
+    }
+  }
+
+  /** Player 가 부른다 (운영자): 이 사람이 지금 이 방에 있나 */
+  async here(pid: string): Promise<boolean> {
+    await this.prune();
+    return this.members().some((m) => tagOf(m).pid === pid);
+  }
+
+  /** Player 가 부른다 (운영자): 이 사람을 내보내고 남은 저장을 지금 쓴다 */
+  async out(pid: string, code: number, reason: string): Promise<void> {
+    const mine = this.members().filter((m) => tagOf(m).pid === pid);
+    for (const m of mine) await this.kick(m, code, reason);
+    if (mine.length) await this.flush();
   }
 
   /**

@@ -25,6 +25,7 @@ import { checkIsle } from "./check-isle";
 import { checkGacha } from "./check-gacha";
 import { checkHull } from "./check-hull";
 import { checkSlot } from "./check-slot";
+import { checkMail } from "./check-mail";
 import { checkSnow } from "./check-snow";
 import { checkBlackjack } from "./check-blackjack";
 import { hullDesigns } from "../src/shiphull";
@@ -923,6 +924,7 @@ checkDig(check);
 checkGacha(check);
 checkHull(check);
 checkSlot(check);
+checkMail(check);
 checkSnow(check);
 checkBlackjack(check);
 

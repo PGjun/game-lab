@@ -9,10 +9,14 @@
  */
 import type { ServerMsg } from "@party/net/protocol";
 import { account } from "./account";
+import type { Desk } from "./desk";
+import type { Mail } from "./mail";
 import type { Nick } from "./nick";
 import type { Player } from "./player";
 import { ID_RE, KEY_RE, type Room } from "./room";
 import type { Transfer } from "./transfer";
+export { Desk } from "./desk";
+export { Mail } from "./mail";
 export { Nick } from "./nick";
 export { Player } from "./player";
 export { Room } from "./room";
@@ -23,6 +27,8 @@ export interface Env {
   PLAYERS: DurableObjectNamespace<Player>;
   TRANSFERS: DurableObjectNamespace<Transfer>;
   NICKS: DurableObjectNamespace<Nick>;
+  MAILS: DurableObjectNamespace<Mail>;
+  DESKS: DurableObjectNamespace<Desk>;
 }
 
 export default {
