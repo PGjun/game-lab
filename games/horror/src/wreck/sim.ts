@@ -10,6 +10,7 @@ import { buildShip, onBoat, type P, random, type Rnd, SHAFT, type Ship, sizeShip
 import { newPower, type Power, stepPower } from "./power";
 import { newSea, type Sea, SINK_AT, stepSea } from "./sea";
 import { crew, stepThings, type Thing } from "./things";
+import { foothold } from "./travel";
 import { lurch, stepPlayer } from "./walk";
 
 /** 한 판의 셈. 화면·소리·통신을 모르고, 사람마다 입력만 받는다. 파티장 기기가 돌리고 나머지는 따라 그린다 (link.ts) */
@@ -215,6 +216,7 @@ export function newSim(seed: number, people: number): Sim {
       lag: 0,
     }),
   );
+  const foe = newListener(rnd);
   return {
     seed,
     rnd,
@@ -224,7 +226,7 @@ export function newSim(seed: number, people: number): Sim {
     items,
     players,
     nooks: nooksOf(ship),
-    foe: newListener(rnd),
+    foe: { ...foe, x: foothold({ ship }, foe, foe.x) },
     things: crew({ rnd, ship }, people),
     power: newPower(rnd),
     mirror: false,

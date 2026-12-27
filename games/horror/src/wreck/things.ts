@@ -6,7 +6,7 @@ import { BOW, deckOf, FORE, H, HALL, LEVER, LOW, MID, type P, PORCH, SHAFT, THIC
 import { DARK } from "./power";
 import { depthAt, FLOOD_FROM, SINK_AT, surface } from "./sea";
 import { emit, noise, type Player, type Sim, take } from "./sim";
-import { type Mover, still, travel } from "./travel";
+import { foothold, type Mover, pit, plunge, still, travel, upTo } from "./travel";
 
 /**
  * 듣는 선장 말고 배에 사는 것들. 저마다 피하는 법이 다르고, 판마다 섞여 나온다.
@@ -358,7 +358,7 @@ function crab(s: Sim, h: Thing, dt: number): void {
   const d = deckOf(h.y),
     crowd = s.players.some((p) => !p.out && far(p, h) < 300),
     run = (to: number, v: number): boolean => {
-      const dx = to - h.x;
+      const dx = upTo(s, h, foothold(s, h, to)) - h.x;
       if (Math.abs(dx) < 5) {
         h.moving = 0;
         return true;
@@ -398,7 +398,12 @@ function crab(s: Sim, h: Thing, dt: number): void {
   }
   if (h.mode === "flee") {
     const home = BOW[d] + 70;
-    if (run(h.item || h.x > LEVER - 200 ? home : h.t < 0.1 ? h.x : h.goal.x, 122)) {
+    // 빈손이면 어디로 달아날지 처음에 한 번만 정한다: 사람 반대쪽으로, 승강기 쪽이 막다르면 뱃머리로
+    if (!h.item && h.t <= dt) {
+      const p = s.players.reduce((a, b) => (far(a, h) < far(b, h) ? a : b));
+      h.goal = { x: h.x > LEVER - 200 ? home : Math.max(home, Math.min(LEVER - 80, h.x + (h.x > p.x ? 1 : -1) * 330)), y: h.y };
+    }
+    if (run(h.item ? home : h.goal.x, 122)) {
       if (h.item) {
         const i = h.item;
         drop(i);
@@ -411,10 +416,6 @@ function crab(s: Sim, h: Thing, dt: number): void {
         h.t = 0;
         h.next = 12 + s.rnd() * 14;
       }
-    }
-    if (!h.item && h.t < 0.2) {
-      const p = s.players.reduce((a, b) => (far(a, h) < far(b, h) ? a : b));
-      h.goal = { x: Math.max(home, Math.min(LEVER - 80, h.x + (h.x > p.x ? 1 : -1) * 330)), y: h.y };
     }
     return;
   }
@@ -436,6 +437,7 @@ function crab(s: Sim, h: Thing, dt: number): void {
       i.thief < 0 &&
       Math.abs(i.y - h.y) < 6 &&
       i.safeT < s.t &&
+      upTo(s, h, i.x) === i.x &&
       (!want || Math.abs(i.x - h.x) < Math.abs(want.x - h.x))
     )
       want = i;
@@ -625,7 +627,8 @@ function usher(s: Sim, h: Thing, dt: number): void {
     h.t = 0;
     h.next = 1;
   }
-  const seen = eyes(s, h);
+  // 구멍을 건너뛰는 중에는 멈추지 않는다
+  const seen = eyes(s, h) && !pit(s, h);
   h.watched = seen;
   // 한참 마주 보고 있으면 손가락을 닫아 눈을 감추고 잠깐 얌전하다
   if (seen) {
@@ -689,7 +692,7 @@ function usher(s: Sim, h: Thing, dt: number): void {
     h.mode = "come";
     h.t = 0;
     const v = CHASE * dt,
-      dx = prey.x - h.x;
+      dx = (h.inside ? prey.x : upTo(s, h, prey.x)) - h.x;
     let x = h.x + Math.sign(dx) * Math.min(Math.abs(dx), v);
     if (l && (l.moving || l.wait > 0)) x = Math.max(l.x + 12, Math.min(l.x + l.w - 12, x));
     else if (l) {
@@ -735,12 +738,37 @@ function usher(s: Sim, h: Thing, dt: number): void {
   if (r.moved) tap(r.moved);
   else if (r.there) h.face = h.x < MID ? 1 : -1;
 }
+/** 구멍으로 떨어져 바닥에 부딪혔다: 한동안 못 움직이고, 쿵 소리가 선장에게도 들린다 */
+function tumble(s: Sim, h: Thing): void {
+  noise(s, h, 300);
+  h.nook = -1;
+  if (h.kind === "crab") {
+    if (h.item) {
+      drop(h.item);
+      h.item = null;
+    }
+    h.mode = "flip";
+    h.t = 0;
+    return;
+  }
+  h.stun = 2.4;
+  if (h.kind === "usher") {
+    h.mode = "post";
+    h.t = 0;
+    h.goal = { x: h.x, y: h.y };
+  }
+}
 export function stepThings(s: Sim, dt: number): void {
   const late = Math.max(0, (s.t - FLOOD_FROM) / (SINK_AT - FLOOD_FROM));
   for (const p of s.players) p.wetT = depthAt(s.sea, p) > 10 && p.taken <= 0 ? Math.min(6, p.wetT + dt) : Math.max(0, p.wetT - dt * 3);
   for (const h of s.things) {
     h.t += dt;
+    const fell = h.kind === "eel" || h.kind === "jelly" ? "" : plunge(s, h, dt);
     h.moving = 0;
+    if (fell) {
+      if (fell === "land") tumble(s, h);
+      continue;
+    }
     const stunned = h.stun > 0;
     h.stun = Math.max(0, h.stun - dt);
     if (stunned && h.kind !== "jelly") continue;

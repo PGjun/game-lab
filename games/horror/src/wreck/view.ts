@@ -20,6 +20,7 @@ import { drawArrows, drawDollSign, drawOmen, drawRing, drawTags } from "./signs"
 import { BREATH, cargo, type Ev, goal, here, HOLD, type Player, type Sim } from "./sim";
 import { drawBite, drawEel, drawEmbrace, drawThing } from "./thingart";
 import { BELL_Y, eelY, type Thing } from "./things";
+import { hop } from "./travel";
 import { drawGreet, drawUsher, usherEyes } from "./usherart";
 import { drawRain, drawSky, drawWater, drawWaterline, type Seen } from "./weather";
 
@@ -445,7 +446,7 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
         vh = HH / sc,
         th = s.sea.tilt;
       const foeD = far(f, me),
-        hush = f.mode === "hush" && foeD < 900,
+        hush = (f.mode === "hush" || f.mode === "notice") && foeD < 900,
         close = f.mode === "stand" ? 0 : Math.max(0, 1 - foeD / 420);
       // 배 안에서는 배 밖 빈 바다가 화면을 차지하지 않게 양 끝에서 멈춘다. 넓은 화면의 첫 화면은 글자가 사람을 안 가리게 옆으로
       // 가로 화면에서는 오른쪽 승강기가 버튼에 가리지 않게 배 바깥을 더 보여 준다
@@ -541,7 +542,7 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
           if (h.x < x0 - 60 || h.x > x1 + 60 || h.y < y0 - 60 || h.y > y1 + 60) return;
           if (h.kind === "usher") {
             ctx.save();
-            ctx.translate(h.x, h.y);
+            ctx.translate(h.x, h.y - hop(s, h));
             drawUsher(
               ctx,
               h,
@@ -552,6 +553,8 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
             return;
           }
           const i = h.item;
+          ctx.save();
+          ctx.translate(0, -hop(s, h));
           drawThing(
             ctx,
             h,
@@ -565,6 +568,7 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
                 }
               : undefined,
           );
+          ctx.restore();
         },
         captain = (): void => {
           if (Math.abs(f.x - cam.x) < vw && Math.abs(f.y - cam.y) < vh) {
@@ -576,7 +580,7 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
                 ? 1 - 0.26 * Math.max(0, Math.min(1, (76 - Math.abs(l.x + l.w / 2 - f.x)) / 40))
                 : 1;
             ctx.save();
-            ctx.translate(f.x, f.y);
+            ctx.translate(f.x, f.y - hop(s, f));
             ctx.scale(fold, fold);
             ctx.translate(-f.x, -f.y);
             drawListener(ctx, f, t, stoop);
@@ -634,7 +638,7 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
         ]);
       ctx.globalCompositeOperation = "lighter";
       drawGlowImage(ctx, amber, me.x, me.y - 22, 150 * flick * (0.45 + 0.55 * volt), 0.2 * lit);
-      if (f.mode === "rush" || f.mode === "search") drawGlowImage(ctx, red, f.x + f.face * 34, f.y - 122, 80, 0.4);
+      if (f.mode === "rush" || f.mode === "search" || f.mode === "notice") drawGlowImage(ctx, red, f.x + f.face * 34, f.y - 122, 80, 0.4);
       ctx.globalCompositeOperation = "source-over";
       // 계단으로 층을 지날 때는 계단 구멍으로 위아래 층이 같이 비친다 (바닥 두께 속에서 빛이 막히지 않게)
       const well = me.stair >= 0 ? s.ship.stairs[me.stair] : null,

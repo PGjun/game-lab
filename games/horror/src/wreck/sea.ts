@@ -5,7 +5,7 @@ import { DECKS, H, MID, type P, type Rnd } from "./map";
  * 갈수록 크게 기운다. 뱃머리(왼쪽)로 더 자주 기울지만, 파도가 지나면 오른쪽으로 기운 채 있을 때도 있다 (같은 쪽은 많아야 두 번 이어진다). 큰 파도는 WARN 초 전부터 배가 삐걱거리며 그쪽으로 조금씩 쏠린다: 덮칠 때 뛰고 있으면 넘어진다.
  */
 export const FLOOD_FROM = 45,
-  SINK_AT = 330,
+  SINK_AT = 420,
   DEEP = (DECKS - 1) * H + 40;
 /** 크게 기울기 전 예고 (초) */
 export const WARN = 3.2;

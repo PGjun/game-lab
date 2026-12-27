@@ -160,7 +160,7 @@ export function createEars(sound: ReturnType<typeof createSound>, later: (fn: ()
     }
     const f = s.foe,
       d = far(f, me),
-      hush = f.mode === "hush" && d < 950,
+      hush = (f.mode === "hush" || f.mode === "notice") && d < 950,
       near = f.mode === "stand" ? 0 : Math.max(0, 1 - d / 430);
     sound.hum(at(me, f, 1000), f.mode === "roam" && f.stun <= 0, now);
     sound.heart(hush ? Math.max(0.35, near) : near > 0.2 ? near : 0, now);
@@ -178,7 +178,7 @@ export function createEars(sound: ReturnType<typeof createSound>, later: (fn: ()
       },
       now,
     );
-    const calm = me.y > 30 && !me.under && near < 0.3 && f.mode !== "hush" && f.mode !== "rush" && me.taken <= 0 && !s.over;
+    const calm = me.y > 30 && !me.under && near < 0.3 && f.mode !== "hush" && f.mode !== "notice" && f.mode !== "rush" && me.taken <= 0 && !s.over;
     sound.eerie(calm && !s.sea.warned && s.sea.wave <= 0, now);
   }
   return { hear, frame };

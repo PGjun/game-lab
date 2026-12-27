@@ -4,16 +4,24 @@ import { inCage } from "./lift";
 import { BOW, deckOf, DECKS, H, MID, type P, type Rnd, SHAFT } from "./map";
 import { depthAt, FLOOD_FROM, SINK_AT } from "./sea";
 import { emit, type Player, type Sim, take } from "./sim";
-import { type Mover, still, travel } from "./travel";
+import { type Mover, pit, plunge, still, travel, upTo } from "./travel";
 
 /**
  * 듣는 것. 눈이 없고 소리로만 안다.
  *  stand 어둠 속에 가만히 (첫 소리까지) → roam 콧노래를 부르며 다닌다: 큰 소리만 듣는다
  *  → hush 노래를 뚝 멈추고 귀를 기울인다: 걸음 소리도 멀리서 듣는다 → rush 소리 난 자리로 달려온다 → search 그 자리를 더듬는다
  * 더듬을 때는 가장 가까운 옷장이나 탁자 밑을 열어 본다. 허탕을 치면 떠나는 척하다가 뚝 멈춰 다시 듣고, 소리가 났던 곳들을 기억해 돌아온다. 승강기 소리가 나면 그것이 설 층으로 간다.
- * 소리 난 자리에서 움직이고 있으면 잡힌다. 멈춰 서 있으면 코앞을 더듬어도 모른다. 물속 소리와 천둥 칠 때 소리는 못 듣는다.
+ * 소리 난 자리에서 움직이고 있으면 잡힌다. 멈춰 서 있으면 못 듣지만, 코앞이면 숨결로 안다:
+ *  → notice 노래를 멈추고 그쪽을 가리킨다. NOTICE 초 뒤에도 곁에 있으면 덮친다. 그 전에 살금살금 물러나거나 숨으면 모른다
+ * 물속 소리와 천둥 칠 때 소리는 못 듣는다.
  */
-export const MOODS = ["stand", "roam", "hush", "rush", "search"] as const;
+export const MOODS = ["stand", "roam", "hush", "rush", "search", "notice"] as const;
+/** 가만히 있어도 알아차리는 거리 · 놓치는 거리 · 덮치기까지 (초) · 덮치며 쫓는 거리와 때 */
+const NEAR = 60,
+  LOSE = 90,
+  NOTICE = 1.2,
+  LUNGE = 260,
+  LUNGE_T = 1.8;
 export type Listener = Mover & {
   mode: (typeof MOODS)[number];
   t: number;
@@ -31,6 +39,7 @@ export type Listener = Mover & {
   feint: boolean;
   full: boolean;
   memo: P[];
+  /** 알아차린 사람 */ sure: number;
 };
 export const newListener = (rnd: Rnd): Listener => ({
   x: 700 + rnd() * 500,
@@ -52,6 +61,7 @@ export const newListener = (rnd: Rnd): Listener => ({
   feint: false,
   full: false,
   memo: [],
+  sure: -1,
 });
 /** 배 안에서 소리가 가는 거리: 층을 넘으면 많이 줄어든다 */
 export const far = (a: P, b: P): number => Math.abs(a.x - b.x) + Math.abs(deckOf(a.y) - deckOf(b.y)) * 105;
@@ -128,7 +138,13 @@ export function stepListener(s: Sim, dt: number): void {
     ears = f.ears;
   f.ears = [];
   f.t += dt;
+  const fell = plunge(s, f, dt);
   f.moving = 0;
+  if (fell) {
+    f.nook = f.sure = -1;
+    if (fell === "land") f.stun = 2.2;
+    return;
+  }
   f.calm = Math.max(0, f.calm - dt);
   const late = Math.max(0, (s.t - FLOOD_FROM) / (SINK_AT - FLOOD_FROM));
   if (f.stun > 0) {
@@ -139,7 +155,7 @@ export function stepListener(s: Sim, dt: number): void {
   // 다른 것들도 사는 배라 귀가 조금 무디다 (dull, 혼자면 더)
   // 귀: 노래할 때는 가까운 큰 소리만, 멈추면 세 배 넘게 멀리
   if (s.sea.deaf <= 0) {
-    const gain = f.mode === "hush" || f.mode === "search" ? 3.4 : f.mode === "rush" ? 1.6 : f.mode === "stand" ? 1.2 : f.calm > 0 ? 0.4 : 1,
+    const gain = f.mode === "hush" || f.mode === "search" || f.mode === "notice" ? 3.4 : f.mode === "rush" ? 1.6 : f.mode === "stand" ? 1.2 : f.calm > 0 ? 0.4 : 1,
       dull = alone(s) ? 0.62 : 0.78;
     let best: P | null = null,
       how = 1;
@@ -154,21 +170,48 @@ export function stepListener(s: Sim, dt: number): void {
     if (best) {
       const g = { x: best.x, y: deckOf(best.y) * H };
       if (f.mode === "rush") {
-        if (f.t > 0.7) f.goal = g;
+        if (f.t > 0.7 && f.sure < 0) f.goal = g;
       } else if (f.mode === "stand" && far(g, f) > 260) set(s, "hush");
       else {
         f.goal = g;
         emit(s, "heard", g);
         f.mode = "rush";
         f.t = 0;
-        f.nook = -1;
+        f.nook = f.sure = -1;
         f.feint = false;
         f.memo = [g, ...f.memo.filter((q) => far(q, g) > 160)].slice(0, 3);
         emit(s, "rush", f);
       }
     }
   }
-  if (f.mode === "stand") {
+  // 코앞에 있는 사람은 가만히 있어도 알아차린다. 막 하나 잡고 떠날 때는 모른다
+  if ((f.mode === "roam" || f.mode === "hush" || f.mode === "search") && f.t > 0 && !f.full && f.calm <= 9 && f.stair < 0 && !f.inside && !pit(s, f)) {
+    const p = s.players.find((q) => senses(s, q, NEAR));
+    if (p) {
+      set(s, "hush");
+      f.mode = "notice";
+      f.sure = p.id;
+      f.nook = -1;
+      f.feint = false;
+    }
+  }
+  if (f.mode === "notice") {
+    const p = s.players[f.sure];
+    if (!senses(s, p, LOSE)) {
+      f.sure = -1;
+      f.mode = "hush";
+      f.t = 0;
+    } else {
+      f.face = Math.sign(p.x - f.x) || f.face;
+      // 친구 기기에는 조금 늦게 보이니 그만큼 더 기다린다
+      if (f.t > NOTICE + p.lag) {
+        f.mode = "rush";
+        f.t = 0.7;
+        f.goal = { x: p.x, y: f.y };
+        emit(s, "rush", f);
+      }
+    }
+  } else if (f.mode === "stand") {
     if (s.t > 38) set(s, "roam");
   } else if (f.mode === "roam") {
     f.next -= dt;
@@ -178,12 +221,17 @@ export function stepListener(s: Sim, dt: number): void {
       if (f.t > 1.2) set(s, s.rnd() < 0.5 ? "hush" : "roam");
     }
   } else if (f.mode === "hush") {
-    if (f.stair >= 0 || f.inside) go(s, 60, dt);
+    if (f.stair >= 0 || f.inside || pit(s, f)) go(s, 60, dt);
     else if (f.t > (f.feint ? 4.2 : 2.6) + late * 1.2) {
       f.feint = false;
       set(s, "roam");
     }
   } else if (f.mode === "rush") {
+    if (f.sure >= 0) {
+      const p = s.players[f.sure];
+      if (f.t < 0.7 + LUNGE_T && senses(s, p, LUNGE)) f.goal = { x: p.x, y: f.y };
+      else f.sure = -1;
+    }
     if (f.t > 0.7 && go(s, 205 + late * 25, dt)) seek(s);
     if (f.t > 9) set(s, "search");
   } else if (f.nook >= 0 && f.t >= 0) {
@@ -223,17 +271,23 @@ export function stepListener(s: Sim, dt: number): void {
     f.mode = "roam";
     f.next = 8;
   }
-  f.head += ((f.mode === "hush" || f.mode === "search" ? Math.sin(f.t * 1.9) * 0.9 : f.mode === "rush" ? 0.35 : 0) - f.head) * Math.min(1, dt * 5);
+  f.head += ((f.mode === "hush" || f.mode === "search" ? Math.sin(f.t * 1.9) * 0.9 : f.mode === "rush" ? 0.35 : f.mode === "notice" ? 0.6 : 0) - f.head) * Math.min(1, dt * 5);
   for (const p of s.players)
     if (reach(s, p)) {
       take(s, p, "caught");
       f.mode = "search";
-      f.nook = -1;
+      f.nook = f.sure = -1;
       f.t = -0.6;
       f.calm = 24;
       f.full = true;
       break;
     }
+}
+/** 숨결이 닿는 자리에 있나: 숨었거나, 물속이거나, 등불이 꺼졌거나, 닫힌 문 너머면 모른다 */
+function senses(s: Sim, p: Player, r: number): boolean {
+  const f = s.foe,
+    dy = f.y - p.y;
+  return !(p.out || p.taken > 0 || p.nook >= 0 || p.dark > 0 || p.under || p.doll || onTop(p)) && Math.abs(p.x - f.x) < r && dy > -30 && dy < 96 && upTo(s, f, p.x) === p.x;
 }
 function reach(s: Sim, p: Player): boolean {
   const f = s.foe;
@@ -241,6 +295,7 @@ function reach(s: Sim, p: Player): boolean {
   const dx = Math.abs(p.x - f.x),
     dy = f.y - p.y;
   if (dx > 34 || dy < -30 || dy > 96) return false;
+  if (f.mode === "rush" && f.sure === p.id && dx < 26) return true;
   // 멈춰 선 사람은 못 찾는다
   if (p.still > 0.3) return false;
   // 달려와 더듬는 자리이거나, 코앞에서 움직였다. 살금살금 걸으면 거의 닿아야 안다

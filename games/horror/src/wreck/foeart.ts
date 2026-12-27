@@ -31,7 +31,7 @@ function hand(c: Ctx, x: number, y: number, a: number): void {
 }
 export function drawListener(c: Ctx, f: Listener, t: number, stoop: number): void {
   const rush = f.mode === "rush" && f.t > 0.55,
-    hear = f.mode === "hush" || f.mode === "search",
+    hear = f.mode === "hush" || f.mode === "search" || f.mode === "notice",
     walk = Math.min(1, f.moving),
     s = Math.sin(f.step),
     k = Math.cos(f.step),
