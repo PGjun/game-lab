@@ -96,6 +96,7 @@ import { liftAt } from "./decks";
 import { hauntLift } from "./haunthouse";
 import { keepLook } from "./mylook";
 import { nearHaunt } from "./hauntsite";
+import { addWreckOwed, wreckOwed } from "./wreckowed";
 import { castTarget, gachaAt, nearBlackjack, nearBoatShop, nearCollector, nearCostume, nearDigShop, nearPetShop, nearShop, nearSlot, nearStash, nearSupply, roundWalkable, SPAWN, walk } from "./world";
 
 const BUBBLE_TIME = 2.6;
@@ -195,6 +196,8 @@ export function startFish(gc: GameContext): () => void {
   /** 배들 · 서버에 배 일을 물어보고 답을 기다리는 중 (안 되면 까닭을 띄운다) */
   const boats = createBoats(me);
   let boatAsk = false;
+  /** 침몰에서 막 받은 돈: 로딩창이 걷히면 머리 위에 띄운다 */
+  let earned = 0;
   let boatBar = "";
   /** 펫들 (내 화면에서 움직인다) · 쓰다듬을 수 있는 펫 (주인 자리) · 쓰다듬기 연달아 막기 */
   const pets = createPets();
@@ -1056,6 +1059,8 @@ export function startFish(gc: GameContext): () => void {
         importing = true;
         toWorld({ k: "import", save: old });
       }
+      // 침몰에서 벌어 온 돈
+      if (wreckOwed()) toWorld({ k: "wreck", coins: wreckOwed() });
       const oldDex = takeOldDex();
       dexMoving = !!oldDex && m.save.dex.moved < DEX_MOVES;
       if (dexMoving) toWorld({ k: "dex-import", dex: oldDex });
@@ -1130,6 +1135,10 @@ export function startFish(gc: GameContext): () => void {
     else if (m.k === "spot") spot.got(m.t);
     else if (m.k === "mails") mail.set(m.mails);
     else if (m.k === "box") boxOpener.got(m.coins);
+    else if (m.k === "wreck") {
+      addWreckOwed(-m.coins);
+      earned = m.coins;
+    }
     else if (m.k === "save") {
       if (!importing) {
         // 빙고 슬롯은 건 돈·받은 돈을 기계 소리로 알린다
@@ -1234,6 +1243,7 @@ export function startFish(gc: GameContext): () => void {
       if (m.key === "bj") return bj.rejected();
       if (m.key === "feat") return feats.refresh();
       if (m.key === "mail") return mail.rejected(m.why === "full");
+      if (m.key === "wreck") return;
       if (m.key === "sell") pendingSale = false;
       if (m.key === "garden") pendingCrop = null;
       if (m.key === "loot") {
@@ -1613,6 +1623,11 @@ export function startFish(gc: GameContext): () => void {
       bj: bj.look(),
     });
     hud.update(day, save, shownCoins());
+    if (earned && v.loading.hidden) {
+      sound.play("sell");
+      overMe(`+${earned.toLocaleString()}`, "#ffe08a");
+      earned = 0;
+    }
     // 지도 (열려 있을 때만): 선실 안이면 따라가던 자리가 선실 좌표라, 남은 받은 자리 · 탄 배 자리로
     map.frame(() => ({
       me: { seat: me, pos: myPos, color: myColor, look: save },

@@ -3,7 +3,7 @@ import { addRest, bugByKey, dayPart, BITE_KEEP, dayTime, fishByKey, heldByKey, H
 import { FIND_KEEP, FINDS, findByKey } from "./finds";
 import { fishShine, fishVariant, SPECIES, type Zone } from "./fishes";
 import { moveOldDex, noteDex } from "./dex";
-import { noteStats } from "./stats";
+import { noteStats, noteWreck } from "./stats";
 import { rankCatch, skillOf } from "./rank";
 import { bagFull, buy, toggleLock, useFull, COINS_MAX, DROP_BACK, DROP_BACK_MAX, dropItem, feedPet, importSave, shiftFed, itemPrice, openBox, ownsStyle, parseGoods, sellItems, stashFull, stashPut, stashTake, STYLE_PARTS, takeFeat, takeMail, undropItem, wearTitle, type Save, type StockSlot, type StylePart } from "./economy";
 import { createQuietCasts, type Cast } from "./quietbite";
@@ -20,6 +20,7 @@ import { liveMail, MAIL_MAX, mailsAt, type Letter } from "./mail";
 import { GEAR_OWNED, pullPrize, THEMES } from "./gacha";
 import { BOAT_LANDING, shipIndex, type Boat } from "./boats";
 import { hasCabinStash } from "./cabin";
+import { payWreck } from "./wreckpay";
 import { createTableJudge } from "./villagetable";
 import { inMap } from "./island";
 import { createBoatJudge } from "./villageboat";
@@ -549,6 +550,12 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
       case "box": {
         const coins = openBox(m.save, msg.kind);
         return coins === null ? no(seat, "bad", "box") : [{ to: seat, m: { k: "box", coins } }, changed(seat, m)];
+      }
+      case "wreck": {
+        const coins = payWreck(m.save, msg.coins, now, COINS_MAX);
+        if (!coins) return no(seat, "bad", "wreck");
+        noteWreck(m.save.stats, coins);
+        return [{ to: seat, m: { k: "wreck", coins } }, changed(seat, m)];
       }
       case "title":
         if (!Number.isInteger(msg.id) || !wearTitle(m.save, msg.id)) return no(seat, "bad");

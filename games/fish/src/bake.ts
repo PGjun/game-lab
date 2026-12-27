@@ -22,7 +22,8 @@ export function dropBaked(prefix: string): void {
 /** 굽는 해상도: 지금 변환의 배율을 0.25 단위로 올려 잡는다 (조금 크게 구워야 붙일 때 안 흐리다) */
 function resOf(ctx: CanvasRenderingContext2D, scale: number): number {
   const m = ctx.getTransform();
-  return Math.max(0.25, Math.ceil(Math.hypot(m.a, m.b) * scale * 4) / 4);
+  // 기울인 화면에서는 배율이 소수 끝자리에서 흔들린다: 딱 떨어지는 배율(2 등)이 두 장으로 구워지지 않게 조금 뺀다
+  return Math.max(0.25, Math.ceil(Math.hypot(m.a, m.b) * scale * 4 - 1e-4) / 4);
 }
 
 /**

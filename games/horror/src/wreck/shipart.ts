@@ -633,17 +633,12 @@ function rail(g: Ctx, l: Stair): void {
   g.restore();
 }
 /** 계단으로 다니는 사람을 가리는 위층 복도 바닥 */
-export function drawFlightFront(c: Ctx, s: Ship, l: Stair): void {
+export function drawFlightFront(c: Ctx, s: Ship, seed: number, l: Stair): void {
   const m = (l.x + l.x2) / 2,
     half = m < FORE ? FORE - NOSE : HALL,
     a = m - half + 8,
     b = m + half - 8;
-  c.save();
-  c.beginPath();
-  c.rect(a, l.d * H, b - a, THICK);
-  c.clip();
-  floor(c, s, l.d, a - 8, b + 8);
-  c.restore();
+  drawBaked(c, `wreck:${seed}:${STERN}:front${l.d}:${l.x}`, { x: a, y: l.d * H, w: b - a, h: THICK }, (g) => floor(g, s, l.d, a - 8, b + 8));
 }
 /** 내려가는 계단 어귀: 바닥의 어두운 구멍과 붉은 카펫 끝 (아래층은 철판) · 양옆 난간 기둥 */
 function mouth(c: Ctx, l: Stair): void {

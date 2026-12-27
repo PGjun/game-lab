@@ -198,6 +198,8 @@ export type WorldIn =
   | { k: "title"; id: number }
   /** 우편 받기 (번호들, 선물이 없는 것은 읽음 표시). 기간·받았는지는 서버가 본다: mail.ts */
   | { k: "mail"; ids: string[] }
+  /** 침몰에서 살아 나온 내 몫 받기 (한도 안에서만 준다: wreckpay.ts) */
+  | { k: "wreck"; coins: number }
   /** 가방의 랜덤 상자 하나 열기 (종류 번호, 무엇이 나올지는 서버가: boxes.ts) */
   | { k: "box"; kind: number }
   /** 닉네임 정하기·바꾸기 (처음엔 기기가 자동 이름을, 규칙 nick.ts). 남과 겹치면 no "taken" */
@@ -261,6 +263,8 @@ export type WorldOut =
   | { k: "mails"; mails: Letter[] }
   /** 연 상자에서 나온 돈 (이어서 오는 save 에 이미 들어 있다) */
   | { k: "box"; coins: number }
+  /** 침몰에서 번 돈을 받았다 (이어서 오는 save 에 들어 있다) */
+  | { k: "wreck"; coins: number }
   /** 열린 나무 상자가 바뀜 (열림 · 담김 · 닫힘). who: 방금 연 사람 */
   | ({ k: "crate"; who?: number } & OpenCrate)
   /** 다 팠다: 나온 것 (파낸 것 번호, null 꽝). 나온 것은 모두에게 (그 사람이 들어 보인다), 꽝은 판 사람에게만 */

@@ -28,6 +28,7 @@ import { checkSlot } from "./check-slot";
 import { checkMail } from "./check-mail";
 import { checkSnow } from "./check-snow";
 import { checkBlackjack } from "./check-blackjack";
+import { checkWreck } from "./check-wreck";
 import { hullDesigns } from "../src/shiphull";
 import { DOOR_X, WHALE_HULL } from "../src/shipgeom";
 import { cabinDesigns } from "../src/shipcabin";
@@ -50,6 +51,7 @@ function check(name: string, ok: boolean, detail = ""): void {
 }
 
 checkIsle(check);
+checkWreck(check);
 
 // 배 꾸미기 (ships.ts): 기본 모양은 공짜 · 산 옵션은 다시 써도 공짜, 색은 바꿀 때마다 값 · 깨진 값은 거절 · 저장 읽기가 깨지지 않음
 const wallet = { coins: 100000, ships: loadShips(null) };

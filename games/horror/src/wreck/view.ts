@@ -11,7 +11,7 @@ import { drawGood, topOf } from "./goodsart";
 import { drawNook, hiddenIn } from "./hide";
 import { drawLantern, gripOf } from "./kidpose";
 import { cageAt, lidY } from "./lift";
-import { drawDark, type Glow, sight } from "./light";
+import { drawDark, edgeOf, type Glow, sight, under } from "./light";
 import { far } from "./listener";
 import { BELL, BOAT, DECKS, H, LEVER, LOW, type P, PANEL, SHAFT, STERN, STRAP, THICK, WELL } from "./map";
 import { depthAt, WARN } from "./sea";
@@ -22,7 +22,7 @@ import { drawBite, drawEel, drawEmbrace, drawThing } from "./thingart";
 import { BELL_Y, eelY, type Thing } from "./things";
 import { hop } from "./travel";
 import { drawGreet, drawUsher, usherEyes } from "./usherart";
-import { drawRain, drawSky, drawWater, drawWaterline, type Seen } from "./weather";
+import { buried, drawRain, drawSky, drawWater, drawWaterline, type Seen } from "./weather";
 
 /** 끈 손잡이: 당기는 시간, 가만히 있을 때 바닥에서 높이, 손 높이 (뻗어 쥐고 끌어내린다) */
 const PULL = 0.6,
@@ -61,7 +61,10 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
   /** 장어가 지나온 길: 앞이 머리 */
   let trail: P[] = [];
   const moved = new Map<number, { held: boolean; x: number; y: number; ox: number; oy: number; k: number }>(),
-    acts: ({ x: number; t: number; both: boolean; pull?: boolean } | undefined)[] = [];
+    acts: ({ x: number; t: number; both: boolean; pull?: boolean } | undefined)[] = [],
+    /** 구워 둔 방: 화면에 들기 조금 전에 한 장면에 하나씩 */ warm = new Set<number>(),
+    /** 화면 크기: 바뀔 때만 잰다 */ size = { w: 0, h: 0 };
+  new ResizeObserver(() => (size.w = 0)).observe(canvas);
   const spray = (p: P, n: number, f: string[], up: number, wide: number, r = 2.6) => {
     for (let i = 0; i < n && bits.length < 90; i++)
       bits.push({
@@ -425,15 +428,19 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
       board.fill(0);
       strap.fill(0);
       moved.clear();
+      warm.clear();
       acts.length = 0;
       trail = [];
     },
     hear,
     draw(s: Sim, me: Player, t: number, dt: number, title = false): void {
-      const box = canvas.getBoundingClientRect(),
-        dpr = screenDpr(),
-        W = Math.round(box.width * dpr),
-        HH = Math.round(box.height * dpr);
+      if (!size.w) {
+        size.w = canvas.clientWidth;
+        size.h = canvas.clientHeight;
+      }
+      const dpr = screenDpr(),
+        W = Math.round(size.w * dpr),
+        HH = Math.round(size.h * dpr);
       if (canvas.width !== W || canvas.height !== HH) {
         canvas.width = W;
         canvas.height = HH;
@@ -441,7 +448,7 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
       moan = Math.max(0, moan - dt * 3);
       flinch = Math.max(0, flinch - dt * 1.6);
       const f = s.foe,
-        sc = Math.min(1.9, Math.max(0.9, Math.min(box.width / 360, box.height / 500))) * dpr * cam.zoom,
+        sc = Math.min(1.9, Math.max(0.9, Math.min(size.w / 360, size.h / 500))) * dpr * cam.zoom,
         vw = W / sc,
         vh = HH / sc,
         th = s.sea.tilt;
@@ -478,27 +485,41 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = "#070b14";
+      const x0 = cam.x - vw / 2 - 90,
+        x1 = cam.x + vw / 2 + 90,
+        y0 = cam.y - vh / 2 - 90,
+        y1 = cam.y + vh / 2 + 90,
+        seen: Seen = { x0, x1, y0, y1 },
+        // 기운 화면의 네 귀퉁이까지 선체 속이면 바탕을 선체 색으로 한 번만 칠한다
+        lean = Math.abs(Math.sin(th)),
+        ex = vw / 2 + (vh / 2) * lean + 20,
+        ey = vh / 2 + (vw / 2) * lean + 20,
+        deep = buried({ x0: cam.x - ex, x1: cam.x + ex, y0: cam.y - ey, y1: cam.y + ey });
+      ctx.fillStyle = deep ? "#1a202b" : "#070b14";
       ctx.fillRect(0, 0, W, HH);
       ctx.translate(W / 2 + (Math.random() - 0.5) * cam.shake * dpr, HH / 2 + (Math.random() - 0.5) * cam.shake * dpr);
       ctx.rotate(th);
       ctx.scale(sc, sc);
       ctx.translate(-cam.x, -cam.y);
       const m = ctx.getTransform();
-      const x0 = cam.x - vw / 2 - 90,
-        x1 = cam.x + vw / 2 + 90,
-        y0 = cam.y - vh / 2 - 90,
-        y1 = cam.y + vh / 2 + 90,
-        seen: Seen = { x0, x1, y0, y1 };
       const flash = s.sea.flash > 0 ? Math.max(0, Math.sin(s.sea.flash * 21)) * Math.min(1, s.sea.flash * 3) : 0;
-      drawSky(ctx, s, seen, t, th);
+      if (!deep) drawSky(ctx, s, seen, t, th);
       drawRig(ctx, t, bell);
       if (x1 > STERN && !title) drawTally(ctx, cargo(s), goal(here(s)), s.sea.tilt);
-      drawHull(ctx);
+      if (!deep) drawHull(ctx);
       if (y0 < 0) drawTop(ctx, s.ship, seed);
       s.ship.rooms.forEach((r, i) => {
-        if (r.x < x1 && r.x + r.w > x0 && r.deck * H > y0 && (r.deck - 1) * H < y1) drawRoom(ctx, s.ship, seed, i);
+        if (r.x < x1 && r.x + r.w > x0 && r.deck * H > y0 && (r.deck - 1) * H < y1) {
+          warm.add(i);
+          drawRoom(ctx, s.ship, seed, i);
+        }
       });
+      // 곧 보일 방 하나를 미리 굽는다: 걸어가다 방이 나올 때 한꺼번에 굽느라 끊기지 않게
+      const soon = s.ship.rooms.findIndex((r, i) => !warm.has(i) && r.x < x1 + 200 && r.x + r.w > x0 - 200 && r.deck * H > y0 - 120 && (r.deck - 1) * H < y1 + 120);
+      if (soon >= 0) {
+        warm.add(soon);
+        drawRoom(ctx, s.ship, seed, soon);
+      }
       if (flash > 0)
         for (const r of s.ship.rooms)
           for (const q of windows(s.ship, r)) if (q.x > x0 && q.x < x1 && q.y > y0 && q.y < y1) el(ctx, q.x, q.y, 16, 16, `rgba(196,220,255,${flash})`);
@@ -591,7 +612,7 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
       for (const h of s.things) if (h.stair >= 0) thing(h);
       if (f.stair >= 0) captain();
       for (const p of s.players) if (p.stair >= 0) kid(s, p, t, dt);
-      for (const l of s.ship.stairs) if ((l.d + 1) * H + 20 > y0 && l.d * H - 20 < y1 && l.x + 260 > x0 && l.x - 260 < x1) drawFlightFront(ctx, s.ship, l);
+      for (const l of s.ship.stairs) if ((l.d + 1) * H + 20 > y0 && l.d * H - 20 < y1 && l.x + 260 > x0 && l.x - 260 < x1) drawFlightFront(ctx, s.ship, seed, l);
       for (const h of s.things) if (h.stair < 0) thing(h);
       if (f.stair < 0) captain();
       if (x1 > STERN) {
@@ -679,22 +700,28 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
       for (const q of dials) leaks.push({ ...q, r: 34, k: 0.75 });
       const jelly = s.things.filter((h) => h.kind === "jelly" && h.stun <= 0 && h.x > x0 && h.x < x1 && h.y > y0 && h.y < y1);
       for (const h of jelly) leaks.push({ x: h.x + Math.sin(th) * BELL_Y, y: h.y + BELL_Y + h.len * 0.3, r: 58 + h.len * 0.3, k: 0.6 });
-      drawDark(ctx, m, see, glows, leaks, Math.max(0.2, (title ? 0.6 : 0.99) - flash * 0.62) * cam.night, up ? { x: -600, y: -700, w: 4200, h: 700 } : null);
+      // 가장자리는 어둠과 한 판에 칠한다. 어둠 위에 그리는 불빛은 가장자리에 덮인 만큼 옅게
+      const edge = edgeOf(squeeze, title),
+        rim = (x: number, y: number): number => {
+          const q = m.transformPoint({ x, y });
+          return under(edge, (q.x / W) * 2 - 1, (q.y / HH) * 2 - 1);
+        };
+      drawDark(ctx, m, see, glows, leaks, Math.max(0.2, (title ? 0.6 : 0.99) - flash * 0.62) * cam.night, up ? { x: -600, y: -700, w: 4200, h: 700 } : null, edge);
       ctx.setTransform(m);
       // 어둠 위: 비상등 · 물낯의 어렴풋한 빛 · 듣는 나팔의 붉은 목
       ctx.globalCompositeOperation = "lighter";
       s.ship.lamps.forEach((l, i) => {
         if (l.x < x0 || l.x > x1 || l.y < y0 || l.y > y1 || depthAt(s.sea, l) > 0) return;
-        if (volt > 0.6 && Math.sin(t * 1.7 + i * 2.1) > -0.55 && Math.sin(t * 23 + i * 7) > -0.93) drawGlowImage(ctx, red, l.x, l.y, 34, 0.42);
+        if (volt > 0.6 && Math.sin(t * 1.7 + i * 2.1) > -0.55 && Math.sin(t * 23 + i * 7) > -0.93) drawGlowImage(ctx, red, l.x, l.y, 34, 0.42 * rim(l.x, l.y));
       });
-      drawGlowImage(ctx, amber, BOAT.x + BOAT.w - 8, -30, 90, 0.4);
+      if (x1 > BOAT.x && y0 < 60) drawGlowImage(ctx, amber, BOAT.x + BOAT.w - 8, -30, 90, 0.4 * rim(BOAT.x + BOAT.w - 8, -30));
       const blue = glowImage([
         [0, "rgba(120,220,225,1)"],
         [0.4, "rgba(90,170,200,0.35)"],
         [1, "rgba(70,140,190,0)"],
       ]);
-      for (const h of jelly) drawGlowImage(ctx, blue, h.x + Math.sin(th) * BELL_Y, h.y + BELL_Y, 62, 0.4);
-      for (const q of dials) drawGlowImage(ctx, amber, q.x, q.y, 24, 0.5);
+      for (const h of jelly) drawGlowImage(ctx, blue, h.x + Math.sin(th) * BELL_Y, h.y + BELL_Y, 62, 0.4 * rim(h.x, h.y + BELL_Y));
+      for (const q of dials) drawGlowImage(ctx, amber, q.x, q.y, 24, 0.5 * rim(q.x, q.y));
       // 등 뒤 어둠에서 안내원 눈이 먼저 보인다
       for (const h of s.things)
         if (h.kind === "usher") {
@@ -710,7 +737,7 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
               q.x,
               q.y,
               11,
-              0.55,
+              0.55 * rim(q.x, q.y),
             );
         }
       // 물속에서 장어 눈이 먼저 보인다
@@ -726,7 +753,7 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
             trail[0].x + h.face * 8,
             trail[0].y - 5,
             15,
-            0.8,
+            0.8 * rim(trail[0].x, trail[0].y),
           );
       if (flash > 0) {
         ctx.fillStyle = `rgba(120,160,220,${flash * 0.16})`;
@@ -767,18 +794,7 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
       }
       ctx.globalAlpha = 1;
       if (me.breath < BREATH - 0.2 && !me.out) drawRing(ctx, me.x, me.y - 76, me.breath / BREATH, me.breath < BREATH * 0.35 ? "#e8735a" : "#9fd3dc");
-      // 가장자리: 노래가 멈추면 시야가 조여 온다
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      const edge = glowImage([
-          [0, "rgba(2,2,6,0)"],
-          [0.45, "rgba(2,2,6,0)"],
-          [0.8, "rgba(2,2,6,0.72)"],
-          [1, "rgba(2,2,6,0.95)"],
-        ]),
-        zoom = 1.45 - squeeze * 0.33;
-      ctx.globalAlpha = title ? 0.6 : 0.75 + squeeze * 0.25;
-      ctx.drawImage(edge, W / 2 - (W * zoom) / 1.6, HH / 2 - (HH * zoom) / 1.6, W * zoom * 1.25, HH * zoom * 1.25);
-      ctx.globalAlpha = 1;
       if (omen > 0) drawOmen(ctx, W / 2, Math.min(HH * 0.2, 96 * dpr), dpr, s, t, omen);
       if (!title && !s.over)
         for (const p of s.players) if (p.doll && p !== me) drawDollSign(ctx, m.transformPoint({ x: p.x, y: p.y - 24 }), W, HH, dpr, t, p.by < 0);

@@ -62,6 +62,7 @@ export function saveView(raw: unknown): SaveView {
       ["판 돈", num(st.sold)],
       ["빙고 슬롯", `${num(st.slotSpins)}번 · 건 돈 ${num(st.slotBet)} · 받은 돈 ${num(st.slotWon)}`],
       ["블랙잭", `${num(st.bjHands)}판 · 건 돈 ${num(st.bjBet)} · 받은 돈 ${num(st.bjWon)}`],
+      ["침몰", num(st.wreck)],
     ],
     lists: [
       [`가방 ${bagUsed(s)}/${s.bagMax}`, [...tally(s.bag.map(itemName)), ...stock(s)]],

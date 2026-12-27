@@ -1,3 +1,4 @@
+import { drawBaked } from "@party/fish/bake";
 import { drawGlowImage, glowImage } from "@party/fish/glow";
 import { type Ctx, el, line, TAU } from "./brush";
 import { drawDollMark } from "./dollart";
@@ -26,6 +27,23 @@ export function drawArrows(ctx: Ctx, s: Sim, me: Player, t: number): void {
       }
   }
 }
+/** 값 글자: 테두리까지 한 번 구워 두고 붙인다. 글꼴이 아직 안 왔으면 굽지 않는다 */
+function drawValue(ctx: Ctx, v: number, dear: boolean, hurt: boolean): void {
+  const font = `${dear ? 19 : 14}px Jua, sans-serif`,
+    write = (c: Ctx) => {
+      const word = v.toLocaleString();
+      c.textAlign = "center";
+      c.lineJoin = "round";
+      c.font = font;
+      c.strokeStyle = "rgba(8,10,18,0.85)";
+      c.lineWidth = 4;
+      c.strokeText(word, 0, 0);
+      c.fillStyle = hurt ? "#ec9a86" : dear ? "#ffd766" : "#e6dcc4";
+      c.fillText(word, 0, 0);
+    };
+  if (document.fonts.check(font, "0")) drawBaked(ctx, `wreck:tag:${v}:${dear}:${hurt}`, { x: -40, y: -20, w: 80, h: 27 }, write);
+  else write(ctx);
+}
 /** 값: 가까이 가면 보인다. 비싼 것은 크게 반짝인다. 보석함인 척하는 게도 값을 속인다 */
 export function drawTags(ctx: Ctx, s: Sim, me: Player, t: number, th: number): void {
   const amber = glowImage([
@@ -42,8 +60,6 @@ export function drawTags(ctx: Ctx, s: Sim, me: Player, t: number, th: number): v
       .filter((q) => q.d < 96 && q.i.y - me.y < 30 && me.y - q.i.y < 90)
       .sort((a, b) => a.d - b.d)
       .slice(0, 3);
-    ctx.textAlign = "center";
-    ctx.lineJoin = "round";
     for (const { i, d } of tags) {
       const v = worth(i),
         dear = v >= 600,
@@ -57,12 +73,7 @@ export function drawTags(ctx: Ctx, s: Sim, me: Player, t: number, th: number): v
         drawGlowImage(ctx, amber, 0, -5, 34, 0.4 * ctx.globalAlpha);
         ctx.globalCompositeOperation = "source-over";
       }
-      ctx.font = `${dear ? 19 : 14}px Jua, sans-serif`;
-      ctx.strokeStyle = "rgba(8,10,18,0.85)";
-      ctx.lineWidth = 4;
-      ctx.strokeText(v.toLocaleString(), 0, 0);
-      ctx.fillStyle = i.hp < 0.99 ? "#ec9a86" : dear ? "#ffd766" : "#e6dcc4";
-      ctx.fillText(v.toLocaleString(), 0, 0);
+      drawValue(ctx, v, dear, i.hp < 0.99);
       if (dear) {
         const a = t * 1.6 + i.id,
           r = Math.max(0, Math.sin(a * 2)) * 4.5,

@@ -87,6 +87,8 @@ export type Save = Stock & {
   mail: MailDone;
   /** 안 연 랜덤 상자 수 (종류마다): boxes.ts */
   boxes: number[];
+  /** 침몰에서 번 돈을 받을 수 있는 만큼이 차오르기 시작한 때 (서버 시각 ms): wreckpay.ts */
+  wreckFrom: number;
   /** 블랙잭 판 중인 것 (건 돈은 이미 뺐다, blackjack.ts). 끝나면 없다 */
   bj?: BjHand;
 };
@@ -101,7 +103,7 @@ export const shopStyles = (part: StylePart): number[] => Array.from({ length: ST
 export const ownsStyle = (s: Save, part: StylePart, id: number): boolean => id === 0 || s.styles[part].includes(id);
 
 export const BAG_START = 20;
-export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, stashMax: STASH_START, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, styles: { hair: [], eye: [], blush: [], shape: [] }, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0, locks: [], tickets: TICKET_GIFT, xmasTickets: 0, ticketGift: 1, rodSkins: [], rodSkin: -1, fxs: [], fx: -1, mail: {}, boxes: BOX_KINDS.map(() => 0) });
+export const freshSave = (): Save => ({ coins: 0, bag: [], bagMax: BAG_START, stash: { items: [], decos: [], seeds: [], produce: [], food: [0] }, stashMax: STASH_START, rod: 0, bait: 3, hats: [], lootTimes: {}, hat: -1, hair: 0, eye: 0, blush: 0, shape: 0, styles: { hair: [], eye: [], blush: [], shape: [] }, outfits: [], outfit: -1, color: -1, boats: [], boat: -1, ships: loadShips(null), pets: [], pet: -1, decos: [], seeds: [], produce: [], food: [0], quests: freshQuests(), dex: freshDex(), stats: freshStats(), nick: "", feats: [], title: -1, away: 0, detector: 0, buried: [], digDay: 0, locks: [], tickets: TICKET_GIFT, xmasTickets: 0, ticketGift: 1, rodSkins: [], rodSkin: -1, fxs: [], fx: -1, mail: {}, boxes: BOX_KINDS.map(() => 0), wreckFrom: 0 });
 
 const STOCK_KEYS = ["decos", "seeds", "produce", "food"] as const;
 export type StockKey = (typeof STOCK_KEYS)[number];
@@ -565,6 +567,7 @@ export function loadedSave(v: unknown): Save {
   save.title = loadTitle(stored?.title, save.feats);
   // 나간 때는 서버 저장에서만 (서버가 나갈 때 적는다)
   save.away = typeof stored?.away === "number" && Number.isFinite(stored.away) && stored.away > 0 ? stored.away : 0;
+  save.wreckFrom = typeof stored?.wreckFrom === "number" && Number.isFinite(stored.wreckFrom) && stored.wreckFrom > 0 ? stored.wreckFrom : 0;
   // 탐지기 · 묻힌 자리는 서버 저장에서만 (빈 자리는 서버가 들어올 때 채운다)
   save.detector = stored?.detector === 1 || stored?.detector === 2 ? stored.detector : 0;
   save.buried = save.detector ? loadBuried(stored?.buried) : [];

@@ -22,7 +22,8 @@
     "./kid": "./src/kid.ts",
     "./mylook": "./src/mylook.ts",
     "./shop": "./src/shop.ts",
-    "./slide": "./src/slide.ts"
+    "./slide": "./src/slide.ts",
+    "./wreckowed": "./src/wreckowed.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

@@ -1,6 +1,6 @@
 import { drawGlowImage, glowImage } from "@party/fish/glow";
 import type { Ctx } from "./brush";
-import { DECKS, H, LOW, MID, STERN, WELL } from "./map";
+import { DECKS, H, HULL, LOW, MID, STERN, WELL } from "./map";
 import { DEEP, surface } from "./sea";
 import type { Sim } from "./sim";
 
@@ -11,7 +11,14 @@ const waveAt =
   (s: Sim, t: number) =>
   (x: number): number =>
     surface(s.sea, x) + Math.sin(x * 0.05 + t * 2.2) * 1.8 + Math.sin(x * 0.021 - t * 1.4) * 2.2;
-/** 하늘과 바깥 바다: 배가 가라앉으며 바깥 물낯도 같이 올라온다 */
+/** 선체에 다 가려 바깥이 안 보이는 네모 (deckart.ts 의 drawHull 보다 조금 안쪽) */
+const hid = () => ({ x0: HULL[LOW] + 80, x1: STERN - 60, y0: 30, y1: LOW * H + 36 });
+/** 화면에 선체 속만 보이나: 그러면 하늘·바다·선체를 안 칠한다 */
+export function buried({ x0, x1, y0, y1 }: Seen): boolean {
+  const h = hid();
+  return x0 > h.x0 && x1 < h.x1 && y0 > h.y0 && y1 < h.y1;
+}
+/** 하늘과 바깥 바다: 배가 가라앉으며 바깥 물낯도 같이 올라온다. 바다는 선체에 가린 가운데를 빼고 칠한다 (폰) */
 export function drawSky(ctx: Ctx, s: Sim, { x0, x1, y0, y1 }: Seen, t: number, th: number): void {
   if (y0 < 0) {
     ctx.fillStyle = "#0d1424";
@@ -33,12 +40,27 @@ export function drawSky(ctx: Ctx, s: Sim, { x0, x1, y0, y1 }: Seen, t: number, t
   }
   const out = Math.max(24, (s.sea.level / (DEEP + 26)) * 330 + 20),
     sea = (off: number, col: string, amp: number) => {
+      const wave = (x: number) => out + off - (x - MID) * Math.sin(th) + Math.sin(x * 0.017 + t * 1.2 + off) * amp,
+        /** a~b 사이를 물낯(top 보다 위로는 안 간다)에서 low 까지 */
+        band = (a: number, b: number, top: number, low: number) => {
+          if (b <= a || low <= top) return;
+          ctx.beginPath();
+          ctx.moveTo(a, low);
+          for (let x = a; x < b + 24; x += 24) {
+            const q = Math.min(b, x);
+            ctx.lineTo(q, Math.max(top, Math.min(low, wave(q))));
+          }
+          ctx.lineTo(b, low);
+          ctx.fill();
+        },
+        h = hid(),
+        l = Math.max(x0, h.x0 - 1),
+        r = Math.min(x1, h.x1 + 1);
       ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.moveTo(x0, y1);
-      for (let x = x0; x <= x1 + 24; x += 24) ctx.lineTo(x, out + off - (x - MID) * Math.sin(th) + Math.sin(x * 0.017 + t * 1.2 + off) * amp);
-      ctx.lineTo(x1 + 24, y1);
-      ctx.fill();
+      band(x0, Math.min(x1, h.x0), y0, y1);
+      band(l, r, y0, Math.min(y1, h.y0));
+      band(l, r, Math.max(y0, h.y1), y1);
+      band(Math.max(x0, h.x1), x1, y0, y1);
     };
   sea(0, "#122238", 7);
   sea(26, "#0c1829", 9);

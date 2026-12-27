@@ -63,8 +63,40 @@ const page = (c: Ctx | undefined, w: number, h: number): Ctx => {
   return q;
 };
 export type Glow = P & { r: number; k: number };
+/** 어두운 가장자리: 가운데에서 떨어진 몫 → 진하기 */
+const RIM = [
+  [0, 0],
+  [0.45, 0],
+  [0.8, 0.72],
+  [1, 0.95],
+] as const;
+/** 그림을 화면의 zoom 배로 덮는다 */
+export type Edge = { img: HTMLCanvasElement; zoom: number; k: number };
+/** 노래가 멈추면(squeeze) 시야가 조여 온다 */
+export const edgeOf = (squeeze: number, title: boolean): Edge => ({
+  img: glowImage(RIM.map(([a, k]) => [a, `rgba(2,2,6,${k})`] as const)),
+  zoom: (1.45 - squeeze * 0.33) * 1.25,
+  k: title ? 0.6 : 0.75 + squeeze * 0.25,
+});
+/** 어둠 위에 그리는 불빛이 가장자리에 덮이고 남는 몫. x, y 는 화면 가운데에서 끝까지를 1 로 */
+export function under(e: Edge, x: number, y: number): number {
+  const d = Math.min(1, Math.hypot(x, y) / e.zoom),
+    i = Math.max(1, RIM.findIndex(([a]) => a >= d)),
+    [a, k] = RIM[i - 1],
+    [b, l] = RIM[i];
+  return 1 - e.k * (k + ((l - k) * (d - a)) / (b - a));
+}
 /** see 안에서만 보이는 빛(glows)과, 가려도 새어 나오는 빛(leaks: 비상등·친구 등불). night 0~1 */
-export function drawDark(ctx: Ctx, m: DOMMatrix, see: P[], glows: readonly Glow[], leaks: readonly Glow[], night: number, open: Box | null): void {
+export function drawDark(
+  ctx: Ctx,
+  m: DOMMatrix,
+  see: P[],
+  glows: readonly Glow[],
+  leaks: readonly Glow[],
+  night: number,
+  open: Box | null,
+  edge: Edge,
+): void {
   const w = Math.ceil(ctx.canvas.width / SHADE),
     h = Math.ceil(ctx.canvas.height / SHADE),
     d = (shade = page(shade, w, h)),
@@ -113,6 +145,11 @@ export function drawDark(ctx: Ctx, m: DOMMatrix, see: P[], glows: readonly Glow[
   d.setTransform(1, 0, 0, 1, 0, 0);
   d.globalAlpha = 1;
   d.drawImage(g.canvas, 0, 0);
+  // 가장자리도 이 작은 판에 같이 칠한다: 화면 전체를 한 번 더 덮지 않는다
+  d.globalCompositeOperation = "source-over";
+  d.globalAlpha = edge.k;
+  d.drawImage(edge.img, (w - w * edge.zoom) / 2, (h - h * edge.zoom) / 2, w * edge.zoom, h * edge.zoom);
+  d.globalAlpha = 1;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;

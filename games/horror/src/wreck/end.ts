@@ -1,4 +1,5 @@
 import { drawKid } from "@party/fish/kid";
+import { addWreckOwed } from "@party/fish/wreckowed";
 import { kidOf } from "../looks";
 import type { WreckText } from "../texts";
 import { drawDoll } from "./dollart";
@@ -32,7 +33,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""):
 /** 합계가 올라가는 때 (초) */
 const COUNT = 1.2;
 
-/** 끝 화면: 배에 탄 사람끼리 실은 값을 똑같이 나눈다. 못 탄 사람은 인형인 채로 빈손. 매 프레임 부를 함수를 돌려준다 */
+/** 끝 화면: 배에 탄 사람끼리 실은 값을 똑같이 나눈다. 못 탄 사람은 인형인 채로 빈손. 내 몫은 진짜 냥이다. 매 프레임 부를 함수를 돌려준다 */
 export function showEnd(result: HTMLElement, goods: HTMLElement, s: Sim, me: Player, T: WreckText): (dt: number) => void {
   const gone = s.over === "left",
     safe = gone && s.aboard.includes(me.id),
@@ -42,6 +43,8 @@ export function showEnd(result: HTMLElement, goods: HTMLElement, s: Sim, me: Pla
     each = gone ? Math.floor(sum / s.aboard.length / 10) * 10 : 0,
     best = readBest();
   if (safe && sum > best) keepBest(sum);
+  // 내 몫은 마을로 돌아가면 냥으로 받는다
+  if (safe) addWreckOwed(each);
 
   const total = el("div", "wk-sum", "0"),
     share = el("div", "wk-share"),

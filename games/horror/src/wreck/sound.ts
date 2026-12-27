@@ -103,6 +103,14 @@ export function createSound() {
     s.start(t);
     s.stop(t + len + 0.02);
   }
+  /** 이어지는 소리의 크기: 매 프레임 불러도 바뀔 때만 건다 (건 것이 쌓이면 폰에서 점점 무거워진다) */
+  const aims = new Map<AudioParam, number>();
+  function aim(p: AudioParam, v: number, k: number): void {
+    const was = aims.get(p);
+    if (was !== undefined && (v === was || (v !== 0 && Math.abs(v - was) < Math.max(0.002, was * 0.04)))) return;
+    aims.set(p, v);
+    p.setTargetAtTime(v, ac!.currentTime, k);
+  }
   const thump = (a: At, vol: number): void => tone(105, 0.15, vol, a, { to: 58 });
   const loop = (f: number, type: BiquadFilterType, q: number): GainNode => {
     const s = ac!.createBufferSource(),
@@ -331,14 +339,13 @@ export function createSound() {
     /** 매 프레임: 바다·물·비·불안. hush 면 배까지 숨을 죽인다. under 면 물속처럼 먹먹하다 */
     air(o: { sea: number; water: number; rain: number; dread: number; hush: boolean; under: boolean }, now: number) {
       if (!ac) return;
-      const t = ac.currentTime,
-        q = o.hush ? 0.12 : 1,
+      const q = o.hush ? 0.12 : 1,
         k = o.hush ? 0.12 : 0.5;
-      seaG.gain.setTargetAtTime(o.sea * q, t, k);
-      waterG.gain.setTargetAtTime(o.water * q, t, k);
-      rainG.gain.setTargetAtTime(o.rain * (o.hush ? 0.4 : 1), t, k);
-      droneG.gain.setTargetAtTime(o.dread, t, 0.3);
-      wet.frequency.setTargetAtTime(o.under ? 420 : 16000, t, 0.06);
+      aim(seaG.gain, o.sea * q, k);
+      aim(waterG.gain, o.water * q, k);
+      aim(rainG.gain, o.rain * (o.hush ? 0.4 : 1), k);
+      aim(droneG.gain, o.dread, 0.3);
+      aim(wet.frequency, o.under ? 420 : 16000, 0.06);
       if (o.hush) return;
       if (now > dripAt) {
         dripAt = now + 1.5 + Math.random() * 4;

@@ -18,7 +18,7 @@ import { createView } from "./wreck/view";
 import "./wreck/wreck.css";
 
 /**
- * "침몰": 가라앉는 배에서 물건을 구명정으로 나르고 떠난다 (1~4명, 저장·보상 없음).
+ * "침몰": 가라앉는 배에서 물건을 구명정으로 나르고 떠난다 (1~4명, 살아 나오면 내 몫을 냥으로 받는다: 마을 wreckpay.ts).
  * 한 판의 셈 wreck/sim.ts · 같이 하기 link.ts(파티장 lead.ts, 친구 mate.ts, 주고받는 말 wire.ts) · 배 map.ts · 물건 goods.ts ·
  * 괴물 listener.ts, things.ts · 화면 view.ts · 소리 ears.ts, sound.ts · 버튼 hud.ts · 끝 화면 end.ts
  */

@@ -4,7 +4,7 @@ import type { Ctx } from "./brush";
 import { type Deed, deedOf } from "./deeds";
 import { alone } from "./doll";
 import { drawDoll } from "./dollart";
-import { LIFT } from "./goods";
+import { type KindId, LIFT } from "./goods";
 import { goodCanvas } from "./goodsart";
 import { createInput } from "./input";
 import { panelOf } from "./lift";
@@ -68,6 +68,13 @@ const ICONS: Partial<Record<NonNullable<Deed>, (c: Ctx) => void>> = {
 };
 ICONS.short = ICONS.bell;
 
+/** 버튼에 띄우는 물건 그림: 종류마다 한 번만 그린다 */
+const goods = new Map<KindId, HTMLCanvasElement>();
+function goodIcon(kind: KindId): HTMLCanvasElement {
+  let c = goods.get(kind);
+  if (!c) goods.set(kind, (c = goodCanvas(kind, 52)));
+  return c;
+}
 function fireEl(): SVGElement {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"),
     p = document.createElementNS(s.namespaceURI, "path");
@@ -118,7 +125,7 @@ export function createHud(root: HTMLElement, T: WreckText, signal: AbortSignal) 
     const c = icon.getContext("2d")!;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, 104, 104);
-    if (item && deed !== "call") c.drawImage(goodCanvas(item.kind, 52), 0, 0, 104, 104);
+    if (item && deed !== "call") c.drawImage(goodIcon(item.kind), 0, 0, 104, 104);
     else if (mate && deed !== "call") {
       c.setTransform(1.6, 0, 0, 1.6, 52, 96);
       drawDoll(c, kidOf(mate.id), 0, 1);
