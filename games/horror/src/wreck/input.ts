@@ -26,7 +26,7 @@ export function createInput(stage: HTMLElement, hand: HTMLElement, leap: HTMLEle
       down = 0;
     };
   stage.addEventListener("pointerdown", (e) => {
-    if ((e.target as HTMLElement).closest("button, a, .wk-sheet")) return;
+    if ((e.target as HTMLElement).closest("button, a, .wk-sheet, .say-pop")) return;
     e.preventDefault();
     if (at && !e.isPrimary) return;
     at = { id: e.pointerId, x: e.clientX, y: e.clientY, tx: e.clientX, ty: e.clientY };

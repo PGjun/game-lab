@@ -12,7 +12,7 @@ import { drawNook, hiddenIn } from "./hide";
 import { drawLantern, gripOf } from "./kidpose";
 import { cageAt, lidY } from "./lift";
 import { drawDark, edgeOf, type Glow, sight, under } from "./light";
-import { far } from "./listener";
+import { far, humming } from "./listener";
 import { BELL, BOAT, DECKS, H, LEVER, LOW, type P, PANEL, SHAFT, STERN, STRAP, THICK, WELL } from "./map";
 import { depthAt, WARN } from "./sea";
 import { drawFlightFront, drawRoom, windows } from "./shipart";
@@ -412,8 +412,10 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
     ctx.restore();
     ctx.globalAlpha = 1;
   };
+  let lens = new DOMMatrix();
   return {
     cam,
+    /** 배 안 자리 → 화면 자리 (px) */ place: (p: P): P => lens.transformPoint(p),
     reset(s: Sim, me: Player): void {
       bits = [];
       notes = [];
@@ -501,7 +503,7 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
       ctx.rotate(th);
       ctx.scale(sc, sc);
       ctx.translate(-cam.x, -cam.y);
-      const m = ctx.getTransform();
+      const m = (lens = ctx.getTransform());
       const flash = s.sea.flash > 0 ? Math.max(0, Math.sin(s.sea.flash * 21)) * Math.min(1, s.sea.flash * 3) : 0;
       if (!deep) drawSky(ctx, s, seen, t, th);
       drawRig(ctx, t, bell);
@@ -762,7 +764,7 @@ export function createView(canvas: HTMLCanvasElement, look: (id: number) => Look
       ctx.globalCompositeOperation = "source-over";
       drawWaterline(ctx, s, seen, t);
       // 콧노래: 곁에 있을 때만 나팔에서 흐린 음표가 샌다. 멈추면 툭 떨어진다
-      if (!title && f.mode === "roam" && f.stun <= 0 && foeD < 520 && (noteT -= dt) < 0) {
+      if (!title && humming(f) && foeD < 520 && (noteT -= dt) < 0) {
         noteT = 0.9;
         if (notes.length < 6) notes.push({ x: f.x + f.face * 40, y: f.y - 122, t: 0, k: 0.4, dead: false });
       }

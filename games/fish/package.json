@@ -22,7 +22,12 @@
     "./kid": "./src/kid.ts",
     "./mylook": "./src/mylook.ts",
     "./shop": "./src/shop.ts",
+    "./saywords": "./src/saywords.ts",
+    "./sayui": "./src/sayui.ts",
     "./slide": "./src/slide.ts",
+    "./sprites": "./src/sprites.ts",
+    "./texts": "./src/texts.ts",
+    "./typing": "./src/typing.ts",
     "./wreckowed": "./src/wreckowed.ts"
   },
   "scripts": {

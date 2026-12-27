@@ -5,7 +5,7 @@ import type { WreckText } from "../texts";
 import { drawDoll } from "./dollart";
 import { worth } from "./goods";
 import { goodCanvas } from "./goodsart";
-import { cargo, goal, here, type Player, RESCUE, type Sim } from "./sim";
+import { cargo, goal, here, type Player, shareOf, type Sim, UNSAVED } from "./sim";
 import { faceCanvas } from "./thingart";
 
 /** 이 기기의 가장 많이 번 값 */
@@ -33,14 +33,14 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""):
 /** 합계가 올라가는 때 (초) */
 const COUNT = 1.2;
 
-/** 끝 화면: 배에 탄 사람끼리 실은 값을 똑같이 나눈다. 못 탄 사람은 인형인 채로 빈손. 내 몫은 진짜 냥이다. 매 프레임 부를 함수를 돌려준다 */
+/** 끝 화면: 실은 값을 사람 수대로 나눈다. 못 탄 사람은 인형인 채로 빈손이고, 산 사람 몫도 깎인다 (shareOf). 내 몫은 진짜 냥이다. 매 프레임 부를 함수를 돌려준다 */
 export function showEnd(result: HTMLElement, goods: HTMLElement, s: Sim, me: Player, T: WreckText): (dt: number) => void {
   const gone = s.over === "left",
     safe = gone && s.aboard.includes(me.id),
     crew = s.players.filter((p) => !p.left),
     missing = crew.filter((p) => !s.aboard.includes(p.id)).length,
-    sum = gone ? Math.max(0, cargo(s) - missing * RESCUE) : 0,
-    each = gone ? Math.floor(sum / s.aboard.length / 10) * 10 : 0,
+    sum = gone ? cargo(s) : 0,
+    each = shareOf(sum, crew.length, missing),
     best = readBest();
   if (safe && sum > best) keepBest(sum);
   // 내 몫은 마을로 돌아가면 냥으로 받는다
@@ -69,7 +69,7 @@ export function showEnd(result: HTMLElement, goods: HTMLElement, s: Sim, me: Pla
   });
   const notes: HTMLElement[] = [];
   if (!gone) notes.push(el("p", "wk-note", `${T.end.cargo} ${cargo(s).toLocaleString()} / ${goal(here(s)).toLocaleString()}`));
-  if (gone && missing) notes.push(el("p", "wk-note", `${T.end.missing(missing)} -${(missing * RESCUE).toLocaleString()}`));
+  if (gone && missing) notes.push(el("p", "wk-note", `${T.end.missing(missing)} -${Math.round(missing * UNSAVED * 100)}%`));
   const top = safe ? Math.max(best, sum) : best;
   if (top) notes.push(el("p", "wk-note", safe && sum > best && best ? T.end.record : `${T.end.best} ${top.toLocaleString()}`));
   result.replaceChildren(

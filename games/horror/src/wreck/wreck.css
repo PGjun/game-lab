@@ -143,6 +143,37 @@ html:has(.wk) { background: #05070d; }
 .wk .wk-ride .dim {
   color: rgba(216, 210, 192, 0.28);
 }
+/* 말풍선 버튼: 승강기 버튼 위. 창은 마을 것이 버튼 왼쪽에 뜬다 */
+.wk .wk-talk {
+  position: absolute;
+  right: calc(14px + env(safe-area-inset-right));
+  bottom: calc(256px + env(safe-area-inset-bottom));
+  pointer-events: auto;
+}
+.wk .wk-say {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(38, 46, 62, 0.86);
+  color: #fff2d8;
+  font-size: 22px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wk .wk-say:active {
+  background: rgba(66, 77, 99, 0.95);
+}
+/* 낮은 화면(가로로 든 폰): 위쪽 메뉴와 안 겹치게 승강기 버튼 옆으로 */
+@media (max-height: 390px) {
+  .wk .wk-talk {
+    right: calc(112px + env(safe-area-inset-right));
+    bottom: calc(150px + env(safe-area-inset-bottom));
+  }
+}
 .wk .wk-stick {
   position: absolute;
   left: 0;

@@ -1,10 +1,12 @@
 import { H, type P } from "./map";
-import { far } from "./listener";
+import { far, humming } from "./listener";
 import { DARK } from "./power";
 import { FLOOD_FROM, surface } from "./sea";
 import type { Ev, Player, Sim } from "./sim";
 import type { createSound } from "./sound";
 
+/** 콧노래가 닿는 거리 */
+const HUM = 4000;
 /** 일어난 일을 내 귀에 들리는 소리로 바꾼다: 거리·좌우·사이에 낀 바닥. later 는 나갈 때 거두는 타이머 */
 export function createEars(sound: ReturnType<typeof createSound>, later: (fn: () => void, ms: number) => void) {
   let lamp = 0,
@@ -162,7 +164,8 @@ export function createEars(sound: ReturnType<typeof createSound>, later: (fn: ()
       d = far(f, me),
       hush = (f.mode === "hush" || f.mode === "notice") && d < 950,
       near = f.mode === "stand" ? 0 : Math.max(0, 1 - d / 430);
-    sound.hum(at(me, f, 1000), f.mode === "roam" && f.stun <= 0, now);
+    // 승강기에서도 층마다 커졌다 작아졌다 하게 멀리까지
+    sound.hum(at(me, f, HUM), humming(f), now);
     sound.heart(hush ? Math.max(0.35, near) : near > 0.2 ? near : 0, now);
     sound.breath(me.still > 0.3 && near > 0.25 ? near : 0, now);
     if (lamp > 1 && me.dark <= 1) sound.lamp();

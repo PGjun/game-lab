@@ -8,7 +8,7 @@ import { type Mover, pit, plunge, still, travel, upTo } from "./travel";
 
 /**
  * 듣는 것. 눈이 없고 소리로만 안다.
- *  stand 어둠 속에 가만히 (첫 소리까지) → roam 콧노래를 부르며 다닌다: 큰 소리만 듣는다
+ *  stand 가장 비싼 층(home)에 서서 콧노래만 (첫 소리까지) → roam 콧노래를 부르며 다닌다: 큰 소리만 듣는다. 자꾸 home 으로 돌아온다
  *  → hush 노래를 뚝 멈추고 귀를 기울인다: 걸음 소리도 멀리서 듣는다 → rush 소리 난 자리로 달려온다 → search 그 자리를 더듬는다
  * 더듬을 때는 가장 가까운 옷장이나 탁자 밑을 열어 본다. 허탕을 치면 떠나는 척하다가 뚝 멈춰 다시 듣고, 소리가 났던 곳들을 기억해 돌아온다. 승강기 소리가 나면 그것이 설 층으로 간다.
  * 소리 난 자리에서 움직이고 있으면 잡힌다. 멈춰 서 있으면 못 듣지만, 코앞이면 숨결로 안다:
@@ -21,8 +21,10 @@ const NEAR = 60,
   LOSE = 90,
   NOTICE = 1.2,
   LUNGE = 260,
-  LUNGE_T = 1.8;
+  LUNGE_T = 1.8,
+  /** 다시 걸을 때 지키는 층으로 가는 몫 */ GUARD = 0.5;
 export type Listener = Mover & {
+  /** 지키는 층: 가장 비싼 층 (goods.ts 의 tiers) */ home: number;
   mode: (typeof MOODS)[number];
   t: number;
   pegT: number;
@@ -41,13 +43,14 @@ export type Listener = Mover & {
   memo: P[];
   /** 알아차린 사람 */ sure: number;
 };
-export const newListener = (rnd: Rnd): Listener => ({
+export const newListener = (rnd: Rnd, home: number): Listener => ({
+  home,
   x: 700 + rnd() * 500,
-  y: 4 * H,
+  y: home * H,
   face: rnd() < 0.5 ? 1 : -1,
   mode: "stand",
   t: 0,
-  goal: { x: 800, y: 4 * H },
+  goal: { x: 800, y: home * H },
   ...still,
   pegT: 0,
   stun: 0,
@@ -63,6 +66,8 @@ export const newListener = (rnd: Rnd): Listener => ({
   memo: [],
   sure: -1,
 });
+/** 콧노래를 부르는 중: 멀리서도 들려 어느 층이 비싼지 알려 준다 */
+export const humming = (f: Listener): boolean => (f.mode === "roam" || f.mode === "stand") && f.stun <= 0;
 /** 배 안에서 소리가 가는 거리: 층을 넘으면 많이 줄어든다 */
 export const far = (a: P, b: P): number => Math.abs(a.x - b.x) + Math.abs(deckOf(a.y) - deckOf(b.y)) * 105;
 
@@ -72,7 +77,9 @@ function wander(s: Sim): P {
     near = live.length && s.rnd() < 0.55 ? live[Math.floor(s.rnd() * live.length)] : null;
   let low = DECKS - 1;
   while (low > 1 && depthAt(s.sea, { x: MID, y: low * H }) > 40) low--;
-  // 반은 사람이 있는 층 근처로 온다: 어딘가에 늘 있는 것이 아니라 곧 올 것 같게
+  // 잠기기 전까지 절반은 지키는 층으로 돌아온다
+  if (f.home <= low && s.rnd() < GUARD) return { x: BOW[f.home] + 60 + s.rnd() * (SHAFT.x - BOW[f.home] - 140), y: f.home * H };
+  // 나머지의 반은 사람이 있는 층 근처로 온다: 어딘가에 늘 있는 것이 아니라 곧 올 것 같게
   // 가끔은 소리가 났던 곳으로 돌아온다
   const past = f.memo.filter((q) => deckOf(q.y) <= low);
   if (past.length && s.rnd() < 0.3) {

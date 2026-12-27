@@ -1,5 +1,6 @@
 import { startLoop } from "@party/core";
 import { dropBaked } from "@party/fish/bake";
+import { screenDpr } from "@party/fish/camera";
 import { lastLook } from "@party/fish/mylook";
 import type { GameContext } from "@party/ui";
 import type { Live } from "./index";
@@ -14,13 +15,14 @@ import type { Link } from "./wreck/link";
 import { createMate } from "./wreck/mate";
 import { type Ev, newSim, type Sim } from "./wreck/sim";
 import { createSound } from "./wreck/sound";
+import { createTalk } from "./wreck/talk";
 import { createView } from "./wreck/view";
 import "./wreck/wreck.css";
 
 /**
  * "침몰": 가라앉는 배에서 물건을 구명정으로 나르고 떠난다 (1~4명, 살아 나오면 내 몫을 냥으로 받는다: 마을 wreckpay.ts).
  * 한 판의 셈 wreck/sim.ts · 같이 하기 link.ts(파티장 lead.ts, 친구 mate.ts, 주고받는 말 wire.ts) · 배 map.ts · 물건 goods.ts ·
- * 괴물 listener.ts, things.ts · 화면 view.ts · 소리 ears.ts, sound.ts · 버튼 hud.ts · 끝 화면 end.ts
+ * 괴물 listener.ts, things.ts · 화면 view.ts · 소리 ears.ts, sound.ts · 버튼 hud.ts · 말풍선 talk.ts · 끝 화면 end.ts
  */
 type Start = Seated & { seed: number };
 /** 끝나고 끝 화면이 뜨기까지 (초) */
@@ -52,6 +54,8 @@ export function play(ctx: GameContext): Live {
   const hud = createHud(root, T, signal),
     sound = createSound(),
     ears = createEars(sound, later),
+    talk = createTalk(root, signal),
+    ink = get<HTMLCanvasElement>(".wk-stage").getContext("2d")!,
     view = createView(get<HTMLCanvasElement>(".wk-stage"), kidOf, T.parrot);
   let mode: "title" | "play" | "end" = "title",
     link: Link | null = null,
@@ -67,6 +71,7 @@ export function play(ctx: GameContext): Live {
   function show(m: typeof mode): void {
     mode = m;
     hud.show(m === "play");
+    talk.close();
     get(".wk-title").hidden = m !== "title";
     get(".wk-end").hidden = m !== "end";
   }
@@ -77,6 +82,7 @@ export function play(ctx: GameContext): Live {
     dock = link.s;
     view.reset(link.s, link.me);
     hud.reset();
+    talk.begin(wire, seats);
     overT = 0;
     sound.start();
     show("play");
@@ -84,7 +90,9 @@ export function play(ctx: GameContext): Live {
   const meet = createMeet<Start>(ctx, { get }, T.wait, {
     fresh: (seats) => ({ seats, seed: newSeed() }),
     begin,
-    receive: (d, from) => link?.receive(d, from),
+    receive: (d, from) => {
+      if (!talk.take(d, from)) link?.receive(d, from);
+    },
     left: (seat) => link?.left(seat),
   });
   get(".hr-start").onclick = () => meet.go();
@@ -140,6 +148,7 @@ export function play(ctx: GameContext): Live {
     else if (mode === "end") count(dt);
     else if (link) round(link, now, dt);
     view.draw(dock, link?.me ?? dock.players[0], now, dt, mode === "title");
+    if (mode === "play" && link) talk.draw(ink, link.s, link.me, dt, screenDpr(), view.place);
   });
 
   return {
@@ -149,6 +158,7 @@ export function play(ctx: GameContext): Live {
       off.abort();
       timers.forEach((id) => clearTimeout(id));
       sound.destroy();
+      talk.stop();
       dropBaked("wreck:");
       setCast([]);
       root.remove();

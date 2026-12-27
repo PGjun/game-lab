@@ -246,11 +246,12 @@ export function createSay(anchor: HTMLElement, send: (pick: SayPick) => void, ty
     root.style.maxWidth = `${anchor.getBoundingClientRect().left - GAP - EDGE}px`;
     root.style.maxHeight = `${(visualViewport?.height ?? innerHeight) - EDGE * 2}px`;
     root.style.translate = "";
-    const r = root.getBoundingClientRect();
+    // 열리며 커지는 동안(pop-in)에도 다 커진 크기로 잰다
+    const r = root.getBoundingClientRect(), mid = (r.top + r.bottom) / 2, half = root.offsetHeight / 2;
     const vTop = visualViewport?.offsetTop ?? 0;
     const vBottom = vTop + (visualViewport?.height ?? innerHeight);
-    const over = r.bottom - (vBottom - EDGE);
-    const shift = Math.max(vTop + EDGE - r.top, Math.min(0, -over));
+    const over = mid + half - (vBottom - EDGE);
+    const shift = Math.max(vTop + EDGE - (mid - half), Math.min(0, -over));
     if (shift) root.style.translate = `0 ${shift}px`;
   };
 

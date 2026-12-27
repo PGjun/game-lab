@@ -1,12 +1,12 @@
 import { shutGates } from "./body";
 import { letGo, stepPlanks } from "./deeds";
 import { alone } from "./doll";
-import { type Item, stock, worth } from "./goods";
+import { type Item, stock, tiers, worth } from "./goods";
 import { type Nook, nooksOf } from "./hide";
 import { stepLift } from "./lift";
 import { type Listener, newListener, stepListener } from "./listener";
 import { stepItem } from "./load";
-import { buildShip, onBoat, type P, random, type Rnd, SHAFT, type Ship, sizeShip } from "./map";
+import { buildShip, LOW, onBoat, type P, random, type Rnd, SHAFT, type Ship, sizeShip } from "./map";
 import { newPower, type Power, stepPower } from "./power";
 import { newSea, type Sea, SINK_AT, stepSea } from "./sea";
 import { crew, stepThings, type Thing } from "./things";
@@ -167,7 +167,6 @@ export type Sim = {
 export const HOLD = 23;
 export const BREATH = 10,
   LEAVE = 6,
-  RESCUE = 200,
   BODY = 50,
   FLOAT = 15;
 /** 모두 갑판 승강기 옆에 서서 시작한다 */
@@ -175,7 +174,8 @@ export function newSim(seed: number, people: number): Sim {
   sizeShip(people);
   const rnd = random(seed),
     ship = buildShip(rnd),
-    items = stock(rnd, ship, people);
+    tier = tiers(rnd),
+    items = stock(rnd, ship, people, tier);
   const players = Array.from(
     { length: people },
     (_, id): Player => ({
@@ -216,7 +216,7 @@ export function newSim(seed: number, people: number): Sim {
       lag: 0,
     }),
   );
-  const foe = newListener(rnd);
+  const foe = newListener(rnd, tier.indexOf(LOW));
   return {
     seed,
     rnd,
@@ -249,6 +249,9 @@ export function noise(s: Sim, p: P, k: number): void {
   if (k > 40) emit(s, "noise", p, k);
 }
 export const cargo = (s: Sim): number => s.items.reduce((a, i) => a + (i.loaded && !i.gone ? worth(i) : 0), 0);
+/** 살아 나온 한 사람의 몫: 못 구한 친구의 몫은 나누지 않고 사라지고, 한 명마다 내 몫에서 UNSAVED 만큼 깎인다. 방을 나간 사람은 crew 에 안 넣는다 */
+export const UNSAVED = 0.2;
+export const shareOf = (sum: number, crew: number, missing: number): number => Math.floor(((sum / Math.max(1, crew)) * (1 - missing * UNSAVED)) / 10 + 1e-6) * 10;
 /** 이만큼 실어야 떠날 수 있다 (사람 수마다). 못 채운 채 가라앉으면 빈손이다 */
 export const goal = (people: number): number => 2000 + people * 1000;
 /** 나가지 않은 사람 수 */
