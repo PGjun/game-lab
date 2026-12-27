@@ -4,7 +4,7 @@ import { SAMPLE } from "./looks";
 
 /** 공포게임 고르는 창의 그림: 장소 분위기만 보인다 (누가 나오는지·단서는 그리지 않는다). 한 번만 그린다 */
 type C = CanvasRenderingContext2D;
-export type Poster = "school" | "house" | "coop";
+export type Poster = "school" | "house" | "coop" | "wreck";
 /** 그림 크기 (CSS px 기준, 창 너비에 맞춰 잘린다) */
 const W = 420, H = 118;
 
@@ -75,7 +75,29 @@ function coop(c: C): void {
   });
   dark(c, [[318, 84, 96, 0.95]]);
 }
-const PAINT: Record<Poster, (c: C) => void> = { school, house, coop };
+/** 비 내리는 밤바다에 기운 채 가라앉는 배: 창 몇 개만 켜져 있다 */
+function wreck(c: C): void {
+  rect(c, 0, 0, W, H, "#1b2738");
+  const cloud = (x: number, y: number, w: number) => { c.fillStyle = "#263449"; c.beginPath(); c.ellipse(x, y, w, w * 0.2, 0, 0, 7); c.fill(); };
+  cloud(120, 14, 90); cloud(300, 8, 110); cloud(396, 26, 70);
+  const wave = (y: number, f: string, k: number) => { c.fillStyle = f; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 6) c.lineTo(x, y + Math.sin(x * 0.045 + k) * 3); c.lineTo(W, H); c.fill(); };
+  wave(84, "#16304a", 0);
+  c.save(); c.translate(282, 80); c.rotate(-0.17); c.scale(0.88, 0.88);
+  // 선체 · 갑판 위 방 · 굴뚝
+  c.fillStyle = "#54332f"; c.beginPath(); c.moveTo(-124, -8); c.lineTo(116, -8); c.quadraticCurveTo(112, 34, 92, 48); c.lineTo(-92, 48); c.quadraticCurveTo(-112, 24, -124, -8); c.fill();
+  rect(c, -122, -10, 238, 4, "#8a7a68");
+  rect(c, -70, -30, 150, 21, "#8b8577"); rect(c, -46, -46, 96, 16, "#79745f"); rect(c, -70, -32, 150, 3, "#5d584b"); rect(c, -46, -48, 96, 3, "#5d584b");
+  rect(c, -20, -72, 17, 26, "#7c4a35"); rect(c, 18, -72, 17, 26, "#7c4a35"); rect(c, -21, -74, 19, 6, "#2b2526"); rect(c, 17, -74, 19, 6, "#2b2526");
+  for (let i = 0; i < 9; i++) rect(c, -62 + i * 16, -25, 8, 8, i === 2 || i === 6 ? "#f0c983" : "#2a2d33");
+  for (let i = 0; i < 11; i++) { c.fillStyle = i === 7 || i === 3 ? "#e8b96c" : "#241a1c"; c.beginPath(); c.arc(-88 + i * 17, 8, 3.6, 0, 7); c.fill(); }
+  c.restore();
+  wave(96, "#122840", 2); wave(106, "#0d1f34", 4);
+  c.strokeStyle = "rgba(170,190,215,0.35)"; c.lineWidth = 1.2; c.beginPath();
+  for (let i = 0; i < 44; i++) { const x = (i * 97) % W, y = (i * 53) % 92; c.moveTo(x, y); c.lineTo(x - 4, y + 12); }
+  c.stroke();
+  dark(c, [[270, 54, 150, 0.9], [330, 40, 70, 0.5]]);
+}
+const PAINT: Record<Poster, (c: C) => void> = { school, house, coop, wreck };
 
 export function posterCanvas(kind: Poster): HTMLCanvasElement {
   const cv = document.createElement("canvas"), dpr = Math.min(2, devicePixelRatio || 1);

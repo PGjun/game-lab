@@ -10,6 +10,15 @@ export type Box = { x: number; y: number; w: number; h: number };
 const KEEP = 160;
 const cache = new Map<string, HTMLCanvasElement>();
 
+/** 이 앞글자로 구운 그림을 모두 버린다: 다시 안 쓸 큰 그림이 폰 메모리를 차지하지 않게 */
+export function dropBaked(prefix: string): void {
+  for (const [id, img] of cache)
+    if (id.startsWith(prefix)) {
+      img.width = img.height = 0;
+      cache.delete(id);
+    }
+}
+
 /** 굽는 해상도: 지금 변환의 배율을 0.25 단위로 올려 잡는다 (조금 크게 구워야 붙일 때 안 흐리다) */
 function resOf(ctx: CanvasRenderingContext2D, scale: number): number {
   const m = ctx.getTransform();

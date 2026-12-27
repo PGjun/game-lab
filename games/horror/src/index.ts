@@ -1,6 +1,6 @@
 import { type GameContext, type GameModule, helpSection } from "@party/ui";
-import { DoorOpen, Gamepad2, Ghost, School, Users } from "lucide";
-import { coopIntro, helpText, houseIntro, schoolIntro } from "./texts";
+import { DoorOpen, Gamepad2, Ghost, School, Ship, Users } from "lucide";
+import { coopIntro, helpText, houseIntro, schoolIntro, wreckHelp, wreckIntro } from "./texts";
 import "./wait.css";
 
 export { type Poster, posterCanvas } from "./poster";
@@ -44,5 +44,14 @@ export const HAUNTS: GameModule[] = [
   {
     id: "haunt-coop", name: { ko: "술래 · 같이", ja: "鬼 · 一緒に" }, desc: { ko: "", ja: "" }, icon: Users, color: "#6d6858", minPlayers: 2, maxPlayers: 4,
     start: lazy(() => import("./play-coop")), help: help(coopIntro, false, true),
+  },
+  {
+    id: "haunt-wreck", name: { ko: "침몰", ja: "沈没" }, desc: { ko: "", ja: "" }, icon: Ship, color: "#3d5266", minPlayers: 1, maxPlayers: 4,
+    start: lazy(() => import("./play-wreck")),
+    help: (el) => {
+      const t = helpText();
+      helpSection(el, Gamepad2, t.controls, wreckHelp());
+      helpSection(el, DoorOpen, t.rules, [wreckIntro().rules]);
+    },
   },
 ];

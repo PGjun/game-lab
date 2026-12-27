@@ -14,7 +14,7 @@ export type Wire = { readonly seat: number; send(data: unknown, to?: number): vo
 /** 판에 있는 자리 (들어온 순서, 첫째가 파티장) */
 export type Seated = { seats: number[] };
 
-export function createMeet<S extends Seated>(ctx: GameContext, sh: Shell, waitText: string, on: {
+export function createMeet<S extends Seated>(ctx: GameContext, sh: Pick<Shell, "get">, waitText: string, on: {
   fresh(seats: number[]): S;
   begin(wire: Wire, round: number, s: S, lead: number): void;
   receive(data: unknown, from: number): void;

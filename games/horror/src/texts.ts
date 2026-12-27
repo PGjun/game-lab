@@ -87,6 +87,35 @@ export function coopText(): { shell: ShellText; say: Record<CoopSay, string>; ac
   };
 }
 
+/** 침몰: 규칙은 한 줄만 (적을수록 재밌다) */
+export const wreckIntro = () => pick(
+  { title: "침몰", rules: "물건을 배로 나르고 탈출하자" },
+  { title: "沈没", rules: "荷物をボートに運んで脱出しよう" },
+);
+export const wreckHelp = () => pick(
+  ["끌기 · WASD: 걷기, 계단 오르내리기", "Shift · 살짝 끌기: 살금살금", "Space: 뛰기", "E: 들기·놓기 (꾹 눌렀다 떼면 던지기)", "R · F: 승강기 위 · 아래"],
+  ["ドラッグ · WASD: 歩く、階段の上り下り", "Shift · 少しだけドラッグ: 忍び足", "Space: ジャンプ", "E: 持つ・置く (長押しして離すと投げる)", "R · F: エレベーター 上 · 下"],
+);
+export type WreckText = ReturnType<typeof wreckText>;
+export function wreckText() {
+  const { start, again, wait } = both();
+  return {
+    ...wreckIntro(), start, again, wait,
+    /** 손 버튼 (낱말 이름은 deeds.ts 의 할 일) */
+    hand: pick(
+      { drop: "놓기", grab: "들기", bell: "탈출", short: "탈출", call: "부르기", send: "올리기", hide: "숨기", out: "나가기", squeak: "삑", wiggle: "버둥", plank: "걸치기", clear: "치우기", toss: "던지기", pull: "잡기" },
+      { drop: "置く", grab: "持つ", bell: "脱出", short: "脱出", call: "呼ぶ", send: "上げる", hide: "隠れる", out: "出る", squeak: "ピッ", wiggle: "もがく", plank: "渡す", clear: "戻す", toss: "投げる", pull: "つかむ" },
+    ),
+    leap: pick("뛰기", "跳ぶ"), up: pick("위로", "上へ"), down: pick("아래로", "下へ"),
+    /** 앵무새 (rascals.ts 의 SAYS 만큼) */
+    parrot: pick(["여기야!", "돈이다!", "쉿!", "살려줘!", "누구야!"], ["ここだよ！", "お金だ！", "シーッ！", "助けて！", "だれだ！"]),
+    end: pick(
+      { safe: "살아서 떠났다", short: "목표를 못 채웠다", lost: "돌아오지 못했다", cargo: "실은 값", missing: (n: number) => `못 돌아온 친구 ${n}명`, best: "최고", record: "최고 기록" },
+      { safe: "生きて脱出した", short: "目標に届かなかった", lost: "帰れなかった", cargo: "積んだ額", missing: (n: number) => `帰れなかった友だち ${n}人`, best: "最高", record: "最高記録" },
+    ),
+  };
+}
+
 /** 도움말 */
 export const helpText = () => pick(
   { controls: "조작", rules: "규칙", move: "끌기 · WASD: 걷기 (살짝 밀면 돌아보기)", run: "Shift: 달리기", light: "F: 손전등", look: "F: 누르는 동안 비추기", act: "Space: 행동", radio: "R: 무전 (친구가 있을 때)", fail: "불러오지 못했다" },

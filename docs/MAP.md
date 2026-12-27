@@ -70,10 +70,11 @@
 
 ## 공포게임 (`games/horror/src`, 마을 귀신의 집에서)
 
-- 게임장 미니게임과 같은 틀(`GameModule`)이다: 목록 `index.ts`의 `HAUNTS`(출석 1~4명·술래 1명·술래 같이 2~4명), 고르는 창 `app/src/haunt.ts`, 시작·마을로 돌아오기 `app/src/town.ts`(파티가 없으면 혼자, 있으면 파티장이 고른다). 카드 그림 `poster.ts`와 이름에는 **누가 나오는지·단서를 넣지 않는다** (스포)
+- 게임장 미니게임과 같은 틀(`GameModule`)이다: 목록 `index.ts`의 `HAUNTS`(출석 1~4명·술래 1명·술래 같이 2~4명·침몰 1~4명), 고르는 창 `app/src/haunt.ts`, 시작·마을로 돌아오기 `app/src/town.ts`(파티가 없으면 혼자, 있으면 파티장이 고른다). 카드 그림 `poster.ts`와 이름에는 **누가 나오는지·단서를 넣지 않는다** (스포)
 - 게임 코드는 들어갈 때 불러온다(`index.ts`의 `lazy`): `index.ts`·`poster.ts`·`texts.ts`에 무거운 것을 넣지 않는다
 - 같이 쓰는 틀: 화면 조각·조작·소리·거두기 `shell.ts`·`horror.css`(새 타이머·듣기는 `later`·`signal`로 걸어야 나갈 때 같이 없어진다), 파티가 다 불러오면 파티장이 판을 여는 것·나간 사람 `meet.ts`, 차림(마을에서 입던 그대로, 마을이 떠날 때 `games/fish/src/mylook.ts`에 남긴다) `looks.ts`, 문구 `texts.ts`, 소리 `sound.ts`(설정의 효과음 크기), 길 찾기·시야 `plan.ts`, 어둠 `light.ts`, 크레용 그림 `crayon.ts`
 - 출석: 이어 붙이는 곳 `play-school.ts`, 나머지 `school-*.ts` / 술래(혼자): `play-house.ts`, `solo-*.ts`, 푸는 창 `puzzle.ts` / 술래 같이: `play-coop.ts`, `coop-*.ts`. 술래 둘은 집 `house.ts`·그림 `solo-art.ts`·`ghostart.ts`를 같이 쓴다
+- 침몰(옆에서 본 배에서 물건을 구명정으로 나르기, 저장·보상 없음): 이어 붙이는 곳 `play-wreck.ts`, 나머지 `wreck/`. 한 판의 셈 `sim.ts`(목표 `goal`·가라앉는 때 `sea.ts`)·걷기 `walk.ts`·손으로 하는 일 `deeds.ts`·승강기 `lift.ts`·인형 `doll.ts`, 배 `map.ts`, 물건 값 `goods.ts`, 괴물 `listener.ts`·`things.ts`·`rascals.ts`, 화면 `view.ts`, 소리 `ears.ts`(무엇이 어떻게 들리나)·`sound.ts`, 버튼 `hud.ts`, 끝 화면 `end.ts`. 같이 하기: 파티장 `lead.ts`가 셈을 돌려 초당 12번 모습을 보내고, 친구 `mate.ts`는 내 걸음만 먼저 셈하고 나머지는 받은 모습 사이를 잇는다(주고받는 말 `wire.ts`). 기기마다 같은 배가 나오게 배·물건은 씨앗으로 만들고, 셈에 새 값을 넣으면 `wire.ts`에도 넣어야 친구 화면에 보인다. 게임 안 설명은 한 줄만 둔다
 - 판은 앞장(파티장) 기기가 돌리고 나머지에게 알린다: 서버는 전해 주기만 한다. 시안 페이지는 `codex/design-preview`의 `haunt-preview.ts`·`horror-*-preview.ts` (옮기기 전 사본이라 게임을 고쳐도 안 바뀐다)
 
 ## 앱 틀 (`app`)
