@@ -154,6 +154,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
         <button class="btn mint small dress-apply" data-t="dressApply"></button>
       </div>`, false)}
     ${sheet("tank-panel", `<span class="tank-title"></span>`, `
+      <div class="sheet-fixed shop-top tank-tabs"><div class="seg"></div></div>
       <div class="panel-content stash-box"><div class="slots tank-grid"></div></div>
       <h3 class="sheet-fixed stash-head tank-bag-head"></h3>
       <div class="panel-content stash-box"><div class="slots tank-bag"></div></div>
@@ -369,6 +370,7 @@ export function buildView(root: HTMLElement, menu: HTMLElement) {
     boatCabin: q<HTMLButtonElement>(".boat-cabin"),
     tankPanel: q(".tank-panel"),
     tankTitle: q(".tank-title"),
+    tankTabs: q(".tank-tabs"),
     tankGrid: q(".tank-grid"),
     tankBagHead: q(".tank-bag-head"),
     tankBag: q(".tank-bag"),

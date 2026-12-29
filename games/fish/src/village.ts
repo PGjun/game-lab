@@ -450,7 +450,7 @@ export function createVillage(data: VillageData, caught: Map<string, number>, de
         const g = parseGoods(msg.g);
         if (!g) return no(seat, "bad");
         if (g.kind === "pet") settleBond(seat, m, now);
-        // 씨앗·장식품은 잡화점, 선실 가구(어항·창고)는 배 가게 아저씨
+        // 씨앗·장식품은 잡화점, 선실 가구(어항·창고·채집통)는 배 가게 아저씨
         const furn = g.kind === "deco" && g.deco >= FURN_DECO;
         const supply = g.kind === "seed" || (g.kind === "deco" && !furn);
         if (supply && (boatOf(seat) || !nearSupply(m.p))) return no(seat, "far", "supply");

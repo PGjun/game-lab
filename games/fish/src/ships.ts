@@ -1,4 +1,6 @@
 import { VARIANT_COUNT } from "./fishes";
+import type { Catch } from "./types";
+
 /**
  * 중형·대형 선박 꾸미기 규칙 (서버 village.ts 와 기기가 같이 쓴다: DOM 넣지 않는다).
  * 외관 옵션 (선체·선실·돛·갑판·색·선실색) · 내부 옵션 (벽지·바닥) · 속도 단계는 배마다 저장한다.
@@ -20,16 +22,24 @@ export const KEPT = ["hull", "cabin", "sail", "deck", "wall", "floor"] as const;
 export type Kept = (typeof KEPT)[number];
 
 /**
- * 선실 가구: 0 소형 · 1 가로형 · 2 전시 어항 (넣는 물고기 수, 바닥 칸 w×h 는 그림 크기에 맞춘다) · 3 개인 창고 (마을 창고와 같은 보관함을 여는 자리).
- * 가구는 장식품 뒤 종류(decos.ts FURN_DECO)로 가방에 담기고, 내 배 선실 바닥(섬 장식품처럼 32px 칸)에 놓는다. 어항 속 물고기는 가방 칸을 비운다
+ * 선실 가구: 0 소형 · 1 가로형 · 2 전시 어항 · 3 개인 창고 (마을 창고와 같은 보관함을 여는 자리) · 4 소형 · 5 가로형 · 6 전시 채집통 (값은 어항의 3분의 2).
+ * fish · finds · bugs: 넣는 물고기 · 모래사장에서 주운 것 · 곤충 수 (따로 센다). 바닥 칸 w×h 는 그림 크기에 맞춘다.
+ * 가구는 장식품 뒤 종류(decos.ts FURN_DECO)로 가방에 담기고, 내 배 선실 바닥(섬 장식품처럼 32px 칸)에 놓는다. 넣은 것은 가방 칸을 비운다.
+ * 저장이 번호를 쓰니 새 것은 맨 뒤에만 붙인다
  */
-export const FURN = [
-  { price: 5000, fish: 3, w: 3, h: 1 },
-  { price: 15000, fish: 5, w: 4, h: 2 },
-  { price: 30000, fish: 7, w: 5, h: 2 },
-  { price: 20000, fish: 0, w: 1, h: 1 },
+export type Hold = "fish" | "finds" | "bugs";
+export const FURN: ({ price: number; w: number; h: number } & Partial<Record<Hold, number>>)[] = [
+  { price: 5000, fish: 3, finds: 2, w: 3, h: 1 },
+  { price: 15000, fish: 5, finds: 3, w: 4, h: 2 },
+  { price: 30000, fish: 7, finds: 4, w: 5, h: 2 },
+  { price: 20000, w: 1, h: 1 },
+  { price: 3300, bugs: 3, w: 2, h: 1 },
+  { price: 10000, bugs: 5, w: 3, h: 2 },
+  { price: 20000, bugs: 7, w: 4, h: 2 },
 ];
 export const FURN_STASH = 3;
+/** 첫 채집통 (여기부터 소형 · 가로형 · 전시) */
+export const FURN_VIV = 4;
 /** 배 하나 선실에 놓을 수 있는 가구 수 (층 모두 합쳐서: 저장 크기 상한) */
 export const FURN_MAX = 80;
 /** 선실 칸 크기 (섬 장식품과 같다) */
@@ -76,10 +86,15 @@ export function roomPrice(rooms: readonly number[], floor: number): number | und
   return lv === undefined ? undefined : ROOM_STEPS[lv];
 }
 
-/** 어항 속 물고기 (종류 번호 · 크기) */
-export type TankFish = { sp: number; size: number; v?: number; shine?: true };
-/** 놓인 가구: 종류, 왼쪽 위 칸 (장면 칸 번호, 2층은 FLOOR_DY 만큼 아래 칸), 든 물고기 */
-export type Furn = { kind: number; cx: number; cy: number; fish: TankFish[] };
+/** 어항·채집통에 든 것 (잡은 기록 Catch 그대로: 물고기 · 곤충 bug · 주운 것 find) */
+export type TankItem = Pick<Catch, "sp" | "size" | "v" | "shine" | "bug" | "find" | "lock">;
+/** 놓인 가구: 종류, 왼쪽 위 칸 (장면 칸 번호, 2층은 FLOOR_DY 만큼 아래 칸), 든 것 (물고기·주운 것·곤충이 넣은 순서대로 한 목록에) */
+export type Furn = { kind: number; cx: number; cy: number; fish: TankItem[] };
+/** 무엇으로 세나 */
+export const holdOf = (c: TankItem): Hold => (c.bug ? "bugs" : c.find ? "finds" : "fish");
+/** 든 수 · 넣는 수 */
+export const holdUsed = (f: Pick<Furn, "fish">, h: Hold) => f.fish.filter((c) => holdOf(c) === h).length;
+export const holdMax = (f: Pick<Furn, "kind">, h: Hold) => FURN[f.kind][h] ?? 0;
 
 const hits = (a: Room, b: Room) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
@@ -258,19 +273,24 @@ export function loadShips(v: unknown): ShipSave[] {
       const cx = int(o?.cx, 0, 99);
       const cy = int(o?.cy, 0, 99);
       if (kind === null || cx === null || cy === null) continue;
-      const fish: TankFish[] = [];
+      const one: Furn = { kind, cx, cy, fish: [] };
       for (const c of Array.isArray(o.fish) ? o.fish : []) {
-        if (fish.length >= FURN[kind].fish) break;
         const sp = int(c?.sp, 0, 999);
         const size = int(c?.size, 1, 9999);
         const v = int(c?.v, 1, VARIANT_COUNT - 1);
         if (sp === null || size === null) continue;
-        const one: TankFish = { sp, size };
-        if (v !== null) one.v = v;
-        if (c?.shine === true) one.shine = true;
-        fish.push(one);
+        const item: TankItem = { sp, size };
+        if (c?.bug === true) item.bug = true;
+        else if (c?.find === true) item.find = true;
+        else {
+          if (v !== null) item.v = v;
+          if (c?.shine === true) item.shine = true;
+        }
+        if (c?.lock === true) item.lock = true;
+        const h = holdOf(item);
+        if (holdUsed(one, h) < holdMax(one, h)) one.fish.push(item);
       }
-      furn.push({ kind, cx, cy, fish });
+      furn.push(one);
     }
     // 놓인 자리에 안 맞으면 빈 칸으로 옮기고, 그래도 자리가 없으면 (가구 크기가 커졌을 때) 1층을 넓혀 준다: 어항·물고기를 잃지 않게
     for (;;) {

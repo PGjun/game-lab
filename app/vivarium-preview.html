@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>채집통과 어항</title>
+  <style>
+    main { max-width: 760px; min-height: 100vh; box-sizing: border-box; margin: 0 auto; padding: 24px 16px 60px; }
+    h1 { margin: 10px 0 14px; }
+    #room { display: block; width: 100%; border-radius: 16px; }
+    .icons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .icons canvas { background: none; border-radius: 0; }
+    .icons > div { display: grid; justify-items: center; gap: 4px; padding: 10px; border-radius: 14px; background: var(--cream); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="/tests.html">← 테스트 목록</a>
+    <h1>채집통과 어항</h1>
+    <canvas id="room" aria-label="어항과 채집통을 놓은 선실"></canvas>
+    <div class="icons" id="icons"></div>
+  </main>
+  <div class="g-fish">
+    <section class="overlay under panel-overlay tank-panel" hidden>
+      <div class="panel panel-window sheet" role="dialog">
+        <header class="panel-header">
+          <h2 class="panel-title"><span class="tank-title"></span></h2>
+          <button type="button" class="icon-btn panel-close" aria-label="닫기"><i data-icon="x"></i></button>
+        </header>
+        <div class="sheet-body">
+          <div class="sheet-fixed shop-top tank-tabs"><div class="seg"></div></div>
+          <div class="panel-content stash-box"><div class="slots tank-grid"></div></div>
+          <h3 class="sheet-fixed stash-head tank-bag-head"></h3>
+          <div class="panel-content stash-box"><div class="slots tank-bag"></div></div>
+          <footer class="sheet-fixed bag-detail tank-detail"></footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script type="module" src="/src/vivarium-preview.ts"></script>
+</body>
+</html>

@@ -216,7 +216,7 @@ export type WorldIn =
   | { k: "ship-speed"; kind: number }
   | { k: "ship-room"; kind: number; floor: number }
   /** 선실 가구 사기·되팔기 (배 가게 앞) */
-  /** 선실 (내 중형·대형 배에 탄 채로): 가구 놓기·치우기 · 어항에 물고기 넣기(가방 칸 i)·꺼내기(어항 속 번호 i) */
+  /** 선실 (내 중형·대형 배에 탄 채로): 가구 놓기·치우기 · 어항·채집통에 넣기(가방 칸 i)·꺼내기(든 것 번호 i) */
   | { k: "cabin-in" | "cabin-out" }
   /** 선실 안 내 자리 (걸을 때만, 초당 SEND_HZ 번까지. 같은 선실 사람에게만 전해진다) */
   | { k: "cabin-at"; p: Vec }

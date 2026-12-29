@@ -712,7 +712,7 @@ export function startFish(gc: GameContext): () => void {
       }
       if (target.kind === "stairs") return cabinRoom.climb();
       if (target.kind === "stash") return stash.open();
-      if (target.kind === "tank") return tank.open(target.cx, target.cy);
+      if (target.kind === "tank" || target.kind === "viv") return tank.open(target.cx, target.cy);
       if (target.kind === "lift") return toWorld({ k: "cabin-lift", cx: target.cx, cy: target.cy });
       if (target.kind === "place") return toWorld({ k: "cabin-place", f: cabinRoom.placing(), cx: target.cx, cy: target.cy });
       return;

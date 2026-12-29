@@ -32,8 +32,8 @@ import { checkWreck } from "./check-wreck";
 import { hullDesigns } from "../src/shiphull";
 import { DOOR_X, WHALE_HULL } from "../src/shipgeom";
 import { cabinDesigns } from "../src/shipcabin";
-import { furnLift, furnPlace, tankPut, tankTake } from "../src/cabin";
-import { dressShip, FLOOR2_PRICE, FLOOR_DY, FURN, loadShips, lookCost, lookPrice, ROOM_CELL, ROOM_STEPS, shipRoom, SPEED_STEPS, upgradeRoom, upgradeSpeed, type Furn } from "../src/ships";
+import { furnLift, furnPlace, tankPut, tankTake, tankTakes } from "../src/cabin";
+import { dressShip, FLOOR2_PRICE, FLOOR_DY, FURN, FURN_VIV, loadShips, lookCost, lookPrice, ROOM_CELL, ROOM_STEPS, shipRoom, SPEED_STEPS, upgradeRoom, upgradeSpeed, type Furn } from "../src/ships";
 import type { Vec } from "../src/types";
 import { onDeck as onBoards } from "../src/decks";
 import { MAP } from "../src/island";
@@ -491,6 +491,26 @@ for (const RETIRED_BOAT of RETIRED_BOATS) {
   check("선실: 곤충은 어항에 못 넣고 물고기는 넣는다", !tankPut(w, 0, 5, 3, 1) && tankPut(w, 0, 5, 3, 0) && w.bag.length === 2);
   check("선실: 물고기가 든 어항은 못 치운다", !furnLift(w, 0, 5, 3) && tankTake(w, 0, 5, 3, 0) && furnLift(w, 0, 5, 3) && w.decos[tank] === 1);
   check("선실: 섬에는 못 놓고, 팔면 반값", !canPlace([], tank, 30, 30, { x: 960, y: 960 }) && (() => { const c = w.coins; return sellItems(w, { catches: [], stock: [{ kind: "structure", id: tank, count: 1 }] }) && w.coins === c + 7500 && w.decos[tank] === 0; })());
+  // 어항: 모래사장에서 주운 것은 물고기와 따로 센다 (바지락 3 · 소라게 11, 사과 0은 안 됨)
+  const a = freshSave();
+  a.decos[small] = 1;
+  a.bag = [0, 3, 11, 5].map((sp) => ({ sp, size: 8, find: true as const }));
+  a.bag.push(...[1, 2, 3, 4].map((sp) => ({ sp, size: 20 })), { sp: 2, size: 0, dig: true });
+  furnPlace(a, 0, 0, 4, 3);
+  check("어항: 사과·파낸 것은 못 넣고 조개·소라게는 넣는다", !tankPut(a, 0, 4, 3, 0) && !tankPut(a, 0, 4, 3, 8) && tankPut(a, 0, 4, 3, 1) && tankPut(a, 0, 4, 3, 1));
+  check("어항: 주운 것은 2개까지, 물고기 3마리는 따로 들어간다", !tankPut(a, 0, 4, 3, 1) && [0, 0, 0].every(() => tankPut(a, 0, 4, 3, 2)) && !tankPut(a, 0, 4, 3, 2) && a.ships[0].furn[0].fish.length === 5);
+  check("어항: 소형 2 · 가로형 3 · 전시 4개", [0, 1, 2].every((k) => FURN[k].finds === k + 2));
+  check("어항: 주운 것도 저장에 남고 꺼내면 주운 것 그대로", (() => { a.ships = loadShips(JSON.parse(JSON.stringify(a.ships))); return a.ships[0].furn[0].fish.length === 5 && tankTake(a, 0, 4, 3, 0) && a.bag.at(-1)?.find === true && a.bag.at(-1)?.sp === 3; })());
+  // 채집통: 곤충만, 잠금까지 그대로
+  const z = freshSave();
+  z.coins = 99999;
+  z.bag = [{ sp: 3, size: 20 }, { sp: 3, size: 8, find: true }, ...[0, 6, 16, 19].map((sp) => ({ sp, size: 5, bug: true as const, lock: true as const }))];
+  const viv = FURN_VIV;
+  check("채집통: 값은 어항의 3분의 2쯤", [0, 1, 2].every((k) => Math.abs(FURN[viv + k].price / FURN[k].price - 2 / 3) < 0.01) && buy(z, { kind: "deco", deco: FURN_DECO + viv }) && z.coins === 99999 - FURN[viv].price);
+  check("채집통: 곤충만 넣는다", furnPlace(z, 0, viv, 4, 3) && !tankPut(z, 0, 4, 3, 0) && !tankPut(z, 0, 4, 3, 1) && [0, 0, 0].every(() => tankPut(z, 0, 4, 3, 2)) && !tankPut(z, 0, 4, 3, 2));
+  check("채집통: 곤충이 저장에 남고 든 채로는 못 치운다", (() => { z.ships = loadShips(JSON.parse(JSON.stringify(z.ships))); return z.ships[0].furn[0].fish.length === 3 && !furnLift(z, 0, 4, 3); })());
+  check("채집통: 꺼내면 잠금까지 그대로, 가방이 꽉 차면 못 꺼낸다", tankTake(z, 0, 4, 3, 1) && JSON.stringify(z.bag.at(-1)) === JSON.stringify({ sp: 6, size: 5, bug: true, lock: true }) && (() => { while (bagUsed(z) < z.bagMax) z.bag.push({ sp: 1, size: 5 }); return !tankTake(z, 0, 4, 3, 0); })());
+  check("선실: 개인 창고에는 아무것도 못 넣는다", [{ sp: 1, size: 5 }, { sp: 1, size: 5, bug: true }, { sp: 3, size: 5, find: true }].every((c) => !tankTakes({ kind: 3 }, c)));
   check("선실: 없는 배·가구는 거절", !tankPut(w, 9, 5, 3, 0) && !furnPlace(w, 0, 7, 4, 3));
 }
 

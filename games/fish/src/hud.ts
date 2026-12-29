@@ -10,7 +10,7 @@ import type { FishView } from "./view";
 export const DAY_ICONS: IconNode[] = [Sunrise, Sun, Sunset, Moon];
 
 /** 행동 버튼 모양: 던지기 · 걷기 · 챔질 · 멈추기 · 가게 · 귀신의 집 · 옷가게 · 배 가게 · 유물가게 · 펫샵 · 창고 · 뽑기 · 가방 꽉 · 곤충 잡기 · 줍기 · 장식 놓기(못 놓는 칸이면 못 누름) · 치우기 · 금속탐지기 파기(못 파는 곳이면 못 누름) · 할 것 없음 · 잠깐 */
-export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "supply" | "plant" | "water" | "watering" | "harvest" | "tent" | "tentExit" | "stairsUp" | "stairsDown" | "haunt" | "costume" | "boatshop" | "digshop" | "petshop" | "collector" | "stash" | "gacha" | "slot" | "bj" | "slotSee" | "bjSee" | "tank" | "full" | "net" | "loot" | "pick" | "place" | "placeNo" | "lift" | "edit" | "dig" | "digNo" | "none" | "busy";
+export type ActKind = "cast" | "reel" | "hook" | "stop" | "shop" | "supply" | "plant" | "water" | "watering" | "harvest" | "tent" | "tentExit" | "stairsUp" | "stairsDown" | "haunt" | "costume" | "boatshop" | "digshop" | "petshop" | "collector" | "stash" | "gacha" | "slot" | "bj" | "slotSee" | "bjSee" | "tank" | "viv" | "full" | "net" | "loot" | "pick" | "place" | "placeNo" | "lift" | "edit" | "dig" | "digNo" | "none" | "busy";
 const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: boolean }> = {
   cast: { icon: FishingRod, label: "act_cast" },
   reel: { icon: Undo2, label: "act_reel" },
@@ -40,6 +40,7 @@ const ACT: Record<ActKind, { icon: IconNode; label: string; cls?: string; off?: 
   slotSee: { icon: Eye, label: "watch", cls: "hall" },
   bjSee: { icon: Eye, label: "watch", cls: "hall" },
   tank: { icon: Fish, label: "act_tank", cls: "shop" },
+  viv: { icon: Bug, label: "act_viv", cls: "shop" },
   full: { icon: Backpack, label: "act_full" },
   net: { icon: Bug, label: "act_net", cls: "net" },
   loot: { icon: PackageOpen, label: "act_loot", cls: "pick" },

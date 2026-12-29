@@ -33,7 +33,7 @@ const BASE_KINDS = [
   { price: 300, w: 2, h: 2 }, // 텃밭
   { price: 800, w: 3, h: 2 }, // 텐트
 ];
-/** 선실 가구 (어항 3종 · 개인 창고)도 장식품 뒤에 이어 붙는다: 가방·창고·팔기는 장식품과 같고, 섬에는 못 놓고 선실에만 놓는다 (ships.ts 의 FURN 순서) */
+/** 선실 가구 (어항 3종 · 개인 창고 · 채집통 3종)도 장식품 뒤에 이어 붙는다: 가방·창고·팔기는 장식품과 같고, 섬에는 못 놓고 선실에만 놓는다 (ships.ts 의 FURN 순서) */
 export const FURN_DECO = BASE_KINDS.length;
 export const DECO_KINDS: { price: number; w: number; h?: number }[] = [...BASE_KINDS, ...FURN.map((f) => ({ price: f.price, w: f.w, h: f.h }))];
 export const LANTERN_DECO = 3;

@@ -1,13 +1,14 @@
 import { slotEl } from "./bag";
 import { itemCanvas, priceTag, rarityTag, variantTags } from "./cards";
 import { itemName } from "./catalog";
-import type { Save } from "./economy";
+import { tankTakes } from "./cabin";
+import { bagFull, type Save } from "./economy";
 import type { Panels } from "./panels";
-import { FURN } from "./ships";
+import { holdMax, holdOf, holdUsed, type Hold } from "./ships";
 import { FURN_NAMES } from "./shop";
 import { getLang } from "@party/ui";
 import { t } from "./texts";
-import { isFish, type Catch, type WorldIn } from "./types";
+import type { Catch, WorldIn } from "./types";
 import type { FishView } from "./view";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] => {
@@ -17,14 +18,18 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""):
   return e;
 };
 
+const HOLDS: Hold[] = ["fish", "finds", "bugs"];
+const HOLD_TEXT = { fish: "fishes", finds: "finds", bugs: "bugs" } as const;
+
 /**
- * 어항 창: 위는 어항 칸 · 아래는 가방의 물고기 칸. 칸을 누르면 아래 상세에서 넣기·꺼내기 (서버가 옮기고 저장을 돌려준다).
- * 물고기만 넣는다 (곤충·주운 것은 안 됨)
+ * 어항·채집통 창: 위는 든 것 칸 · 아래는 가방에서 넣을 수 있는 것 칸. 칸을 누르면 아래 상세에서 넣기·꺼내기 (서버가 옮기고 저장을 돌려준다).
+ * 어항은 물고기와 모래사장에서 주운 것을 탭으로 나눠 따로 세고, 채집통은 곤충만 (무엇을 넣나는 cabin.ts 의 tankTakes)
  */
 export function createTank(v: FishView, save: Save, panels: Panels, ship: () => number, send: (m: WorldIn) => void) {
   let at = { cx: -1, cy: -1 };
   let pick: { from: "tank" | "bag"; i: number } | null = null;
   let busy = false;
+  let tab: Hold = "fish";
 
   const furn = () => save.ships[ship()]?.furn.find((o) => o.cx === at.cx && o.cy === at.cy);
 
@@ -45,8 +50,8 @@ export function createTank(v: FishView, save: Save, panels: Panels, ship: () => 
       go.disabled = full || busy;
     } else {
       go.className = "btn small ghost";
-      go.textContent = tx.tankTake;
-      go.disabled = busy;
+      go.textContent = bagFull(save) ? tx.act_full : tx.tankTake;
+      go.disabled = bagFull(save) || busy;
     }
     go.onclick = () => {
       busy = true;
@@ -61,10 +66,29 @@ export function createTank(v: FishView, save: Save, panels: Panels, ship: () => 
   const render = () => {
     const f = furn();
     if (!f) return panels.close();
-    const max = FURN[f.kind].fish;
-    v.tankTitle.textContent = `${FURN_NAMES[f.kind][getLang()]} ${f.fish.length}/${max}`;
-    const bagFish = save.bag.map((c, i) => ({ c, i })).filter(({ c }) => isFish(c));
-    v.tankBagHead.textContent = `${t().tankBag} ${bagFish.length}`;
+    const tx = t();
+    const holds = HOLDS.filter((h) => holdMax(f, h));
+    if (!holds.includes(tab)) tab = holds[0];
+    const max = holdMax(f, tab);
+    const used = holdUsed(f, tab);
+    const count = (h: Hold) => `${holdUsed(f, h)}/${holdMax(f, h)}`;
+    const name = FURN_NAMES[f.kind][getLang()];
+    v.tankTitle.textContent = holds.length > 1 ? name : `${name} ${count(tab)}`;
+    v.tankTabs.hidden = holds.length < 2;
+    v.tankTabs.firstElementChild!.replaceChildren(...(holds.length < 2 ? [] : holds.map((h) => {
+      const b = el("button", h === tab ? "on" : "", `${tx[HOLD_TEXT[h]]} ${count(h)}`);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(h === tab));
+      b.onclick = () => {
+        tab = h;
+        pick = null;
+        render();
+      };
+      return b;
+    })));
+    const inTank = f.fish.map((c, i) => ({ c, i })).filter(({ c }) => holdOf(c) === tab);
+    const inBag = save.bag.map((c, i) => ({ c, i })).filter(({ c }) => tankTakes(f, c) && holdOf(c) === tab);
+    v.tankBagHead.textContent = `${tx.tankBag.replace("{k}", tx[HOLD_TEXT[tab]])} ${inBag.length}`;
     const cellEl = (c: Catch | undefined, from: "tank" | "bag", i: number) => {
       const s = slotEl(c);
       if (!c) return s;
@@ -75,10 +99,10 @@ export function createTank(v: FishView, save: Save, panels: Panels, ship: () => 
       };
       return s;
     };
-    v.tankGrid.replaceChildren(...Array.from({ length: max }, (_, n) => cellEl(f.fish[n], "tank", n)));
-    v.tankBag.replaceChildren(...bagFish.map(({ c, i }) => cellEl(c, "bag", i)));
+    v.tankGrid.replaceChildren(...Array.from({ length: max }, (_, n) => cellEl(inTank[n]?.c, "tank", inTank[n]?.i ?? -1)));
+    v.tankBag.replaceChildren(...inBag.map(({ c, i }) => cellEl(c, "bag", i)));
     const chosen = pick && (pick.from === "tank" ? f.fish[pick.i] : save.bag[pick.i]);
-    if (chosen) detail(chosen, f.fish.length >= max);
+    if (chosen) detail(chosen, used >= max);
     else v.tankDetail.replaceChildren();
   };
 
@@ -87,6 +111,7 @@ export function createTank(v: FishView, save: Save, panels: Panels, ship: () => 
       at = { cx, cy };
       pick = null;
       busy = false;
+      tab = "fish";
       render();
       panels.open(v.tankPanel);
     },

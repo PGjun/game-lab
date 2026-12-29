@@ -170,7 +170,7 @@ export function slotEl(c: Catch | undefined, price?: number): HTMLButtonElement 
 /** 가방 칸을 고르면 물건에 맞는 행동을 아래에 보여 준다. */
 export function createBag(v: FishView, save: Save, panels: Panels, on: {
   brag(c: Catch): void; drop(i: number): void; lock(i: number): void; place(kind: number): boolean;
-  /** 선실 가구(어항·창고) 놓기: 선실 안이 아니면 false */
+  /** 선실 가구(어항·창고·채집통) 놓기: 선실 안이 아니면 false */
   furn(f: number): boolean; inCabin(): boolean;
   /** 랜덤 상자 열기 */
   openBox(kind: number): void;

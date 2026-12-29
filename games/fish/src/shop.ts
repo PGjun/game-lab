@@ -130,7 +130,7 @@ export const SHIP_FLOORS: { name: Name; color: string; seam: string; tile?: stri
 ];
 
 /** 선실 가구 이름 (ships.ts 의 FURN 순서) */
-export const FURN_NAMES: Name[] = [{ ko: "소형 어항", ja: "小型水槽" }, { ko: "가로형 어항", ja: "横長水槽" }, { ko: "전시 어항", ja: "展示水槽" }, { ko: "개인 창고", ja: "こじん倉庫" }];
+export const FURN_NAMES: Name[] = [{ ko: "소형 어항", ja: "小型水槽" }, { ko: "가로형 어항", ja: "横長水槽" }, { ko: "전시 어항", ja: "展示水槽" }, { ko: "개인 창고", ja: "こじん倉庫" }, { ko: "소형 채집통", ja: "小型虫かご" }, { ko: "가로형 채집통", ja: "横長虫かご" }, { ko: "전시 채집통", ja: "展示虫かご" }];
 
 /** 펫 종류 이름 (pets.ts 의 PET_KINDS 순서) */
 export const PETS: Name[] = [

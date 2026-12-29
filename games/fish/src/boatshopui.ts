@@ -139,7 +139,7 @@ export function createBoatShop(
       const g: Goods = { kind: "deco", deco: FURN_DECO + i };
       const price = goodsPrice(save, g);
       const have = save.decos[FURN_DECO + i] ?? 0;
-      const fx = [f.fish ? tx.fishN.replace("{n}", String(f.fish)) : "", have ? `${tx.have} ${have}` : ""].filter(Boolean).join(" · ");
+      const fx = [f.fish ? `${tx.fishN.replace("{n}", String(f.fish))} · ${tx.finds} ${f.finds}` : f.bugs ? tx.bugN.replace("{n}", String(f.bugs)) : "", have ? `${tx.have} ${have}` : ""].filter(Boolean).join(" · ");
       let btn: HTMLButtonElement;
       if (price === null) {
         btn = document.createElement("button");

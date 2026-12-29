@@ -5,9 +5,10 @@ import { cellAhead, decoBlocks, decoFoot, decoRect, FURN_DECO, type Deco } from 
 import { drawStash } from "./stashart";
 import type { Save } from "./economy";
 import { drawChar, type Char, type CharStage } from "./chardraw";
-import { floorAt, FURN_STASH, furnFits, ROOM_CELL, shipRoom, stairRect, type Furn, type Look, type Room } from "./ships";
+import { floorAt, FURN_STASH, FURN_VIV, furnFits, ROOM_CELL, shipRoom, stairRect, type Furn, type Look, type Room } from "./ships";
 import { walkOn } from "./slide";
 import { drawNames, drawTalk, type Bubble, type NameTag } from "./sprites";
+import { drawVivarium } from "./vivart";
 import { WALK_SPEED, type Player, type Vec } from "./types";
 
 /** 가구는 장식품 뒤 종류 (섬과 같은 걷기·놓기·치우기 규칙을 쓴다, 칸 크기는 ships.ts FURN) */
@@ -46,6 +47,7 @@ export function furnItems(ctx: CanvasRenderingContext2D, list: readonly Furn[], 
     const foot = decoFoot(d);
     return { y: foot.y, draw: () => {
       if (f.kind === FURN_STASH) drawStash(ctx, foot.x, foot.y + 4, 0.68);
+      else if (f.kind >= FURN_VIV) drawVivarium(ctx, f.kind - FURN_VIV, foot, f.fish, time);
       else drawTank(ctx, f.kind, foot, f.fish, time);
     } };
   });
@@ -61,7 +63,7 @@ export function drawRoomView(ctx: CanvasRenderingContext2D, cw: number, ch: numb
 
 export type CabinTarget =
   | { kind: "door" | "stairs" }
-  | { kind: "stash" | "tank"; cx: number; cy: number }
+  | { kind: "stash" | "tank" | "viv"; cx: number; cy: number }
   | { kind: "lift"; cx: number; cy: number }
   | { kind: "place" | "placeNo"; cx: number; cy: number };
 
@@ -141,7 +143,7 @@ export function createCabinRoom(save: Save, ship: () => number, guest: () => { f
     const f = furnNear();
     if (editing && f) return { kind: "lift", cx: f.cx, cy: f.cy };
     if (door) return { kind: "door" };
-    if (!editing && f) return { kind: f.kind === FURN_STASH ? "stash" : "tank", cx: f.cx, cy: f.cy };
+    if (!editing && f) return { kind: f.kind === FURN_STASH ? "stash" : f.kind >= FURN_VIV ? "viv" : "tank", cx: f.cx, cy: f.cy };
     return null;
   };
 

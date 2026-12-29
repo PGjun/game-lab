@@ -1,12 +1,13 @@
 import { bagFull, type Save } from "./economy";
 import { DECO_HOLD, FURN_DECO } from "./decos";
-import { FURN, FURN_MAX, FURN_STASH, furnFits, type TankFish } from "./ships";
-import { isFish } from "./types";
+import { FINDS } from "./finds";
+import { FURN, FURN_MAX, FURN_STASH, furnFits, holdMax, holdOf, holdUsed, type Furn } from "./ships";
+import type { Catch } from "./types";
 
 /**
  * 선실 가구 규칙 (서버와 기기가 같이 쓴다: DOM 넣지 않는다). i 는 꾸밀 수 있는 배 자리 (shipIndex).
  * 가구는 장식품 뒤 종류 (decos.ts FURN_DECO + 가구 번호)라서 사기(배 가게)·팔기·창고·가방 자리는 장식품과 같다.
- * 여기는 가방 ↔ 내 배 선실 칸 옮기기만: 어항을 치우려면 물고기를 모두 꺼내야 한다. 안 되면 false.
+ * 여기는 가방 ↔ 내 배 선실 칸 옮기기만: 어항·채집통을 치우려면 든 것을 모두 꺼내야 한다. 안 되면 false.
  */
 const idx = (v: unknown, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= hi;
 const have = (s: Save, f: number) => s.decos[FURN_DECO + f] ?? 0;
@@ -31,21 +32,20 @@ export function furnLift(s: Save, i: number, cx: unknown, cy: unknown): boolean 
   return true;
 }
 
-/** 가방 물고기 (번호 bagAt) → 어항 (곤충·주운 것은 안 됨) */
+/** 이 어항·채집통에 넣는 종류인가 (꽉 찼어도 true): 어항은 물고기와 모래사장에서 주운 것, 채집통은 곤충 */
+export const tankTakes = (f: Pick<Furn, "kind">, c: Catch) => !c.dig && holdMax(f, holdOf(c)) > 0 && (!c.find || FINDS[c.sp]?.home === "beach");
+
+/** 가방 물건 (번호 bagAt) → 어항·채집통 */
 export function tankPut(s: Save, i: number, cx: unknown, cy: unknown, bagAt: unknown): boolean {
   const f = s.ships[i]?.furn.find((o) => o.cx === cx && o.cy === cy);
-  if (!f || !idx(bagAt, s.bag.length - 1) || f.fish.length >= FURN[f.kind].fish) return false;
+  if (!f || !idx(bagAt, s.bag.length - 1)) return false;
   const c = s.bag[bagAt];
-  if (!isFish(c)) return false;
-  const fish: TankFish = { sp: c.sp, size: c.size };
-  if (c.v) fish.v = c.v;
-  if (c.shine) fish.shine = true;
-  f.fish.push(fish);
-  s.bag.splice(bagAt, 1);
+  if (!tankTakes(f, c) || holdUsed(f, holdOf(c)) >= holdMax(f, holdOf(c))) return false;
+  f.fish.push(...s.bag.splice(bagAt, 1));
   return true;
 }
 
-/** 어항 물고기 (번호 n) → 가방 (가방이 꽉 차면 false) */
+/** 어항·채집통에 든 것 (번호 n) → 가방 (가방이 꽉 차면 false) */
 export function tankTake(s: Save, i: number, cx: unknown, cy: unknown, n: unknown): boolean {
   const f = s.ships[i]?.furn.find((o) => o.cx === cx && o.cy === cy);
   if (!f || !idx(n, f.fish.length - 1) || bagFull(s)) return false;
